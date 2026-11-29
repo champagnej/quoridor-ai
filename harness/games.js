@@ -2,7 +2,7 @@
 /*
 * List the games played in the browser (games/*.json) and show where the bot misjudged.
 *
-*   node harness/games.js            all human games, newest last
+*   node harness/games.js            all human games, newest last (unfinished + bot at 90%+ = resigned)
 *   node harness/games.js <id>       one game move by move, with the bot's win estimate
 *
 * Games from automated browser checks (HeadlessChrome) are skipped.
@@ -34,7 +34,11 @@ if (id) {
     for (const g of games) {
         const est = g.moves.filter(m => m.stats).map(m => m.stats.winRate);
         const peak = est.length ? Math.max(...est) : NaN;
-        if (g.result === "human") won++; else if (g.result === "bot") lost++;
+        // He stops when he is obviously lost: an unfinished game whose last bot estimate is
+        // 90%+ counts as a resignation (a bot win).
+        const last = est.length ? est[est.length - 1] : 0;
+        if (!g.result && last >= 0.9) g.result = "resigned";
+        if (g.result === "human") won++; else if (g.result === "bot" || g.result === "resigned") lost++;
         const flag = g.result === "human" && peak > 0.8 ? "  <- bot thought it was winning" : "";
         console.log(`${g.started.slice(0, 16)}  ${g.level.padEnd(7)}  ${(g.result || "unfinished").padEnd(10)}  ${String(g.moves.length).padStart(3)} plies  undos ${g.undos}  peak ${isNaN(peak) ? "-" : (peak * 100).toFixed(0) + "%"}${flag}  ${g.id.slice(-4)}`);
     }
