@@ -16,6 +16,7 @@ class Controller {
         this.worker = null;
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
+        this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
     }
 
     setNewWorker() {
@@ -27,16 +28,21 @@ class Controller {
             const data = event.data;
             if (typeof(data) === "number") {
                 this.view.adjustProgressBar(data * 100);
+            } else if (Array.isArray(data)) {
+                this.doMove(data);
             } else {
-                const move = data;
-                this.doMove(move);
+                // Expert bot: {move, stats}
+                this.doMove(data.move, data.stats);
             }
         }
         this.worker.onmessage = onMessageFunc.bind(this);
+        const worker = this.worker;
         this.worker.onerror = function(error) {
+            // A worker replaced by undo or a new game can still report a load error: ignore it.
+            if (worker !== this.worker) return;
             console.log('Worker error: ' + error.message + '\n');
             throw error;
-        };
+        }.bind(this);
     }
 
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations) {
@@ -51,6 +57,7 @@ class Controller {
             this.game.board.pawns[1].isHumanPlayer = true;
         }
         this.gameHistory.push(Game.clone(this.game));
+        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst);
         this.view.game = this.game;
         this.view.render();
         if (this.aiDevelopMode) {
@@ -61,10 +68,16 @@ class Controller {
         }
     }
 
-    doMove(move) {
+    doMove(move, stats) {
+        const by = this.game.pawnOfTurn.isHumanPlayer ? "human" : "bot";
         if (this.game.doMove(move, true)) {
             this.gameHistory.push(Game.clone(this.game));
             this.gameHistoryTrashCan = [];
+            if (this.recorder) {
+                const pawns = this.game.board.pawns;
+                const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
+                this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex);
+            }
             this.view.render();
             if (this.aiDevelopMode) {
                 this.renderDistancesForAIDevelopMode();
@@ -93,6 +106,7 @@ class Controller {
         }
         this.game = game;
         this.gameHistory.push(Game.clone(this.game));
+        if (this.recorder) this.recorder.setLength(this.gameHistory.length - 1);
         this.view.game = this.game;
         this.view.render();
     }
@@ -100,6 +114,7 @@ class Controller {
     redo() {
         this.game = this.gameHistoryTrashCan.pop();
         this.gameHistory.push(Game.clone(this.game));
+        if (this.recorder) this.recorder.setLength(this.gameHistory.length - 1);
         this.view.game = this.game;
         this.view.render();
     }
@@ -148,10 +163,13 @@ class AICompetition {
             }
         }
         this.worker.onmessage = onMessageFunc.bind(this);
+        const worker = this.worker;
         this.worker.onerror = function(error) {
+            // A worker replaced by undo or a new game can still report a load error: ignore it.
+            if (worker !== this.worker) return;
             console.log('Worker error: ' + error.message + '\n');
             throw error;
-        };
+        }.bind(this);
     }
 
     startNewGame() {

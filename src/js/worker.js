@@ -28,7 +28,8 @@ onmessage = function(event) {
             if (expertBot === null) expertBot = new QBot.Bot({timeMs: EXPERT_TIME_MS});
             const move = expertBot.chooseMove(state);
             postMessage(1);
-            postMessage(QEngine.toOriginalMove(move));
+            const st = expertBot.lastStats || {};
+            postMessage({move: QEngine.toOriginalMove(move), stats: {winRate: +(st.winRate || 0).toFixed(3), iters: st.iters | 0, ms: Math.round(st.ms || 0)}});
         }
         return;
     }
