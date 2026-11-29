@@ -92,6 +92,7 @@ class RaceTable {
     // Best pawn move for the player to move: fastest win, else a draw, else the slowest loss.
     bestMove(s) {
         const t = s.turn & 1;
+        const distMap = s.distMap(t, new Int8Array(81));
         const buf = new Int16Array(8);
         const n = s.pawnMoves(buf);
         let best = buf[0], bestKey = -Infinity;
@@ -99,8 +100,10 @@ class RaceTable {
             const q0 = t === 0 ? buf[k] : s.pos[0], q1 = t === 1 ? buf[k] : s.pos[1];
             const c = stateIndex(q0, q1, t ^ 1);
             const v = this.val[c], d = this.depth[c];
-            // Child value is for the opponent: their loss is our win.
-            const key = v === -1 ? 1000 - d : v === 0 ? 0 : -1000 + d;
+            // Child value is for the opponent: their loss is our win. Fastest win first.
+            // When every move loses against perfect play, race forward (a human may slip)
+            // rather than drag the game out by shuffling: rank lost moves by our distance.
+            const key = v === -1 ? 1000 - d : v === 0 ? 0 : -1000 - (distMap ? distMap[buf[k]] * 10 : 0) + d / 1000;
             if (key > bestKey) { bestKey = key; best = buf[k]; }
         }
         return best;

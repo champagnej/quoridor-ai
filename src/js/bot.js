@@ -29,6 +29,7 @@ const DEFAULTS = {
     tempo: 0.5,           // the player to move is half a step ahead
     raceScale: 2.5,       // slope once nobody has walls (the race is nearly decided)
     wallSet: "orig",      // "orig" = probable walls; "union" = probable + path-blocking walls
+    progressMargin: 0.05, // take a forward step if it scores within this of the top choice
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
 };
@@ -158,11 +159,32 @@ class Bot {
         for (const ch of root.children) {
             if (ch.n > best.n || (ch.n === best.n && ch.n > 0 && ch.w / ch.n > best.w / best.n)) best = ch;
         }
+        best = this.preferProgress(root, rootState, best);
         this.lastStats = { iters, ms: now() - t0, winRate: best.n ? best.w / best.n : 0.5, reusedVisits: reused ? reused.n - iters : 0 };
         this.prevRoot = root;
         this.prevState = rootState.clone();
         this.lastMove = best.move;
         return best.move;
+    }
+
+    // When the search is nearly indifferent, step toward the goal instead of sideways or back.
+    // Without this, a bot that is clearly winning (every move scores ~0.9) or clearly losing
+    // wanders back and forth, and a human catches up (Jason's game, 2026-11-28).
+    preferProgress(root, rootState, best) {
+        if (best.move >= H0) return best; // a wall: leave it
+        const t = rootState.turn & 1;
+        const map = rootState.distMap(t, this.map0);
+        const here = map[rootState.pos[t]];
+        if (map[best.move] < here) return best; // already a step forward
+        const mean = x => (x.n ? x.w / x.n : 0);
+        let fwd = null;
+        for (const ch of root.children) {
+            if (ch.move < H0 && map[ch.move] < here && (!fwd || ch.n > fwd.n)) fwd = ch;
+        }
+        if (!fwd) return best;
+        const losing = mean(best) < 0.1; // original heuristic: when lost, keep racing
+        if (losing || mean(fwd) >= mean(best) - this.o.progressMargin) return fwd;
+        return best;
     }
 
     // If rootState is the position after our last move plus one opponent move, return the
