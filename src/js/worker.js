@@ -10,8 +10,25 @@
 
 importScripts('game.js');
 importScripts('ai.js');
+importScripts('engine.js');
+importScripts('endgame.js');
+importScripts('bot.js');
+
+const EXPERT_TIME_MS = 450;
 
 onmessage = function(event) {
+    if (event.data.numOfMCTSSimulations === "expert") {
+        // New bot: works on the fast engine, searches for a fixed time.
+        const state = QEngine.State.fromOriginal(event.data.game);
+        if (state.winner === -1) {
+            postMessage(0);
+            const bot = new QBot.Bot({timeMs: EXPERT_TIME_MS});
+            const move = bot.chooseMove(state);
+            postMessage(1);
+            postMessage(QEngine.toOriginalMove(move));
+        }
+        return;
+    }
     const game = Game.clone(event.data.game);
     if (game.winner === null) {
         const ai = new AI(event.data.numOfMCTSSimulations, event.data.uctConst, event.data.aiDevelopMode, true);
@@ -19,4 +36,3 @@ onmessage = function(event) {
         postMessage(move);
     }
 };
-

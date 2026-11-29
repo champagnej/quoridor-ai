@@ -47,10 +47,19 @@ function playGame(index, specA, specB) {
     while (game.winner === null && plies < MAX_PLIES) {
         const pawnIdx = game.pawnIndexOfTurn, b = seat[pawnIdx];
         const t0 = process.hrtime.bigint();
-        const move = bots[b].choose(game);
+        let move;
+        try {
+            move = bots[b].choose(game);
+        } catch (e) {
+            // A crash forfeits the game, so a bot cannot hide bad positions by crashing in them.
+            illegal = { bot: b, crash: String(e && e.stack || e).slice(0, 300), plies };
+            break;
+        }
         times[b].push(Number(process.hrtime.bigint() - t0) / 1e6);
         if (bots[b].stats) iters[b].push(bots[b].stats().iters);
-        if (!isLegal(game, move)) { illegal = { bot: b, move, plies }; break; }
+        let ok = false;
+        try { ok = isLegal(game, move); } catch (e) { ok = false; }
+        if (!ok) { illegal = { bot: b, move, plies }; break; }
         game.doMove(move, true);
         plies++;
     }
@@ -66,9 +75,15 @@ function playGame(index, specA, specB) {
     };
 }
 
+const inRange = (x, max) => Array.isArray(x) && x.length === 2 && x.every(k => Number.isInteger(k) && k >= 0 && k <= max);
+
 function isLegal(game, move) {
     if (!Array.isArray(move) || move.length !== 3) return false;
     const [p, h, v] = move;
+    if ([p, h, v].filter(Boolean).length !== 1) return false;
+    if (p && !inRange(p, 8)) return false;
+    if (h && !inRange(h, 7)) return false;
+    if (v && !inRange(v, 7)) return false;
     if (p) return game.validNextPositions[p[0]] && game.validNextPositions[p[0]][p[1]] === true;
     if (game.pawnOfTurn.numberOfLeftWalls <= 0) return false;
     if (h) return game.validNextWalls.horizontal[h[0]][h[1]] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(h[0], h[1]);
@@ -84,6 +99,7 @@ function summarize(rows) {
     const aFirst = rows.filter(r => r.aFirst), aSecond = rows.filter(r => !r.aFirst);
     const all = k => rows.flatMap(r => r[k]);
     const mean = xs => xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : NaN;
+    const max = xs => xs.reduce((m, x) => (x > m ? x : m), -Infinity);
     const pct = (xs, q) => { const s = [...xs].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN; };
     const msA = all("msA"), msB = all("msB");
     return {
@@ -92,19 +108,19 @@ function summarize(rows) {
         aWinsMovingFirst: `${aFirst.filter(r => r.winner === "A").length}/${aFirst.length}`,
         aWinsMovingSecond: `${aSecond.filter(r => r.winner === "A").length}/${aSecond.length}`,
         illegal: rows.filter(r => r.illegal).map(r => ({ index: r.index, ...r.illegal })),
-        msPerMoveA: { mean: +mean(msA).toFixed(1), p95: +pct(msA, 0.95).toFixed(1), max: +Math.max(...msA).toFixed(1) },
-        msPerMoveB: { mean: +mean(msB).toFixed(1), p95: +pct(msB, 0.95).toFixed(1), max: +Math.max(...msB).toFixed(1) },
+        msPerMoveA: { mean: +mean(msA).toFixed(1), p95: +pct(msA, 0.95).toFixed(1), max: +max(msA).toFixed(1) },
+        msPerMoveB: { mean: +mean(msB).toFixed(1), p95: +pct(msB, 0.95).toFixed(1), max: +max(msB).toFixed(1) },
         avgPlies: +mean(rows.map(r => r.plies)).toFixed(1),
     };
 }
 
-if (isMainThread) {
+if (isMainThread && require.main === module) {
     const args = parseArgs(process.argv);
     try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* not fatal */ }
     let rows = [];
     if (args.out && fs.existsSync(args.out)) {
         rows = fs.readFileSync(args.out, "utf8").split("\n").filter(Boolean).map(JSON.parse)
-            .filter(r => r.a === args.a && r.b === args.b);
+            .filter(r => r.a === args.a && r.b === args.b && r.index < args.games);
     }
     const done = new Set(rows.map(r => r.index));
     const todo = [];
@@ -131,11 +147,16 @@ if (isMainThread) {
             const aw = rows.filter(r => r.winner === "A").length;
             log(`game ${row.index}: ${row.winner} (${row.aFirst ? "A first" : "B first"}, ${row.plies} plies)  A ${aw}/${rows.length}`);
         });
-        w.on("error", e => { console.error(`game ${index} crashed:`, e); });
+        w.on("error", e => {
+            // The game itself crashed (not a bot): stop loudly instead of quietly dropping it.
+            console.error(`game ${index} crashed in the harness:`, e);
+            process.exitCode = 1;
+            todo.length = 0;
+        });
         w.on("exit", () => { running--; startWorker(); });
     };
     for (let i = 0; i < Math.min(args.threads, todo.length); i++) startWorker();
-} else {
+} else if (!isMainThread) {
     parentPort.postMessage(playGame(workerData.index, workerData.a, workerData.b));
 }
 

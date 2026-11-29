@@ -27,7 +27,8 @@ class View {
             novice: document.getElementById("novice_level"),
             average: document.getElementById("average_level"),
             good: document.getElementById("good_level"),
-            strong: document.getElementById("strong_level")
+            strong: document.getElementById("strong_level"),
+            expert: document.getElementById("expert_level")
         }
         const onclickAILevelButton = function(e) {
             const x = e.target;
@@ -43,7 +44,11 @@ class View {
             } else if (x.id === "strong_level") {
                 this.aiLevel = "Strong";
                 this.numOfMCTSSimulations = 60000;
-            } 
+            } else if (x.id === "expert_level") {
+                // The new bot (bot.js): searches for a fixed time instead of a rollout count.
+                this.aiLevel = "Expert";
+                this.numOfMCTSSimulations = "expert";
+            }
             this.htmlChooseAILevelMessageBox.classList.add("hidden");
             this.htmlChoosePawnMessageBox.classList.remove("hidden");
         };
@@ -51,6 +56,7 @@ class View {
         aiLevelButton.good.onclick = onclickAILevelButton.bind(this);
         aiLevelButton.strong.onclick = onclickAILevelButton.bind(this);
         aiLevelButton.average.onclick = onclickAILevelButton.bind(this);
+        aiLevelButton.expert.onclick = onclickAILevelButton.bind(this);
 
         // for choosing pawn
         const pawn0Button = document.getElementsByClassName("pawn pawn0 button")[0];

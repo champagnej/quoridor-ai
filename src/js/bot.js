@@ -16,6 +16,7 @@
 (function (root) {
 
 const Q = root.QEngine || (typeof require === "function" ? require("./engine.js") : null);
+const E = root.QEndgame || (typeof require === "function" ? require("./endgame.js") : null);
 const { State, H0, V0 } = Q;
 
 const DEFAULTS = {
@@ -28,6 +29,7 @@ const DEFAULTS = {
     tempo: 0.5,           // the player to move is half a step ahead
     raceScale: 2.5,       // slope once nobody has walls (the race is nearly decided)
     wallSet: "orig",      // "orig" = probable walls; "union" = probable + path-blocking walls
+    maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
 };
 
 class Node {
@@ -38,6 +40,7 @@ class Node {
         this.n = 0;
         this.w = 0;       // value for the player who made this move
         this.terminal = false;
+        this.exact = -1;  // exact value for the player who made this move (endgame solver), -1 = none
     }
 }
 
@@ -57,6 +60,21 @@ class Bot {
         this.markH = new Uint8Array(64);
         this.markV = new Uint8Array(64);
         this.lastStats = null;
+        this.raceCache = new Map();   // wall layout -> RaceTable (no-walls endgames)
+        this.newSolvesLeft = 0;
+    }
+
+    // Exact table for a no-walls position, or null if the solve budget for this move is spent.
+    raceTable(s) {
+        const key = E.layoutKey(s);
+        let tab = this.raceCache.get(key);
+        if (tab) return tab;
+        if (this.newSolvesLeft <= 0) return null;
+        this.newSolvesLeft--;
+        tab = new E.RaceTable(s);
+        if (this.raceCache.size >= 16) this.raceCache.delete(this.raceCache.keys().next().value);
+        this.raceCache.set(key, tab);
+        return tab;
     }
 
     // Takes an engine State, returns a move code.
@@ -70,34 +88,47 @@ class Bot {
             if (m >= 0) { this.lastStats = { iters: 0, ms: now() - t0, winRate: 0.5 }; return m; }
         }
 
+        if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
+        this.newSolvesLeft = o.maxNewSolves;
+
+        // No walls left on either side: play the exact endgame move.
+        if (rootState.wallsLeft[0] === 0 && rootState.wallsLeft[1] === 0) {
+            const tab = this.raceTable(rootState);
+            if (tab) {
+                const m = tab.bestMove(rootState);
+                this.lastStats = { iters: 0, ms: now() - t0, winRate: tab.valueToMove(rootState), solved: true };
+                return m;
+            }
+        }
+
         const root = new Node(-1, null);
         const s = this.s;
         let iters = 0;
         const deadline = t0 + o.timeMs;
-        while (iters < o.maxIters) {
-            if ((iters & 31) === 0 && o.maxIters === Infinity && now() >= deadline && iters > 0) break;
+        while (iters < o.maxIters || root.children === null) {
+            if ((iters & 31) === 0 && iters > 0 && root.children !== null && now() >= deadline) break;
             iters++;
             s.copyFrom(rootState);
             let node = root;
             // Selection
-            while (node.children !== null && !node.terminal) {
+            while (node.children !== null && !node.terminal && node.exact < 0) {
                 node = this.selectChild(node);
                 s.play(node.move);
             }
             let value;
-            if (node.terminal || s.winner !== -1) {
-                node.terminal = true;
+            if (node.terminal) {
                 value = 1; // only the player who just moved can have won
+            } else if (node.exact >= 0) {
+                value = node.exact;
             } else if (node.n === 0 && node !== root) {
-                value = this.evaluate(s);
+                value = this.leafValue(node, s);
             } else {
                 // Expansion
                 this.expand(node, s);
                 const child = node.children[(this.rand() * node.children.length) | 0];
                 s.play(child.move);
                 node = child;
-                if (s.winner !== -1) { node.terminal = true; value = 1; }
-                else value = this.evaluate(s);
+                value = this.leafValue(node, s);
             }
             // Backpropagation
             while (node !== null) {
@@ -109,10 +140,23 @@ class Bot {
             if (root.children !== null && root.children.length === 1) break;
         }
 
+        // Most visits wins; ties go to the higher mean value.
         let best = root.children[0];
-        for (const ch of root.children) if (ch.n > best.n) best = ch;
+        for (const ch of root.children) {
+            if (ch.n > best.n || (ch.n === best.n && ch.n > 0 && ch.w / ch.n > best.w / best.n)) best = ch;
+        }
         this.lastStats = { iters, ms: now() - t0, winRate: best.n ? best.w / best.n : 0.5 };
         return best.move;
+    }
+
+    // First value of a freshly reached node: a win, an exact endgame value, or the evaluation.
+    leafValue(node, s) {
+        if (s.winner !== -1) { node.terminal = true; return 1; }
+        if (s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
+            const tab = this.raceTable(s);
+            if (tab) { node.exact = 1 - tab.valueToMove(s); return node.exact; }
+        }
+        return this.evaluate(s);
     }
 
     firstMove(st) {
@@ -150,7 +194,9 @@ class Bot {
         for (let i = 0; i < np; i++) {
             if (myMap[pb[i]] === 0) { node.children = [new Node(pb[i], node)]; return; }
         }
-        if (s.wallsLeft[op] > 0) {
+        if (s.wallsLeft[op] > 0 || s.wallsLeft[t] === 0) {
+            // All pawn moves. (With no walls on either side, pruning to shortest steps can
+            // throw away the only winning move, so keep them all; the solver usually decides first.)
             for (let i = 0; i < np; i++) children.push(new Node(pb[i], node));
         } else {
             // Original heuristic: opponent has no walls, so only shortest-path pawn moves.
@@ -229,7 +275,7 @@ class Bot {
             } else if (!flag && s.wallsLeft[t] > 0) {
                 const m = this.pickProbableWall(s);
                 if (m >= 0) { s.play(m); s.distMap(0, m0); s.distMap(1, m1); }
-                else flag = true;
+                else { flag = true; ply--; } // no wall found: this ply still has to be played
             } else {
                 flag = false;
                 s.movePawn(this.pickPawn(s, map, false));
