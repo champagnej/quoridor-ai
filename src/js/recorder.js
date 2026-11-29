@@ -29,6 +29,7 @@ class GameRecorder {
             level: String(level), humanFirst: !!humanFirst,
             moves: [],     // line of play: {by: "human"|"bot", move: game.js move, stats?}
             trash: [],     // undone moves, for redo
+            branches: [],  // every line he undid: {at: ply it branched from, moves: [...]}
             undos: 0, redos: 0,
             seq: 0,        // bumped on every save, so the server keeps the newest copy
             result: null,  // "human" | "bot" once the game ends
@@ -52,6 +53,8 @@ class GameRecorder {
         if (!this.rec) return;
         if (n < this.rec.moves.length) {
             this.rec.undos++;
+            // Keep what was undone: the lines he tried and backed out of, with the bot's replies.
+            if (this.rec.branches.length < 300) this.rec.branches.push({at: n, moves: this.rec.moves.slice(n)});
             while (this.rec.moves.length > n) this.rec.trash.push(this.rec.moves.pop());
             this.rec.result = null;
         } else {
