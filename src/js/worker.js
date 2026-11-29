@@ -13,6 +13,8 @@ importScripts('ai.js');
 importScripts('engine.js');
 importScripts('endgame.js');
 importScripts('bot.js');
+importScripts('neteval.js');
+importScripts('net-weights.js');
 
 const EXPERT_TIME_MS = 900; // his cap: about 1 s per move on the phone
 // One bot per worker, so the search tree and endgame tables carry over between moves
@@ -25,7 +27,8 @@ onmessage = function(event) {
         const state = QEngine.State.fromOriginal(event.data.game);
         if (state.winner === -1) {
             postMessage(0);
-            if (expertBot === null) expertBot = new QBot.Bot({timeMs: EXPERT_TIME_MS});
+            // Leaves are scored by the learned evaluation (neteval.js), trained on the bot's own self-play.
+            if (expertBot === null) expertBot = new QBot.Bot({timeMs: EXPERT_TIME_MS, net: new QNet.Net(self.QNetWeights)});
             const move = expertBot.chooseMove(state);
             postMessage(1);
             const st = expertBot.lastStats || {};

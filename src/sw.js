@@ -9,7 +9,7 @@
 * https://developers.google.com/web/fundamentals/primers/service-workers/
 */
 
-const CACHE_NAME = 'quoridor-ai-cache-v0.7.1';
+const CACHE_NAME = 'quoridor-ai-cache-v0.8.0';
 const urlsToCache = [
     './',
     './style.css',
@@ -22,6 +22,8 @@ const urlsToCache = [
     './js/endgame.js',
     './js/bot.js',
     './js/recorder.js',
+    './js/neteval.js',
+    './js/net-weights.js',
     './meta/manifest.json',
     './meta/icons_192.png',
     './meta/icons_512.png',
