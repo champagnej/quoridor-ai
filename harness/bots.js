@@ -3,6 +3,7 @@
 // position) and returns a move in game.js format.
 //   orig:sims=60000            the untouched upstream AI (Strong = 60000, Good = 20000), uctConst 0.2
 //   new:timeMs=450,rolloutPlies=6,...   src/js/bot.js with option overrides
+//   new:timeMs=900,net=train/gen1.json  the same bot with the learned evaluation
 const path = require("path");
 const { loadOriginal } = require("./load-original.js");
 
@@ -41,6 +42,12 @@ function makeBot(spec) {
         };
     }
     if (kind === "new") {
+        // net=train/gen1.json: score leaves with that learned evaluation (path from the repo root).
+        if (typeof opts.net === "string") {
+            const N = require(path.join(dir, "neteval.js"));
+            const fs = require("fs");
+            opts.net = new N.Net(JSON.parse(fs.readFileSync(path.join(__dirname, "..", opts.net), "utf8")));
+        }
         const bot = new Bot(opts);
         return {
             spec,

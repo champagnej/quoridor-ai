@@ -1,0 +1,173 @@
+"use strict";
+
+/*
+* neteval.js: a small learned evaluation for Quoridor (the same idea as NNUE in chess engines).
+*
+* encode(s) turns a position into a fixed byte vector, always from the side to move's view
+* (the board is flipped so the mover heads for row 0). The SAME encoder writes the training
+* data (harness/selfplay.js) and feeds the network at play time, so they cannot disagree.
+*
+* Raw layout (Uint8Array, RAW_LEN bytes):
+*   [0] my pawn cell   [1] opponent pawn cell   [2] my walls left   [3] opponent walls left
+*   [4..67] horizontal wall bits   [68..131] vertical wall bits
+*   [132..212] my distance to goal from every cell   [213..293] opponent's, same
+* Network input (NET_IN floats): one-hot my pawn (81), one-hot opponent pawn (81), wall bits (128),
+*   my distances / 16 (81), opponent distances / 16 (81), my walls / 10, opponent walls / 10.
+* Network: NET_IN -> H1 ReLU -> H2 ReLU -> 1 logit; value = sigmoid = P(side to move wins).
+*/
+(function (root) {
+
+const Q = root.QEngine || (typeof require === "function" ? require("./engine.js") : null);
+
+const RAW_LEN = 294;
+const NET_IN = 81 + 81 + 128 + 81 + 81 + 2;  // 454
+const OFF_H = 4, OFF_V = 68, OFF_D0 = 132, OFF_D1 = 213;
+
+// Flip map for the side whose goal is row 8: cell (r, c) -> (8 - r, c); wall slot (r, c) -> (7 - r, c).
+const FLIP_CELL = new Uint8Array(81), FLIP_SLOT = new Uint8Array(64);
+for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) FLIP_CELL[r * 9 + c] = (8 - r) * 9 + c;
+for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) FLIP_SLOT[r * 8 + c] = (7 - r) * 8 + c;
+
+const mapA = new Int8Array(81), mapB = new Int8Array(81);
+
+function encode(s, out) {
+    out = out || new Uint8Array(RAW_LEN);
+    const t = s.turn & 1, o = t ^ 1;
+    const flip = s.goal[t] !== 0;
+    const cell = flip ? (x => FLIP_CELL[x]) : (x => x);
+    const slot = flip ? (x => FLIP_SLOT[x]) : (x => x);
+    out[0] = cell(s.pos[t]); out[1] = cell(s.pos[o]);
+    out[2] = s.wallsLeft[t]; out[3] = s.wallsLeft[o];
+    const hw = s.hWall, vw = s.vWall;
+    for (let k = 0; k < 64; k++) { out[OFF_H + slot(k)] = hw[k] ? 1 : 0; out[OFF_V + slot(k)] = vw[k] ? 1 : 0; }
+    s.distMap(t, mapA); s.distMap(o, mapB);
+    for (let x = 0; x < 81; x++) {
+        const y = cell(x);
+        out[OFF_D0 + y] = Math.min(mapA[x], 99);
+        out[OFF_D1 + y] = Math.min(mapB[x], 99);
+    }
+    return out;
+}
+
+// Expand a raw vector to the network input (used by the self-test; play uses the sparse path).
+function expand(raw, out) {
+    out = out || new Float32Array(NET_IN);
+    out.fill(0);
+    out[raw[0]] = 1; out[81 + raw[1]] = 1;
+    for (let k = 0; k < 128; k++) out[162 + k] = raw[OFF_H + k];
+    for (let x = 0; x < 81; x++) { out[290 + x] = raw[OFF_D0 + x] / 16; out[371 + x] = raw[OFF_D1 + x] / 16; }
+    out[452] = raw[2] / 10; out[453] = raw[3] / 10;
+    return out;
+}
+
+class Net {
+    // w: {h1, h2, W1 (NET_IN*h1, row-major by input), b1, W2 (h1*h2, row-major by input), b2, W3 (h2), b3}
+    constructor(w) {
+        this.h1 = w.h1; this.h2 = w.h2;
+        this.W1 = Float32Array.from(w.W1); this.b1 = Float32Array.from(w.b1);
+        this.W2 = Float32Array.from(w.W2); this.b2 = Float32Array.from(w.b2);
+        this.W3 = Float32Array.from(w.W3); this.b3 = w.b3;
+        // Fold the /16 and /10 input scaling into the weights.
+        for (let i = 290; i < 452; i++) for (let j = 0; j < this.h1; j++) this.W1[i * this.h1 + j] /= 16;
+        for (let i = 452; i < 454; i++) for (let j = 0; j < this.h1; j++) this.W1[i * this.h1 + j] /= 10;
+        this.a1 = new Float32Array(this.h1); this.a2 = new Float32Array(this.h2);
+        this.raw = new Uint8Array(RAW_LEN);
+        // With no fences, my distance from cell y is its row and the opponent's is 8 - row. Fold that
+        // baseline into the bias, so the fast path only adds rows for cells the fences push farther away.
+        this.b1base = Float32Array.from(this.b1);
+        for (let y = 0; y < 81; y++) {
+            const r = (y / 9) | 0;
+            for (let j = 0; j < this.h1; j++) this.b1base[j] += r * this.W1[(290 + y) * this.h1 + j] + (8 - r) * this.W1[(371 + y) * this.h1 + j];
+        }
+    }
+
+    // P(side to move wins) for a raw encoding: one-hot and wall rows are summed, distances are dense.
+    valueRaw(raw) {
+        const h1 = this.h1, W1 = this.W1, a1 = this.a1;
+        a1.set(this.b1);
+        const addRow = (i, x) => { const base = i * h1; for (let j = 0; j < h1; j++) a1[j] += x * W1[base + j]; };
+        addRow(raw[0], 1); addRow(81 + raw[1], 1);
+        for (let k = 0; k < 128; k++) if (raw[OFF_H + k]) addRow(162 + k, 1);
+        for (let x = 0; x < 81; x++) { addRow(290 + x, raw[OFF_D0 + x]); addRow(371 + x, raw[OFF_D1 + x]); }
+        addRow(452, raw[2]); addRow(453, raw[3]);
+        const h2 = this.h2, W2 = this.W2, a2 = this.a2;
+        a2.set(this.b2);
+        for (let i = 0; i < h1; i++) {
+            const v = a1[i];
+            if (v <= 0) continue;
+            const base = i * h2;
+            for (let j = 0; j < h2; j++) a2[j] += v * W2[base + j];
+        }
+        let z = this.b3;
+        for (let j = 0; j < h2; j++) if (a2[j] > 0) z += a2[j] * this.W3[j];
+        return 1 / (1 + Math.exp(-z));
+    }
+
+    // Fast path for search (same result as valueRaw(encode(s))). The fences and both distance maps
+    // depend only on the fence layout and who is to move, not on where the pawns stand, so that part
+    // of the first layer is cached per layout (the NNUE trick). A leaf then costs four row adds plus
+    // the small layers, and a new layout only adds rows for the fences and the cells they detour.
+    value(s) {
+        const h1 = this.h1, W1 = this.W1, a1 = this.a1;
+        if (!this.cache) {
+            this.cacheAcc = new Float32Array(CACHE_SIZE * h1);
+            this.cacheKey = new Int32Array(CACHE_SIZE * 5);
+            this.cacheUsed = new Uint8Array(CACHE_SIZE);
+            this.cache = true;
+        }
+        const t = s.turn & 1, o = t ^ 1;
+        const hl = s.hWallLo | 0, hh = s.hWallHi | 0, vl = s.vWallLo | 0, vh = s.vWallHi | 0;
+        let h = Math.imul(hl ^ 0x27d4eb2d, 0x9e3779b1) ^ Math.imul(hh ^ (vl << 7 | vl >>> 25), 0x85ebca6b) ^ Math.imul(vh + t, 0xc2b2ae35);
+        h = (h ^ (h >>> 15)) & (CACHE_SIZE - 1);
+        const k5 = h * 5, off = h * h1;
+        const ck = this.cacheKey;
+        if (!(this.cacheUsed[h] && ck[k5] === hl && ck[k5 + 1] === hh && ck[k5 + 2] === vl && ck[k5 + 3] === vh && ck[k5 + 4] === t)) {
+            this.cacheUsed[h] = 1; ck[k5] = hl; ck[k5 + 1] = hh; ck[k5 + 2] = vl; ck[k5 + 3] = vh; ck[k5 + 4] = t;
+            const acc = this.cacheAcc;
+            for (let j = 0; j < h1; j++) acc[off + j] = this.b1base[j];
+            const flip = s.goal[t] !== 0;
+            const addRow = (i, x) => { const base = i * h1; for (let j = 0; j < h1; j++) acc[off + j] += x * W1[base + j]; };
+            const bits = (x, base, first) => {
+                while (x !== 0) { const b = 31 - Math.clz32(x & -x); const k = first + b; addRow(base + (flip ? FLIP_SLOT[k] : k), 1); x &= x - 1; }
+            };
+            bits(hl, 162, 0); bits(hh, 162, 32); bits(vl, 226, 0); bits(vh, 226, 32);
+            s.distMap(t, mapA); s.distMap(o, mapB);
+            for (let x = 0; x < 81; x++) {
+                const y = flip ? FLIP_CELL[x] : x;
+                const r = (y / 9) | 0;
+                const da = (mapA[x] < 99 ? mapA[x] : 99) - r, db = (mapB[x] < 99 ? mapB[x] : 99) - (8 - r);
+                if (da) addRow(290 + y, da);
+                if (db) addRow(371 + y, db);
+            }
+        }
+        const flip = s.goal[t] !== 0;
+        const p0 = 0 + (flip ? FLIP_CELL[s.pos[t]] : s.pos[t]), p1 = 81 + (flip ? FLIP_CELL[s.pos[o]] : s.pos[o]);
+        const r0 = p0 * h1, r1 = p1 * h1, r2 = 452 * h1, r3 = 453 * h1, w0 = s.wallsLeft[t], w1 = s.wallsLeft[o];
+        const acc = this.cacheAcc;
+        for (let j = 0; j < h1; j++) a1[j] = acc[off + j] + W1[r0 + j] + W1[r1 + j] + w0 * W1[r2 + j] + w1 * W1[r3 + j];
+        return this.head();
+    }
+
+    // Layers 2 and 3 from the first-layer sums in a1.
+    head() {
+        const h1 = this.h1, a1 = this.a1, h2 = this.h2, W2 = this.W2, a2 = this.a2;
+        a2.set(this.b2);
+        for (let i = 0; i < h1; i++) {
+            const v = a1[i];
+            if (v <= 0) continue;
+            const base = i * h2;
+            for (let j = 0; j < h2; j++) a2[j] += v * W2[base + j];
+        }
+        let z = this.b3;
+        for (let j = 0; j < h2; j++) if (a2[j] > 0) z += a2[j] * this.W3[j];
+        return 1 / (1 + Math.exp(-z));
+    }
+}
+
+let CACHE_SIZE = 4096;
+
+const api = { encode, expand, Net, RAW_LEN, NET_IN, setCacheSize(n) { CACHE_SIZE = n; } };
+root.QNet = api;
+if (typeof module !== "undefined" && module.exports) module.exports = api;
+
+})(typeof self !== "undefined" ? self : globalThis);

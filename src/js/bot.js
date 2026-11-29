@@ -28,6 +28,8 @@ const {
 const DEFAULTS = {
     timeMs: 450,          // search time per move
     maxIters: Infinity,   // or a fixed iteration count (for deterministic tests)
+    net: null,            // a QNet.Net (neteval.js) to score leaves with, or null for the race evaluation
+    netMix: 1,            // weight of the net when blended with the race evaluation
     c: 0.2,               // UCT constant inside the sqrt, as in the original
     rolloutPlies: 2,      // play out near-term jumps before estimating the race
     evalScale: 0.55,      // logistic slope on the race margin (in steps)
@@ -593,6 +595,14 @@ class Bot {
                 pool.nFlags[nodeId] = 2 + Math.round(ex * 2);
                 return ex;
             }
+        }
+        // Learned evaluation (neteval.js): P(side to move wins), so flip it to the player who just moved.
+        // netMix blends it with the hand-made race evaluation (1 = net only). Net first: evaluate() plays on s.
+        const net = this.o.net;
+        if (net) {
+            const vn = 1 - net.value(s);
+            const mix = this.o.netMix;
+            return mix >= 1 ? vn : mix * vn + (1 - mix) * this.evaluate(s);
         }
         return this.evaluate(s);
     }

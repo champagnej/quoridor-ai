@@ -2,3 +2,4 @@ log/
 node_modules/
 results/*.tmp
 games/
+train/
