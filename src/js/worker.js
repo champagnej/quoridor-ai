@@ -18,13 +18,14 @@ importScripts('net-weights.js');
 
 // Every level is the new bot. The page still sends the original levels' simulation counts
 // (2500 Novice, 7500 Average, 20000 Good, 60000 Strong) or "expert". Each level gets a search cap
-// calibrated so it plays about as well as that original level (harness/match.js against orig:sims=N),
+// calibrated so it plays about as well as that original level (harness/match.js against orig:sims=N,
+// 2026-11-29: Novice 120 won 16/30, Average 250 won 5/23 and 400 won 16/23, Good 6000 won 4/9 and 8000 won 11/19),
 // and a time cap from his targets for the phone: Novice/Average 0.1 s, Good 0.25 s, Strong 0.5 s,
 // Expert 0.9 s (about 1 s). The cap in searches keeps a level equally strong on a fast or slow device.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100},
-    7500: {maxIters: 400, timeMs: 100},
-    20000: {maxIters: 6000, timeMs: 250},
+    7500: {maxIters: 320, timeMs: 100},
+    20000: {maxIters: 7000, timeMs: 250},
     60000: {maxIters: 16000, timeMs: 500},
     expert: {timeMs: 900},
 };
