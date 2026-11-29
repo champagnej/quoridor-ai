@@ -10,77 +10,234 @@
 * loss if every move leads to a state won by the opponent. States never resolved
 * are draws (both sides can avoid losing forever), which basically never happens.
 *
-* Sweeps are synchronous, so a state resolved in sweep k is won or lost in exactly
-* k of the mover's... plies: the depth is the number of plies to the end with best play.
+* Layer-by-layer retrograde BFS resolves states synchronously: wave k resolves
+* exactly the states with depth k (plies to the end with best play). Instead of
+* materializing a reverse-edge graph, predecessors are generated on the fly from
+* `open` (95% of states have non-adjacent pawns, so predecessors are simply the
+* open neighbors of the landing cell).
 */
 (function (root) {
 
 const Q = root.QEngine || (typeof require === "function" ? require("./engine.js") : null);
+const { UP, DOWN, LEFT, RIGHT } = Q;
 
 const NS = 81 * 81 * 2;
-const MAXC = 6;
+
+// Popcount of a 4-bit open-edge nibble (0..15).
+const POP4 = new Uint8Array([0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4]);
+
+// Reusable scratch buffers for RaceTable construction (one copy per worker thread).
+const outDeg = new Uint8Array(NS);
+const queueA = new Int16Array(NS);
+const queueB = new Int16Array(NS);
+const moveBuf = new Int16Array(8);
+const predBuf = new Int8Array(8);
 
 // idx = (p0 * 81 + p1) * 2 + turn
 function stateIndex(p0, p1, turn) { return (p0 * 81 + p1) * 2 + turn; }
 
+// Writes all cells `src` from which a pawn can legally move to `dest` in one move
+// when the opponent occupies `op`. Returns how many predecessor cells were written.
+function pawnPredecessors(open, dest, op, out) {
+    const od = open[dest];
+    let n = 0;
+    if (od & UP) {
+        const a = dest - 9;
+        if (a !== op) out[n++] = a;
+        else {
+            const oa = open[a];
+            if (oa & UP) out[n++] = a - 9; // straight jump down over op
+            // diagonal jumps into dest (which is DOWN of op): mover came from LEFT or RIGHT of op when opposite is blocked
+            if ((oa & LEFT) && !(oa & RIGHT)) out[n++] = a - 1;
+            if ((oa & RIGHT) && !(oa & LEFT)) out[n++] = a + 1;
+        }
+    }
+    if (od & DOWN) {
+        const a = dest + 9;
+        if (a !== op) out[n++] = a;
+        else {
+            const oa = open[a];
+            if (oa & DOWN) out[n++] = a + 9; // straight jump up over op
+            if ((oa & LEFT) && !(oa & RIGHT)) out[n++] = a - 1;
+            if ((oa & RIGHT) && !(oa & LEFT)) out[n++] = a + 1;
+        }
+    }
+    if (od & LEFT) {
+        const a = dest - 1;
+        if (a !== op) out[n++] = a;
+        else {
+            const oa = open[a];
+            if (oa & LEFT) out[n++] = a - 1; // straight jump right over op
+            // diagonal jumps into dest (RIGHT of op): mover came from UP or DOWN of op when opposite is blocked
+            if ((oa & UP) && !(oa & DOWN)) out[n++] = a - 9;
+            if ((oa & DOWN) && !(oa & UP)) out[n++] = a + 9;
+        }
+    }
+    if (od & RIGHT) {
+        const a = dest + 1;
+        if (a !== op) out[n++] = a;
+        else {
+            const oa = open[a];
+            if (oa & RIGHT) out[n++] = a + 1; // straight jump left over op
+            if ((oa & UP) && !(oa & DOWN)) out[n++] = a - 9;
+            if ((oa & DOWN) && !(oa & UP)) out[n++] = a + 9;
+        }
+    }
+    return n;
+}
+
+// Counts legal pawn moves from `me` when opponent is at `op` (used only for adjacent pairs).
+function countAdjMoves(open, me, op) {
+    const o = open[me];
+    let n = POP4[o] - 1; // the direction toward `op` is replaced by jump moves
+    const oa = open[op];
+    const diff = op - me;
+    if (diff === -9) {
+        n += (oa & UP) ? 1 : (((oa & LEFT) ? 1 : 0) + ((oa & RIGHT) ? 1 : 0));
+    } else if (diff === 9) {
+        n += (oa & DOWN) ? 1 : (((oa & LEFT) ? 1 : 0) + ((oa & RIGHT) ? 1 : 0));
+    } else if (diff === -1) {
+        n += (oa & LEFT) ? 1 : (((oa & UP) ? 1 : 0) + ((oa & DOWN) ? 1 : 0));
+    } else {
+        n += (oa & RIGHT) ? 1 : (((oa & UP) ? 1 : 0) + ((oa & DOWN) ? 1 : 0));
+    }
+    return n;
+}
+
 class RaceTable {
     // base: an engine State whose walls are the fixed layout. Pawn positions are ignored.
     constructor(base) {
-        const s = base.clone();
-        s.winner = -1;
         const val = new Int8Array(NS);       // +1 win, -1 loss for the player to move, 0 unknown/draw
         const depth = new Int16Array(NS);    // plies to the end with best play
-        const kids = new Int16Array(NS * MAXC).fill(-1);  // child state indices; -2 = immediate win
-        const live = new Uint8Array(NS);     // 1 = real, unresolved position
-        const buf = new Int16Array(8);
-        const g0 = s.goal[0] * 9, g1 = s.goal[1] * 9;
+        const open = base.open;
+        const g0 = base.goal[0] * 9, g1 = base.goal[1] * 9;
+
+        // 1. Initialize outDeg for all states using the fast non-adjacent degree POP4[open[cell]],
+        //    and push terminal states (p0Done || p1Done) onto the wave-0 queue.
+        let curQ = queueA, nextQ = queueB;
+        let curLen = 0, nextLen = 0;
+
         for (let p0 = 0; p0 < 81; p0++) {
             const p0Done = p0 >= g0 && p0 < g0 + 9;
-            for (let p1 = 0; p1 < 81; p1++) {
-                if (p1 === p0) continue;
-                const p1Done = p1 >= g1 && p1 < g1 + 9;
-                for (let t = 0; t < 2; t++) {
-                    const i = stateIndex(p0, p1, t);
-                    if (p0Done || p1Done) {
-                        // Game already over: the player who just moved won, so the player to move lost.
-                        val[i] = -1; depth[i] = 0;
-                        continue;
-                    }
-                    live[i] = 1;
-                    s.pos[0] = p0; s.pos[1] = p1; s.turn = t;
-                    const n = s.pawnMoves(buf);
-                    for (let k = 0; k < n; k++) {
-                        const q0 = t === 0 ? buf[k] : p0, q1 = t === 1 ? buf[k] : p1;
-                        kids[i * MAXC + k] = stateIndex(q0, q1, t ^ 1);
+            const d0 = POP4[open[p0]];
+            let idx = p0 * 162;
+            if (p0Done) {
+                for (let p1 = 0; p1 < 81; p1++, idx += 2) {
+                    if (p1 === p0) continue;
+                    val[idx] = -1; curQ[curLen++] = idx;
+                    val[idx + 1] = -1; curQ[curLen++] = idx + 1;
+                }
+            } else {
+                for (let p1 = 0; p1 < 81; p1++, idx += 2) {
+                    if (p1 === p0) continue;
+                    if (p1 >= g1 && p1 < g1 + 9) {
+                        val[idx] = -1; curQ[curLen++] = idx;
+                        val[idx + 1] = -1; curQ[curLen++] = idx + 1;
+                    } else {
+                        outDeg[idx] = d0;
+                        outDeg[idx + 1] = POP4[open[p1]];
                     }
                 }
             }
         }
-        // Synchronous sweeps: sweep k resolves exactly the states with depth k.
-        const newVal = new Int8Array(NS);
-        for (let sweep = 1; sweep < 400; sweep++) {
-            let changed = 0;
-            for (let i = 0; i < NS; i++) {
-                if (!live[i] || val[i] !== 0) continue;
-                let anyLoss = false, allWin = true;
-                for (let k = 0; k < MAXC; k++) {
-                    const c = kids[i * MAXC + k];
-                    if (c < 0) break;
-                    const v = val[c];
-                    if (v === -1) { anyLoss = true; break; }
-                    if (v !== 1) allWin = false;
+
+        // 2. Patch exact outDeg for the ~250 open-adjacent pairs (p0, p1) where jumps apply.
+        for (let p0 = 0; p0 < 81; p0++) {
+            if (p0 >= g0 && p0 < g0 + 9) continue;
+            const o0 = open[p0];
+            if (o0 & UP) {
+                const p1 = p0 - 9;
+                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                    const idx = (p0 * 81 + p1) * 2;
+                    outDeg[idx] = countAdjMoves(open, p0, p1);
+                    outDeg[idx + 1] = countAdjMoves(open, p1, p0);
                 }
-                if (anyLoss) { newVal[i] = 1; changed++; }
-                else if (allWin) { newVal[i] = -1; changed++; }
             }
-            if (changed === 0) break;
-            for (let i = 0; i < NS; i++) {
-                if (newVal[i] !== 0) { val[i] = newVal[i]; depth[i] = sweep; newVal[i] = 0; }
+            if (o0 & DOWN) {
+                const p1 = p0 + 9;
+                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                    const idx = (p0 * 81 + p1) * 2;
+                    outDeg[idx] = countAdjMoves(open, p0, p1);
+                    outDeg[idx + 1] = countAdjMoves(open, p1, p0);
+                }
+            }
+            if (o0 & LEFT) {
+                const p1 = p0 - 1;
+                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                    const idx = (p0 * 81 + p1) * 2;
+                    outDeg[idx] = countAdjMoves(open, p0, p1);
+                    outDeg[idx + 1] = countAdjMoves(open, p1, p0);
+                }
+            }
+            if (o0 & RIGHT) {
+                const p1 = p0 + 1;
+                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                    const idx = (p0 * 81 + p1) * 2;
+                    outDeg[idx] = countAdjMoves(open, p0, p1);
+                    outDeg[idx + 1] = countAdjMoves(open, p1, p0);
+                }
             }
         }
+
+        // Any unreachable non-terminal state with 0 legal moves (e.g. boxed-in pocket) resolves as loss at depth 1.
+        for (let i = 0; i < NS; i++) {
+            if (val[i] === 0 && outDeg[i] === 0) {
+                const pair = i >> 1;
+                const p0 = (pair / 81) | 0;
+                if (p0 !== pair - p0 * 81) {
+                    val[i] = -1; depth[i] = 1; nextQ[nextLen++] = i;
+                }
+            }
+        }
+
+        // 3. Synchronous layer-by-layer retrograde BFS: wave `sweep` resolves all states at exact depth `sweep`.
+        for (let sweep = 1; sweep < 400 && curLen > 0; sweep++) {
+            for (let q = 0; q < curLen; q++) {
+                const c = curQ[q];
+                const nt = c & 1;
+                const pair = c >> 1;
+                const p0 = (pair / 81) | 0;
+                const p1 = pair - p0 * 81;
+                const isLoss = val[c] === -1;
+
+                if (nt === 1) {
+                    // Pawn 0 just moved to p0; opponent pawn 1 stayed at p1. Predecessors have turn = 0.
+                    const np = pawnPredecessors(open, p0, p1, predBuf);
+                    const p1Off = p1 * 2;
+                    if (isLoss) {
+                        for (let k = 0; k < np; k++) {
+                            const p = predBuf[k] * 162 + p1Off;
+                            if (val[p] === 0) { val[p] = 1; depth[p] = sweep; nextQ[nextLen++] = p; }
+                        }
+                    } else {
+                        for (let k = 0; k < np; k++) {
+                            const p = predBuf[k] * 162 + p1Off;
+                            if (val[p] === 0 && --outDeg[p] === 0) { val[p] = -1; depth[p] = sweep; nextQ[nextLen++] = p; }
+                        }
+                    }
+                } else {
+                    // Pawn 1 just moved to p1; opponent pawn 0 stayed at p0. Predecessors have turn = 1.
+                    const np = pawnPredecessors(open, p1, p0, predBuf);
+                    const p0Base = p0 * 162 + 1;
+                    if (isLoss) {
+                        for (let k = 0; k < np; k++) {
+                            const p = p0Base + predBuf[k] * 2;
+                            if (val[p] === 0) { val[p] = 1; depth[p] = sweep; nextQ[nextLen++] = p; }
+                        }
+                    } else {
+                        for (let k = 0; k < np; k++) {
+                            const p = p0Base + predBuf[k] * 2;
+                            if (val[p] === 0 && --outDeg[p] === 0) { val[p] = -1; depth[p] = sweep; nextQ[nextLen++] = p; }
+                        }
+                    }
+                }
+            }
+            const tmp = curQ; curQ = nextQ; nextQ = tmp;
+            curLen = nextLen; nextLen = 0;
+        }
+
         this.val = val;
         this.depth = depth;
-        this.kids = kids;
     }
 
     // Value in [0,1] for the player to move in state s (1 = forced win, 0 = forced loss).
@@ -92,16 +249,15 @@ class RaceTable {
     // Best pawn move for the player to move: fastest win, else a draw, else the slowest loss.
     bestMove(s) {
         const t = s.turn & 1;
-        const buf = new Int16Array(8);
-        const n = s.pawnMoves(buf);
-        let best = buf[0], bestKey = -Infinity;
+        const n = s.pawnMoves(moveBuf);
+        let best = moveBuf[0], bestKey = -Infinity;
         for (let k = 0; k < n; k++) {
-            const q0 = t === 0 ? buf[k] : s.pos[0], q1 = t === 1 ? buf[k] : s.pos[1];
+            const q0 = t === 0 ? moveBuf[k] : s.pos[0], q1 = t === 1 ? moveBuf[k] : s.pos[1];
             const c = stateIndex(q0, q1, t ^ 1);
             const v = this.val[c], d = this.depth[c];
             // Child value is for the opponent: their loss is our win.
             const key = v === -1 ? 1000 - d : v === 0 ? 0 : -1000 + d;
-            if (key > bestKey) { bestKey = key; best = buf[k]; }
+            if (key > bestKey) { bestKey = key; best = moveBuf[k]; }
         }
         return best;
     }
@@ -109,9 +265,7 @@ class RaceTable {
 
 // Key for a wall layout (which slots hold walls).
 function layoutKey(s) {
-    let key = "";
-    for (let k = 0; k < 64; k++) { if (s.hWall[k]) key += "h" + k; if (s.vWall[k]) key += "v" + k; }
-    return key;
+    return `${s.hWallLo},${s.hWallHi},${s.vWallLo},${s.vWallHi}`;
 }
 
 const api = { RaceTable, layoutKey, stateIndex };

@@ -4,8 +4,9 @@
 * bot.js: the new Quoridor bot. Monte Carlo tree search on the fast engine (engine.js).
 *
 * Differences from the original ai.js:
-* 1. Speed: positions live in typed arrays, and each iteration copies the root once
-*    instead of cloning 2D object arrays and replaying the line from the root.
+* 1. Speed: positions live in bitboards and typed arrays, the MCTS tree lives in a flat
+*    struct-of-arrays node pool (zero per-node object allocations), and shortest-path
+*    distance maps are lazily cached per wall layout or computed via targeted bitboard BFS.
 * 2. Truncated rollouts: instead of playing every rollout to the end of the game,
 *    play a few plies with the original rollout policy, then score the position by
 *    the shortest-path race (distance difference, whose turn it is, walls left).
@@ -17,7 +18,12 @@
 
 const Q = root.QEngine || (typeof require === "function" ? require("./engine.js") : null);
 const E = root.QEndgame || (typeof require === "function" ? require("./endgame.js") : null);
-const { State, H0, V0 } = Q;
+const {
+    State, UP, DOWN, LEFT, RIGHT, H0, V0,
+    popcnt32,
+    BESIDE_H_LO, BESIDE_H_HI, BESIDE_V_LO, BESIDE_V_HI,
+    EDGE_DOWN_H_LO, EDGE_DOWN_H_HI, EDGE_RIGHT_V_LO, EDGE_RIGHT_V_HI,
+} = Q;
 
 const DEFAULTS = {
     timeMs: 450,          // search time per move
@@ -33,26 +39,128 @@ const DEFAULTS = {
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
 };
 
-class Node {
-    constructor(move, parent) {
-        this.move = move;
-        this.parent = parent;
-        this.children = null;
-        this.n = 0;
-        this.w = 0;       // value for the player who made this move
-        this.terminal = false;
-        this.exact = -1;  // exact value for the player who made this move (endgame solver), -1 = none
+// Node flags stored in pool.nFlags:
+//   0 = normal, 1 = terminal (win for mover), 2 = exact 0, 3 = exact 0.5, 4 = exact 1.
+const FLAG_NORMAL = 0;
+const FLAG_TERMINAL = 1;
+
+// Module-level shared distMap cache (pure function of wall bitmasks + goal[0], safe per worker thread).
+// A separate 2-hit filter (seenHash) prevents one-off leaf layouts from evicting hot tree layouts.
+const DM_SIZE = 4096;
+const DM_MASK = DM_SIZE - 1;
+const SEEN_SIZE = 8192;
+const SEEN_MASK = SEEN_SIZE - 1;
+
+const dmK0 = new Int32Array(DM_SIZE);
+const dmK1 = new Int32Array(DM_SIZE);
+const dmK2 = new Int32Array(DM_SIZE);
+const dmK3 = new Int32Array(DM_SIZE);
+const dmGen = new Uint32Array(DM_SIZE);
+const dmGoal = new Int8Array(DM_SIZE).fill(-1);
+const dmState = new Uint8Array(DM_SIZE); // bit 0 = map0 valid, bit 1 = map1 valid
+const dmMap0 = new Int8Array(DM_SIZE * 81);
+const dmMap1 = new Int8Array(DM_SIZE * 81);
+const seenHash = new Int32Array(SEEN_SIZE);
+let nextDmGen = 0;
+
+// Module-level precomputed c * Math.log(n) tables (keyed by c) and logistic eval tables.
+const LOG_TAB_SIZE = 32768;
+const cLogCache = new Map();
+function getCLogTab(c) {
+    let tab = cLogCache.get(c);
+    if (!tab) {
+        tab = new Float64Array(LOG_TAB_SIZE);
+        for (let i = 1; i < LOG_TAB_SIZE; i++) tab[i] = c * Math.log(i);
+        cLogCache.set(c, tab);
     }
+    return tab;
 }
 
-function sameArr(a, b) {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-    return true;
+const evalLutCache = new Map();
+function getEvalLuts(raceScale, evalScale, wallWeight, tempo) {
+    const key = `${raceScale},${evalScale},${wallWeight},${tempo}`;
+    let luts = evalLutCache.get(key);
+    if (!luts) {
+        // diff = dOp - dMe in [-80..80] -> index diff + 80; dw = wMe - wOp in [-10..10] -> index dw + 10.
+        const raceLut = new Float64Array(161);
+        for (let diff = -80; diff <= 80; diff++) {
+            raceLut[diff + 80] = 1 / (1 + Math.exp(-raceScale * (diff + tempo)));
+        }
+        const evalLut = new Float64Array(161 * 21);
+        for (let diff = -80; diff <= 80; diff++) {
+            const base = (diff + 80) * 21;
+            for (let dw = -10; dw <= 10; dw++) {
+                const x = diff + tempo + wallWeight * dw;
+                evalLut[base + dw + 10] = 1 / (1 + Math.exp(-evalScale * x));
+            }
+        }
+        luts = { raceLut, evalLut };
+        evalLutCache.set(key, luts);
+    }
+    return luts;
+}
+
+// Flat struct-of-arrays MCTS node pool.
+// Note: node 0 is always the root, so nFirst[i] === 0 unambiguously means "unexpanded".
+function createPool(cap) {
+    return {
+        cap,
+        nodeCount: 0,
+        dirtyEnd: 0, // slots >= dirtyEnd are guaranteed zero-initialized in nFirst/nN/nFlags
+        nMove: new Uint8Array(cap),
+        nFirst: new Int32Array(cap),
+        nLen: new Uint8Array(cap),
+        nUnvisited: new Uint8Array(cap),
+        nN: new Int32Array(cap),
+        nW: new Float64Array(cap),
+        nMean: new Float64Array(cap),
+        nFlags: new Uint8Array(cap),
+    };
+}
+
+function growPool(pool, minCap) {
+    let newCap = pool.cap;
+    while (newCap < minCap) newCap <<= 1;
+    const copyInto = (Ctor, old) => { const a = new Ctor(newCap); a.set(old); return a; };
+    pool.nMove = copyInto(Uint8Array, pool.nMove);
+    pool.nFirst = copyInto(Int32Array, pool.nFirst);
+    pool.nLen = copyInto(Uint8Array, pool.nLen);
+    pool.nUnvisited = copyInto(Uint8Array, pool.nUnvisited);
+    pool.nN = copyInto(Int32Array, pool.nN);
+    pool.nW = copyInto(Float64Array, pool.nW);
+    pool.nMean = copyInto(Float64Array, pool.nMean);
+    pool.nFlags = copyInto(Uint8Array, pool.nFlags);
+    pool.cap = newCap;
+}
+
+// Reusable scratch pool for bots with reuse=0 (avoids allocating/faulting MBs per Bot instance).
+let sharedScratchPool = null;
+function getScratchPool(minCap) {
+    if (!sharedScratchPool) sharedScratchPool = createPool(minCap);
+    else if (sharedScratchPool.cap < minCap) growPool(sharedScratchPool, minCap);
+    return sharedScratchPool;
 }
 
 function sameState(a, b) {
-    return a.turn === b.turn && sameArr(a.pos, b.pos) && sameArr(a.goal, b.goal) && sameArr(a.wallsLeft, b.wallsLeft)
-        && sameArr(a.hWall, b.hWall) && sameArr(a.vWall, b.vWall);
+    return a.turn === b.turn
+        && a.pos[0] === b.pos[0] && a.pos[1] === b.pos[1]
+        && a.goal[0] === b.goal[0] && a.goal[1] === b.goal[1]
+        && a.wallsLeft[0] === b.wallsLeft[0] && a.wallsLeft[1] === b.wallsLeft[1]
+        && a.hWallLo === b.hWallLo && a.hWallHi === b.hWallHi
+        && a.vWallLo === b.vWallLo && a.vWallHi === b.vWallHi;
+}
+
+// 0-indexed k-th set bit from LSB in a 32-bit integer x.
+function nthBit32(x, k) {
+    while (k > 0) { x &= x - 1; k--; }
+    return 31 - Math.clz32(x & -x);
+}
+
+function hashWalls32(hLo, hHi, vLo, vHi, g0) {
+    const a = Math.imul(hLo ^ ((vLo << 7) | (vLo >>> 25)) ^ (g0 * 0x27d4eb2d), 0x9e3779b1 | 0);
+    const b = Math.imul(hHi ^ ((vHi << 11) | (vHi >>> 21)), 0x85ebca6b | 0);
+    const h = a ^ b;
+    return (h ^ (h >>> 13)) | 0;
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -64,26 +172,136 @@ class Bot {
         this.s = new State();
         this.buf = new Int16Array(160);
         this.pawnBuf = new Int16Array(8);
-        this.map0 = new Int8Array(81);
+        this.distBuf = new Int8Array(8);
+        this.childBuf = new Uint8Array(210);
+        this.m4 = new Int32Array(4);
+        this.t4 = new Int32Array(4);
+        this.cut0 = new Int32Array(4);
+        this.cut1 = new Int32Array(4);
+        this.path = new Int32Array(256);
         this.map1 = new Int8Array(81);
-        this.fromMap = new Int8Array(81);
         this.queue = new Int16Array(96);
-        this.markH = new Uint8Array(64);
-        this.markV = new Uint8Array(64);
+        this.dagVis = new Uint32Array(81);
+        this.dagStamp = 0;
+
+        this.cLogTab = getCLogTab(this.o.c);
+        const luts = getEvalLuts(this.o.raceScale, this.o.evalScale, this.o.wallWeight, this.o.tempo);
+        this.raceLut = luts.raceLut;
+        this.evalLut = luts.evalLut;
+        // Each Bot gets a fresh distMap generation (reused across moves of the same Bot, cold for new Bots).
+        nextDmGen++;
+        if (nextDmGen === 0xffffffff) { dmGen.fill(0); nextDmGen = 1; }
+        this.dmGen = nextDmGen;
+
+        // Private pool for persistent bots (reuse != 0); lazy/shared scratch pool when reuse == 0.
+        this.pool = null;
+        if (this.o.reuse) {
+            const initCap = this.o.maxIters < Infinity
+                ? Math.min(524288, Math.max(8192, this.o.maxIters * 20))
+                : 262144;
+            this.pool = createPool(initCap);
+        }
+
         this.lastStats = null;
+        this.prevRoot = null;
+        this.prevRootId = -1;
+        this.prevState = null;
+        this.lastMove = -1;
         this.raceCache = new Map();   // wall layout -> RaceTable (no-walls endgames)
+        this._raceList = [];          // fast 4-int lookup parallel to raceCache (max 16 entries)
         this.newSolvesLeft = 0;
+    }
+
+    _resetPoolToRoot(pool) {
+        if (pool.nodeCount > pool.dirtyEnd) pool.dirtyEnd = pool.nodeCount;
+        pool.nodeCount = 1;
+        pool.nMove[0] = 255;
+        pool.nFirst[0] = 0;
+        pool.nLen[0] = 0;
+        pool.nUnvisited[0] = 0;
+        pool.nN[0] = 0;
+        pool.nW[0] = 0;
+        pool.nMean[0] = 0;
+        pool.nFlags[0] = FLAG_NORMAL;
+        return 0;
+    }
+
+    _allocChildren(pool, parentId, count) {
+        const first = pool.nodeCount;
+        const end = first + count;
+        if (end > pool.cap) growPool(pool, end);
+        pool.nodeCount = end;
+        pool.nFirst[parentId] = first;
+        pool.nLen[parentId] = count;
+        pool.nUnvisited[parentId] = count;
+        // Only zero slots that were previously used (dirtyEnd); fresh memory is already 0.
+        if (first < pool.dirtyEnd) {
+            const zEnd = end < pool.dirtyEnd ? end : pool.dirtyEnd;
+            pool.nFirst.fill(0, first, zEnd);
+            pool.nN.fill(0, first, zEnd);
+            pool.nFlags.fill(0, first, zEnd);
+        }
+        return first;
+    }
+
+    // Compact live subtree rooted at oldRootId into fresh index 0..newCount-1 (keeps pool bounded under reuse=1).
+    _compactSubtree(pool, oldRootId) {
+        const np = createPool(pool.cap);
+        const oMove = pool.nMove, oFirst = pool.nFirst, oLen = pool.nLen;
+        const oUnvisited = pool.nUnvisited, oN = pool.nN, oW = pool.nW, oMean = pool.nMean, oFlags = pool.nFlags;
+
+        const qOld = new Int32Array(pool.nodeCount);
+        const qNew = new Int32Array(pool.nodeCount);
+        let head = 0, tail = 0;
+
+        np.nMove[0] = 255; np.nFirst[0] = 0; np.nLen[0] = oLen[oldRootId];
+        np.nUnvisited[0] = oUnvisited[oldRootId]; np.nN[0] = oN[oldRootId];
+        np.nW[0] = oW[oldRootId]; np.nMean[0] = oMean[oldRootId]; np.nFlags[0] = oFlags[oldRootId];
+        qOld[tail] = oldRootId; qNew[tail] = 0; tail++;
+        let count = 1;
+
+        while (head < tail) {
+            const oi = qOld[head], ni = qNew[head]; head++;
+            const of = oFirst[oi], ol = oLen[oi];
+            if (of === 0) continue;
+            const nf = count;
+            np.nFirst[ni] = nf;
+            count += ol;
+            for (let k = 0; k < ol; k++) {
+                const oc = of + k, nc = nf + k;
+                np.nMove[nc] = oMove[oc];
+                np.nLen[nc] = oLen[oc];
+                np.nUnvisited[nc] = oUnvisited[oc];
+                np.nN[nc] = oN[oc];
+                np.nW[nc] = oW[oc];
+                np.nMean[nc] = oMean[oc];
+                np.nFlags[nc] = oFlags[oc];
+                if (oFirst[oc] > 0) { qOld[tail] = oc; qNew[tail] = nc; tail++; }
+            }
+        }
+
+        np.nodeCount = count;
+        this.pool = np;
+        return 0;
     }
 
     // Exact table for a no-walls position, or null if the solve budget for this move is spent.
     raceTable(s) {
-        const key = E.layoutKey(s);
-        let tab = this.raceCache.get(key);
-        if (tab) return tab;
+        const hl = s.hWallLo, hh = s.hWallHi, vl = s.vWallLo, vh = s.vWallHi;
+        const list = this._raceList;
+        for (let i = 0; i < list.length; i++) {
+            const e = list[i];
+            if (e.hl === hl && e.hh === hh && e.vl === vl && e.vh === vh) return e.tab;
+        }
         if (this.newSolvesLeft <= 0) return null;
         this.newSolvesLeft--;
-        tab = new E.RaceTable(s);
-        if (this.raceCache.size >= 16) this.raceCache.delete(this.raceCache.keys().next().value);
+        const tab = new E.RaceTable(s);
+        const key = E.layoutKey(s);
+        if (list.length >= 16) {
+            const old = list.shift();
+            this.raceCache.delete(old.key);
+        }
+        list.push({ hl, hh, vl, vh, key, tab });
         this.raceCache.set(key, tab);
         return tab;
     }
@@ -96,7 +314,11 @@ class Bot {
         // Original heuristic: first move of each pawn goes straight forward if that is a shortest step.
         if (rootState.turn < 2) {
             const m = this.firstMove(rootState);
-            if (m >= 0) { this.prevRoot = null; this.lastStats = { iters: 0, ms: now() - t0, winRate: 0.5 }; return m; }
+            if (m >= 0) {
+                this.prevRoot = null; this.prevRootId = -1;
+                this.lastStats = { iters: 0, ms: now() - t0, winRate: 0.5 };
+                return m;
+            }
         }
 
         if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
@@ -107,258 +329,597 @@ class Bot {
             const tab = this.raceTable(rootState);
             if (tab) {
                 const m = tab.bestMove(rootState);
-                this.prevRoot = null;
+                this.prevRoot = null; this.prevRootId = -1;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: tab.valueToMove(rootState), solved: true };
                 return m;
             }
         }
 
-        const reused = o.reuse ? this.reuseRoot(rootState) : null;
-        const root = reused || new Node(-1, null);
+        // Pre-promote rootState's wall layout into the distMap cache so hot root rollouts hit from iter 1.
+        {
+            const hl = rootState.hWallLo, hh = rootState.hWallHi, vl = rootState.vWallLo, vh = rootState.vWallHi;
+            const g0 = rootState.goal[0], gen = this.dmGen;
+            const h = hashWalls32(hl, hh, vl, vh, g0);
+            const slot = h & DM_MASK;
+            if (dmGen[slot] !== gen || dmGoal[slot] !== g0 || dmK0[slot] !== hl || dmK1[slot] !== hh || dmK2[slot] !== vl || dmK3[slot] !== vh) {
+                dmGen[slot] = gen; dmGoal[slot] = g0; dmK0[slot] = hl; dmK1[slot] = hh; dmK2[slot] = vl; dmK3[slot] = vh;
+                dmState[slot] = 0;
+            }
+        }
+
+        let pool = this.pool;
+        if (!pool) {
+            const want = o.maxIters < Infinity
+                ? Math.min(524288, Math.max(8192, o.maxIters * 20))
+                : 262144;
+            pool = getScratchPool(want);
+        }
+
+        const reusedId = o.reuse ? this.reuseRoot(rootState) : -1;
+        pool = this.pool || pool; // reuseRoot may have compacted this.pool
+        const rootId = reusedId >= 0 ? reusedId : this._resetPoolToRoot(pool);
+
         const s = this.s;
+        const rand = this.rand;
+        const cConst = o.c;
+        const cLogTab = this.cLogTab;
+        const path = this.path;
+        const maxIters = o.maxIters;
         let iters = 0;
         const deadline = t0 + o.timeMs;
-        while (iters < o.maxIters || root.children === null) {
-            if ((iters & 31) === 0 && iters > 0 && root.children !== null && now() >= deadline) break;
+
+        let nFirst = pool.nFirst, nLen = pool.nLen, nFlags = pool.nFlags;
+        let nUnvisited = pool.nUnvisited, nN = pool.nN, nW = pool.nW, nMean = pool.nMean, nMove = pool.nMove;
+
+        while (iters < maxIters || nFirst[rootId] === 0) {
+            if ((iters & 31) === 0 && iters > 0 && nFirst[rootId] > 0 && now() >= deadline) break;
             iters++;
             s.copyFrom(rootState);
-            let node = root;
-            // Selection
-            while (node.children !== null && !node.terminal && node.exact < 0) {
-                node = this.selectChild(node);
-                s.play(node.move);
+
+            // Selection: note nFirst[node] > 0 implies nFlags[node] === FLAG_NORMAL (terminal/exact nodes never expand).
+            let node = rootId;
+            let depth = 0;
+            path[0] = rootId;
+            let first;
+            while ((first = nFirst[node]) > 0) {
+                const end = first + nLen[node];
+                let best;
+                if (nUnvisited[node] === 0) {
+                    const pn = nN[node];
+                    const cLogN = pn < LOG_TAB_SIZE ? cLogTab[pn] : cConst * Math.log(pn);
+                    const cLogNSafe = cLogN * 1.000000000001;
+                    best = first;
+                    let bestU = nMean[first] + Math.sqrt(cLogN / nN[first]);
+                    let ties = 1;
+                    for (let i = first + 1; i < end; i++) {
+                        const mi = nMean[i];
+                        const d = bestU - mi;
+                        const ni = nN[i];
+                        // Conservative bound: strictly skips children that cannot tie or beat bestU.
+                        if (d > 0 && d * d * ni > cLogNSafe) continue;
+                        const u = mi + Math.sqrt(cLogN / ni);
+                        if (u > bestU) { bestU = u; best = i; ties = 1; }
+                        else if (u === bestU) { ties++; if (rand() * ties < 1) best = i; }
+                    }
+                } else {
+                    best = -1;
+                    let bestU = -Infinity, ties = 0, cLogN = -1, cLogNSafe = 0;
+                    for (let i = first; i < end; i++) {
+                        const ni = nN[i];
+                        if (ni === 0) {
+                            best = i; ties = 1;
+                            let rem = nUnvisited[node] - 1;
+                            for (i++; rem > 0; i++) {
+                                if (nN[i] === 0) {
+                                    rem--;
+                                    ties++;
+                                    if (rand() * ties < 1) best = i;
+                                }
+                            }
+                            break;
+                        }
+                        if (cLogN < 0) {
+                            const pn = nN[node];
+                            cLogN = pn < LOG_TAB_SIZE ? cLogTab[pn] : cConst * Math.log(pn);
+                            cLogNSafe = cLogN * 1.000000000001;
+                        }
+                        const mi = nMean[i];
+                        const d = bestU - mi;
+                        if (d > 0 && d * d * ni > cLogNSafe) continue;
+                        const u = mi + Math.sqrt(cLogN / ni);
+                        if (u > bestU) { bestU = u; best = i; ties = 1; }
+                        else if (u === bestU) { ties++; if (rand() * ties < 1) best = i; }
+                    }
+                }
+                node = best;
+                path[++depth] = node;
+                s.play(nMove[node]);
             }
+
             let value;
-            if (node.terminal) {
+            const flag = nFlags[node];
+            if (flag === FLAG_TERMINAL) {
                 value = 1; // only the player who just moved can have won
-            } else if (node.exact >= 0) {
-                value = node.exact;
-            } else if (node.n === 0 && node !== root) {
-                value = this.leafValue(node, s);
+            } else if (flag >= 2) {
+                value = (flag - 2) * 0.5;
+            } else if (nN[node] === 0 && node !== rootId) {
+                value = this.leafValue(pool, node, s);
             } else {
                 // Expansion
-                this.expand(node, s);
-                const child = node.children[(this.rand() * node.children.length) | 0];
-                s.play(child.move);
+                this.expand(pool, node, s);
+                // Re-read pool refs in case growPool reallocated.
+                nFirst = pool.nFirst; nLen = pool.nLen; nFlags = pool.nFlags;
+                nUnvisited = pool.nUnvisited; nN = pool.nN; nW = pool.nW; nMean = pool.nMean; nMove = pool.nMove;
+                const child = nFirst[node] + ((rand() * nLen[node]) | 0);
+                s.play(nMove[child]);
                 node = child;
-                value = this.leafValue(node, s);
+                path[++depth] = node;
+                value = this.leafValue(pool, node, s);
             }
-            // Backpropagation
-            while (node !== null) {
-                node.n++;
-                node.w += value;
+
+            // Backpropagation along the recorded selection path.
+            for (let d = depth; d >= 0; d--) {
+                const cur = path[d];
+                const prevN = nN[cur];
+                const newN = prevN + 1;
+                nN[cur] = newN;
+                const newW = prevN === 0 ? value : nW[cur] + value;
+                nW[cur] = newW;
+                nMean[cur] = newW / newN;
+                if (prevN === 0 && d > 0) nUnvisited[path[d - 1]]--;
                 value = 1 - value;
-                node = node.parent;
             }
-            if (root.children !== null && root.children.length === 1) break;
+            if (nFirst[rootId] > 0 && nLen[rootId] === 1) break;
         }
 
         // Most visits wins; ties go to the higher mean value.
-        let best = root.children[0];
-        for (const ch of root.children) {
-            if (ch.n > best.n || (ch.n === best.n && ch.n > 0 && ch.w / ch.n > best.w / best.n)) best = ch;
+        const rFirst = nFirst[rootId], rLen = nLen[rootId];
+        let bestIdx = rFirst;
+        const rootChildren = new Array(rLen);
+        for (let k = 0; k < rLen; k++) {
+            const i = rFirst + k;
+            const ni = nN[i], wi = ni ? nW[i] : 0, mi = nMove[i];
+            rootChildren[k] = { move: mi, n: ni, w: wi };
+            const bn = nN[bestIdx];
+            if (ni > bn || (ni === bn && ni > 0 && wi / ni > nW[bestIdx] / bn)) bestIdx = i;
         }
-        this.lastStats = { iters, ms: now() - t0, winRate: best.n ? best.w / best.n : 0.5, reusedVisits: reused ? reused.n - iters : 0 };
-        this.prevRoot = root;
-        this.prevState = rootState.clone();
-        this.lastMove = best.move;
-        return best.move;
+        const bestMove = nMove[bestIdx];
+        const bestN = nN[bestIdx];
+        this.lastStats = {
+            iters,
+            ms: now() - t0,
+            winRate: bestN ? nW[bestIdx] / bestN : 0.5,
+            reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
+        };
+        this.prevRoot = { children: rootChildren };
+        this.prevRootId = o.reuse ? rootId : -1;
+        this.prevState = o.reuse ? rootState.clone() : null;
+        this.lastMove = bestMove;
+        return bestMove;
     }
 
     // If rootState is the position after our last move plus one opponent move, return the
-    // matching grandchild of the last search tree (detached), else null.
+    // matching grandchild id of the last search tree (detached), else -1.
     reuseRoot(rootState) {
-        const prev = this.prevRoot;
-        if (!prev || !prev.children || !this.prevState) return null;
-        const mine = prev.children.find(c => c.move === this.lastMove);
-        if (!mine || !mine.children) return null;
+        const pool = this.pool;
+        const prev = this.prevRootId;
+        if (!pool || prev < 0 || pool.nFirst[prev] === 0 || !this.prevState) return -1;
+        const pFirst = pool.nFirst[prev], pEnd = pFirst + pool.nLen[prev];
+        let mine = -1;
+        for (let i = pFirst; i < pEnd; i++) {
+            if (pool.nMove[i] === this.lastMove) { mine = i; break; }
+        }
+        if (mine < 0 || pool.nFirst[mine] === 0) return -1;
         const tmp = (this.tmp = this.tmp || new State());
         tmp.copyFrom(this.prevState);
-        tmp.play(mine.move);
-        if (tmp.winner !== -1 || tmp.turn + 1 !== rootState.turn) return null;
+        tmp.play(this.lastMove);
+        if (tmp.winner !== -1 || tmp.turn + 1 !== rootState.turn) return -1;
         const op = tmp.turn & 1;
         let x = -1;
         if (tmp.pos[op] !== rootState.pos[op]) x = rootState.pos[op];
         else {
-            for (let k = 0; k < 64 && x < 0; k++) {
-                if (tmp.hWall[k] !== rootState.hWall[k]) x = H0 + k;
-                else if (tmp.vWall[k] !== rootState.vWall[k]) x = V0 + k;
-            }
+            const dhLo = tmp.hWallLo ^ rootState.hWallLo;
+            const dhHi = tmp.hWallHi ^ rootState.hWallHi;
+            const dvLo = tmp.vWallLo ^ rootState.vWallLo;
+            const dvHi = tmp.vWallHi ^ rootState.vWallHi;
+            if (dhLo !== 0) x = H0 + (31 - Math.clz32(dhLo & -dhLo));
+            else if (dhHi !== 0) x = H0 + 32 + (31 - Math.clz32(dhHi & -dhHi));
+            else if (dvLo !== 0) x = V0 + (31 - Math.clz32(dvLo & -dvLo));
+            else if (dvHi !== 0) x = V0 + 32 + (31 - Math.clz32(dvHi & -dvHi));
         }
-        const g = mine.children.find(c => c.move === x);
-        if (!g || g.terminal || g.exact >= 0) return null;
+        const mFirst = pool.nFirst[mine], mEnd = mFirst + pool.nLen[mine];
+        let g = -1;
+        for (let i = mFirst; i < mEnd; i++) {
+            if (pool.nMove[i] === x) { g = i; break; }
+        }
+        if (g < 0 || pool.nFlags[g] !== FLAG_NORMAL) return -1;
         tmp.play(x);
-        if (!sameState(tmp, rootState)) return null;
-        g.parent = null;
-        g.move = -1;
+        if (!sameState(tmp, rootState)) return -1;
+        pool.nMove[g] = 255;
+        if (pool.nodeCount > (pool.cap >> 1) && pool.nodeCount > 65536) {
+            return this._compactSubtree(pool, g);
+        }
         return g;
     }
 
     // First value of a freshly reached node: a win, an exact endgame value, or the evaluation.
-    leafValue(node, s) {
-        if (s.winner !== -1) { node.terminal = true; return 1; }
+    leafValue(pool, nodeId, s) {
+        if (s.winner !== -1) { pool.nFlags[nodeId] = FLAG_TERMINAL; return 1; }
         if (s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
             const tab = this.raceTable(s);
-            if (tab) { node.exact = 1 - tab.valueToMove(s); return node.exact; }
+            if (tab) {
+                const ex = 1 - tab.valueToMove(s);
+                pool.nFlags[nodeId] = 2 + Math.round(ex * 2);
+                return ex;
+            }
         }
         return this.evaluate(s);
     }
 
     firstMove(st) {
         const t = st.turn & 1;
-        st.distMap(t, this.map0);
         const n = st.pawnMoves(this.pawnBuf);
         const fwd = st.pos[t] + (st.goal[t] === 0 ? -9 : 9);
-        let bestD = 99;
-        for (let i = 0; i < n; i++) bestD = Math.min(bestD, this.map0[this.pawnBuf[i]]);
-        for (let i = 0; i < n; i++) if (this.pawnBuf[i] === fwd && this.map0[fwd] === bestD) return fwd;
+        const bestD = st.cellDists(t, this.pawnBuf, n, this.distBuf, 1);
+        for (let i = 0; i < n; i++) if (this.pawnBuf[i] === fwd && this.distBuf[i] === bestD) return fwd;
         return -1;
     }
 
-    selectChild(node) {
-        const logN = Math.log(node.n), c = this.o.c, ch = node.children;
-        let best = null, bestU = -Infinity, ties = 0;
-        for (let i = 0; i < ch.length; i++) {
-            const x = ch[i];
-            let u;
-            if (x.n === 0) u = Infinity;
-            else u = x.w / x.n + Math.sqrt(c * logN / x.n);
-            if (u > bestU) { bestU = u; best = x; ties = 1; }
-            else if (u === bestU) { ties++; if (this.rand() * ties < 1) best = x; }
-        }
-        return best;
-    }
-
-    expand(node, s) {
+    expand(pool, nodeId, s) {
         const t = s.turn & 1, op = t ^ 1;
-        const children = [];
         const pb = this.pawnBuf;
         const np = s.pawnMoves(pb);
-        const myMap = s.distMap(t, this.map0);
+        const goalLo = s.goal[t] * 9, goalHi = goalLo + 8;
+
         // A pawn move that wins now is the only move worth considering.
         for (let i = 0; i < np; i++) {
-            if (myMap[pb[i]] === 0) { node.children = [new Node(pb[i], node)]; return; }
+            const c = pb[i];
+            if (c >= goalLo && c <= goalHi) {
+                const first = this._allocChildren(pool, nodeId, 1);
+                pool.nMove[first] = c;
+                return;
+            }
         }
+
+        const cb = this.childBuf;
+        let nc = 0;
         if (s.wallsLeft[op] > 0 || s.wallsLeft[t] === 0) {
             // All pawn moves. (With no walls on either side, pruning to shortest steps can
             // throw away the only winning move, so keep them all; the solver usually decides first.)
-            for (let i = 0; i < np; i++) children.push(new Node(pb[i], node));
+            for (let i = 0; i < np; i++) cb[nc++] = pb[i];
         } else {
             // Original heuristic: opponent has no walls, so only shortest-path pawn moves.
-            let bestD = 99;
-            for (let i = 0; i < np; i++) if (myMap[pb[i]] < bestD) bestD = myMap[pb[i]];
-            for (let i = 0; i < np; i++) if (myMap[pb[i]] === bestD) children.push(new Node(pb[i], node));
+            const bestD = s.cellDists(t, pb, np, this.distBuf, 1);
+            for (let i = 0; i < np; i++) if (this.distBuf[i] === bestD) cb[nc++] = pb[i];
         }
+
         if (s.wallsLeft[t] > 0) {
-            const mh = this.markH, mv = this.markV;
-            mh.fill(0); mv.fill(0);
+            const m4 = this.m4;
+            let mhLo = 0, mhHi = 0, mvLo = 0, mvHi = 0;
             if (s.wallsLeft[op] > 0 || this.o.wallSet === "union") {
-                const n = s.probableWalls(this.buf);
-                for (let i = 0; i < n; i++) {
-                    const m = this.buf[i];
-                    if (m < V0) mh[m - H0] = 1; else mv[m - V0] = 1;
-                }
+                s.probableWallMasks(m4);
+                mhLo = m4[0]; mhHi = m4[1]; mvLo = m4[2]; mvHi = m4[3];
             }
             if (s.wallsLeft[op] === 0 || this.o.wallSet === "union") {
-                this.markPathBlockingWalls(s, op, mh, mv);
+                this.markPathBlockingWallMasks(s, op, m4);
+                mhLo |= m4[0]; mhHi |= m4[1]; mvLo |= m4[2]; mvHi |= m4[3];
             }
-            for (let k = 0; k < 64; k++) if (mh[k] && s.canPlaceH(k)) children.push(new Node(H0 + k, node));
-            for (let k = 0; k < 64; k++) if (mv[k] && s.canPlaceV(k)) children.push(new Node(V0 + k, node));
+
+            // Compute all 128 two-point contact bits in parallel (~30 bitwise ops total).
+            const t4 = this.t4;
+            s.touchesTwoMasks(t4);
+            const needHLo = mhLo & t4[0], needHHi = mhHi & t4[1];
+            const needVLo = mvLo & t4[2], needVHi = mvHi & t4[3];
+
+            if ((needHLo | needHHi | needVLo | needVHi) === 0) {
+                // Fast path: no candidate wall touches two points, so all are legal without path checks.
+                let x = mhLo;
+                while (x !== 0) { cb[nc++] = H0 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+                x = mhHi;
+                while (x !== 0) { cb[nc++] = H0 + 32 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+                x = mvLo;
+                while (x !== 0) { cb[nc++] = V0 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+                x = mvHi;
+                while (x !== 0) { cb[nc++] = V0 + 32 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+            } else {
+                // Witness-path filter: only walls cutting pawn p's witness path can disconnect p.
+                s.pathCutMasks(0, this.cut0);
+                s.pathCutMasks(1, this.cut1);
+                const chk0HLo = needHLo & this.cut0[0], chk1HLo = needHLo & this.cut1[0], testHLo = chk0HLo | chk1HLo;
+                const chk0HHi = needHHi & this.cut0[1], chk1HHi = needHHi & this.cut1[1], testHHi = chk0HHi | chk1HHi;
+                const chk0VLo = needVLo & this.cut0[2], chk1VLo = needVLo & this.cut1[2], testVLo = chk0VLo | chk1VLo;
+                const chk0VHi = needVHi & this.cut0[3], chk1VHi = needVHi & this.cut1[3], testVHi = chk0VHi | chk1VHi;
+
+                let x = mhLo;
+                while (x !== 0) {
+                    const bit = x & -x;
+                    const k = 31 - Math.clz32(bit);
+                    x &= x - 1;
+                    if ((testHLo & bit) === 0 || s.canPlaceHChecked(k, (chk0HLo & bit) !== 0, (chk1HLo & bit) !== 0)) cb[nc++] = H0 + k;
+                }
+                x = mhHi;
+                while (x !== 0) {
+                    const bit = x & -x;
+                    const k = 32 + (31 - Math.clz32(bit));
+                    x &= x - 1;
+                    if ((testHHi & bit) === 0 || s.canPlaceHChecked(k, (chk0HHi & bit) !== 0, (chk1HHi & bit) !== 0)) cb[nc++] = H0 + k;
+                }
+                x = mvLo;
+                while (x !== 0) {
+                    const bit = x & -x;
+                    const k = 31 - Math.clz32(bit);
+                    x &= x - 1;
+                    if ((testVLo & bit) === 0 || s.canPlaceVChecked(k, (chk0VLo & bit) !== 0, (chk1VLo & bit) !== 0)) cb[nc++] = V0 + k;
+                }
+                x = mvHi;
+                while (x !== 0) {
+                    const bit = x & -x;
+                    const k = 32 + (31 - Math.clz32(bit));
+                    x &= x - 1;
+                    if ((testVHi & bit) === 0 || s.canPlaceVChecked(k, (chk0VHi & bit) !== 0, (chk1VHi & bit) !== 0)) cb[nc++] = V0 + k;
+                }
+            }
         }
-        node.children = children;
+
+        const first = this._allocChildren(pool, nodeId, nc);
+        const nMove = pool.nMove;
+        for (let i = 0; i < nc; i++) nMove[first + i] = cb[i];
     }
 
-    // Marks walls that cut an edge on some shortest path of pawn p, plus walls beside p
-    // (the original's getValidNextWallsDisturbPathOf). Only free slots are marked.
-    markPathBlockingWalls(s, p, mh, mv) {
-        const goalMap = s.distMap(p, this.map1);
-        const from = this.distFrom(s, s.pos[p], this.fromMap);
-        const D = goalMap[s.pos[p]];
-        const open = s.open;
-        for (let x = 0; x < 81; x++) {
-            if (from[x] + goalMap[x] !== D) continue;
-            const r = (x / 9) | 0, c = x % 9, o = open[x], fx = from[x] + 1;
-            if ((o & Q.DOWN) && fx + goalMap[x + 9] === D) { if (c < 8) mh[r * 8 + c] = 1; if (c > 0) mh[r * 8 + c - 1] = 1; }
-            if ((o & Q.UP) && fx + goalMap[x - 9] === D) { if (c < 8) mh[(r - 1) * 8 + c] = 1; if (c > 0) mh[(r - 1) * 8 + c - 1] = 1; }
-            if ((o & Q.RIGHT) && fx + goalMap[x + 1] === D) { if (r < 8) mv[r * 8 + c] = 1; if (r > 0) mv[(r - 1) * 8 + c] = 1; }
-            if ((o & Q.LEFT) && fx + goalMap[x - 1] === D) { if (r < 8) mv[r * 8 + c - 1] = 1; if (r > 0) mv[(r - 1) * 8 + c - 1] = 1; }
+    // Computes 64-bit masks [mhLo, mhHi, mvLo, mvHi] of free walls cutting any shortest path
+    // of pawn p, plus walls beside p (the original's getValidNextWallsDisturbPathOf).
+    // Uses shortest-path DAG traversal from pos[p] instead of a full distFrom BFS.
+    markPathBlockingWallMasks(s, p, out4) {
+        let goalMap = this.map1, off = 0;
+        const hl = s.hWallLo, hh = s.hWallHi, vl = s.vWallLo, vh = s.vWallHi, g0 = s.goal[0], gen = this.dmGen;
+        const slot = hashWalls32(hl, hh, vl, vh, g0) & DM_MASK;
+        if (dmGen[slot] === gen && dmGoal[slot] === g0 && dmK0[slot] === hl && dmK1[slot] === hh && dmK2[slot] === vl && dmK3[slot] === vh) {
+            off = slot * 81;
+            const bit = 1 << p;
+            goalMap = p === 0 ? dmMap0 : dmMap1;
+            if ((dmState[slot] & bit) === 0) { s.distMapAt(p, goalMap, off); dmState[slot] |= bit; }
+        } else {
+            s.distMap(p, goalMap);
         }
-        Q.besidePawn(s.pos[p], mh, mv);
-        for (let k = 0; k < 64; k++) { if (!s.hOk[k]) mh[k] = 0; if (!s.vOk[k]) mv[k] = 0; }
-    }
 
-    distFrom(s, start, out) {
-        out.fill(99);
-        const open = s.open, q = this.queue;
-        let head = 0, tail = 0;
-        out[start] = 0; q[tail++] = start;
-        while (head < tail) {
-            const c = q[head++], o = open[c], nd = out[c] + 1;
-            if ((o & Q.UP) && out[c - 9] === 99) { out[c - 9] = nd; q[tail++] = c - 9; }
-            if ((o & Q.DOWN) && out[c + 9] === 99) { out[c + 9] = nd; q[tail++] = c + 9; }
-            if ((o & Q.LEFT) && out[c - 1] === 99) { out[c - 1] = nd; q[tail++] = c - 1; }
-            if ((o & Q.RIGHT) && out[c + 1] === 99) { out[c + 1] = nd; q[tail++] = c + 1; }
+        const start = s.pos[p];
+        let mhLo = BESIDE_H_LO[start], mhHi = BESIDE_H_HI[start];
+        let mvLo = BESIDE_V_LO[start], mvHi = BESIDE_V_HI[start];
+
+        const dStart = goalMap[off + start];
+        if (dStart > 0 && dStart < 99) {
+            const open = s.open, q = this.queue, vis = this.dagVis;
+            let st = ++this.dagStamp;
+            if (st === 0xffffffff) { vis.fill(0); st = this.dagStamp = 1; }
+            let head = 0, tail = 0;
+            q[tail++] = start;
+            vis[start] = st;
+            while (head < tail) {
+                const x = q[head++];
+                const nextD = goalMap[off + x] - 1;
+                if (nextD < 0) continue;
+                const o = open[x];
+                if ((o & DOWN) && goalMap[off + x + 9] === nextD) {
+                    mhLo |= EDGE_DOWN_H_LO[x]; mhHi |= EDGE_DOWN_H_HI[x];
+                    const y = x + 9;
+                    if (vis[y] !== st) { vis[y] = st; q[tail++] = y; }
+                }
+                if ((o & UP) && goalMap[off + x - 9] === nextD) {
+                    const y = x - 9;
+                    mhLo |= EDGE_DOWN_H_LO[y]; mhHi |= EDGE_DOWN_H_HI[y];
+                    if (vis[y] !== st) { vis[y] = st; q[tail++] = y; }
+                }
+                if ((o & RIGHT) && goalMap[off + x + 1] === nextD) {
+                    mvLo |= EDGE_RIGHT_V_LO[x]; mvHi |= EDGE_RIGHT_V_HI[x];
+                    const y = x + 1;
+                    if (vis[y] !== st) { vis[y] = st; q[tail++] = y; }
+                }
+                if ((o & LEFT) && goalMap[off + x - 1] === nextD) {
+                    const y = x - 1;
+                    mvLo |= EDGE_RIGHT_V_LO[y]; mvHi |= EDGE_RIGHT_V_HI[y];
+                    if (vis[y] !== st) { vis[y] = st; q[tail++] = y; }
+                }
+            }
         }
-        return out;
+        out4[0] = mhLo & s.hOkLo;
+        out4[1] = mhHi & s.hOkHi;
+        out4[2] = mvLo & s.vOkLo;
+        out4[3] = mvHi & s.vOkHi;
     }
 
     // Value in [0, 1] for the player who just moved (the one not to move in s).
     // s is scratch and gets changed.
     evaluate(s) {
         const o = this.o;
+        const rand = this.rand;
         const mover = (s.turn & 1) ^ 1;
-        const m0 = this.map0, m1 = this.map1;
-        s.distMap(0, m0); s.distMap(1, m1);
+        const pb = this.pawnBuf, db = this.distBuf;
+
+        // Pollution-free 2-hit direct-mapped wall-layout distMap cache:
+        // one-off leaf layouts record in seenHash without evicting populated cache slots;
+        // on a second encounter, the layout is promoted and its maps are computed lazily.
+        const hl = s.hWallLo, hh = s.hWallHi, vl = s.vWallLo, vh = s.vWallHi;
+        const g0 = s.goal[0], gen = this.dmGen;
+        const h = hashWalls32(hl, hh, vl, vh, g0);
+        const slot = h & DM_MASK;
+        let cachedSlot = -1, cacheOff = 0, cacheState = 0;
+        if (dmGen[slot] === gen && dmGoal[slot] === g0 && dmK0[slot] === hl && dmK1[slot] === hh && dmK2[slot] === vl && dmK3[slot] === vh) {
+            cachedSlot = slot;
+            cacheOff = slot * 81;
+            cacheState = dmState[slot];
+        } else {
+            const sIdx = h & SEEN_MASK;
+            const sh = (h ^ Math.imul(gen, 0x9e3779b1 | 0)) | 0;
+            if (seenHash[sIdx] === sh) {
+                dmGen[slot] = gen; dmGoal[slot] = g0; dmK0[slot] = hl; dmK1[slot] = hh; dmK2[slot] = vl; dmK3[slot] = vh;
+                dmState[slot] = 0;
+                cachedSlot = slot;
+                cacheOff = slot * 81;
+                cacheState = 0;
+            } else {
+                seenHash[sIdx] = sh;
+            }
+        }
+
+        let knownD0 = -1, knownD1 = -1;
         let flag = false;
-        for (let ply = 0; ply < o.rolloutPlies; ply++) {
+        const plies = o.rolloutPlies;
+
+        for (let ply = 0; ply < plies; ply++) {
             const t = s.turn & 1;
-            const map = t === 0 ? m0 : m1;
-            const r = this.rand();
+            const r = rand();
             if (r < 0.7) {
                 flag = false;
-                s.movePawn(this.pickPawn(s, map, true));
+                const np = s.pawnMoves(pb);
+                let pick;
+                if (cachedSlot >= 0) {
+                    let map;
+                    if (t === 0) {
+                        map = dmMap0;
+                        if ((cacheState & 1) === 0) { s.distMapAt(0, map, cacheOff); cacheState |= 1; dmState[cachedSlot] = cacheState; }
+                    } else {
+                        map = dmMap1;
+                        if ((cacheState & 2) === 0) { s.distMapAt(1, map, cacheOff); cacheState |= 2; dmState[cachedSlot] = cacheState; }
+                    }
+                    let best = 99, cnt = 0;
+                    pick = pb[0];
+                    for (let i = 0; i < np; i++) {
+                        const d = map[cacheOff + pb[i]];
+                        if (d < best) { best = d; cnt = 1; pick = pb[i]; }
+                        else if (d === best) { cnt++; if (rand() * cnt < 1) pick = pb[i]; }
+                    }
+                } else {
+                    s.cellDists(t, pb, np, db, 2);
+                    let best = 100, cnt = 0;
+                    pick = pb[0];
+                    for (let i = 0; i < np; i++) {
+                        const d = db[i];
+                        if (d < best) { best = d; cnt = 1; pick = pb[i]; }
+                        else if (d === best) { cnt++; if (rand() * cnt < 1) pick = pb[i]; }
+                    }
+                    if (t === 0) knownD0 = best; else knownD1 = best;
+                }
+                s.movePawn(pick);
             } else if (!flag && s.wallsLeft[t] > 0) {
                 const m = this.pickProbableWall(s);
-                if (m >= 0) { s.play(m); s.distMap(0, m0); s.distMap(1, m1); }
-                else { flag = true; ply--; } // no wall found: this ply still has to be played
+                if (m >= 0) {
+                    s.play(m);
+                    cachedSlot = -1;
+                    knownD0 = -1; knownD1 = -1;
+                } else {
+                    flag = true; ply--; // no wall found: this ply still has to be played
+                }
             } else {
                 flag = false;
-                s.movePawn(this.pickPawn(s, map, false));
+                const np = s.pawnMoves(pb);
+                let pick;
+                if (cachedSlot >= 0) {
+                    let map;
+                    if (t === 0) {
+                        map = dmMap0;
+                        if ((cacheState & 1) === 0) { s.distMapAt(0, map, cacheOff); cacheState |= 1; dmState[cachedSlot] = cacheState; }
+                    } else {
+                        map = dmMap1;
+                        if ((cacheState & 2) === 0) { s.distMapAt(1, map, cacheOff); cacheState |= 2; dmState[cachedSlot] = cacheState; }
+                    }
+                    let best = -1, cnt = 0;
+                    pick = pb[0];
+                    for (let i = 0; i < np; i++) {
+                        const d = map[cacheOff + pb[i]];
+                        if (d > best) { best = d; cnt = 1; pick = pb[i]; }
+                        else if (d === best) { cnt++; if (rand() * cnt < 1) pick = pb[i]; }
+                    }
+                } else {
+                    s.cellDists(t, pb, np, db, 0);
+                    let best = -1, cnt = 0;
+                    pick = pb[0];
+                    for (let i = 0; i < np; i++) {
+                        const d = db[i];
+                        if (d > best) { best = d; cnt = 1; pick = pb[i]; }
+                        else if (d === best) { cnt++; if (rand() * cnt < 1) pick = pb[i]; }
+                    }
+                    if (t === 0) knownD0 = best; else knownD1 = best;
+                }
+                s.movePawn(pick);
             }
             if (s.winner !== -1) return s.winner === mover ? 1 : 0;
         }
+
         const t = s.turn & 1;
-        const dMe = (t === 0 ? m0 : m1)[s.pos[t]], dOp = (t === 0 ? m1 : m0)[s.pos[t ^ 1]];
+        let d0, d1;
+        if (cachedSlot >= 0) {
+            if ((cacheState & 1) !== 0) d0 = dmMap0[cacheOff + s.pos[0]];
+            else d0 = s.dist(0);
+            if ((cacheState & 2) !== 0) d1 = dmMap1[cacheOff + s.pos[1]];
+            else d1 = s.dist(1);
+        } else {
+            d0 = knownD0 >= 0 ? knownD0 : s.dist(0);
+            d1 = knownD1 >= 0 ? knownD1 : s.dist(1);
+        }
+        const diff = (t === 0 ? d1 - d0 : d0 - d1);
         let v;
         if (s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
-            v = 1 / (1 + Math.exp(-o.raceScale * (dOp - dMe + o.tempo)));
+            v = (diff >= -80 && diff <= 80)
+                ? this.raceLut[diff + 80]
+                : 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo)));
         } else {
-            const x = dOp - dMe + o.tempo + o.wallWeight * (s.wallsLeft[t] - s.wallsLeft[t ^ 1]);
-            v = 1 / (1 + Math.exp(-o.evalScale * x));
+            const dw = s.wallsLeft[t] - s.wallsLeft[t ^ 1];
+            v = (diff >= -80 && diff <= 80 && dw >= -10 && dw <= 10)
+                ? this.evalLut[(diff + 80) * 21 + dw + 10]
+                : 1 / (1 + Math.exp(-o.evalScale * (diff + o.tempo + o.wallWeight * dw)));
         }
         return t === mover ? v : 1 - v;
     }
 
-    // Random legal pawn move among the closest (toward=true) or farthest (backward step) cells.
-    pickPawn(s, map, toward) {
-        const pb = this.pawnBuf, n = s.pawnMoves(pb);
-        let best = toward ? 99 : -1, cnt = 0, pick = pb[0];
-        for (let i = 0; i < n; i++) {
-            const d = map[pb[i]];
-            if (toward ? d < best : d > best) { best = d; cnt = 1; pick = pb[i]; }
-            else if (d === best) { cnt++; if (this.rand() * cnt < 1) pick = pb[i]; }
-        }
-        return pick;
-    }
-
     // Random legal wall from the original's probable set, or -1.
     pickProbableWall(s) {
+        const m4 = this.m4;
+        s.probableWallMasks(m4);
+        const w0 = m4[0], w1 = m4[1], w2 = m4[2], w3 = m4[3];
+        const c0 = popcnt32(w0), c1 = popcnt32(w1), c2 = popcnt32(w2), c3 = popcnt32(w3);
+        let n = c0 + c1 + c2 + c3;
+        if (n === 0) return -1;
+
+        const rand = this.rand;
+        // Fast path (hits on the first try >99.8% of the time without materializing buf).
+        const i = (rand() * n) | 0;
+        const c01 = c0 + c1, c012 = c01 + c2;
+        let m;
+        if (i < c0) m = H0 + nthBit32(w0, i);
+        else if (i < c01) m = H0 + 32 + nthBit32(w1, i - c0);
+        else if (i < c012) m = V0 + nthBit32(w2, i - c01);
+        else m = V0 + 32 + nthBit32(w3, i - c012);
+
+        if (m < V0) {
+            const slot = m - H0;
+            if (!s.hTouchesTwoSlot(slot) || s.canPlaceHChecked(slot, true, true)) return m;
+        } else {
+            const slot = m - V0;
+            if (!s.vTouchesTwoSlot(slot) || s.canPlaceVChecked(slot, true, true)) return m;
+        }
+
+        // Rare retry path: fill buf in ascending order, swap-remove i, and continue identically.
         const buf = this.buf;
-        let n = s.probableWalls(buf);
+        let k = 0, x = w0;
+        while (x !== 0) { buf[k++] = H0 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+        x = w1;
+        while (x !== 0) { buf[k++] = H0 + 32 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+        x = w2;
+        while (x !== 0) { buf[k++] = V0 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+        x = w3;
+        while (x !== 0) { buf[k++] = V0 + 32 + (31 - Math.clz32(x & -x)); x &= x - 1; }
+        buf[i] = buf[--n];
         while (n > 0) {
-            const i = (this.rand() * n) | 0, m = buf[i];
-            if (m < V0 ? s.canPlaceH(m - H0) : s.canPlaceV(m - V0)) return m;
-            buf[i] = buf[--n];
+            const j = (rand() * n) | 0;
+            const mj = buf[j];
+            if (mj < V0) {
+                const slot = mj - H0;
+                if (!s.hTouchesTwoSlot(slot) || s.canPlaceHChecked(slot, true, true)) return mj;
+            } else {
+                const slot = mj - V0;
+                if (!s.vTouchesTwoSlot(slot) || s.canPlaceVChecked(slot, true, true)) return mj;
+            }
+            buf[j] = buf[--n];
         }
         return -1;
     }
