@@ -1,3 +1,88 @@
+# Quoridor AI: a faster, stronger fork
+
+This is a fork of [gorisanson/quoridor-ai](https://github.com/gorisanson/quoridor-ai) by Kyutae Lee (MIT license, kept as is).
+The rules, the board and the page are his. The bot behind every level is new.
+
+Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
+
+## What changed
+
+* **A new rules engine.** Positions live in bitboards, so the bot searches about 5x more positions per second
+  than the original code. Its rules are checked move by move against the untouched original game.js, plus
+  tests for the official rulebook's jump and fence cases.
+* **A new search.** Monte Carlo tree search that reuses its tree between moves, steers toward moves that
+  lengthen the opponent's path, and plays the endgame perfectly once both players are out of fences.
+* **A learned evaluation.** Instead of judging a position only by the shortest-path race, a small neural
+  network looks at both pawns, every fence, and both players' distance from every square. It was trained on
+  the bot's own self-play and on games against the original bot (details below).
+* **Levels tied to the original strengths.** Every level runs the new bot with a search cap set so it plays
+  about as well as the original level, and replies quickly.
+* **Game recording.** Games are saved in the browser so losses can be studied, including the lines
+  that were undone. Nothing leaves the device on this site.
+
+## Results
+
+Bot vs bot, sides swapped every game, 0.9 s per move unless noted. Every game is in `results/`.
+
+| Match | Score |
+|---|---|
+| Expert (learned evaluation) vs the original Strong (60,000 rollouts) | 18 of 24 (75%), 10 of 11 when moving second |
+| Expert (learned evaluation) vs the hand-made Expert | 45 of 60 (75%) |
+| The first learned Expert, before training on games against the original | 22 of 41 against Strong, 6 of 20 moving second |
+| Hand-made Expert vs the version before it, 0.3 s per move | 38 of 40 |
+
+Replayed on the two games a person won against earlier versions, the learned Expert sees the trap coming.
+In one it rates its chances at 31% while the old bot still says 64%, and in the real game the old bot stays at 50% or above for
+7 more moves. In the other it places a fence where the old bot walked into the trap.
+
+| Level | Search cap per move | Time cap | Against the original level |
+|---|---|---|---|
+| Novice | 120 | 0.1 s | won 16 of 30 |
+| Average | 320 | 0.1 s | 250 won 5 of 23, 400 won 16 of 23 |
+| Good | 7,000 | 0.25 s | 6,000 won 4 of 9, 8,000 won 11 of 19 |
+| Strong | 16,000 | 0.5 s | won 4 of 6 |
+| Expert | none | 0.9 s | see above |
+
+The search cap keeps a level equally strong on a fast or a slow device. Every reply takes at least 0.1 s.
+The caps were set with the first learned network, so with the current one a level may play a little stronger than listed.
+
+## The learned evaluation
+
+`src/js/neteval.js` turns a position into numbers, always from the view of the player to move, and runs a
+small network (474 inputs, 32 and 16 hidden units). The fence part of the first layer depends only on where
+the fences are, not on where the pawns stand, so it is cached per fence layout. That keeps the search almost
+as fast as before.
+
+The recipe that worked:
+
+1. The bot played itself with the hand-made evaluation, about 180,000 positions in all (`harness/selfplay.js`).
+   It also played about 330 games against the original bot, which fences early and builds boxes, a style it never meets
+   against itself (`harness/sparring.js`, 21,000 positions, counted three times in training).
+2. The network learned to predict the search's own win estimate for each position (`harness/train.py`, PyTorch).
+3. The weights were packed into `src/js/net-weights.js`. A test checks that the JS and PyTorch outputs match.
+
+Two things did not work:
+
+* The first network lost 23 of 24 games at equal search. A small network cannot work out "my distance to the goal" from the
+  pawn's square and the distance map on its own, so that distance is now an input.
+* Training on who won the game, or on games played by the network's own bot, made it worse. A network
+  trained on the second kind won 9 of 100 against the first good one. Learning from the hand-made search's estimate was what helped.
+
+## Running it
+
+```
+npm test                                   # rules, engine and network tests
+node harness/match.js --a "new:timeMs=900" --b "orig:sims=60000" --games 100 --out results/x.jsonl
+node harness/selfplay.js --out train/gen1.bin --threads 8 --sims 12000
+node harness/sparring.js --out train/spar.bin --threads 8 --sims 12000
+python harness/train.py --data train/spar.bin train/spar.bin train/spar.bin train/gen1.bin --out train/net.json --h1 32 --h2 16 --zw 0
+node harness/export-web.js train/net.json  # writes src/js/net-weights.js
+```
+
+---
+
+The original README follows.
+
 # Quoridor AI based on Monte Carlo Tree Search
 
 [Quoridor](https://en.wikipedia.org/wiki/Quoridor) is an abstract strategy game played on a board of 81 (9x9) square spaces where the objective is to get your pawn to the opposite side of the board.
