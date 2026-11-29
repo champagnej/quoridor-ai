@@ -1,0 +1,48 @@
+"use strict";
+// Bot specs for the harness. Each bot takes an original game.js Game (the referee's
+// position) and returns a move in game.js format.
+//   orig:sims=60000            the untouched upstream AI (Strong = 60000, Good = 20000), uctConst 0.2
+//   new:timeMs=450,rolloutPlies=6,...   src/js/bot.js with option overrides
+const { loadOriginal } = require("./load-original.js");
+const Q = require("../src/js/engine.js");
+const { Bot } = require("../src/js/bot.js");
+
+const original = loadOriginal();
+
+function parseSpec(spec) {
+    const [kind, rest = ""] = spec.split(":");
+    const opts = {};
+    for (const kv of rest.split(",").filter(Boolean)) {
+        const [k, v] = kv.split("=");
+        opts[k] = isNaN(Number(v)) ? v : Number(v);
+    }
+    return { kind, opts };
+}
+
+function makeBot(spec) {
+    const { kind, opts } = parseSpec(spec);
+    if (kind === "orig") {
+        const sims = opts.sims ?? 60000, uct = opts.uct ?? 0.2;
+        return {
+            spec,
+            choose(game) {
+                const ai = new original.AI(sims, uct, false, false);
+                return ai.chooseNextMove(original.Game.clone(game));
+            },
+        };
+    }
+    if (kind === "new") {
+        const bot = new Bot(opts);
+        return {
+            spec,
+            choose(game) {
+                const st = Q.State.fromOriginal(game);
+                return Q.toOriginalMove(bot.chooseMove(st));
+            },
+            stats: () => bot.lastStats,
+        };
+    }
+    throw new Error("unknown bot kind: " + spec);
+}
+
+module.exports = { makeBot, original };

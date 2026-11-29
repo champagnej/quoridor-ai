@@ -1,0 +1,8 @@
+{
+  "name": "quoridor-ai-fast",
+  "private": true,
+  "description": "Faster, stronger Quoridor bot built on gorisanson/quoridor-ai (MIT)",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  }
+}
