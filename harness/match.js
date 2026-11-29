@@ -44,6 +44,7 @@ function playGame(index, specA, specB) {
     const game = new Game(true);
     const times = [[], []], iters = [[], []];
     let illegal = null, plies = 0;
+    const moves = []; // engine move codes, for replaying losses
     while (game.winner === null && plies < MAX_PLIES) {
         const pawnIdx = game.pawnIndexOfTurn, b = seat[pawnIdx];
         const t0 = process.hrtime.bigint();
@@ -61,6 +62,7 @@ function playGame(index, specA, specB) {
         try { ok = isLegal(game, move); } catch (e) { ok = false; }
         if (!ok) { illegal = { bot: b, move, plies }; break; }
         game.doMove(move, true);
+        moves.push(move[0] ? move[0][0] * 9 + move[0][1] : move[1] ? 81 + move[1][0] * 8 + move[1][1] : 145 + move[2][0] * 8 + move[2][1]);
         plies++;
     }
     let winnerBot;
@@ -72,6 +74,7 @@ function playGame(index, specA, specB) {
         plies, illegal, msA: times[0], msB: times[1],
         itersA: iters[0].length ? Math.round(iters[0].reduce((x, y) => x + y, 0) / iters[0].length) : null,
         wallsLeft: [game.board.pawns[0].numberOfLeftWalls, game.board.pawns[1].numberOfLeftWalls],
+        moves,
     };
 }
 
