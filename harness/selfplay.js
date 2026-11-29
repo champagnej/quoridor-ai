@@ -46,6 +46,8 @@ if (isMainThread) {
     const N = require("../src/js/neteval.js");
     const { Bot } = require("../src/js/bot.js");
     const { sims, deadline } = workerData;
+    // --net: the self-play bot scores leaves with that learned evaluation (the next generation's teacher).
+    const net = workerData.net ? new N.Net(JSON.parse(require("fs").readFileSync(workerData.net, "utf8"))) : null;
     const REC = N.RAW_LEN + 2;
     const raw = new Uint8Array(N.RAW_LEN);
 
@@ -58,7 +60,7 @@ if (isMainThread) {
     };
 
     while (Date.now() < deadline) {
-        const bots = [new Bot({ maxIters: sims, timeMs: Infinity }), new Bot({ maxIters: sims, timeMs: Infinity })];
+        const bots = [new Bot({ maxIters: sims, timeMs: Infinity, net }), new Bot({ maxIters: sims, timeMs: Infinity, net })];
         const s = Q.State.initial();
         const randomPlies = Math.floor(Math.random() * 13);  // 0..12 sampled plies
         const recs = [];  // {bytes, q, mover}

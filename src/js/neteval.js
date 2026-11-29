@@ -12,7 +12,10 @@
 *   [4..67] horizontal wall bits   [68..131] vertical wall bits
 *   [132..212] my distance to goal from every cell   [213..293] opponent's, same
 * Network input (NET_IN floats): one-hot my pawn (81), one-hot opponent pawn (81), wall bits (128),
-*   my distances / 16 (81), opponent distances / 16 (81), my walls / 10, opponent walls / 10.
+*   my distances / 16 (81), opponent distances / 16 (81), my walls / 10, opponent walls / 10,
+*   then the race itself: my distance / 16, opponent distance / 16, their difference / 8, and that
+*   difference one-hot over -8..8 (17). The race is a product of pawn cell and distance map, which a
+*   small net cannot form on its own (first try, 2026-11-29: 1 win in 24 at equal search without it).
 * Network: NET_IN -> H1 ReLU -> H2 ReLU -> 1 logit; value = sigmoid = P(side to move wins).
 */
 (function (root) {
@@ -20,7 +23,8 @@
 const Q = root.QEngine || (typeof require === "function" ? require("./engine.js") : null);
 
 const RAW_LEN = 294;
-const NET_IN = 81 + 81 + 128 + 81 + 81 + 2;  // 454
+const NET_IN = 81 + 81 + 128 + 81 + 81 + 2 + 3 + 17;  // 474
+const RACE = 454;
 const OFF_H = 4, OFF_V = 68, OFF_D0 = 132, OFF_D1 = 213;
 
 // Flip map for the side whose goal is row 8: cell (r, c) -> (8 - r, c); wall slot (r, c) -> (7 - r, c).
@@ -57,19 +61,32 @@ function expand(raw, out) {
     for (let k = 0; k < 128; k++) out[162 + k] = raw[OFF_H + k];
     for (let x = 0; x < 81; x++) { out[290 + x] = raw[OFF_D0 + x] / 16; out[371 + x] = raw[OFF_D1 + x] / 16; }
     out[452] = raw[2] / 10; out[453] = raw[3] / 10;
+    const dm = raw[OFF_D0 + raw[0]], dop = raw[OFF_D1 + raw[1]], diff = dop - dm;
+    out[RACE] = dm / 16; out[RACE + 1] = dop / 16; out[RACE + 2] = diff / 8;
+    out[RACE + 3 + Math.max(-8, Math.min(8, diff)) + 8] = 1;
     return out;
+}
+
+function f32(a) {
+    if (typeof a !== "string") return Float32Array.from(a);
+    const bin = typeof atob === "function" ? atob(a) : Buffer.from(a, "base64").toString("binary");
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Float32Array(bytes.buffer);  // little-endian, as written by export-web.js
 }
 
 class Net {
     // w: {h1, h2, W1 (NET_IN*h1, row-major by input), b1, W2 (h1*h2, row-major by input), b2, W3 (h2), b3}
+    // Arrays may be plain number lists (train.py JSON) or base64 float32 strings (net-weights.js).
     constructor(w) {
         this.h1 = w.h1; this.h2 = w.h2;
-        this.W1 = Float32Array.from(w.W1); this.b1 = Float32Array.from(w.b1);
-        this.W2 = Float32Array.from(w.W2); this.b2 = Float32Array.from(w.b2);
-        this.W3 = Float32Array.from(w.W3); this.b3 = w.b3;
+        this.W1 = f32(w.W1); this.b1 = f32(w.b1);
+        this.W2 = f32(w.W2); this.b2 = f32(w.b2);
+        this.W3 = f32(w.W3); this.b3 = w.b3;
         // Fold the /16 and /10 input scaling into the weights.
         for (let i = 290; i < 452; i++) for (let j = 0; j < this.h1; j++) this.W1[i * this.h1 + j] /= 16;
         for (let i = 452; i < 454; i++) for (let j = 0; j < this.h1; j++) this.W1[i * this.h1 + j] /= 10;
+        for (let j = 0; j < this.h1; j++) { this.W1[RACE * this.h1 + j] /= 16; this.W1[(RACE + 1) * this.h1 + j] /= 16; this.W1[(RACE + 2) * this.h1 + j] /= 8; }
         this.a1 = new Float32Array(this.h1); this.a2 = new Float32Array(this.h2);
         this.raw = new Uint8Array(RAW_LEN);
         // With no fences, my distance from cell y is its row and the opponent's is 8 - row. Fold that
@@ -90,6 +107,8 @@ class Net {
         for (let k = 0; k < 128; k++) if (raw[OFF_H + k]) addRow(162 + k, 1);
         for (let x = 0; x < 81; x++) { addRow(290 + x, raw[OFF_D0 + x]); addRow(371 + x, raw[OFF_D1 + x]); }
         addRow(452, raw[2]); addRow(453, raw[3]);
+        const dm = raw[OFF_D0 + raw[0]], dop = raw[OFF_D1 + raw[1]];
+        this.addRace(a1, dm, dop);
         const h2 = this.h2, W2 = this.W2, a2 = this.a2;
         a2.set(this.b2);
         for (let i = 0; i < h1; i++) {
@@ -113,6 +132,7 @@ class Net {
             this.cacheAcc = new Float32Array(CACHE_SIZE * h1);
             this.cacheKey = new Int32Array(CACHE_SIZE * 5);
             this.cacheUsed = new Uint8Array(CACHE_SIZE);
+            this.maps = new Int8Array(CACHE_SIZE * 162);
             this.cache = true;
         }
         const t = s.turn & 1, o = t ^ 1;
@@ -132,6 +152,7 @@ class Net {
             };
             bits(hl, 162, 0); bits(hh, 162, 32); bits(vl, 226, 0); bits(vh, 226, 32);
             s.distMap(t, mapA); s.distMap(o, mapB);
+            this.maps.set(mapA, h * 162); this.maps.set(mapB, h * 162 + 81);
             for (let x = 0; x < 81; x++) {
                 const y = flip ? FLIP_CELL[x] : x;
                 const r = (y / 9) | 0;
@@ -145,7 +166,15 @@ class Net {
         const r0 = p0 * h1, r1 = p1 * h1, r2 = 452 * h1, r3 = 453 * h1, w0 = s.wallsLeft[t], w1 = s.wallsLeft[o];
         const acc = this.cacheAcc;
         for (let j = 0; j < h1; j++) a1[j] = acc[off + j] + W1[r0 + j] + W1[r1 + j] + w0 * W1[r2 + j] + w1 * W1[r3 + j];
+        const mapOff = h * 162;  // this layout's distance maps, stored on the miss
+        this.addRace(a1, this.maps[mapOff + s.pos[t]], this.maps[mapOff + 81 + s.pos[o]]);
         return this.head();
+    }
+
+    addRace(a1, dm, dop) {
+        const h1 = this.h1, W1 = this.W1, diff = dop - dm;
+        const r0 = RACE * h1, r1 = r0 + h1, r2 = r1 + h1, r3 = (RACE + 3 + Math.max(-8, Math.min(8, diff)) + 8) * h1;
+        for (let j = 0; j < h1; j++) a1[j] += dm * W1[r0 + j] + dop * W1[r1 + j] + diff * W1[r2 + j] + W1[r3 + j];
     }
 
     // Layers 2 and 3 from the first-layer sums in a1.

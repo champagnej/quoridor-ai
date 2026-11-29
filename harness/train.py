@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 
 RAW, REC = 294, 296
-NET_IN = 454
+NET_IN = 474  # see neteval.js: 454 board inputs + 3 race scalars + 17 race one-hot
 
 # Left-right mirror: cell (r, c) -> (r, 8 - c); wall slot (r, c) -> (r, 7 - c).
 MIR_CELL = np.array([r * 9 + (8 - c) for r in range(9) for c in range(9)])
@@ -49,6 +49,13 @@ def expand(raw):  # raw: uint8 tensor (B, RAW) on device -> float (B, NET_IN), s
     x[:, 371:452] = raw[:, 213:294].float() / 16
     x[:, 452] = raw[:, 2].float() / 10
     x[:, 453] = raw[:, 3].float() / 10
+    dm = raw[idx, 132 + raw[:, 0].long()].float()
+    dop = raw[idx, 213 + raw[:, 1].long()].float()
+    diff = dop - dm
+    x[:, 454] = dm / 16
+    x[:, 455] = dop / 16
+    x[:, 456] = diff / 8
+    x[idx, 457 + diff.clamp(-8, 8).long() + 8] = 1
     return x
 
 

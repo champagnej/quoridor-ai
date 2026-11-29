@@ -15,16 +15,22 @@ test("start position encodes the same for either side to move", () => {
     assert.deepEqual([...N.encode(s)], [...a]);
 });
 
-const weights = ["src/js/net-weights.json", "train/smoke.json"].map(p => path.join(__dirname, "..", p)).find(p => fs.existsSync(p));
+// The shipped weights (src/js/net-weights.js, base64) when present, else a local training output.
+const shipped = path.join(__dirname, "..", "src", "js", "net-weights.js");
+const local = path.join(__dirname, "..", "train", "smoke.json");
+let loadWeights = null;
+if (fs.existsSync(shipped)) { global.self = global; require(shipped); loadWeights = () => global.QNetWeights; }
+else if (fs.existsSync(local)) loadWeights = () => JSON.parse(fs.readFileSync(local, "utf8"));
+const weights = !!loadWeights;
 test("JS inference matches PyTorch", { skip: !weights }, () => {
-    const w = JSON.parse(fs.readFileSync(weights, "utf8"));
+    const w = loadWeights();
     const net = new N.Net(w);
     for (const c of w.check) assert.ok(Math.abs(net.valueRaw(Uint8Array.from(c.raw)) - c.p) < 1e-4, `${net.valueRaw(Uint8Array.from(c.raw))} vs ${c.p}`);
 });
 
 test("cached fast path equals the plain path on self-play positions", { skip: !weights }, () => {
     const { Bot } = require("../src/js/bot.js");
-    const w = JSON.parse(fs.readFileSync(weights, "utf8"));
+    const w = loadWeights();
     const net = new N.Net(w), plain = new N.Net(w);
     const bot = new Bot({ maxIters: 300, timeMs: Infinity });
     for (let g = 0; g < 3; g++) {
