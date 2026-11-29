@@ -126,6 +126,10 @@ if (isMainThread && require.main === module) {
     const todo = [];
     for (let i = 0; i < args.games; i++) if (!done.has(i)) todo.push(i);
     if (args.out) fs.mkdirSync(path.dirname(args.out), { recursive: true });
+    // Snapshot the bot code so later edits cannot leak into games still to be played.
+    const snap = fs.mkdtempSync(path.join(os.tmpdir(), "qbot-"));
+    for (const f of ["engine.js", "endgame.js", "bot.js"]) fs.copyFileSync(path.join(__dirname, "..", "src", "js", f), path.join(snap, f));
+    process.env.QBOT_DIR = snap;
     const started = Date.now();
     let running = 0;
     const log = (...x) => { if (!args.quiet) console.log(...x); };

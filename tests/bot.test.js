@@ -117,3 +117,21 @@ test("harness referee rejects malformed moves and summary survives long runs", (
     assert.strictEqual(sum.games, 1000);
     assert.strictEqual(sum.msPerMoveA.max, 1);
 });
+
+test("persistent bots (tree reuse on) play legal games in both orientations", () => {
+    const { Game } = loadOriginal();
+    const rand = mulberry32(17);
+    for (let g = 0; g < 4; g++) {
+        const game = new Game(g % 2 === 0);
+        const bots = [new Bot({ maxIters: 600, timeMs: Infinity, rand }), new Bot({ maxIters: 600, timeMs: Infinity, rand })];
+        let reusedSomewhere = false;
+        for (let ply = 0; ply < 200 && game.winner === null; ply++) {
+            const bot = bots[game.pawnIndexOfTurn];
+            const om = Q.toOriginalMove(bot.chooseMove(Q.State.fromOriginal(game)));
+            if (bot.lastStats.reusedVisits > 0) reusedSomewhere = true;
+            assert.ok(isLegal(game, om), `illegal ${JSON.stringify(om)} at game ${g} ply ${ply}`);
+            game.doMove(om, true);
+        }
+        assert.ok(reusedSomewhere, "tree reuse never kicked in");
+    }
+});

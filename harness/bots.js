@@ -3,9 +3,14 @@
 // position) and returns a move in game.js format.
 //   orig:sims=60000            the untouched upstream AI (Strong = 60000, Good = 20000), uctConst 0.2
 //   new:timeMs=450,rolloutPlies=6,...   src/js/bot.js with option overrides
+const path = require("path");
 const { loadOriginal } = require("./load-original.js");
-const Q = require("../src/js/engine.js");
-const { Bot } = require("../src/js/bot.js");
+
+// The new bot is loaded from a snapshot of src/js taken when the match started
+// (match.js passes it in QBOT_DIR), so editing the code mid-run cannot mix versions.
+const dir = process.env.QBOT_DIR || path.join(__dirname, "..", "src", "js");
+const Q = require(path.join(dir, "engine.js"));
+const { Bot } = require(path.join(dir, "bot.js"));
 
 const original = loadOriginal();
 

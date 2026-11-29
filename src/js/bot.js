@@ -29,6 +29,7 @@ const DEFAULTS = {
     tempo: 0.5,           // the player to move is half a step ahead
     raceScale: 2.5,       // slope once nobody has walls (the race is nearly decided)
     wallSet: "orig",      // "orig" = probable walls; "union" = probable + path-blocking walls
+    reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
 };
 
@@ -42,6 +43,16 @@ class Node {
         this.terminal = false;
         this.exact = -1;  // exact value for the player who made this move (endgame solver), -1 = none
     }
+}
+
+function sameArr(a, b) {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
+function sameState(a, b) {
+    return a.turn === b.turn && sameArr(a.pos, b.pos) && sameArr(a.goal, b.goal) && sameArr(a.wallsLeft, b.wallsLeft)
+        && sameArr(a.hWall, b.hWall) && sameArr(a.vWall, b.vWall);
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -85,7 +96,7 @@ class Bot {
         // Original heuristic: first move of each pawn goes straight forward if that is a shortest step.
         if (rootState.turn < 2) {
             const m = this.firstMove(rootState);
-            if (m >= 0) { this.lastStats = { iters: 0, ms: now() - t0, winRate: 0.5 }; return m; }
+            if (m >= 0) { this.prevRoot = null; this.lastStats = { iters: 0, ms: now() - t0, winRate: 0.5 }; return m; }
         }
 
         if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
@@ -96,12 +107,14 @@ class Bot {
             const tab = this.raceTable(rootState);
             if (tab) {
                 const m = tab.bestMove(rootState);
+                this.prevRoot = null;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: tab.valueToMove(rootState), solved: true };
                 return m;
             }
         }
 
-        const root = new Node(-1, null);
+        const reused = o.reuse ? this.reuseRoot(rootState) : null;
+        const root = reused || new Node(-1, null);
         const s = this.s;
         let iters = 0;
         const deadline = t0 + o.timeMs;
@@ -145,8 +158,40 @@ class Bot {
         for (const ch of root.children) {
             if (ch.n > best.n || (ch.n === best.n && ch.n > 0 && ch.w / ch.n > best.w / best.n)) best = ch;
         }
-        this.lastStats = { iters, ms: now() - t0, winRate: best.n ? best.w / best.n : 0.5 };
+        this.lastStats = { iters, ms: now() - t0, winRate: best.n ? best.w / best.n : 0.5, reusedVisits: reused ? reused.n - iters : 0 };
+        this.prevRoot = root;
+        this.prevState = rootState.clone();
+        this.lastMove = best.move;
         return best.move;
+    }
+
+    // If rootState is the position after our last move plus one opponent move, return the
+    // matching grandchild of the last search tree (detached), else null.
+    reuseRoot(rootState) {
+        const prev = this.prevRoot;
+        if (!prev || !prev.children || !this.prevState) return null;
+        const mine = prev.children.find(c => c.move === this.lastMove);
+        if (!mine || !mine.children) return null;
+        const tmp = (this.tmp = this.tmp || new State());
+        tmp.copyFrom(this.prevState);
+        tmp.play(mine.move);
+        if (tmp.winner !== -1 || tmp.turn + 1 !== rootState.turn) return null;
+        const op = tmp.turn & 1;
+        let x = -1;
+        if (tmp.pos[op] !== rootState.pos[op]) x = rootState.pos[op];
+        else {
+            for (let k = 0; k < 64 && x < 0; k++) {
+                if (tmp.hWall[k] !== rootState.hWall[k]) x = H0 + k;
+                else if (tmp.vWall[k] !== rootState.vWall[k]) x = V0 + k;
+            }
+        }
+        const g = mine.children.find(c => c.move === x);
+        if (!g || g.terminal || g.exact >= 0) return null;
+        tmp.play(x);
+        if (!sameState(tmp, rootState)) return null;
+        g.parent = null;
+        g.move = -1;
+        return g;
     }
 
     // First value of a freshly reached node: a win, an exact endgame value, or the evaluation.
