@@ -29,12 +29,13 @@ const DEFAULTS = {
     timeMs: 450,          // search time per move
     maxIters: Infinity,   // or a fixed iteration count (for deterministic tests)
     c: 0.2,               // UCT constant inside the sqrt, as in the original
-    rolloutPlies: 6,      // plies of the original rollout policy before scoring
+    rolloutPlies: 2,      // play out near-term jumps before estimating the race
     evalScale: 0.55,      // logistic slope on the race margin (in steps)
-    wallWeight: 0.6,      // steps one spare wall is worth
+    wallWeight: 1.8,      // steps one spare wall is worth
     tempo: 0.5,           // the player to move is half a step ahead
     raceScale: 2.5,       // slope once nobody has walls (the race is nearly decided)
-    wallSet: "orig",      // "orig" = probable walls; "union" = probable + path-blocking walls
+    wallSet: "union",     // probable walls plus walls cutting an opposing shortest path
+    policy: 2,            // exploration strength for detour-weighted move priors (0 = plain UCT)
     progressMargin: 0.05, // take a forward step if it scores within this of the top choice
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
@@ -115,6 +116,7 @@ function createPool(cap) {
         nN: new Int32Array(cap),
         nW: new Float64Array(cap),
         nMean: new Float64Array(cap),
+        nPrior: new Float32Array(cap),
         nFlags: new Uint8Array(cap),
     };
 }
@@ -130,6 +132,7 @@ function growPool(pool, minCap) {
     pool.nN = copyInto(Int32Array, pool.nN);
     pool.nW = copyInto(Float64Array, pool.nW);
     pool.nMean = copyInto(Float64Array, pool.nMean);
+    pool.nPrior = copyInto(Float32Array, pool.nPrior);
     pool.nFlags = copyInto(Uint8Array, pool.nFlags);
     pool.cap = newCap;
 }
@@ -171,6 +174,7 @@ class Bot {
         this.o = Object.assign({}, DEFAULTS, opts);
         this.rand = this.o.rand || Math.random;
         this.s = new State();
+        this.after = new State();
         this.buf = new Int16Array(160);
         this.pawnBuf = new Int16Array(8);
         this.distBuf = new Int8Array(8);
@@ -277,6 +281,7 @@ class Bot {
                 np.nN[nc] = oN[oc];
                 np.nW[nc] = oW[oc];
                 np.nMean[nc] = oMean[oc];
+                np.nPrior[nc] = pool.nPrior[oc];
                 np.nFlags[nc] = oFlags[oc];
                 if (oFirst[oc] > 0) { qOld[tail] = oc; qNew[tail] = nc; tail++; }
             }
@@ -312,6 +317,7 @@ class Bot {
     chooseMove(rootState) {
         const t0 = now();
         const o = this.o;
+        if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
 
         // Original heuristic: first move of each pawn goes straight forward if that is a shortest step.
         if (rootState.turn < 2) {
@@ -323,7 +329,6 @@ class Bot {
             }
         }
 
-        if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
         this.newSolvesLeft = o.maxNewSolves;
 
         // No walls left on either side: play the exact endgame move.
@@ -386,7 +391,16 @@ class Bot {
             while ((first = nFirst[node]) > 0) {
                 const end = first + nLen[node];
                 let best;
-                if (nUnvisited[node] === 0) {
+                if (o.policy > 0) {
+                    const scale = o.policy * Math.sqrt(nN[node] + 1);
+                    const unvisited = 1 - nMean[node];
+                    let bestU = -Infinity;
+                    for (let i = first; i < end; i++) {
+                        const ni = nN[i];
+                        const u = (ni ? nMean[i] : unvisited) + scale * pool.nPrior[i] / (1 + ni);
+                        if (u > bestU) { bestU = u; best = i; }
+                    }
+                } else if (nUnvisited[node] === 0) {
                     const pn = nN[node];
                     const cLogN = pn < LOG_TAB_SIZE ? cLogTab[pn] : cConst * Math.log(pn);
                     const cLogNSafe = cLogN * 1.000000000001;
@@ -452,7 +466,12 @@ class Bot {
                 // Re-read pool refs in case growPool reallocated.
                 nFirst = pool.nFirst; nLen = pool.nLen; nFlags = pool.nFlags;
                 nUnvisited = pool.nUnvisited; nN = pool.nN; nW = pool.nW; nMean = pool.nMean; nMove = pool.nMove;
-                const child = nFirst[node] + ((rand() * nLen[node]) | 0);
+                let child = nFirst[node];
+                if (o.policy > 0) {
+                    for (let i = child + 1, end = child + nLen[node]; i < end; i++) {
+                        if (pool.nPrior[i] > pool.nPrior[child]) child = i;
+                    }
+                } else child += (rand() * nLen[node]) | 0;
                 s.play(nMove[child]);
                 node = child;
                 path[++depth] = node;
@@ -599,13 +618,14 @@ class Bot {
             if (c >= goalLo && c <= goalHi) {
                 const first = this._allocChildren(pool, nodeId, 1);
                 pool.nMove[first] = c;
+                pool.nPrior[first] = 1;
                 return;
             }
         }
 
         const cb = this.childBuf;
         let nc = 0;
-        if (s.wallsLeft[op] > 0 || s.wallsLeft[t] === 0) {
+        if (this.o.policy > 0 || s.wallsLeft[op] > 0 || s.wallsLeft[t] === 0) {
             // All pawn moves. (With no walls on either side, pruning to shortest steps can
             // throw away the only winning move, so keep them all; the solver usually decides first.)
             for (let i = 0; i < np; i++) cb[nc++] = pb[i];
@@ -686,6 +706,27 @@ class Bot {
         const first = this._allocChildren(pool, nodeId, nc);
         const nMove = pool.nMove;
         for (let i = 0; i < nc; i++) nMove[first + i] = cb[i];
+        if (this.o.policy > 0) this.setMovePriors(s, pool, first, nc);
+    }
+
+    // A one-step gain is a pawn tempo. A wall must earn its tempo and use up
+    // a reserve. Keep a nonzero prior even on quiet walls that set up a later trap.
+    setMovePriors(s, pool, first, count) {
+        const t = s.turn & 1, op = t ^ 1;
+        const margin = s.dist(op) - s.dist(t);
+        const child = this.after;
+        let sum = 0;
+        for (let i = first; i < first + count; i++) {
+            child.copyFrom(s);
+            const move = pool.nMove[i];
+            child.play(move);
+            const delta = child.dist(op) - child.dist(t) - margin;
+            const cost = move >= H0 ? this.o.wallWeight : 0;
+            const weight = Math.exp(Math.max(-5, Math.min(5, 1.6 * (delta - cost))));
+            sum += weight;
+            pool.nPrior[i] = weight;
+        }
+        for (let i = first; i < first + count; i++) pool.nPrior[i] /= sum;
     }
 
     // Computes 64-bit masks [mhLo, mhHi, mvLo, mvHi] of free walls cutting any shortest path
@@ -790,7 +831,7 @@ class Bot {
         for (let ply = 0; ply < plies; ply++) {
             const t = s.turn & 1;
             const r = rand();
-            if (r < 0.7) {
+            if (r < 0.7 || (o.policy > 0 && s.wallsLeft[t] === 0)) {
                 flag = false;
                 const np = s.pawnMoves(pb);
                 let pick;
