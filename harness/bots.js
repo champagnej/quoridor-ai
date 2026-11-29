@@ -26,6 +26,10 @@ function parseSpec(spec) {
 
 function makeBot(spec) {
     const { kind, opts } = parseSpec(spec);
+    if (kind === "ab") {
+      const search = new (require("../src/js/search").Search)();
+      return {choose(game){return Q.toOriginalMove(search.chooseMove(Q.State.fromOriginal(game),opts))},stats:()=>search.lastStats};
+    }
     if (kind === "orig") {
         const sims = opts.sims ?? 60000, uct = opts.uct ?? 0.2;
         return {
