@@ -26,7 +26,7 @@ Bot vs bot, sides swapped every game, 0.9 s per move unless noted. Every game is
 
 | Match | Score |
 |---|---|
-| Expert (learned evaluation) vs the original Strong (60,000 rollouts) | 18 of 24 (75%), 10 of 11 when moving second |
+| Expert (learned evaluation) vs the original Strong (60,000 rollouts) | 22 of 28 (79%), 12 of 13 when moving second |
 | Expert (learned evaluation) vs the hand-made Expert | 45 of 60 (75%) |
 | The first learned Expert, before training on games against the original | 22 of 41 against Strong, 6 of 20 moving second |
 | Hand-made Expert vs the version before it, 0.3 s per move | 38 of 40 |
