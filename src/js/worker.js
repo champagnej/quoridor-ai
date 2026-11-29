@@ -14,7 +14,7 @@ importScripts('engine.js');
 importScripts('endgame.js');
 importScripts('bot.js');
 
-const EXPERT_TIME_MS = 450;
+const EXPERT_TIME_MS = 900; // his cap: about 1 s per move on the phone
 // One bot per worker, so the search tree and endgame tables carry over between moves
 // (the page makes a new worker for each new game and on undo).
 let expertBot = null;
