@@ -135,3 +135,34 @@ test("persistent bots (tree reuse on) play legal games in both orientations", ()
         assert.ok(reusedSomewhere, "tree reuse never kicked in");
     }
 });
+
+test("a winning bot steps forward instead of wandering (Jason's 11/28 game)", () => {
+    // Bot (pawn 0) two steps from goal, out of walls; the human has 3 walls. Every move
+    // scores about 0.9, and before the fix the bot stepped sideways about 3 times in 8.
+    for (let i = 0; i < 8; i++) {
+        const s = Q.State.initial();
+        s.pos[0] = 2 * 9 + 4; s.pos[1] = 1 * 9 + 1; s.wallsLeft[0] = 0; s.wallsLeft[1] = 3; s.turn = 40;
+        const m = new Bot({ timeMs: 150 }).chooseMove(s);
+        const map = s.distMap(0, new Int8Array(81));
+        assert.ok(m < Q.H0 && map[m] < map[s.pos[0]], `trial ${i}: move ${m} does not step toward the goal`);
+    }
+});
+
+test("preferProgress picks a near-equal forward step over a sideways one (deterministic guard)", () => {
+    const s = Q.State.initial();
+    s.pos[0] = 2 * 9 + 4; s.pos[1] = 1 * 9 + 1; s.wallsLeft[0] = 0; s.wallsLeft[1] = 3; s.turn = 40;
+    const mk = (move, n, mean) => ({ move, n, w: n * mean });
+    const sideways = mk(2 * 9 + 3, 100, 0.92), forward = mk(1 * 9 + 4, 90, 0.90), back = mk(3 * 9 + 4, 10, 0.5);
+    const root = { children: [sideways, forward, back] };
+    const bot = new Bot({});
+    assert.strictEqual(bot.preferProgress(root, s, sideways), forward);
+    // A clearly better sideways move is kept.
+    const clear = mk(2 * 9 + 3, 100, 0.99);
+    assert.strictEqual(bot.preferProgress({ children: [clear, forward] }, s, clear), clear);
+    // When losing badly, race forward even if the search slightly prefers sideways.
+    const lostSide = mk(2 * 9 + 3, 100, 0.05), lostFwd = mk(1 * 9 + 4, 50, 0.0);
+    assert.strictEqual(bot.preferProgress({ children: [lostSide, lostFwd] }, s, lostSide), lostFwd);
+    // Walls are left alone.
+    const wall = mk(Q.H0 + 5, 100, 0.9);
+    assert.strictEqual(bot.preferProgress({ children: [wall, forward] }, s, wall), wall);
+});
