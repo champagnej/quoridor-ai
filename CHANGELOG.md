@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.11.10 (2026-12-01)
+
+- **Games played on the live site are saved online.** Each browser gets a random guest id (no name, no sign-in),
+  and its games go to a small Cloudflare server (`server/`), so they can be studied like local games. Games
+  played before this version and never sent go up the first time the new version opens. "Send my games" in About
+  turns it off. `node harness/pull-games.js` brings them down to `games/remote/`.
+
 ## 0.11.9 (2026-12-01)
 
 - **Your chance to win, as the bot sees it.** Turn it on in About, under Settings. It shows next to "You" after

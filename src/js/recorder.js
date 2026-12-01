@@ -6,21 +6,52 @@
 * Every move is saved as it happens (an abandoned game still counts): the line of play
 * that stands after undos, how many undos there were, and for bot moves the bot's own
 * estimate of its winning chances. Games are kept in this browser's localStorage, and also
-* sent to the server, but only when the server says it collects them (GET api/ping).
-* A plain static host such as GitHub Pages has no such endpoint, so nothing leaves the device there.
+* sent to a server that says it collects them (GET <server>/ping):
+*   - the page's own server first (harness/serve.py, games/ on this computer);
+*   - otherwise, as on GitHub Pages, the game-upload server on Cloudflare (server/, his ask 2026-12-01), unless
+*     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
+*     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.11.9";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.11.10";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+
+const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
 class GameRecorder {
     constructor() {
         this.rec = null;
         this.upload = false;
+        this.base = "api/";
+        const ping = base => fetch(base + "ping", {cache: "no-store"}).then(r => r.ok ? r.json() : null)
+            .then(j => !!(j && j.collectsGames)).catch(() => false);
         try {
-            fetch("api/ping", {cache: "no-store"})
-                .then(r => r.ok ? r.json() : null)
-                .then(j => { this.upload = !!(j && j.collectsGames); if (this.upload) this.flushAll(); })
-                .catch(() => {});
+            ping("api/").then(local => {
+                if (local) return true;
+                if (!GameRecorder.sharing() || location.protocol === "file:") return false;
+                this.base = REMOTE_GAMES;
+                return ping(REMOTE_GAMES);
+            }).then(ok => { this.upload = ok; if (ok) this.flushAll(); });
         } catch (e) { /* no fetch: local only */ }
+    }
+
+    // A random id for this browser, made on first use, so one player's games stay together without a sign-in.
+    static guest() {
+        try {
+            let g = localStorage.getItem("quoridorGuest");
+            if (!g || !/^[a-z0-9]{16,40}$/.test(g)) {
+                g = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+                localStorage.setItem("quoridorGuest", g);
+            }
+            return g;
+        } catch (e) { return "nostorage0000000"; }
+    }
+
+    // "Send my games" in About: on unless the player turned it off.
+    static sharing() {
+        try { return localStorage.getItem("quoridorShareGames") !== "0"; } catch (e) { return true; }
+    }
+
+    static setSharing(on) {
+        try { localStorage.setItem("quoridorShareGames", on ? "1" : "0"); } catch (e) { /* storage blocked */ }
     }
 
     start(level, humanFirst, levelName) {
@@ -100,12 +131,12 @@ class GameRecorder {
             while (ids.length > 200) delete all[ids.shift()];
             localStorage.setItem("quoridorGames", JSON.stringify(all));
         } catch (e) { /* storage full or blocked: keep going */ }
-        if (this.upload) this.send(r);
+        if (this.upload && (this.base === "api/" || GameRecorder.sharing())) this.send(r);
     }
 
     send(r) {
-        const body = JSON.stringify(Object.assign({}, r, {trash: undefined}));
-        fetch("api/games", {method: "POST", headers: {"Content-Type": "application/json"}, body})
+        const body = JSON.stringify(Object.assign({}, r, {trash: undefined, sent: undefined, guest: GameRecorder.guest()}));
+        fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body})
             .then(res => { if (res.ok) this.markSent(r.id, r.updated); })
             .catch(() => {});
     }

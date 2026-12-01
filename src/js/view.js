@@ -109,6 +109,10 @@ class View {
         document.getElementById("about_close_button").onclick = () => this.htmlAboutBox.classList.add("hidden");
         this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) this.htmlAboutBox.classList.add("hidden"); };
         document.getElementById("export_games_button").onclick = () => GameRecorder.exportAll();
+        // Sending games (his ask, 2026-12-01): on by default, like the local server always was.
+        const share = document.getElementById("share_games");
+        share.checked = GameRecorder.sharing();
+        share.onchange = () => GameRecorder.setSharing(share.checked);
         // Win chance (his ask, 2026-12-01): off by default, remembered in this browser.
         this.htmlShowWinChance = document.getElementById("show_win_chance");
         try { this.htmlShowWinChance.checked = localStorage.getItem("quoridorShowWinChance") === "1"; } catch (e) { /* storage blocked */ }
@@ -244,6 +248,7 @@ class View {
 
     showAbout() {
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved();
+        document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8);
         this.htmlAboutBox.classList.remove("hidden");
     }
 

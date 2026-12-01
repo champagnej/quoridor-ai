@@ -1,0 +1,12 @@
+# The game-upload server (his ask, 2026-12-01: "can you fix that?", games on the live site only stayed in the browser).
+# A Cloudflare Pages Function with a D1 database, on the same Cloudflare account as Dig Deep. Deploy from this folder:
+#   npx.cmd --yes wrangler@4.160.1 pages deploy public --project-name quoridor-games --branch main
+# Pull the games down: node harness/pull-games.js (from the repo root).
+name = "quoridor-games"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quoridor-games"
+database_id = "93b1a5c4-c2ae-440f-abc3-e8007a344c46"
