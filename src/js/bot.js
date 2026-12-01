@@ -49,6 +49,7 @@ const DEFAULTS = {
     maxTimeMs: 0,         // ...but never past this (0 = no floor). Worst case only.
     ponderMaxNodes: 2e6,  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
     ponderMaxIters: Infinity, // searches allowed on one opponent turn (keeps a capped level capped)
+    openingMoves: 1,      // step straight forward at once for this many of our first moves, while no wall is down
     marginPlay: 0,        // 1 = once the opponent is out of walls and the win is certain, win by the most steps
     marginMaxWalls: 4,    // walls one margin search may plan ahead
     marginMaxMs: 300,     // time for the margin search; it keeps the deepest answer it finished
@@ -340,7 +341,10 @@ class Bot {
         if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
 
         // Original heuristic: first move of each pawn goes straight forward if that is a shortest step.
-        if (rootState.turn < 2) {
+        // openingMoves stretches it over the first few moves (his idea, 2026-12-01: the opening should be quick)
+        // until anyone places a wall; a blocked step (the pawns meet) falls through to the search.
+        if (rootState.turn < 2 * o.openingMoves && (rootState.turn < 2 ||
+            (rootState.hWallLo | rootState.hWallHi | rootState.vWallLo | rootState.vWallHi) === 0)) {
             const m = this.firstMove(rootState);
             if (m >= 0) {
                 this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;

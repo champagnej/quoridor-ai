@@ -43,12 +43,14 @@ importScripts('net-weights.js');
 // beats the usual time limit up to 5 s. At his phone speed (simulated, with his 3.4 s average think time) it won
 // 62/96 against the old Expert, at 1.8 s a move on average vs 1.4 s. Pondering longer alone did not help (46/96),
 // and an 8 s ceiling was no stronger than 5 s.
+// openingMoves 3 (2026-12-01, his ask: the opening should be quick): step straight forward at once for the first
+// three moves until a wall is down. A 40,000-search bot made the same move in 238 of 240 such positions.
 const LEVELS = {
-    2500: {maxIters: 120, timeMs: 100},
-    7500: {maxIters: 320, timeMs: 100},
-    20000: {maxIters: 7000, timeMs: 250},
-    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1},
+    2500: {openingMoves: 3, maxIters: 120, timeMs: 100},
+    7500: {openingMoves: 3, maxIters: 320, timeMs: 100},
+    20000: {openingMoves: 3, maxIters: 7000, timeMs: 250},
+    60000: {openingMoves: 3, maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1},
+    expert: {openingMoves: 3, timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch

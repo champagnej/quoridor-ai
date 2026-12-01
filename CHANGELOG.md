@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.11.6 (2026-12-01)
+
+- **Quick opening.** Every level steps straight forward at once for its first three moves, until someone places a
+  wall. A deep search makes the same move in 238 of 240 of these positions.
+- Expert searches about 4% faster on phones without a JIT.
+- Fixed the win-margin search, which could count a blocked opponent as an endless win.
+
 ## 0.11.5 (2026-12-01)
 
 - **Expert uses your whole turn on slow phones.** It keeps thinking while you think, for up to 10 s or 100,000
