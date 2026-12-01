@@ -47,7 +47,8 @@ const DEFAULTS = {
     minVisits: 0,         // keep searching past timeMs until the root has this many visits (counting what
                           // it already knew), so a level stays as strong on a slow device...
     maxTimeMs: 0,         // ...but never past this (0 = no floor). Worst case only.
-    ponderMaxNodes: 2e6,  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
+    ponderMaxNodes: 2e6,
+    ponderMaxIters: Infinity, // searches allowed on one opponent turn (keeps a capped level capped)  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
 };
 
 // Node flags stored in pool.nFlags:
@@ -591,9 +592,10 @@ class Bot {
     }
 
     ponderStep(ms) {
-        if (!this.ponderState || this.pool.nodeCount >= this.o.ponderMaxNodes) return 0;
+        const left = this.o.ponderMaxIters - this.ponderIters;
+        if (!this.ponderState || left <= 0 || this.pool.nodeCount >= this.o.ponderMaxNodes) return 0;
         this.newSolvesLeft = this.o.maxNewSolves;
-        const n = this._search(this.pool, this.ponderState, this.ponderRootId, now() + ms, Infinity, 0);
+        const n = this._search(this.pool, this.ponderState, this.ponderRootId, now() + ms, left, 0);
         this.ponderIters += n;
         return n;
     }

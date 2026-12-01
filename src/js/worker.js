@@ -24,15 +24,18 @@ importScripts('net-weights.js');
 // Expert 0.9 s (about 1 s). The cap in searches keeps a level equally strong on a fast or slow device.
 // Expert also thinks on your turn for up to ponderMs (his call, 2026-12-01: about 2 s) and takes up to
 // coldTimeMs when your move surprised it. It stops early once no other move could catch up (earlyStop).
-// Not on the capped levels: there it saved about 40% of searches but scored 88/180 (Good) and 54/119 (Strong)
-// against the same bot without it, a lean toward weaker, and he finds Strong too easy already.
+// Strong does both too (his ask, 2026-12-01), but ponders at most one move's worth of searches so it stays
+// below Expert. Early stop alone leaned weaker on capped levels (88/180 at Good, 54/119 at Strong against
+// the same bot without it), so Novice to Good keep neither.
 // Strong and Expert have a floor (his call, 2026-12-01): on a slow device they keep searching past timeMs
 // until the root has minVisits visits (Strong: its full cap; Expert: twice that), but never past maxTimeMs.
+// Strong never thinks longer than Expert (his call, 2026-12-01): its worst case, 1.2 s, is below Expert's 1.5 s for
+// a surprise. At 2.5 s, Strong was slower than Expert on his phone.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100},
     7500: {maxIters: 320, timeMs: 100},
     20000: {maxIters: 7000, timeMs: 250},
-    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 2500},
+    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000},
     expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
