@@ -47,8 +47,11 @@ const DEFAULTS = {
     minVisits: 0,         // keep searching past timeMs until the root has this many visits (counting what
                           // it already knew), so a level stays as strong on a slow device...
     maxTimeMs: 0,         // ...but never past this (0 = no floor). Worst case only.
-    ponderMaxNodes: 2e6,
-    ponderMaxIters: Infinity, // searches allowed on one opponent turn (keeps a capped level capped)  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
+    ponderMaxNodes: 2e6,  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
+    ponderMaxIters: Infinity, // searches allowed on one opponent turn (keeps a capped level capped)
+    marginPlay: 0,        // 1 = once the opponent is out of walls and the win is certain, win by the most steps
+    marginMaxWalls: 4,    // walls one margin search may plan ahead
+    marginMaxMs: 300,     // time for the margin search; it keeps the deepest answer it finished
 };
 
 // Node flags stored in pool.nFlags:
@@ -345,6 +348,16 @@ class Bot {
 
         this.newSolvesLeft = o.maxNewSolves;
 
+        // The opponent is out of walls and we can force the win: take the line that wins by the most steps.
+        if (o.marginPlay) {
+            const r = this.marginSolve(rootState);
+            if (r) {
+                this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
+                this.lastStats = { iters: 0, ms: now() - t0, winRate: 1, solved: true, margin: r.margin };
+                return r.move;
+            }
+        }
+
         // No walls left on either side: play the exact endgame move.
         if (rootState.wallsLeft[0] === 0 && rootState.wallsLeft[1] === 0) {
             const tab = this.raceTable(rootState);
@@ -568,6 +581,75 @@ class Bot {
                 dmState[slot] = 0;
             }
         }
+    }
+
+    // Exact search for the biggest winning margin (his idea, 2026-12-01), used once the opponent has no walls.
+    // We step forward or place a wall that lengthens the opponent's path at once (up to marginMaxWalls); the
+    // opponent can only race, so it steps along a shortest path. The margin is the steps the opponent still
+    // needs when we arrive. Returns {move, margin} when we win in every line, else null (search as usual).
+    // It deepens one wall at a time and keeps the deepest answer it finished within marginMaxMs: on a phone
+    // without a JIT the full 4-wall search could take 12 s.
+    marginSolve(root) {
+        const me = root.turn & 1, op = me ^ 1;
+        if (root.wallsLeft[op] !== 0 || root.wallsLeft[me] === 0) return null;
+        let nodes = 0;
+        const deadline = now() + this.o.marginMaxMs;
+        const NW = Q.NUM_MOVE_CODES;
+        const solve = (st, wallsToTry, alpha, beta, top) => {
+            if ((++nodes & 63) === 0 && now() > deadline) throw RangeError("margin search out of time");
+            if (st.winner === me) return st.dist(op);
+            if (st.winner === op) return -st.dist(me);
+            const pb = new Int32Array(8), n = st.pawnMoves(pb);
+            const kids = [];
+            if ((st.turn & 1) === op) {
+                const d0 = st.dist(op);
+                for (let i = 0; i < n; i++) { const c = st.clone(); c.play(pb[i]); if (c.winner === op || c.dist(op) < d0) kids.push(c); }
+                let best = Infinity;
+                for (const c of kids) {
+                    const v = solve(c, wallsToTry, alpha, beta, false);
+                    if (v < best) best = v;
+                    if (best < beta) beta = best;
+                    if (alpha >= beta) break;
+                }
+                return best;
+            }
+            const d0 = st.dist(me), dOp = st.dist(op), moves = [];
+            // Steps first, so a tie goes to finishing rather than an extra wall.
+            for (let i = 0; i < n; i++) { const c = st.clone(); c.play(pb[i]); if (c.winner === me || c.dist(me) < d0) { kids.push(c); moves.push(pb[i]); } }
+            if (wallsToTry > 0 && st.wallsLeft[me] > 0) {
+                for (let m = H0; m < NW; m++) {
+                    if (!st.canPlay(m)) continue;
+                    const c = st.clone(); c.play(m);
+                    if (c.dist(op) > dOp) { kids.push(c); moves.push(m); }
+                }
+            }
+            // Best first, so alpha-beta cuts more: last depth's best move at the top, then the widest gap.
+            const order = kids.map((c, k) => k);
+            const gap = kids.map(c => c.dist(op) - c.dist(me));
+            order.sort((a, b) => (top && moves[b] === this._marginMove) - (top && moves[a] === this._marginMove) || gap[b] - gap[a]);
+            let best = -Infinity, bestMove = -1;
+            for (const k of order) {
+                const isWall = moves[k] >= H0;
+                const v = solve(kids[k], wallsToTry - (isWall ? 1 : 0), alpha, beta, false);
+                if (v > best) { best = v; bestMove = moves[k]; }
+                if (best > alpha) alpha = best;
+                if (alpha >= beta) break;
+            }
+            if (top) this._marginMove = bestMove;
+            return best;
+        };
+        this._marginMove = -1;
+        let result = null;
+        for (let w = 0; w <= Math.min(this.o.marginMaxWalls, root.wallsLeft[me]); w++) {
+            try {
+                const margin = solve(root, w, -Infinity, Infinity, true);
+                if (margin > 0 && this._marginMove >= 0) result = {move: this._marginMove, margin, walls: w};
+            } catch (e) {
+                if (e instanceof RangeError) break;
+                throw e;
+            }
+        }
+        return result;
     }
 
     // Thinking on the opponent's time. ponderStart(state) picks a tree for state (the opponent to

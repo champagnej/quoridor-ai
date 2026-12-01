@@ -32,6 +32,9 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
 * **A floor for Strong and Expert.** On a slow device these levels keep searching past their usual time
   until Strong has done its full 16,000 searches and Expert 32,000. Strong never goes past 1.2 s, and Expert
   never past 3 s, so Strong is never slower than Expert.
+* **Winning by as much as it can.** Once you are out of walls and Strong or Expert can force the win, an
+  exact search picks the line that leaves you the furthest from your goal. The result card shows the margin
+  ("Strong AI wins by 6 steps", "You win by 2 steps!"), and each game record keeps it.
 
 ## Results
 

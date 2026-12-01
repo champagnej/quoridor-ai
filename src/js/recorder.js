@@ -9,7 +9,7 @@
 * sent to the server, but only when the server says it collects them (GET api/ping).
 * A plain static host such as GitHub Pages has no such endpoint, so nothing leaves the device there.
 */
-const APP_VERSION = "0.11.2";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.11.3";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 class GameRecorder {
     constructor() {
@@ -41,13 +41,16 @@ class GameRecorder {
         this.save();
     }
 
-    move(by, move, stats, winnerIndex, humanIndex) {
+    move(by, move, stats, winnerIndex, humanIndex, margin) {
         if (!this.rec) return;
         const m = {by, move};
         if (stats) m.stats = stats;
         this.rec.moves.push(m);
         this.rec.trash = [];
-        if (winnerIndex !== null && winnerIndex !== undefined) this.rec.result = winnerIndex === humanIndex ? "human" : "bot";
+        if (winnerIndex !== null && winnerIndex !== undefined) {
+            this.rec.result = winnerIndex === humanIndex ? "human" : "bot";
+            this.rec.margin = margin;  // steps the loser still needed when the game ended
+        }
         this.save();
     }
 

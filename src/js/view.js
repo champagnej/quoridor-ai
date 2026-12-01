@@ -232,11 +232,20 @@ class View {
 
     showResult(humanWon) {
         const level = this.gameLevel;
-        document.getElementById("result_title").textContent = humanWon ? "You win!" : level + " AI wins";
+        const m = View.winMargin(this.game);
+        const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
+        document.getElementById("result_title").textContent = humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const rec = this.controller.recorder && this.controller.recorder.rec;
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
+    }
+
+    // How many steps the loser still needed when the game ended, or null while it is still going.
+    static winMargin(game) {
+        if (game.winner === null) return null;
+        const d = AI.getShortestDistanceToGoalFor(game.board.pawns[1 - game.winner.index], game);
+        return Number.isFinite(d) ? d : null;
     }
 
     showRating(value) {

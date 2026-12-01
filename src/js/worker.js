@@ -32,12 +32,17 @@ importScripts('net-weights.js');
 // until the root has minVisits visits (Strong: its full cap; Expert: twice that), but never past maxTimeMs.
 // Strong never thinks longer than Expert (his call, 2026-12-01): its worst case, 1.2 s, is below Expert's 1.5 s for
 // a surprise. At 2.5 s, Strong was slower than Expert on his phone.
+// Strong and Expert also try to win by as many steps as they can (his idea, 2026-12-01): once you are out of
+// walls and the bot can force the win, an exact search picks the line that leaves you furthest from your goal
+// (marginPlay). In his lost Strong game from 2026-12-01, the bot won by 2 and could have won by 6 to 8.
+// Against plain Strong from 60 random openings it scored 59/120 (even) and won by 7.0 steps on average vs 5.9.
+// The exact search stops after 0.3 s (at phone speed the full search took up to 12 s) and keeps its deepest answer.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100},
     7500: {maxIters: 320, timeMs: 100},
     20000: {maxIters: 7000, timeMs: 250},
-    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000},
+    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000, marginPlay: 1},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch

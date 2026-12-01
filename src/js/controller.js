@@ -80,7 +80,7 @@ class Controller {
             if (this.recorder) {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
-                this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex);
+                this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex, View.winMargin(this.game));
             }
             this.view.render();
             if (this.aiDevelopMode) {
