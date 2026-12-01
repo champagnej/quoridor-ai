@@ -46,11 +46,11 @@ importScripts('net-weights.js');
 // openingMoves 3 (2026-12-01, his ask: the opening should be quick): step straight forward at once for the first
 // three moves until a wall is down. A 40,000-search bot made the same move in 238 of 240 such positions.
 const LEVELS = {
-    2500: {openingMoves: 3, maxIters: 120, timeMs: 100},
-    7500: {openingMoves: 3, maxIters: 320, timeMs: 100},
-    20000: {openingMoves: 3, maxIters: 7000, timeMs: 250},
-    60000: {openingMoves: 3, maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1},
-    expert: {openingMoves: 3, timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1},
+    2500: {maxIters: 120, timeMs: 100, openingMoves: 3},
+    7500: {maxIters: 320, timeMs: 100, openingMoves: 3},
+    20000: {maxIters: 7000, timeMs: 250, openingMoves: 3},
+    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, openingMoves: 3},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1, openingMoves: 3},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch
