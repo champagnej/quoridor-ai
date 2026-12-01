@@ -199,6 +199,9 @@ class Bot {
         this.path = new Int32Array(256);
         this.map1 = new Int8Array(81);
         this.map0 = new Int8Array(81); // preferProgress scratch
+        this.priorMap = new Int8Array(81); // setMovePriors: our distance from every cell
+        this.cutT = new Int32Array(4);     // setMovePriors: walls on a shortest path of each pawn
+        this.cutOp = new Int32Array(4);
         this.queue = new Int16Array(96);
         this.dagVis = new Uint32Array(81);
         this.dagStamp = 0;
@@ -901,16 +904,41 @@ class Bot {
 
     // A one-step gain is a pawn tempo. A wall must earn its tempo and use up
     // a reserve. Keep a nonzero prior even on quiet walls that set up a later trap.
+    // Same numbers as playing each move and measuring both paths, but cheaper (2026-12-01, for phones
+    // without a JIT, where those path searches were 30% of the time): dist() ignores pawns, so a pawn move only
+    // changes our own distance, read off one distance map; and a wall that cuts no shortest path of a pawn
+    // leaves that pawn's distance as it is.
     setMovePriors(s, pool, first, count) {
         const t = s.turn & 1, op = t ^ 1;
-        const margin = s.dist(op) - s.dist(t);
+        const dT = s.dist(t), dOp = s.dist(op);
+        const margin = dOp - dT;
         const child = this.after;
+        const map = this.priorMap, cutT = this.cutT, cutOp = this.cutOp;
+        let haveMap = false, haveCuts = false;
         let sum = 0;
         for (let i = first; i < first + count; i++) {
-            child.copyFrom(s);
             const move = pool.nMove[i];
-            child.play(move);
-            const delta = child.dist(op) - child.dist(t) - margin;
+            let newT = dT, newOp = dOp;
+            if (move < H0) {
+                if (!haveMap) { s.distMap(t, map); haveMap = true; }
+                newT = map[move];
+            } else {
+                if (!haveCuts) {
+                    this.markPathBlockingWallMasks(s, t, cutT);
+                    this.markPathBlockingWallMasks(s, op, cutOp);
+                    haveCuts = true;
+                }
+                const k = move < V0 ? move - H0 : move - V0;
+                const w = (move < V0 ? 0 : 2) + (k >> 5), bit = 1 << (k & 31);
+                const hitsT = (cutT[w] & bit) !== 0, hitsOp = (cutOp[w] & bit) !== 0;
+                if (hitsT || hitsOp) {
+                    child.copyFrom(s);
+                    child.play(move);
+                    if (hitsT) newT = child.dist(t);
+                    if (hitsOp) newOp = child.dist(op);
+                }
+            }
+            const delta = newOp - newT - margin;
             const cost = move >= H0 ? this.o.wallWeight : 0;
             const weight = Math.exp(Math.max(-5, Math.min(5, 1.6 * (delta - cost))));
             sum += weight;

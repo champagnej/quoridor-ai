@@ -37,12 +37,18 @@ importScripts('net-weights.js');
 // (marginPlay). In his lost Strong game from 2026-12-01, the bot won by 2 and could have won by 6 to 8.
 // Against plain Strong from 60 random openings it scored 59/120 (even) and won by 7.0 steps on average vs 5.9.
 // The exact search stops after 0.3 s (at phone speed the full search took up to 12 s) and keeps its deepest answer.
+// Expert for slow phones (his call, 2026-12-01, after he beat it twice on his phone, which runs JavaScript without
+// its compiler at about 2,200 searches a second): it thinks through your whole turn, up to 10 s or 100,000 positions,
+// so a slow device ponders longer and a fast one stops early. On its own turn the floor of 32,000 positions now
+// beats the usual time limit up to 5 s. At his phone speed (simulated, with his 3.4 s average think time) it won
+// 62/96 against the old Expert, at 1.8 s a move on average vs 1.4 s. Pondering longer alone did not help (46/96),
+// and an 8 s ceiling was no stronger than 5 s.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100},
     7500: {maxIters: 320, timeMs: 100},
     20000: {maxIters: 7000, timeMs: 250},
     60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000, marginPlay: 1},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch

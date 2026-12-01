@@ -23,7 +23,7 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
   left, tinted goal rows, a light and a dark theme, and a layout for phones and one for wide screens.
 * **Level ratings.** After each game the page asks how the level felt for its name (1 too easy, 3 about
   right, 5 too hard) and saves the answer with the game. "Export my games" in About downloads them all.
-* **Thinking on your turn.** Strong and Expert keep searching for up to 2 s while you think, so when you
+* **Thinking on your turn.** Strong keeps searching for up to 2 s while you think, and Expert for up to 10 s, so when you
   play the move they expected, they already know a lot about the position and answer quickly. Strong thinks
   ahead at most one move's worth of searches, so it stays below Expert. An undo no longer throws the search
   away, and when your move surprises Expert, it takes up to 1.5 s instead of 0.9 s. Both stop early once no
@@ -31,7 +31,8 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
   but leaned weaker in bot-vs-bot tests (88 of 180 at Good).
 * **A floor for Strong and Expert.** On a slow device these levels keep searching past their usual time
   until Strong has done its full 16,000 searches and Expert 32,000. Strong never goes past 1.2 s, and Expert
-  never past 3 s, so Strong is never slower than Expert.
+  never past 5 s, so Strong is never slower than Expert. Expert also thinks through your whole turn (up to
+  10 s or 100,000 positions), so on a slow phone it uses your thinking time too.
 * **Winning by as much as it can.** Once you are out of walls and Strong or Expert can force the win, an
   exact search picks the line that leaves you the furthest from your goal. The result card shows the margin
   ("Strong AI wins by 6 steps", "You win by 2 steps!"), and each game record keeps it.
