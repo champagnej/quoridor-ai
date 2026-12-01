@@ -37,3 +37,12 @@ test("summary groups by version and level and skips empty games", () => {
     assert.match(good.advice, /too easy: try cap 7000 -> 10500/);
     assert.match(rows.find(r => r.level === "Novice").advice, /older version/);
 });
+
+test("his rules: any Expert win, or a Strong win without undos, means too easy", () => {
+    const { ruleBroken } = require("../harness/tune-levels.js");
+    assert.match(advise("expert", 3, 0, null, 1, 0), /beat Expert 1 time/);
+    assert.match(advise("60000", 3, 0, 16000, 2, 1), /without undos 1 time.*16000 -> 24000/);
+    assert.strictEqual(ruleBroken("60000", 2, 0), null);  // wins with undos are allowed at Strong
+    assert.match(advise("60000", 1.5, 3, 16000, 0, 0, 2000), /ran out of time first/);
+    assert.doesNotMatch(advise("60000", 1.5, 3, 16000, 0, 0, 16000), /ran out of time/);
+});

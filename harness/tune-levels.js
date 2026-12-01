@@ -8,6 +8,9 @@
 * After each game the page asks "How did <level> feel for its level?" (1 too easy, 3 about right,
 * 5 too hard) and saves the answer in the game record. This groups the games by app version and
 * level, since caps can change between versions, and prints a suggestion per level.
+* His rules of thumb come first (2026-12-01): any win against Expert, with undos or extra time,
+* means Expert is too easy, and a win against Strong without undos means Strong is likely too easy
+* (he should only barely beat Strong by thinking hard).
 * It only suggests. Change the caps in src/js/worker.js by hand, then check the new cap against
 * the original level with harness/match.js before shipping it.
 */
@@ -21,7 +24,7 @@ const NAMES = {2500: "Novice", 7500: "Average", 20000: "Good", 60000: "Strong", 
 // Current caps, read from worker.js so this never drifts from the real ones.
 function currentCaps(workerSource) {
     const caps = {};
-    for (const m of workerSource.matchAll(/^\s*(\w+): \{(?:maxIters: (\d+), )?timeMs: \d+\}/gm)) {
+    for (const m of workerSource.matchAll(/^\s*(\w+): \{(?:maxIters: (\d+), )?timeMs: \d+[^}]*\}/gm)) {
         caps[m[1]] = m[2] ? Number(m[2]) : null;
     }
     return caps;
@@ -46,7 +49,8 @@ function loadGames(paths) {
         else if (j.id) add(j);
         else Object.values(j).forEach(add);
     }
-    return [...byId.values()].filter(g => !/HeadlessChrome/.test(g.ua || ""));
+    // Skip test games: headless runs and the Claude app's browser pane.
+    return [...byId.values()].filter(g => !/HeadlessChrome| Claude\//.test(g.ua || ""));
 }
 
 // Caps only apply to the version that is live now; older games get stats but no advice.
@@ -62,20 +66,45 @@ function summarize(games, caps, appVersion) {
     for (const grp of groups.values()) {
         const finished = grp.games.filter(g => g.result);
         const wins = finished.filter(g => g.result === "human").length;
+        const cleanWins = finished.filter(g => g.result === "human" && !g.undos).length;
+        // Searches per bot move: below the cap means the device ran out of time first.
+        const iters = grp.games.flatMap(g => g.moves.filter(m => m.by === "bot" && m.stats && m.stats.iters).map(m => m.stats.iters)).sort((a, b) => a - b);
+        const medianIters = iters.length ? iters[iters.length >> 1] : null;
         const ratings = grp.games.filter(g => g.rating).map(g => g.rating.value);
         const mean = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
         const undos = grp.games.reduce((a, g) => a + (g.undos || 0), 0) / grp.games.length;
         rows.push({
             app: grp.app, level: NAMES[grp.level] || grp.level, played: grp.games.length,
-            finished: finished.length, wins, ratings, mean, undos,
-            advice: grp.app === appVersion ? advise(grp.level, mean, ratings.length, caps[grp.level])
-                                           : "older version, caps may have changed: stats only",
+            finished: finished.length, wins, cleanWins, ratings, mean, undos, medianIters,
+            advice: grp.app === appVersion
+                ? advise(grp.level, mean, ratings.length, caps[grp.level], wins, cleanWins, medianIters)
+                : "older version, caps may have changed: stats only" + (ruleBroken(grp.level, wins, cleanWins) ? " (" + ruleBroken(grp.level, wins, cleanWins) + ")" : ""),
         });
     }
     return rows.sort((a, b) => a.app.localeCompare(b.app) || Object.values(NAMES).indexOf(a.level) - Object.values(NAMES).indexOf(b.level));
 }
 
-function advise(level, mean, n, cap) {
+// His rules of thumb, or null.
+function ruleBroken(level, wins, cleanWins) {
+    if (level === "expert" && wins > 0) return `you beat Expert ${wins} time${wins === 1 ? "" : "s"}: too easy by your rule`;
+    if (String(level) === "60000" && cleanWins > 0) return `you beat Strong without undos ${cleanWins} time${cleanWins === 1 ? "" : "s"}: likely too easy by your rule`;
+    return null;
+}
+
+function advise(level, mean, n, cap, wins = 0, cleanWins = 0, medianIters = null) {
+    // On a slow device a level can run out of time long before its cap, so a bigger cap changes nothing.
+    const slow = cap && medianIters !== null && medianIters < 0.8 * cap
+        ? `. Note: the bot averaged ${medianIters} of its ${cap} searches here, so it ran out of time first: a bigger cap only helps on a faster device`
+        : "";
+    const rule = ruleBroken(level, wins, cleanWins);
+    if (rule) {
+        if (cap === null || cap === undefined) return rule + ": it needs more time per move or a stronger net";
+        return `${rule}: try cap ${cap} -> ${Math.round(cap * STEP)}${slow}`;
+    }
+    return adviseFromRatings(level, mean, n, cap) + (/try cap/.test(adviseFromRatings(level, mean, n, cap)) ? slow : "");
+}
+
+function adviseFromRatings(level, mean, n, cap) {
     if (n < MIN_RATINGS) return `need ${MIN_RATINGS - n} more rating${MIN_RATINGS - n === 1 ? "" : "s"}`;
     if (mean > 2.4 && mean < 3.6) return "about right, keep the cap";
     const easy = mean <= 2.4;
@@ -99,9 +128,10 @@ if (require.main === module) {
     for (const r of rows) {
         const rated = r.ratings.length ? `rated ${r.mean.toFixed(1)} from [${r.ratings.join(", ")}]` : "not rated";
         console.log(`\n${r.app}  ${r.level}: ${r.played} played, you won ${r.wins} of ${r.finished} finished, ` +
-            `${r.undos.toFixed(1)} undos a game, ${rated}`);
+`${r.cleanWins} without undos, ${r.undos.toFixed(1)} undos a game, ${rated}` +
+            (r.medianIters !== null ? `, bot searched ${r.medianIters} a move` : ""));
         console.log(`  -> ${r.advice}`);
     }
 }
 
-module.exports = {currentCaps, loadGames, summarize, advise};
+module.exports = {currentCaps, loadGames, summarize, advise, ruleBroken};

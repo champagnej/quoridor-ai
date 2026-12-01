@@ -22,37 +22,74 @@ importScripts('net-weights.js');
 // 2026-11-29: Novice 120 won 16/30, Average 250 won 5/23 and 400 won 16/23, Good 6000 won 4/9 and 8000 won 11/19),
 // and a time cap from his targets for the phone: Novice/Average 0.1 s, Good 0.25 s, Strong 0.5 s,
 // Expert 0.9 s (about 1 s). The cap in searches keeps a level equally strong on a fast or slow device.
+// Expert also thinks on your turn for up to ponderMs (his call, 2026-12-01: about 2 s) and takes up to
+// coldTimeMs when your move surprised it. It stops early once no other move could catch up (earlyStop).
+// Not on the capped levels: there it saved about 40% of searches but scored 88/180 (Good) and 54/119 (Strong)
+// against the same bot without it, a lean toward weaker, and he finds Strong too easy already.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100},
     7500: {maxIters: 320, timeMs: 100},
     20000: {maxIters: 7000, timeMs: 250},
     60000: {maxIters: 16000, timeMs: 500},
-    expert: {timeMs: 900},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1},
 };
+const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch
 // One bot per worker, so the search tree and endgame tables carry over between moves
-// (the page makes a new worker for each new game and on undo).
+// (the page makes a new worker for each new game, and on an undo only while the bot is mid-move).
 let bot = null, botLevel = null;
+let ponderRun = 0; // bumped by every message, which ends any pondering in progress
+
+function getBot(level) {
+    if (bot === null || botLevel !== level) {
+        // Leaves are scored by the learned evaluation (neteval.js), trained on the bot's own self-play.
+        bot = new QBot.Bot(Object.assign({net: new QNet.Net(self.QNetWeights)}, level));
+        botLevel = level;
+    }
+    return bot;
+}
+
+// Think on the human's turn in short slices, so a new message (their move) gets in between.
+function ponder(state, level) {
+    const run = ++ponderRun;
+    if (!level.ponderMs || !getBot(level).ponderStart(state)) return;
+    const stopAt = performance.now() + level.ponderMs;
+    const step = () => {
+        const left = stopAt - performance.now();
+        if (run !== ponderRun || left <= 0) return;
+        bot.ponderStep(Math.min(PONDER_SLICE_MS, left));
+        setTimeout(step, 0);
+    };
+    setTimeout(step, 0);
+}
 
 onmessage = function(event) {
+    ponderRun++;
     const level = LEVELS[event.data.numOfMCTSSimulations];
+    if (level && event.data.ponder) {
+        // The position changed without a bot move (undo or redo): think about it on the human's turn.
+        ponder(QEngine.State.fromOriginal(event.data.game), level);
+        return;
+    }
     if (level) {
         const t0 = performance.now();
         const state = QEngine.State.fromOriginal(event.data.game);
         if (state.winner === -1) {
             postMessage(0);
-            if (bot === null || botLevel !== level) {
-                // Leaves are scored by the learned evaluation (neteval.js), trained on the bot's own self-play.
-                bot = new QBot.Bot(Object.assign({net: new QNet.Net(self.QNetWeights)}, level));
-                botLevel = level;
-            }
-            const move = bot.chooseMove(state);
+            const move = getBot(level).chooseMove(state);
             const st = bot.lastStats || {};
-            const reply = {move: QEngine.toOriginalMove(move), stats: {winRate: +(st.winRate || 0).toFixed(3), iters: st.iters | 0, ms: Math.round(st.ms || 0)}};
-            setTimeout(() => { postMessage(1); postMessage(reply); }, Math.max(0, MIN_MOVE_MS - (performance.now() - t0)));
+            const reply = {move: QEngine.toOriginalMove(move), stats: {winRate: +(st.winRate || 0).toFixed(3), iters: st.iters | 0,
+                ms: Math.round(st.ms || 0), reused: st.reusedVisits | 0, pondered: st.pondered | 0}};
+            setTimeout(() => {
+                postMessage(1);
+                postMessage(reply);
+                state.play(move);
+                ponder(state, level);
+            }, Math.max(0, MIN_MOVE_MS - (performance.now() - t0)));
         }
         return;
     }
+    if (event.data.ponder) return; // the original bot does not ponder
     const game = Game.clone(event.data.game);
     if (game.winner === null) {
         const ai = new AI(event.data.numOfMCTSSimulations, event.data.uctConst, event.data.aiDevelopMode, true);

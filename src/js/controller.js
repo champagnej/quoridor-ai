@@ -14,6 +14,7 @@ class Controller {
         this.gameHistoryTrashCan = null;  // For Redo
         this.view = new View(this, this.aiDevelopMode);
         this.worker = null;
+        this.aiThinking = false;  // a move request is out and its reply has not come back
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
         this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
@@ -24,14 +25,17 @@ class Controller {
             this.worker.terminate();
         }
         this.worker = new Worker('js/worker.js');
+        this.aiThinking = false;
         const onMessageFunc = function(event) {
             const data = event.data;
             if (typeof(data) === "number") {
                 this.view.adjustProgressBar(data * 100);
             } else if (Array.isArray(data)) {
+                this.aiThinking = false;
                 this.doMove(data);
             } else {
-                // Expert bot: {move, stats}
+                // New bot: {move, stats}
+                this.aiThinking = false;
                 this.doMove(data.move, data.stats);
             }
         }
@@ -93,7 +97,8 @@ class Controller {
     }
 
     undo() {
-        this.setNewWorker();
+        // Keep the worker, and the bot's search tree in it, unless it is busy on a move we are undoing.
+        if (this.aiThinking) this.setNewWorker();
         this.view.adjustProgressBar(0);
         
         // this pops and pushes current game state
@@ -109,6 +114,7 @@ class Controller {
         if (this.recorder) this.recorder.setLength(this.gameHistory.length - 1);
         this.view.game = this.game;
         this.view.render();
+        this.ponder();
     }
 
     // Redo steps forward to your next turn (or the end), the mirror of undo,
@@ -126,10 +132,19 @@ class Controller {
         this.view.render();
         if (!this.aiDevelopMode && this.game.winner === null && !this.game.pawnOfTurn.isHumanPlayer) {
             this.aiDo();
+        } else {
+            this.ponder();
         }
     }
 
+    // Let the bot think about the position on your turn (the worker decides which levels do).
+    ponder() {
+        if (this.aiDevelopMode || this.game.winner !== null || !this.game.pawnOfTurn.isHumanPlayer) return;
+        this.worker.postMessage({ponder: true, game: this.game, numOfMCTSSimulations: this.numOfMCTSSimulations});
+    }
+
     aiDo() {
+        this.aiThinking = true;
         this.worker.postMessage({game: this.game, numOfMCTSSimulations: this.numOfMCTSSimulations, uctConst: this.uctConst, aiDevelopMode: this.aiDevelopMode});
     }
 

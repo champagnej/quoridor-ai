@@ -41,6 +41,10 @@ const DEFAULTS = {
     progressMargin: 0.05, // take a forward step if it scores within this of the top choice
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
+    earlyStop: 0,         // 1 = stop once no other move can catch the leader in the searches left
+    coldTimeMs: 0,        // if above timeMs: time per move when the bot knows little about the position
+                          // (a reply it did not expect, or the first search after an undo)
+    ponderMaxNodes: 2e6,  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
 };
 
 // Node flags stored in pool.nFlags:
@@ -215,6 +219,10 @@ class Bot {
         this.prevRootId = -1;
         this.prevState = null;
         this.lastMove = -1;
+        this.ponderState = null;      // position searched on the opponent's time (ponderStart)
+        this.ponderRootId = -1;
+        this.ponderIters = 0;
+        this.lastRate = 0;            // searches per ms in the last move, to judge how much the tree knows
         this.raceCache = new Map();   // wall layout -> RaceTable (no-walls endgames)
         this._raceList = [];          // fast 4-int lookup parallel to raceCache (max 16 entries)
         this.newSolvesLeft = 0;
@@ -325,7 +333,7 @@ class Bot {
         if (rootState.turn < 2) {
             const m = this.firstMove(rootState);
             if (m >= 0) {
-                this.prevRoot = null; this.prevRootId = -1;
+                this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: 0.5 };
                 return m;
             }
@@ -338,23 +346,13 @@ class Bot {
             const tab = this.raceTable(rootState);
             if (tab) {
                 const m = tab.bestMove(rootState);
-                this.prevRoot = null; this.prevRootId = -1;
+                this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: tab.valueToMove(rootState), solved: true };
                 return m;
             }
         }
 
-        // Pre-promote rootState's wall layout into the distMap cache so hot root rollouts hit from iter 1.
-        {
-            const hl = rootState.hWallLo, hh = rootState.hWallHi, vl = rootState.vWallLo, vh = rootState.vWallHi;
-            const g0 = rootState.goal[0], gen = this.dmGen;
-            const h = hashWalls32(hl, hh, vl, vh, g0);
-            const slot = h & DM_MASK;
-            if (dmGen[slot] !== gen || dmGoal[slot] !== g0 || dmK0[slot] !== hl || dmK1[slot] !== hh || dmK2[slot] !== vl || dmK3[slot] !== vh) {
-                dmGen[slot] = gen; dmGoal[slot] = g0; dmK0[slot] = hl; dmK1[slot] = hh; dmK2[slot] = vl; dmK3[slot] = vh;
-                dmState[slot] = 0;
-            }
-        }
+        this._warmRoot(rootState);
 
         let pool = this.pool;
         if (!pool) {
@@ -368,20 +366,74 @@ class Bot {
         pool = this.pool || pool; // reuseRoot may have compacted this.pool
         const rootId = reusedId >= 0 ? reusedId : this._resetPoolToRoot(pool);
 
+        // Little known about this position (a surprise reply, or no tree after an undo): think longer.
+        const known = reusedId >= 0 ? pool.nN[rootId] : 0;
+        let timeMs = o.timeMs;
+        if (o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
+        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop);
+        const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
+
+        // Most visits wins; ties go to the higher mean value.
+        const rFirst = nFirst[rootId], rLen = nLen[rootId];
+        let bestIdx = rFirst;
+        const rootChildren = new Array(rLen);
+        for (let k = 0; k < rLen; k++) {
+            const i = rFirst + k;
+            const ni = nN[i], wi = ni ? nW[i] : 0, mi = nMove[i];
+            rootChildren[k] = { move: mi, n: ni, w: wi };
+            const bn = nN[bestIdx];
+            if (ni > bn || (ni === bn && ni > 0 && wi / ni > nW[bestIdx] / bn)) bestIdx = i;
+        }
+        const best = this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
+        const bestMove = best.move;
+        this.lastStats = {
+            iters,
+            ms: now() - t0,
+            winRate: best.n ? best.w / best.n : 0.5,
+            reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
+            pondered: this.ponderIters,
+            timeMs,
+        };
+        if (iters > 200) this.lastRate = iters / Math.max(1, now() - t0);
+        this.ponderState = null;
+        this.ponderIters = 0;
+        this.prevRoot = { children: rootChildren };
+        this.prevRootId = o.reuse ? rootId : -1;
+        this.prevState = o.reuse ? rootState.clone() : null;
+        this.lastMove = bestMove;
+        return bestMove;
+    }
+
+    // The search loop: grows the tree under rootId from rootState until the deadline or maxIters.
+    // Returns the number of searches done. Used by chooseMove and by pondering.
+    _search(pool, rootState, rootId, deadline, maxIters, earlyStop) {
+        const o = this.o;
         const s = this.s;
         const rand = this.rand;
         const cConst = o.c;
         const cLogTab = this.cLogTab;
         const path = this.path;
-        const maxIters = o.maxIters;
         let iters = 0;
-        const deadline = t0 + o.timeMs;
+        const tStart = now();
 
         let nFirst = pool.nFirst, nLen = pool.nLen, nFlags = pool.nFlags;
         let nUnvisited = pool.nUnvisited, nN = pool.nN, nW = pool.nW, nMean = pool.nMean, nMove = pool.nMove;
 
         while (iters < maxIters || nFirst[rootId] === 0) {
-            if ((iters & 31) === 0 && iters > 0 && nFirst[rootId] > 0 && now() >= deadline) break;
+            if ((iters & 31) === 0 && iters > 0 && nFirst[rootId] > 0) {
+                const t = now();
+                if (t >= deadline) break;
+                if (earlyStop && iters >= 64) {
+                    // Stop once the runner-up could not catch the leader even if it got every search left.
+                    let n1 = 0, n2 = 0;
+                    for (let i = nFirst[rootId], end = i + nLen[rootId]; i < end; i++) {
+                        const n = nN[i];
+                        if (n > n1) { n2 = n1; n1 = n; } else if (n > n2) n2 = n;
+                    }
+                    const left = Math.min(maxIters - iters, iters / Math.max(1e-3, t - tStart) * (deadline - t));
+                    if (n1 - n2 > left) break;
+                }
+            }
             iters++;
             s.copyFrom(rootState);
 
@@ -494,31 +546,69 @@ class Bot {
             }
             if (nFirst[rootId] > 0 && nLen[rootId] === 1) break;
         }
+        return iters;
+    }
 
-        // Most visits wins; ties go to the higher mean value.
-        const rFirst = nFirst[rootId], rLen = nLen[rootId];
-        let bestIdx = rFirst;
-        const rootChildren = new Array(rLen);
-        for (let k = 0; k < rLen; k++) {
-            const i = rFirst + k;
-            const ni = nN[i], wi = ni ? nW[i] : 0, mi = nMove[i];
-            rootChildren[k] = { move: mi, n: ni, w: wi };
-            const bn = nN[bestIdx];
-            if (ni > bn || (ni === bn && ni > 0 && wi / ni > nW[bestIdx] / bn)) bestIdx = i;
+    // Puts rootState's wall layout into the distMap cache so hot root rollouts hit from iter 1.
+    _warmRoot(rootState) {
+        {
+            const hl = rootState.hWallLo, hh = rootState.hWallHi, vl = rootState.vWallLo, vh = rootState.vWallHi;
+            const g0 = rootState.goal[0], gen = this.dmGen;
+            const h = hashWalls32(hl, hh, vl, vh, g0);
+            const slot = h & DM_MASK;
+            if (dmGen[slot] !== gen || dmGoal[slot] !== g0 || dmK0[slot] !== hl || dmK1[slot] !== hh || dmK2[slot] !== vl || dmK3[slot] !== vh) {
+                dmGen[slot] = gen; dmGoal[slot] = g0; dmK0[slot] = hl; dmK1[slot] = hh; dmK2[slot] = vl; dmK3[slot] = vh;
+                dmState[slot] = 0;
+            }
         }
-        const best = this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
-        const bestMove = best.move;
-        this.lastStats = {
-            iters,
-            ms: now() - t0,
-            winRate: best.n ? best.w / best.n : 0.5,
-            reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
-        };
-        this.prevRoot = { children: rootChildren };
-        this.prevRootId = o.reuse ? rootId : -1;
-        this.prevState = o.reuse ? rootState.clone() : null;
-        this.lastMove = bestMove;
-        return bestMove;
+    }
+
+    // Thinking on the opponent's time. ponderStart(state) picks a tree for state (the opponent to
+    // move): the branch our last search expected, or a fresh tree (after an undo or a forced move).
+    // ponderStep(ms) grows it. When the real reply comes, chooseMove picks up the matching branch.
+    ponderStart(state) {
+        const pool = this.pool;
+        if (!pool || state.winner !== -1) return false;
+        if (state.wallsLeft[0] === 0 && state.wallsLeft[1] === 0) return false; // exact endgame, no search
+        let id = this._expectedChild(state);
+        if (id < 0) id = this._resetPoolToRoot(pool);
+        else if (pool.nodeCount > (pool.cap >> 1) && pool.nodeCount > 65536) {
+            // Drop the moves we did not play now, on the opponent's time, so the tree has room to grow.
+            id = this._compactSubtree(pool, id);
+        }
+        this.prevRoot = null; this.prevRootId = -1; this.prevState = null;
+        this.ponderRootId = id;
+        this.ponderState = state.clone();
+        this.ponderIters = 0;
+        this._warmRoot(state);
+        return true;
+    }
+
+    ponderStep(ms) {
+        if (!this.ponderState || this.pool.nodeCount >= this.o.ponderMaxNodes) return 0;
+        this.newSolvesLeft = this.o.maxNewSolves;
+        const n = this._search(this.pool, this.ponderState, this.ponderRootId, now() + ms, Infinity, 0);
+        this.ponderIters += n;
+        return n;
+    }
+
+    // The node for prevState + lastMove (our last move played) if it is in the tree, else -1.
+    // With state given, it must also be that position. Leaves that position in this.tmp.
+    _expectedChild(state) {
+        const pool = this.pool;
+        const prev = this.prevRootId;
+        if (!pool || prev < 0 || pool.nFirst[prev] === 0 || !this.prevState) return -1;
+        const pFirst = pool.nFirst[prev], pEnd = pFirst + pool.nLen[prev];
+        let mine = -1;
+        for (let i = pFirst; i < pEnd; i++) {
+            if (pool.nMove[i] === this.lastMove) { mine = i; break; }
+        }
+        if (mine < 0 || pool.nFlags[mine] !== FLAG_NORMAL) return -1;
+        const tmp = (this.tmp = this.tmp || new State());
+        tmp.copyFrom(this.prevState);
+        tmp.play(this.lastMove);
+        if (state && !sameState(tmp, state)) return -1;
+        return mine;
     }
 
     // When the search is nearly indifferent, step toward the goal instead of sideways or back.
@@ -545,17 +635,17 @@ class Bot {
     // matching grandchild id of the last search tree (detached), else -1.
     reuseRoot(rootState) {
         const pool = this.pool;
-        const prev = this.prevRootId;
-        if (!pool || prev < 0 || pool.nFirst[prev] === 0 || !this.prevState) return -1;
-        const pFirst = pool.nFirst[prev], pEnd = pFirst + pool.nLen[prev];
-        let mine = -1;
-        for (let i = pFirst; i < pEnd; i++) {
-            if (pool.nMove[i] === this.lastMove) { mine = i; break; }
-        }
-        if (mine < 0 || pool.nFirst[mine] === 0) return -1;
+        if (!pool) return -1;
+        let mine;
         const tmp = (this.tmp = this.tmp || new State());
-        tmp.copyFrom(this.prevState);
-        tmp.play(this.lastMove);
+        if (this.ponderState) {
+            mine = this.ponderRootId;
+            tmp.copyFrom(this.ponderState);
+        } else {
+            mine = this._expectedChild(null);
+        }
+        this.ponderState = null;
+        if (mine < 0 || pool.nFirst[mine] === 0) return -1;
         if (tmp.winner !== -1 || tmp.turn + 1 !== rootState.turn) return -1;
         const op = tmp.turn & 1;
         let x = -1;
