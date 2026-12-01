@@ -25,7 +25,8 @@ importScripts('net-weights.js');
 // Expert also thinks on your turn for up to ponderMs (his call, 2026-12-01: about 2 s) and takes up to
 // coldTimeMs when your move surprised it. It stops early once no other move could catch up (earlyStop).
 // Strong does both too (his ask, 2026-12-01), but ponders at most one move's worth of searches so it stays
-// below Expert. Early stop alone leaned weaker on capped levels (88/180 at Good, 54/119 at Strong against
+// below Expert. With both it scored 64/120 against the old Strong while doing about 70% fewer searches on its own
+// turn (4,232 vs 13,835 a move, from random openings). Early stop alone leaned weaker on capped levels (88/180 at Good, 54/119 at Strong against
 // the same bot without it), so Novice to Good keep neither.
 // Strong and Expert have a floor (his call, 2026-12-01): on a slow device they keep searching past timeMs
 // until the root has minVisits visits (Strong: its full cap; Expert: twice that), but never past maxTimeMs.
