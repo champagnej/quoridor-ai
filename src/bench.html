@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quoridor speed check</title>
+<style>
+    body { font-family: system-ui, sans-serif; margin: 20px; color: #1d232b; background: #f4f2ee; }
+    h1 { font-size: 20px; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    td { padding: 8px 4px; border-bottom: 1px solid #ddd; vertical-align: top; }
+    td.v { text-align: right; font-weight: 600; white-space: nowrap; }
+    small { color: #6b7380; }
+    #status { margin: 12px 0; color: #6b7380; }
+</style>
+</head>
+<body>
+<h1>Quoridor speed check</h1>
+<p>Keep this page open for about a minute. It times each part of the bot and sends the numbers to the laptop.</p>
+<div id="status">Running...</div>
+<table id="results"></table>
+<script>
+"use strict";
+const rows = [];
+const table = document.getElementById("results");
+const status = document.getElementById("status");
+const w = new Worker("js/bench-worker.js?" + Date.now());
+w.onmessage = e => {
+    const d = e.data;
+    if (d.error) { status.textContent = "Error: " + d.error; send(); return; }
+    if (d.done) { status.textContent = "Done."; send(); return; }
+    rows.push(d);
+    const tr = table.insertRow();
+    tr.innerHTML = "<td>" + d.name + (d.note ? "<br><small>" + d.note + "</small>" : "") + "</td><td class='v'>" + d.value.toLocaleString() + " <small>" + d.unit + "</small></td>";
+};
+w.postMessage("go");
+function send() {
+    fetch("api/bench", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ua: navigator.userAgent, at: new Date().toISOString(), cores: navigator.hardwareConcurrency, rows})})
+        .then(r => { status.textContent += r.ok ? " Sent to the laptop." : " Could not send."; })
+        .catch(() => { status.textContent += " Could not send (not on the game server)."; });
+}
+</script>
+</body>
+</html>

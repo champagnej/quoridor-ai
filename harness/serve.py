@@ -39,6 +39,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if self.path.split("?")[0].endswith("/api/bench"):
+            return self._bench()
         if not self.path.split("?")[0].endswith("/api/games"):
             return self._json(404, {"error": "not found"})
         n = int(self.headers.get("Content-Length") or 0)
@@ -62,6 +64,21 @@ class Handler(SimpleHTTPRequestHandler):
                 tmp = GAMES / (gid + ".tmp")
                 tmp.write_text(json.dumps(rec), encoding="utf-8")
                 tmp.replace(dest)
+        return self._json(200, {"ok": True})
+
+    def _bench(self):
+        # Results from src/bench.html, one file per run in log/bench/.
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > 50_000:
+            return self._json(413, {"error": "bad size"})
+        try:
+            rec = json.loads(self.rfile.read(n))
+        except ValueError:
+            return self._json(400, {"error": "bad json"})
+        out = ROOT / "log" / "bench"
+        out.mkdir(parents=True, exist_ok=True)
+        stamp = re.sub(r"[^0-9A-Za-z-]", "-", str(rec.get("at", "")))[:30] or "run"
+        (out / (stamp + ".json")).write_text(json.dumps(rec, indent=1), encoding="utf-8")
         return self._json(200, {"ok": True})
 
 
