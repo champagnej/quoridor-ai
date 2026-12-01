@@ -267,6 +267,10 @@ class View {
     }
 
     render() {
+        // A new board state means nothing is waiting for Confirm.
+        View.cancelWallShadows();
+        this.button.confirm.disabled = true;
+        this.button.cancel.disabled = true;
         this._removePreviousRender();
         this._renderNumberOfLeftWalls();
         this._renderPawnPositions();

@@ -97,13 +97,13 @@ button:disabled { cursor: not-allowed; }
 
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
     :root {
-        --board-table-side-length: min(calc(100vh - 32px), calc(100vw - 340px), 760px);
+        --board-table-side-length: min(calc(100vh - 48px), calc(100vw - 380px), 760px);
     }
     @supports (height: 100svh) {
-        :root { --board-table-side-length: min(calc(100svh - 32px), calc(100vw - 340px), 760px); }
+        :root { --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 380px), 760px); }
     }
     .app {
-        grid-template-columns: var(--board-table-side-length) 260px;
+        grid-template-columns: var(--board-table-side-length) 300px;
         grid-template-rows: auto auto 1fr auto auto;
         grid-template-areas:
             "board top"
@@ -277,7 +277,8 @@ button.button, .primary_button, .secondary_button {
     background: var(--surface);
     font-size: 15px;
     font-weight: 600;
-    padding: 0 12px;
+    padding: 0 6px;
+    white-space: nowrap;
 }
 .confirm_row button.button { height: 50px; font-size: 16px; }
 button.button.confirm, .primary_button {

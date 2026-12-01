@@ -19,6 +19,10 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
   about as well as the original level, and replies quickly.
 * **Game recording.** Games are saved in the browser so losses can be studied, including the lines
   that were undone. Nothing leaves the device on this site.
+* **A cleaner page.** One card to pick the level and your pawn, a strip for each player with the walls
+  left, tinted goal rows, a light and a dark theme, and a layout for phones and one for wide screens.
+* **Level ratings.** After each game the page asks how the level felt for its name (1 too easy, 3 about
+  right, 5 too hard) and saves the answer with the game. "Export my games" in About downloads them all.
 
 ## Results
 
@@ -77,6 +81,8 @@ node harness/selfplay.js --out train/gen1.bin --threads 8 --sims 12000
 node harness/sparring.js --out train/spar.bin --threads 8 --sims 12000
 python harness/train.py --data train/spar.bin train/spar.bin train/spar.bin train/gen1.bin --out train/net.json --h1 32 --h2 16 --zw 0
 node harness/export-web.js train/net.json  # writes src/js/net-weights.js
+python harness/serve.py                    # play locally at http://127.0.0.1:8823, games saved to games/
+node harness/tune-levels.js [export.json]  # suggested level caps from your ratings (games/ by default)
 ```
 
 ---
