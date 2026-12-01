@@ -9,6 +9,8 @@
 * sent to the server, but only when the server says it collects them (GET api/ping).
 * A plain static host such as GitHub Pages has no such endpoint, so nothing leaves the device there.
 */
+const APP_VERSION = "0.10.0";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+
 class GameRecorder {
     constructor() {
         this.rec = null;
@@ -21,18 +23,19 @@ class GameRecorder {
         } catch (e) { /* no fetch: local only */ }
     }
 
-    start(level, humanFirst) {
+    start(level, humanFirst, levelName) {
         const now = new Date();
         this.rec = {
             id: now.toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6),
             started: now.toISOString(), updated: now.toISOString(),
-            level: String(level), humanFirst: !!humanFirst,
+            level: String(level), levelName: levelName || null, app: APP_VERSION, humanFirst: !!humanFirst,
             moves: [],     // line of play: {by: "human"|"bot", move: game.js move, stats?}
             trash: [],     // undone moves, for redo
             branches: [],  // every line he undid: {at: ply it branched from, moves: [...]}
             undos: 0, redos: 0,
             seq: 0,        // bumped on every save, so the server keeps the newest copy
             result: null,  // "human" | "bot" once the game ends
+            rating: null,  // {value: 1 too easy .. 3 right .. 5 too hard for its level, at, plies, result}
             ua: navigator.userAgent.slice(0, 120),
         };
         this.save();
@@ -48,8 +51,16 @@ class GameRecorder {
         this.save();
     }
 
+    // His answer to "how did this level feel for its level?" (1 too easy, 3 right, 5 too hard).
+    rate(value) {
+        if (!this.rec) return;
+        this.rec.rating = {value, at: new Date().toISOString(), plies: this.rec.moves.length, result: this.rec.result};
+        this.save();
+    }
+
     // Undo/redo mirror the controller's game-state stacks: keep the line equal to the board.
-    setLength(n) {
+    // result: the game's result at this point ("human" | "bot" | null), so a redo to the end keeps it.
+    setLength(n, result) {
         if (!this.rec) return;
         if (n < this.rec.moves.length) {
             this.rec.undos++;
@@ -61,6 +72,7 @@ class GameRecorder {
             if (n > this.rec.moves.length) this.rec.redos++;
             while (this.rec.moves.length < n && this.rec.trash.length) this.rec.moves.push(this.rec.trash.pop());
         }
+        if (result !== undefined) this.rec.result = result;
         this.save();
     }
 
@@ -99,5 +111,28 @@ class GameRecorder {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
             for (const id of Object.keys(all)) if (!all[id].sent && all[id].moves.length) this.send(all[id]);
         } catch (e) { /* ignore */ }
+    }
+
+    static savedGames() {
+        try { return JSON.parse(localStorage.getItem("quoridorGames") || "{}"); } catch (e) { return {}; }
+    }
+
+    static describeSaved() {
+        const games = Object.values(GameRecorder.savedGames());
+        const rated = games.filter(g => g.rating).length;
+        if (!games.length) return "No games saved yet.";
+        return games.length + (games.length === 1 ? " game" : " games") + " saved, " + rated + " rated.";
+    }
+
+    // Download every saved game as one JSON file (harness/tune-levels.js reads it).
+    static exportAll() {
+        const games = Object.values(GameRecorder.savedGames()).map(g => Object.assign({}, g, {trash: undefined}));
+        const body = JSON.stringify({exported: new Date().toISOString(), app: APP_VERSION, games}, null, 1);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([body], {type: "application/json"}));
+        a.download = "quoridor-games-" + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }
 }

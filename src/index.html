@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+
     <title>Play Quoridor against AI</title>
 
     <meta name="description" content="Play Quoridor against an AI agent based on Monte Carlo tree search">
@@ -12,12 +13,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="#4475DD">
+    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
 
     <meta name="apple-mobile-web-app-title" content="Quoridor AI">
     <link rel="apple-touch-icon" href="meta/icons_square.png">
     <link rel="apple-touch-startup-image" href="meta/apple_splash.png">
-    
+
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="meta/manifest.json">
     <link rel="icon" href="meta/icons_512.png">
@@ -29,92 +31,76 @@
     <script src="js/controller.js"></script>
 </head>
 <body>
-    <div class="gridcontainer0">
-        <div class="gridcontainer1">
-            <div class="button_container above left">
-                <button type="button" id="restart_button" class="button above restart">new game</button>
-                <button type="button" id="undo_button" class="button above undo">undo</button>
-                <button type="button" id="redo_button" class="button above redo">redo</button>
-            </div>
-            <div class="button_container above right">
-                <button type="button" id="about_button" class="button above about">about</button>
-            </div>
+    <div class="app">
+        <header class="topbar">
+            <div class="brand">Quoridor</div>
+            <button type="button" id="about_button" class="icon_button" aria-label="About and your games">?</button>
+        </header>
+
+        <div class="player_panel top">
+            <div class="pawn pawn1 symbol"></div>
+            <span class="player_name">AI</span>
+            <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn1">10</span></span>
         </div>
+
         <div id="board_table_container">
-            <div class="fade_box in about" id="about_box">
-                <div>
-                    <h1>Play Quoridor against AI</h1>
-                    <p class="developed_by">
-                        Developed by <span class="no_wrap"><a href="https://gorisanson.github.io/">Kyutae Lee</a></span>
-                    </p>
-                    <p class="release_date">
-                        Release Date: 2019-06-21
-                    </p>
-                    <p class="last_updated">
-                        AI Last Updated: 2026-11-29, a faster bot with a learned evaluation by <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">champagnej</a>
-                    </p>
-                    <p>
-                        Quoridor is a board game in which the objective is to get your pawn
-                        to the opposite side of the board. You can read
-                        <a href="https://en.wikipedia.org/wiki/Quoridor#Rules_of_the_game" target="_blank" rel="noopener">the simple rules here</a>.
-                    </p>
-                    <p>
-                        This Quoridor AI is based on Monte Carlo tree search.
-                        You can view the source code of <a href="https://github.com/gorisanson/quoridor-ai" target="_blank" rel="noopener">the original</a>
-                        and of <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">this version</a> on GitHub.
-                    </p>
-                    <p>
-                        <span class="thick">Tip:</span><br>
-                        If you select <span class="no_wrap">"Add to Home Screen"</span> in your browser for this page on a mobile device,
-                        the game will become an app which does not require an internet connection.
-                    </p>
-                    <p>
-                        <span class="thick">Credit:</span><br>
-                        Thanks to <a href="https://danielborowski.github.io/site/quoridor-ai/display.html" target="_blank" rel="noopener">Daniel Borowski's Quoridor AI</a>,
-                        I learned that an AI agent could be implemented in JavaScript and executed right in the browser. As a result, I built my own Quoridor AI based on his demo.<br>
-                        P.S. When I was a novice Quoridor player, I trained myself with the Quoridor AI agent on Daniel Borowski's webpage:)
-                    </p>
-                    <button type="button" id="about_close_button" class="close">close</button>
+            <div class="fade_box in overlay" id="new_game_box">
+                <div class="card">
+                    <h2>New game</h2>
+                    <p class="warning hidden" id="new_game_warning">The game in progress will end.</p>
+                    <div class="field_label">Bot level</div>
+                    <div class="segmented" id="level_picker">
+                        <button type="button" class="ai_level" id="novice_level">Novice</button>
+                        <button type="button" class="ai_level" id="average_level">Average</button>
+                        <button type="button" class="ai_level" id="good_level">Good</button>
+                        <button type="button" class="ai_level" id="strong_level">Strong</button>
+                        <button type="button" class="ai_level" id="expert_level">Expert</button>
+                    </div>
+                    <div class="field_label">Your pawn</div>
+                    <div class="side_picker">
+                        <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Light<small>moves first</small></span></button>
+                        <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Dark<small>moves second</small></span></button>
+                    </div>
+                    <button type="button" class="text_button hidden" id="new_game_back">Back to the game</button>
                 </div>
             </div>
-            <div class="fade_box in hidden" id="choose_ai_level_message_box">
-                Choose AI level. Higher-level AI takes more time.
-                <div class="button_container in_message_box">
-                    <button type="button" class="ai_level" id="novice_level">Novice</button>
-                    <button type="button" class="ai_level" id="average_level">Average</button>
-                    <button type="button" class="ai_level" id="good_level">Good</button>
-                    <button type="button" class="ai_level" id="strong_level">Strong</button>
-                    <button type="button" class="ai_level" id="expert_level">Expert</button>
+
+            <div class="fade_box in overlay hidden" id="result_box">
+                <div class="card">
+                    <h2 id="result_title">You win!</h2>
+                    <p class="rating_question">How did <span id="rate_level">this level</span> feel for its level?</p>
+                    <div class="rating" id="rating_buttons">
+                        <button type="button" data-value="1" aria-label="1, too easy">1</button>
+                        <button type="button" data-value="2" aria-label="2, a bit easy">2</button>
+                        <button type="button" data-value="3" aria-label="3, about right">3</button>
+                        <button type="button" data-value="4" aria-label="4, a bit hard">4</button>
+                        <button type="button" data-value="5" aria-label="5, too hard">5</button>
+                    </div>
+                    <div class="rating_scale"><span>too easy</span><span>about right</span><span>too hard</span></div>
+                    <p class="rating_saved" id="rating_saved">&nbsp;</p>
+                    <div class="card_actions">
+                        <button type="button" class="secondary_button" id="result_close">See the board</button>
+                        <button type="button" class="primary_button" id="result_new_game">New game</button>
+                    </div>
                 </div>
             </div>
-            <div class="fade_box in hidden" id="choose_pawn_message_box">
-                Choose your pawn.<br>(Light-colored pawn moves first.)
-                <div class="button_container in_message_box">
-                    <div class="pawn pawn0 button"></div>
-                    <div class="pawn pawn1 button"></div>
+
+            <div class="fade_box in overlay hidden" id="update_notification_message_box">
+                <div class="card">
+                    <h2>A new version is ready</h2>
+                    <p>Updating now ends the game in progress. Otherwise it updates the next time you open the app.</p>
+                    <div class="card_actions">
+                        <button type="button" class="secondary_button update" id="later">Later</button>
+                        <button type="button" class="primary_button update" id="update_now">Update now</button>
+                    </div>
                 </div>
             </div>
-            <div class="fade_box in hidden" id="restart_message_box">
-                Are you sure to start a new game?<br>(Current game will be lost.)
-                <div class="button_container in_message_box">
-                    <button type="button" class="restart_yes_no" id="restart_no">cancel</button>
-                    <button type="button" class="restart_yes_no" id="restart_yes">start</button>
-                </div>
-            </div>
-            <div class="fade_box in hidden" id="update_notification_message_box">
-                A new version is available. Update now?
-                <div class="button_container in_message_box">
-                    <button type="button" class="update" id="update_now">Update Now (current game will be lost)</button>
-                    <button type="button" class="update" id="later">Later (automatically at relaunching)</button>
-                </div>
-            </div>
-            <!--<div class="fade_box inout" id="game_result_message_box"><div>You win!</div></div>-->
-            <!--<div class="fade_box inout" id="note_message_box">"There must remain at least one path to the goal for each pawn."</div>-->
+            <!-- Toasts made by view.js: .fade_box.inout #note_message_box -->
             <table id="board_table">
                 <tr class="row row0">
-                    <td class="col col0"><div class="pawn pawn0" id="pawn0"></div></td>
+                    <td class="col col0"><div class="pawn pawn0 hidden" id="pawn0"></div></td>
                     <td class="between_cols col0"></td>
-                    <td class="col col1"><div class="pawn pawn1" id="pawn1"></div></td>
+                    <td class="col col1"><div class="pawn pawn1 hidden" id="pawn1"></div></td>
                     <td class="between_cols col1"></td>
                     <td class="col col2"></td>
                     <td class="between_cols col2"></td>
@@ -436,19 +422,67 @@
                 </tr>
             </table>
         </div>
-        <div class="gridcontainer2">
-            <div id="number_of_left_walls_box">
-                <div><div class="pawn pawn0 symbol"></div><div class="horizontal_wall symbol"></div><div class="mul_sign_wall_num_container"><div class="multiplication_sign">×</div><div class="wall_num pawn0">10</div></div></div>
-                <div><div class="pawn pawn1 symbol"></div><div class="horizontal_wall symbol"></div><div class="mul_sign_wall_num_container"><div class="multiplication_sign">×</div><div class="wall_num pawn1">10</div></div></div>
+
+        <div class="player_panel bottom">
+            <div class="pawn pawn0 symbol"></div>
+            <span class="player_name">You</span>
+            <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
+        </div>
+
+        <div id="message_box">Choose a level to start<div id="progress_bar" style="width:0%;"></div></div>
+
+        <div class="controls">
+            <div class="confirm_row">
+                <button type="button" id="cancel_button" class="button cancel">Cancel</button>
+                <button type="button" id="confirm_button" class="button confirm">Confirm</button>
             </div>
-            <div id="message_box">Your turn<div id="progress_bar" style="width:0%;"></div></div>
-            <div class="button_container below">
-                <button type="button" id="cancel_button" class="button below cancel">cancel</button>
-                <button type="button" id="confirm_button" class="button below confirm">confirm</button>
-                <button type="button" id="aido_button" class="button below aido hidden">AI do</button>
+            <div class="main_row">
+                <button type="button" id="undo_button" class="button undo">Undo</button>
+                <button type="button" id="redo_button" class="button redo">Redo</button>
+                <button type="button" id="restart_button" class="button restart">New game</button>
+                <button type="button" id="aido_button" class="button aido hidden">AI do</button>
                 <input class="hidden" type="number" id="uctConst">
                 <input class="hidden" type="number" id="rollout_num">
             </div>
+        </div>
+    </div>
+
+    <div class="fade_box in sheet hidden" id="about_box">
+        <div class="card">
+            <button type="button" id="about_close_button" class="close" aria-label="Close">&times;</button>
+            <h1>Play Quoridor against AI</h1>
+            <p class="small">
+                Developed by <span class="no_wrap"><a href="https://gorisanson.github.io/">Kyutae Lee</a></span>, released 2019-06-21.<br>
+                Faster bot with a learned evaluation and this new look by <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">champagnej</a>, updated 2026-12-01.
+            </p>
+            <p>
+                Get your pawn to the far side of the board before the AI does. On your turn, either move your pawn one square
+                or place a wall to slow the AI down, as long as both pawns still have a path. Full rules are
+                <a href="https://en.wikipedia.org/wiki/Quoridor#Rules_of_the_game" target="_blank" rel="noopener">here</a>.
+                The tinted row at each end is that pawn's goal.
+            </p>
+            <p>
+                The AI is based on Monte Carlo tree search. Source code:
+                <a href="https://github.com/gorisanson/quoridor-ai" target="_blank" rel="noopener">the original</a> and
+                <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">this version</a>.
+            </p>
+            <h2>Your games</h2>
+            <p>
+                Every game, including undone moves and your level ratings, is saved in this browser only.
+                <span id="saved_games_count"></span>
+            </p>
+            <button type="button" class="secondary_button" id="export_games_button">Export my games</button>
+            <h2>Tip</h2>
+            <p>
+                Choose <span class="no_wrap">"Add to Home Screen"</span> in your phone's browser and the game becomes an app that works offline.
+            </p>
+            <h2>Credit</h2>
+            <p>
+                Thanks to <a href="https://danielborowski.github.io/site/quoridor-ai/display.html" target="_blank" rel="noopener">Daniel Borowski's Quoridor AI</a>,
+                I learned that an AI agent could be implemented in JavaScript and executed right in the browser. As a result, I built my own Quoridor AI based on his demo.<br>
+                P.S. When I was a novice Quoridor player, I trained myself with the Quoridor AI agent on Daniel Borowski's webpage:)
+                <span class="small">(Kyutae Lee)</span>
+            </p>
         </div>
     </div>
     <script>
@@ -459,6 +493,7 @@
         // https://codeburst.io/the-only-way-to-detect-touch-with-javascript-7791a3346685
         window.addEventListener('touchstart', function onFirstTouch() {
             controller.view.isHoverPossible = false;
+            document.body.classList.add("touch");
             controller.view.button.confirm.style.display = "inline-block";
             controller.view.button.cancel.style.display = "inline-block";
             controller.view.setUIForTouchDevice();

@@ -18,59 +18,9 @@ class View {
         this.htmlMessageBox = document.getElementById("message_box");
         
         this.htmlAboutBox = document.getElementById("about_box");
-        this.htmlChooseAILevelMessageBox = document.getElementById("choose_ai_level_message_box");
-        this.htmlChoosePawnMessageBox = document.getElementById("choose_pawn_message_box");
-        this.htmlRestartMessageBox = document.getElementById("restart_message_box");
-        
-        // for choosing AI level
-        const aiLevelButton = {
-            novice: document.getElementById("novice_level"),
-            average: document.getElementById("average_level"),
-            good: document.getElementById("good_level"),
-            strong: document.getElementById("strong_level"),
-            expert: document.getElementById("expert_level")
-        }
-        const onclickAILevelButton = function(e) {
-            const x = e.target;
-            if (x.id === "novice_level") {
-                this.aiLevel = "Novice";
-                this.numOfMCTSSimulations = 2500;
-            } else if (x.id === "average_level") {
-                this.aiLevel = "Average";
-                this.numOfMCTSSimulations = 7500;
-            } else if (x.id === "good_level") {
-                this.aiLevel = "Good";
-                this.numOfMCTSSimulations = 20000;
-            } else if (x.id === "strong_level") {
-                this.aiLevel = "Strong";
-                this.numOfMCTSSimulations = 60000;
-            } else if (x.id === "expert_level") {
-                // The new bot (bot.js): searches for a fixed time instead of a rollout count.
-                this.aiLevel = "Expert";
-                this.numOfMCTSSimulations = "expert";
-            }
-            this.htmlChooseAILevelMessageBox.classList.add("hidden");
-            this.htmlChoosePawnMessageBox.classList.remove("hidden");
-        };
-        aiLevelButton.novice.onclick = onclickAILevelButton.bind(this);
-        aiLevelButton.good.onclick = onclickAILevelButton.bind(this);
-        aiLevelButton.strong.onclick = onclickAILevelButton.bind(this);
-        aiLevelButton.average.onclick = onclickAILevelButton.bind(this);
-        aiLevelButton.expert.onclick = onclickAILevelButton.bind(this);
-
-        // for choosing pawn
-        const pawn0Button = document.getElementsByClassName("pawn pawn0 button")[0];
-        const pawn1Button = document.getElementsByClassName("pawn pawn1 button")[0];
-        const onclickPawnButton = function(e) {
-            const x = e.target;
-            if (x.classList.contains("pawn0")) {
-                this.startNewGame(true, this.numOfMCTSSimulations);
-            } else if (x.classList.contains("pawn1")) {
-                this.startNewGame(false, this.numOfMCTSSimulations);
-            }
-        };
-        pawn0Button.onclick = onclickPawnButton.bind(this);
-        pawn1Button.onclick = onclickPawnButton.bind(this);
+        this.htmlNewGameBox = document.getElementById("new_game_box");
+        this.htmlResultBox = document.getElementById("result_box");
+        this.resultShownAt = null;  // history length when the result card last opened, so it opens once per finish
 
         this.button = {
             confirm: document.getElementById("confirm_button"),
@@ -84,8 +34,8 @@ class View {
         this.button.undo.disabled = true;
         this.button.redo.disabled = true;
         this.button.aiDo.disabled = true;
-        
-        const onclickUndoButton = function(e) {
+
+        this.button.undo.onclick = () => {
             this.button.undo.disabled = true;
             this.button.redo.disabled = true;
             this.button.aiDo.disabled = true;
@@ -96,9 +46,7 @@ class View {
             View.cancelWallShadows();
             this.controller.undo();
         };
-        this.button.undo.onclick = onclickUndoButton.bind(this);
-
-        const onclickRedoButton = function(e) {
+        this.button.redo.onclick = () => {
             this.button.redo.disabled = true;
             this.button.undo.disabled = true;
             this.button.aiDo.disabled = true;
@@ -107,66 +55,51 @@ class View {
             View.cancelPawnClick();
             View.cancelWallShadows();
             this.controller.redo();
-        }
-        this.button.redo.onclick = onclickRedoButton.bind(this);
-
-        const restartButton = document.getElementById("restart_button");
-        const onclickRestartButton = function(e) {
-            this.button.undo.disabled = true;
-            this.button.redo.disabled = true
-            this.button.aiDo.disabled = true;
-            View.removePreviousFadeInoutBox();
-            this.htmlAboutBox.classList.add("hidden");
-            this.htmlChoosePawnMessageBox.classList.add("hidden");
-            this.htmlChooseAILevelMessageBox.classList.add("hidden");
-            this.htmlRestartMessageBox.classList.remove("hidden");
         };
-        restartButton.onclick = onclickRestartButton.bind(this);
-        
-        const restartYesNoButton = {
-            yes: document.getElementById("restart_yes"),
-            no: document.getElementById("restart_no")
-        }
-        const onclickRestartYesNoButton = function(e) {
-            const x = e.target;
-            this.htmlRestartMessageBox.classList.add("hidden");
-            if (x.id === "restart_yes") {
-                this.htmlChooseAILevelMessageBox.classList.remove("hidden");
-            } else {
-                this.enableUndoRedoButtonIfNecessary();
-            }
-        }
-        restartYesNoButton.yes.onclick = onclickRestartYesNoButton.bind(this);
-        restartYesNoButton.no.onclick = onclickRestartYesNoButton.bind(this);
-        
-        const onclickAboutButton = function(e) {
-            if (this.htmlAboutBox.classList.contains("hidden")) {
-                this.button.undo.disabled = true;
-                this.button.redo.disabled = true;
-                View.removePreviousFadeInoutBox();
-                this.htmlRestartMessageBox.classList.add("hidden");
-                this.htmlChooseAILevelMessageBox.classList.add("hidden");
-                this.htmlChoosePawnMessageBox.classList.add("hidden");
-                this.htmlAboutBox.classList.remove("hidden");
-            } else {
-                this.htmlAboutBox.classList.add("hidden");
-                this.enableUndoRedoButtonIfNecessary();
-            }
-        }
-        const aboutButton = document.getElementById("about_button");
-        aboutButton.onclick = onclickAboutButton.bind(this);
 
-        const onclickCloseButtonInAbout = function(e) {
-            this.htmlAboutBox.classList.add("hidden");
+        // New game card: pick a level (remembered between visits), then tap a pawn to start.
+        this.levelOptions = {
+            novice_level: ["Novice", 2500],
+            average_level: ["Average", 7500],
+            good_level: ["Good", 20000],
+            strong_level: ["Strong", 60000],
+            // The new bot (bot.js) at full strength: searches for a fixed time instead of a rollout count.
+            expert_level: ["Expert", "expert"]
+        };
+        let savedLevel = null;
+        try { savedLevel = localStorage.getItem("quoridorLevel"); } catch (e) { /* storage blocked */ }
+        this.selectLevel(this.levelOptions[savedLevel] ? savedLevel : "good_level");
+        for (const id of Object.keys(this.levelOptions)) {
+            document.getElementById(id).onclick = () => this.selectLevel(id);
+        }
+        document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
+        document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
+        document.getElementById("new_game_back").onclick = () => {
+            this.htmlNewGameBox.classList.add("hidden");
             this.enableUndoRedoButtonIfNecessary();
+        };
+        document.getElementById("restart_button").onclick = () => this.showNewGameBox();
+
+        // Result card: rate how the level felt, then look at the board or start again.
+        this.htmlRatingButtons = Array.from(document.querySelectorAll("#rating_buttons button"));
+        for (const b of this.htmlRatingButtons) {
+            b.onclick = () => {
+                const value = Number(b.dataset.value);
+                if (this.controller.recorder) this.controller.recorder.rate(value);
+                this.showRating(value);
+            };
         }
-        const onclickCloseButtonInAboutFirst = function(e) {
-            this.htmlAboutBox.classList.add("hidden");
-            this.htmlChooseAILevelMessageBox.classList.remove("hidden");
-            closeButtonInAbout.onclick = onclickCloseButtonInAbout.bind(this);
-        }
-        const closeButtonInAbout = document.getElementById("about_close_button");
-        closeButtonInAbout.onclick = onclickCloseButtonInAboutFirst.bind(this);
+        document.getElementById("result_close").onclick = () => {
+            this.htmlResultBox.classList.add("hidden");
+            this.enableUndoRedoButtonIfNecessary();
+        };
+        document.getElementById("result_new_game").onclick = () => this.showNewGameBox();
+
+        // About sheet, with the saved games and the export button.
+        document.getElementById("about_button").onclick = () => this.showAbout();
+        document.getElementById("about_close_button").onclick = () => this.htmlAboutBox.classList.add("hidden");
+        this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) this.htmlAboutBox.classList.add("hidden"); };
+        document.getElementById("export_games_button").onclick = () => GameRecorder.exportAll();
 
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
@@ -199,32 +132,27 @@ class View {
         this.htmlPawns[0].classList.remove("hidden");
         this.htmlPawns[1].classList.remove("hidden");
 
-        // initialize number of left walls box
-        let symbolPawnList = document.getElementsByClassName("pawn symbol");
-        let wallNumList = document.getElementsByClassName("wall_num");
-        if (this.game.board.pawns[0].goalRow === 8) {
-            symbolPawnList[0].classList.remove("pawn1");
-            wallNumList[0].classList.remove("pawn1");
-            symbolPawnList[0].classList.add("pawn0");
-            wallNumList[0].classList.add("pawn0");
+        // The strip above the board shows the pawn that starts at the top (the AI), the strip below shows you.
+        const top = this.game.board.pawns[0].goalRow === 8 ? 0 : 1;
+        const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
+        this.htmlStrip = {};
+        this.htmlWallNum = {};
+        [top, 1 - top].forEach((pawnIndex, i) => {
+            const strip = strips[i];
+            for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
+                el.classList.remove("pawn0", "pawn1");
+                el.classList.add("pawn" + pawnIndex);
+            }
+            this.htmlStrip["pawn" + pawnIndex] = strip;
+            this.htmlWallNum["pawn" + pawnIndex] = strip.querySelector(".wall_num");
+        });
+        strips[0].querySelector(".player_name").textContent = this.gameLevel + " AI";
+        strips[1].querySelector(".player_name").textContent = "You";
 
-            symbolPawnList[1].classList.remove("pawn0");
-            wallNumList[1].classList.remove("pawn0");
-            symbolPawnList[1].classList.add("pawn1");
-            wallNumList[1].classList.add("pawn1");
-            this.htmlWallNum = {pawn0: wallNumList[0], pawn1: wallNumList[1]};
-        } else {
-            symbolPawnList[0].classList.remove("pawn0");
-            wallNumList[0].classList.remove("pawn0");
-            symbolPawnList[0].classList.add("pawn1");
-            wallNumList[0].classList.add("pawn1");
-
-            symbolPawnList[1].classList.remove("pawn1");
-            wallNumList[1].classList.remove("pawn1");
-            symbolPawnList[1].classList.add("pawn0");
-            wallNumList[1].classList.add("pawn0");
-            this.htmlWallNum = {pawn0: wallNumList[1], pawn1: wallNumList[0]};
-        }
+        // Tint each goal row with the color of the pawn heading there.
+        const humanIsLight = this.game.board.pawns[0].goalRow === 0;
+        this.htmlBoardTable.classList.toggle("human_light", humanIsLight);
+        this.htmlBoardTable.classList.toggle("human_dark", !humanIsLight);
     }
     get game() {
         return this._game;
@@ -271,8 +199,49 @@ class View {
     }
 
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations) {
-        this.htmlChoosePawnMessageBox.classList.add("hidden");
+        this.htmlNewGameBox.classList.add("hidden");
+        this.htmlResultBox.classList.add("hidden");
+        this.resultShownAt = null;
+        this.gameLevel = this.aiLevel;
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations);
+    }
+
+    selectLevel(id) {
+        [this.aiLevel, this.numOfMCTSSimulations] = this.levelOptions[id];
+        for (const levelId of Object.keys(this.levelOptions)) {
+            document.getElementById(levelId).classList.toggle("selected", levelId === id);
+        }
+        try { localStorage.setItem("quoridorLevel", id); } catch (e) { /* storage blocked */ }
+    }
+
+    showNewGameBox() {
+        const inProgress = this.game !== null && this.game.winner === null && this.controller.gameHistory.length > 1;
+        document.getElementById("new_game_warning").classList.toggle("hidden", !inProgress);
+        document.getElementById("new_game_back").classList.toggle("hidden", this.game === null);
+        this.button.undo.disabled = true;
+        this.button.redo.disabled = true;
+        View.removePreviousFadeInoutBox();
+        this.htmlResultBox.classList.add("hidden");
+        this.htmlNewGameBox.classList.remove("hidden");
+    }
+
+    showAbout() {
+        document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved();
+        this.htmlAboutBox.classList.remove("hidden");
+    }
+
+    showResult(humanWon) {
+        const level = this.gameLevel;
+        document.getElementById("result_title").textContent = humanWon ? "You win!" : level + " AI wins";
+        document.getElementById("rate_level").textContent = level;
+        const rec = this.controller.recorder && this.controller.recorder.rec;
+        this.showRating(rec && rec.rating ? rec.rating.value : null);
+        this.htmlResultBox.classList.remove("hidden");
+    }
+
+    showRating(value) {
+        for (const b of this.htmlRatingButtons) b.classList.toggle("selected", Number(b.dataset.value) === value);
+        document.getElementById("rating_saved").textContent = value ? "Saved. Thanks, this helps tune the levels." : " ";
     }
 
     printMessage(message) {
@@ -297,37 +266,31 @@ class View {
         boardTableContainer.appendChild(box);
     }
 
-    printGameResultMessage(message) {
-        View.removePreviousFadeInoutBox();
-        const box = document.createElement("div");
-        box.classList.add("fade_box")
-        box.classList.add("inout");
-        box.id = "game_result_message_box";
-        box.innerHTML = message;
-        const boardTableContainer = document.getElementById("board_table_container");
-        boardTableContainer.appendChild(box);
-    }
-
     render() {
         this._removePreviousRender();
         this._renderNumberOfLeftWalls();
         this._renderPawnPositions();
         this._renderWalls();
+        const turnIndex = this.game.winner === null ? this.game.pawnIndexOfTurn : -1;
+        this.htmlStrip.pawn0.classList.toggle("active", turnIndex === 0);
+        this.htmlStrip.pawn1.classList.toggle("active", turnIndex === 1);
         if (this.game.winner !== null) {
-            if (this.game.winner.isHumanPlayer) {
-                this.printGameResultMessage("You win against " + this.aiLevel + " AI!");
-                this.printMessage("You win!");
-            } else {
-                this.printGameResultMessage(this.aiLevel + " AI wins!");
-                this.printMessage(this.aiLevel + " AI wins!");
+            const humanWon = this.game.winner.isHumanPlayer;
+            this.printMessage(humanWon ? "You win!" : this.gameLevel + " AI wins");
+            // Open the result card once per finish (not again after "See the board").
+            if (this.resultShownAt !== this.controller.gameHistory.length) {
+                this.resultShownAt = this.controller.gameHistory.length;
+                this.showResult(humanWon);
             }
         } else {
+            this.resultShownAt = null;
+            this.htmlResultBox.classList.add("hidden");
             if (this.game.pawnOfTurn.isHumanPlayer) {
                 this._renderValidNextPawnPositions();
                 this._renderValidNextWalls();
                 this.printMessage("Your turn");
             } else {
-                this.printMessage(this.aiLevel + " AI's turn");
+                this.printMessage(this.gameLevel + " AI is thinking");
             }
 
             if (this.aiDevelopMode) {
@@ -365,8 +328,14 @@ class View {
     }
 
     _renderNumberOfLeftWalls() {
-        this.htmlWallNum.pawn0.innerHTML = this.game.board.pawns[0].numberOfLeftWalls;
-        this.htmlWallNum.pawn1.innerHTML = this.game.board.pawns[1].numberOfLeftWalls;
+        for (const i of [0, 1]) {
+            const left = this.game.board.pawns[i].numberOfLeftWalls;
+            const num = this.htmlWallNum["pawn" + i];
+            num.textContent = left;
+            let pips = "";
+            for (let k = 0; k < 10; k++) pips += k < left ? "<i></i>" : '<i class="used"></i>';
+            num.parentElement.querySelector(".wall_pips").innerHTML = pips;
+        }
     }
 
     _renderPawnPositions() {

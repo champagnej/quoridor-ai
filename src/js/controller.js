@@ -57,7 +57,7 @@ class Controller {
             this.game.board.pawns[1].isHumanPlayer = true;
         }
         this.gameHistory.push(Game.clone(this.game));
-        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst);
+        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel);
         this.view.game = this.game;
         this.view.render();
         if (this.aiDevelopMode) {
@@ -111,12 +111,22 @@ class Controller {
         this.view.render();
     }
 
+    // Redo steps forward to your next turn (or the end), the mirror of undo,
+    // so the board never waits on an AI turn that nobody asked it to play.
     redo() {
-        this.game = this.gameHistoryTrashCan.pop();
-        this.gameHistory.push(Game.clone(this.game));
-        if (this.recorder) this.recorder.setLength(this.gameHistory.length - 1);
+        do {
+            this.game = this.gameHistoryTrashCan.pop();
+            this.gameHistory.push(Game.clone(this.game));
+        } while (!this.game.pawnOfTurn.isHumanPlayer && this.game.winner === null && this.gameHistoryTrashCan.length > 0);
+        if (this.recorder) {
+            const result = this.game.winner === null ? null : (this.game.winner.isHumanPlayer ? "human" : "bot");
+            this.recorder.setLength(this.gameHistory.length - 1, result);
+        }
         this.view.game = this.game;
         this.view.render();
+        if (!this.aiDevelopMode && this.game.winner === null && !this.game.pawnOfTurn.isHumanPlayer) {
+            this.aiDo();
+        }
     }
 
     aiDo() {
