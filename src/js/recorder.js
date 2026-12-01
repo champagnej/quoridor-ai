@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.11.10";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.11.11";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -164,7 +164,24 @@ class GameRecorder {
         const games = Object.values(GameRecorder.savedGames());
         const rated = games.filter(g => g.rating).length;
         if (!games.length) return "No games saved yet.";
-        return games.length + (games.length === 1 ? " game" : " games") + " saved, " + rated + " rated.";
+        return games.length + (games.length === 1 ? " game" : " games") + " saved, " + rated + " rated." +
+            GameRecorder.describeMargins(games);
+    }
+
+    // How many steps each level wins by on average (his ask, 2026-12-01: a bigger win shows a stronger bot).
+    // Counts the bot's finished wins only; a resigned game has no margin.
+    static describeMargins(games) {
+        const byLevel = {};
+        for (const g of games) {
+            if (g.result !== "bot" || g.resigned || typeof g.margin !== "number") continue;
+            const k = g.levelName || g.level;
+            (byLevel[k] = byLevel[k] || []).push(g.margin);
+        }
+        const parts = Object.keys(byLevel).map(k => {
+            const m = byLevel[k], avg = m.reduce((x, y) => x + y, 0) / m.length;
+            return k + " by " + avg.toFixed(1) + " steps (" + m.length + (m.length === 1 ? " win)" : " wins)");
+        });
+        return parts.length ? " On average, the bot beat you: " + parts.join(", ") + "." : "";
     }
 
     // Download every saved game as one JSON file (harness/tune-levels.js reads it).

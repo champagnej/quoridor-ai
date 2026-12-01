@@ -162,9 +162,33 @@ test("preferProgress picks a near-equal forward step over a sideways one (determ
     // When losing badly, race forward even if the search slightly prefers sideways.
     const lostSide = mk(2 * 9 + 3, 100, 0.05), lostFwd = mk(1 * 9 + 4, 50, 0.0);
     assert.strictEqual(bot.preferProgress({ children: [lostSide, lostFwd] }, s, lostSide), lostFwd);
-    // Walls are left alone.
-    const wall = mk(Q.H0 + 5, 100, 0.9);
-    assert.strictEqual(bot.preferProgress({ children: [wall, forward] }, s, wall), wall);
+    // A wall that adds nothing to the opponent's path loses to a near-equal forward step (his game, 2026-12-01:
+    // Expert walled off a pocket that was already a dead end).
+    s.pos[1] = 1 * 9 + 0;  // opponent on the edge, so one wall can cost it 2+ steps
+    s.wallsLeft[0] = 3;
+    const opDist = s.dist(1), gainOf = m => { const c = s.clone(); c.play(m); return c.dist(1) - opDist; };
+    let quiet = -1, big = -1;
+    for (let m = Q.H0; m < Q.H0 + 128; m++) {
+        if (!s.canPlay(m)) continue;
+        const g = gainOf(m);
+        if (g === 0 && quiet < 0) quiet = m;
+        if (g >= 2 && big < 0) big = m;
+    }
+    assert.ok(quiet >= 0 && big >= 0, "test position has a quiet wall and a wall worth 2+ steps");
+    const quietWall = mk(quiet, 100, 0.97);
+    const sureStep = mk(forward.move, 90, 0.96);
+    assert.strictEqual(bot.preferProgress({ children: [quietWall, sureStep] }, s, quietWall), sureStep);
+    // In a close game the search's wall stands, even a quiet one: it may be setting up a later wall.
+    const closeQuiet = mk(quiet, 100, 0.6), closeStep = mk(forward.move, 90, 0.6);
+    assert.strictEqual(bot.preferProgress({ children: [closeQuiet, closeStep] }, s, closeQuiet), closeQuiet);
+    // A wall worth 2+ steps is kept over a step (it gains more).
+    const bigWall = mk(big, 100, 0.97);
+    assert.strictEqual(bot.preferProgress({ children: [bigWall, forward] }, s, bigWall), bigWall);
+    // Once the win is near sure, a near-equal wall worth more steps replaces a forward step; before that it does not.
+    const sureFwd = mk(1 * 9 + 4, 100, 0.97), sureWall = mk(big, 80, 0.96);
+    assert.strictEqual(bot.preferProgress({ children: [sureFwd, sureWall] }, s, sureFwd), sureWall);
+    const closeFwd = mk(1 * 9 + 4, 100, 0.6), closeWall = mk(big, 80, 0.59);
+    assert.strictEqual(bot.preferProgress({ children: [closeFwd, closeWall] }, s, closeFwd), closeFwd);
 });
 
 // Astra review, 2026-12-01: when our pawn blocks every shortest step of the opponent, the margin search

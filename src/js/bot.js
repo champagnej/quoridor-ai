@@ -38,7 +38,8 @@ const DEFAULTS = {
     raceScale: 2.5,       // slope once nobody has walls (the race is nearly decided)
     wallSet: "union",     // probable walls plus walls cutting an opposing shortest path
     policy: 2,            // exploration strength for detour-weighted move priors (0 = plain UCT)
-    progressMargin: 0.05, // take a forward step if it scores within this of the top choice
+    progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
+    marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
     earlyStop: 0,         // 1 = stop once no other move can catch the leader in the searches left
@@ -712,24 +713,48 @@ class Bot {
         return mine;
     }
 
-    // When the search is nearly indifferent, step toward the goal instead of sideways or back.
-    // Without this, a bot that is clearly winning (every move scores ~0.9) or clearly losing
-    // wanders back and forth, and a human catches up (Jason's game, 2026-11-28).
+    // When the search is nearly indifferent, take the move that gains the most steps of margin. His rule
+    // (2026-12-01): win first, then "minimize moves till winning and maximize its win amount".
+    // - A pawn move gains the steps it takes toward the goal (1 forward, 0 sideways, -1 back).
+    // - A wall gains what it adds to the opponent's shortest path. A wall that adds nothing loses to a forward
+    //   step: Expert walled off a pocket that was already a dead end in his game (2026-12-01), because every move
+    //   scored as a win and the search could not tell them apart.
+    // - Ties keep the search's pick: a wall worth 1 step is worth the same as a step, and it may set up a later wall.
+    // Walls only change hands once the bot is clearly winning (marginFrom): there a wall that adds nothing gives way
+    // to a step, and a wall worth 2+ steps replaces a step. Below that, the search's walls stand, and only a pawn
+    // move that doesn't go forward is swapped for a forward one. Without that step rule a winning or losing bot
+    // wanders back and forth and a human catches up (Jason's game, 2026-11-28).
     preferProgress(root, rootState, best) {
-        if (best.move >= H0) return best; // a wall: leave it
-        const t = rootState.turn & 1;
+        const t = rootState.turn & 1, op = 1 - t;
         const map = rootState.distMap(t, this.map0);
         const here = map[rootState.pos[t]];
-        if (map[best.move] < here) return best; // already a step forward
         const mean = x => (x.n ? x.w / x.n : 0);
-        let fwd = null;
+        const bestMean = mean(best);
+        const losing = bestMean < 0.1; // original heuristic: when lost, keep racing
+        // Short of a near-sure win, the search's wall stands: overriding its wall timing in close games leaned
+        // toward winning by less and losing by more (2026-12-01, against the same Strong: 7.7 vs 9.6 steps won).
+        if (best.move >= H0 && bestMean < this.o.marginFrom) return best;
+        const floor = losing ? -Infinity : bestMean - this.o.progressMargin;
+        const wallsMayReplace = !losing && bestMean >= this.o.marginFrom;
+        const opDist = rootState.dist(op);
+        const tmp = (this.gainState = this.gainState || new State());
+        const gain = ch => {
+            if (ch.move < H0) return here - map[ch.move];
+            tmp.copyFrom(rootState);
+            tmp.play(ch.move);
+            return tmp.dist(op) - opDist;
+        };
+        let pick = best, pickGain = gain(best);
         for (const ch of root.children) {
-            if (ch.move < H0 && map[ch.move] < here && (!fwd || ch.n > fwd.n)) fwd = ch;
+            if (ch === best || ch.n === 0 || mean(ch) < floor) continue;
+            const isWall = ch.move >= H0;
+            if (isWall && !wallsMayReplace) continue;
+            const g = gain(ch);
+            const better = g > pickGain ||
+                (g === pickGain && pick !== best && (pick.move >= H0) === isWall && ch.n > pick.n);
+            if (better) { pick = ch; pickGain = g; }
         }
-        if (!fwd) return best;
-        const losing = mean(best) < 0.1; // original heuristic: when lost, keep racing
-        if (losing || mean(fwd) >= mean(best) - this.o.progressMargin) return fwd;
-        return best;
+        return pick;
     }
 
     // If rootState is the position after our last move plus one opponent move, return the

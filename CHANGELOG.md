@@ -3,6 +3,17 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.11.11 (2026-12-01)
+
+- **The bot no longer wastes fences once it is winning.** In a game it had already won, Expert put a fence in a
+  dead-end pocket that changed neither player's path. Now, once its win is nearly sure (95%), a fence that adds
+  nothing to your path gives way to a step toward its goal, and a fence that adds 2 or more steps wins over a step.
+  Before that point it plays exactly as before, since a broader version that also overrode fences in close games
+  leaned worse in tests. At phone speed it won 38 of 60 against Strong (the old Expert won 34 of 59), and from 20
+  near-won positions it won by the same margin as before (+0.1 steps, ±1.1).
+- **About shows how much the bot beats you by.** Next to the saved-games count, the average number of steps
+  you still needed when each level beat you.
+
 ## 0.11.10 (2026-12-01)
 
 - **Games played on the live site are saved online.** Each browser gets a random guest id (no name, no sign-in),
