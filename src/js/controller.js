@@ -19,6 +19,7 @@ class Controller {
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
         this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
+        if (!aiDevelopMode) this.view.measureDeviceSpeed();
     }
 
     setNewWorker() {

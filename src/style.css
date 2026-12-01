@@ -347,6 +347,8 @@ button.button.hidden, input.hidden { display: none; }
     text-align: left;
 }
 .warning { color: #c2410c; font-size: 14px; }
+.card p.device_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: left; line-height: 1.4; }
+.device_note.hidden { display: none; }
 .warning.hidden, .text_button.hidden { display: none; }
 
 .segmented, .rating {

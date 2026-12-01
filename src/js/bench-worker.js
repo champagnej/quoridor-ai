@@ -48,7 +48,27 @@ function parts() {
     say("copy position", Math.round(300000 / msC), "k per s");
 }
 
-onmessage = () => {
+// Quick check for the game page: searches a second with the net, best of two short runs (about 1 s on a slow
+// phone). The page uses it to warn that Strong and Expert play weaker on a slow device.
+function quickRate() {
+    let best = 0;
+    for (let r = 0; r < 2; r++) {
+        let total = 0, ms = 0;
+        for (const s of positions()) {
+            const bot = new QBot.Bot({maxIters: 1000, timeMs: 1e9, reuse: 0, net: new QNet.Net(self.QNetWeights)});
+            const [t] = time(() => bot.chooseMove(s));
+            ms += t; total += bot.lastStats.iters;
+        }
+        best = Math.max(best, Math.round(total / ms * 1000));
+    }
+    return best;
+}
+
+onmessage = e => {
+    if (e.data && e.data.quick) {
+        try { postMessage({rate: quickRate()}); } catch (err) { postMessage({error: String(err)}); }
+        return;
+    }
     try {
         plainLoops();
         search(true, 3000, 4);

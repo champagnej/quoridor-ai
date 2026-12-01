@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.11.7 (2026-12-01)
+
+- **Slow-device note.** The page times the bot for about a second when it opens. Below 10,000 positions a second,
+  the new-game card says Strong and Expert play weaker on this device. Each saved game keeps the measured speed.
+
 ## 0.11.6 (2026-12-01)
 
 - **Quick opening.** Every level steps straight forward at once for its first three moves, until someone places a

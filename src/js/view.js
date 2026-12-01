@@ -253,6 +253,27 @@ class View {
     }
 
     // How many steps the loser still needed when the game ended, or null while it is still going.
+    // A short speed check in its own worker when the page opens (his idea, 2026-12-01). Below 10,000 searches a
+    // second (his phone does about 7,000; this laptop about 85,000), Strong and Expert search much less per move,
+    // so the new-game card says so. The rate is also saved with each game (speed), to learn from later.
+    measureDeviceSpeed() {
+        let w;
+        try { w = new Worker("js/bench-worker.js"); } catch (e) { return; }
+        w.onmessage = e => {
+            w.terminate();
+            const rate = e.data && e.data.rate;
+            if (!rate) return;
+            self.QDeviceRate = rate;
+            if (rate >= 10000) return;
+            const note = document.getElementById("slow_device_note");
+            const shown = (Math.round(rate / 1000) * 1000 || rate).toLocaleString("en-US");
+            note.textContent = `This device runs the bot at about ${shown} positions a second, so Strong and Expert play weaker here than on a fast computer.`;
+            note.classList.remove("hidden");
+        };
+        w.onerror = () => w.terminate();
+        w.postMessage({quick: true});
+    }
+
     static winMargin(game) {
         if (game.winner === null) return null;
         const d = AI.getShortestDistanceToGoalFor(game.board.pawns[1 - game.winner.index], game);
