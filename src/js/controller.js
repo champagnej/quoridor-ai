@@ -15,6 +15,7 @@ class Controller {
         this.view = new View(this, this.aiDevelopMode);
         this.worker = null;
         this.aiThinking = false;  // a move request is out and its reply has not come back
+        this.resigned = false;    // you resigned this game
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
         this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
@@ -51,6 +52,7 @@ class Controller {
 
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations) {
         this.numOfMCTSSimulations = numOfMCTSSimulations;
+        this.resigned = false;
         this.setNewWorker();
         let game = new Game(isHumanPlayerFirst);
         this.game = game;
@@ -135,6 +137,17 @@ class Controller {
         } else {
             this.ponder();
         }
+    }
+
+    // You give up: the bot wins, and the game ends where it stands (a new worker stops any thinking).
+    resign() {
+        if (this.aiDevelopMode || this.resigned || this.game.winner !== null) return;
+        this.setNewWorker();
+        this.view.adjustProgressBar(0);
+        this.resigned = true;
+        this.game.winner = this.game.board.pawns.find(p => !p.isHumanPlayer);
+        if (this.recorder) this.recorder.resign();
+        this.view.render();
     }
 
     // Let the bot think about the position on your turn (the worker decides which levels do).

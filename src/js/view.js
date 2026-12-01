@@ -27,14 +27,23 @@ class View {
             cancel: document.getElementById("cancel_button"),
             undo: document.getElementById("undo_button"),
             redo: document.getElementById("redo_button"),
+            resign: document.getElementById("resign_button"),
             aiDo: document.getElementById("aido_button")
         };
         this.button.confirm.disabled = true;
         this.button.cancel.disabled = true;
         this.button.undo.disabled = true;
         this.button.redo.disabled = true;
+        this.button.resign.disabled = true;
         this.button.aiDo.disabled = true;
 
+        this.button.resign.onclick = () => {
+            if (!confirm("Resign this game?")) return;
+            View.removePreviousFadeInoutBox();
+            View.cancelPawnClick();
+            View.cancelWallShadows();
+            this.controller.resign();
+        };
         this.button.undo.onclick = () => {
             this.button.undo.disabled = true;
             this.button.redo.disabled = true;
@@ -220,6 +229,7 @@ class View {
         document.getElementById("new_game_back").classList.toggle("hidden", this.game === null);
         this.button.undo.disabled = true;
         this.button.redo.disabled = true;
+        this.button.resign.disabled = true;
         View.removePreviousFadeInoutBox();
         this.htmlResultBox.classList.add("hidden");
         this.htmlNewGameBox.classList.remove("hidden");
@@ -232,9 +242,10 @@ class View {
 
     showResult(humanWon) {
         const level = this.gameLevel;
-        const m = View.winMargin(this.game);
+        const m = this.controller.resigned ? null : View.winMargin(this.game);
         const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
-        document.getElementById("result_title").textContent = humanWon ? "You win" + by + "!" : level + " AI wins" + by;
+        document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
+            : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const rec = this.controller.recorder && this.controller.recorder.rec;
         this.showRating(rec && rec.rating ? rec.rating.value : null);
@@ -289,7 +300,7 @@ class View {
         this.htmlStrip.pawn1.classList.toggle("active", turnIndex === 1);
         if (this.game.winner !== null) {
             const humanWon = this.game.winner.isHumanPlayer;
-            this.printMessage(humanWon ? "You win!" : this.gameLevel + " AI wins");
+            this.printMessage(this.controller.resigned ? "You resigned" : humanWon ? "You win!" : this.gameLevel + " AI wins");
             // Open the result card once per finish (not again after "See the board").
             if (this.resultShownAt !== this.controller.gameHistory.length) {
                 this.resultShownAt = this.controller.gameHistory.length;
@@ -311,13 +322,16 @@ class View {
             }
         }
         
-        if (this.controller.gameHistory.length > 2) {
+        // A resigned game is over for good: no undo, redo or second resign.
+        const resigned = this.controller.resigned;
+        this.button.resign.disabled = resigned || this.game.winner !== null || this.aiDevelopMode;
+        if (this.controller.gameHistory.length > 2 && !resigned) {
             this.button.undo.disabled = false;
         } else {
             this.button.undo.disabled = true;
         }
         
-        if (this.controller.gameHistoryTrashCan.length > 0) {
+        if (this.controller.gameHistoryTrashCan.length > 0 && !resigned) {
             this.button.redo.disabled = false;
         } else {
             this.button.redo.disabled = true;
@@ -533,6 +547,7 @@ class View {
     }
 
     enableUndoRedoButtonIfNecessary() {
+        if (this.controller.resigned) return;
         const gameHistory = this.controller.gameHistory;
         if (gameHistory !== null && gameHistory.length > 2) {
             this.button.undo.disabled = false;

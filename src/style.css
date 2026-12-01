@@ -269,7 +269,7 @@ div.pawn.symbol {
 .controls { display: grid; gap: 8px; }
 .confirm_row, .main_row { display: grid; gap: 8px; }
 .confirm_row { grid-template-columns: 1fr 1fr; }
-.main_row { grid-template-columns: 1fr 1fr 1fr; }
+.main_row { grid-template-columns: repeat(4, 1fr); }
 button.button, .primary_button, .secondary_button {
     height: 44px;
     border-radius: 10px;

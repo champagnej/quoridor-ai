@@ -35,6 +35,8 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
 * **Winning by as much as it can.** Once you are out of walls and Strong or Expert can force the win, an
   exact search picks the line that leaves you the furthest from your goal. The result card shows the margin
   ("Strong AI wins by 6 steps", "You win by 2 steps!"), and each game record keeps it.
+* **Resign.** Gives the game to the bot after a confirm. The game is saved as a loss marked `resigned`,
+  and undo and redo stay off for it.
 
 ## Results
 
