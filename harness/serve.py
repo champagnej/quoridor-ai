@@ -1,6 +1,7 @@
 """Serve the site from src/ and collect played games into games/<id>.json.
 
-    python harness/serve.py [port]        (default 8823, localhost only)
+    python harness/serve.py [port] [host]    (default 8823 on 127.0.0.1, this computer only)
+    python harness/serve.py 8824 0.0.0.0     also reachable from a phone on the same Wi-Fi or Tailscale
 
 GET  api/ping   -> {"collectsGames": true}; the page only uploads when this answers.
 POST api/games  -> one game record (JSON, upserted by its id).
@@ -69,6 +70,7 @@ if __name__ == "__main__":
         (ROOT / "log").mkdir(exist_ok=True)
         sys.stdout = sys.stderr = open(ROOT / "log" / "serve.log", "a", buffering=1, encoding="utf-8")
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8823
-    srv = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(SITE)))
-    print(f"serving {SITE} on 127.0.0.1:{port}, games -> {GAMES}", flush=True)
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
+    srv = ThreadingHTTPServer((host, port), partial(Handler, directory=str(SITE)))
+    print(f"serving {SITE} on {host}:{port}, games -> {GAMES}", flush=True)
     srv.serve_forever()
