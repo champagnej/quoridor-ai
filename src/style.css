@@ -155,6 +155,9 @@ button:disabled { cursor: not-allowed; }
     border-color: var(--accent);
 }
 .player_name { font-weight: 600; }
+.win_chance { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.win_chance.hidden { display: none; }
+label.setting { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; cursor: pointer; }
 .walls_left {
     margin-left: auto;
     display: flex;

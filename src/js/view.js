@@ -109,6 +109,13 @@ class View {
         document.getElementById("about_close_button").onclick = () => this.htmlAboutBox.classList.add("hidden");
         this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) this.htmlAboutBox.classList.add("hidden"); };
         document.getElementById("export_games_button").onclick = () => GameRecorder.exportAll();
+        // Win chance (his ask, 2026-12-01): off by default, remembered in this browser.
+        this.htmlShowWinChance = document.getElementById("show_win_chance");
+        try { this.htmlShowWinChance.checked = localStorage.getItem("quoridorShowWinChance") === "1"; } catch (e) { /* storage blocked */ }
+        this.htmlShowWinChance.onchange = () => {
+            try { localStorage.setItem("quoridorShowWinChance", this.htmlShowWinChance.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
+            if (this.game) this._renderWinChance();
+        };
 
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
@@ -316,6 +323,7 @@ class View {
         this._renderNumberOfLeftWalls();
         this._renderPawnPositions();
         this._renderWalls();
+        this._renderWinChance();
         const turnIndex = this.game.winner === null ? this.game.pawnIndexOfTurn : -1;
         this.htmlStrip.pawn0.classList.toggle("active", turnIndex === 0);
         this.htmlStrip.pawn1.classList.toggle("active", turnIndex === 1);
@@ -373,6 +381,20 @@ class View {
         while(previousPawnShadows.length !== 0) {
             previousPawnShadows[0].remove();
         }
+    }
+
+    // Your chance to win as the bot last estimated it, for the position shown or the latest one before it.
+    // Hidden when the setting is off, before the bot's first estimate, and once the game is over.
+    _renderWinChance() {
+        const el = document.getElementById("win_chance");
+        let chance = null;
+        const chances = this.controller.chances || [];
+        for (let k = Math.min(this.controller.gameHistory.length, chances.length) - 1; k >= 0 && chance === null; k--) {
+            if (typeof chances[k] === "number") chance = chances[k];
+        }
+        const show = this.htmlShowWinChance.checked && chance !== null && this.game.winner === null;
+        el.classList.toggle("hidden", !show);
+        if (show) el.textContent = Math.round(chance * 100) + "% to win";
     }
 
     _renderNumberOfLeftWalls() {

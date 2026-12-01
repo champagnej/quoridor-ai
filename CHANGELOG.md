@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.11.9 (2026-12-01)
+
+- **Your chance to win, as the bot sees it.** Turn it on in About, under Settings. It shows next to "You" after
+  each bot move that searched, and it follows undo and redo. It is off by default.
+
 ## 0.11.8 (2026-12-01)
 
 - **Impossible fences can no longer be picked.** A fence that would cut either pawn off from its goal shows no

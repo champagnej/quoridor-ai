@@ -98,7 +98,7 @@ onmessage = function(event) {
             const move = getBot(level).chooseMove(state);
             const st = bot.lastStats || {};
             const reply = {move: QEngine.toOriginalMove(move), stats: {winRate: +(st.winRate || 0).toFixed(3), iters: st.iters | 0,
-                ms: Math.round(st.ms || 0), reused: st.reusedVisits | 0, pondered: st.pondered | 0}};
+                ms: Math.round(st.ms || 0), reused: st.reusedVisits | 0, pondered: st.pondered | 0, solved: st.solved ? 1 : 0}};
             setTimeout(() => {
                 postMessage(1);
                 postMessage(reply);

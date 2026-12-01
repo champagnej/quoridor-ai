@@ -427,6 +427,7 @@
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
+            <span class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>
 
@@ -474,6 +475,8 @@
                 <span id="saved_games_count"></span>
             </p>
             <button type="button" class="secondary_button" id="export_games_button">Export my games</button>
+            <h2>Settings</h2>
+            <label class="setting"><input type="checkbox" id="show_win_chance"> Show your chance to win, as the bot sees it</label>
             <h2>Tip</h2>
             <p>
                 Choose <span class="no_wrap">"Add to Home Screen"</span> in your phone's browser and the game becomes an app that works offline.

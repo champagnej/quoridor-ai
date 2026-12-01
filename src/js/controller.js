@@ -59,6 +59,7 @@ class Controller {
         this.game = game;
         this.gameHistory = [];
         this.gameHistoryTrashCan = [];
+        this.chances = [];  // chances[k]: your chance to win after ply k, from the bot's estimate (view.js shows it)
         if (this.aiDevelopMode) {
             this.game.board.pawns[0].isHumanPlayer = true;
             this.game.board.pawns[1].isHumanPlayer = true;
@@ -80,6 +81,10 @@ class Controller {
         if (this.game.doMove(move, true)) {
             this.gameHistory.push(Game.clone(this.game));
             this.gameHistoryTrashCan = [];
+            // A new move drops the estimates of any undone line, then keeps the bot's view of this position.
+            // Quick opening moves (no search, not solved) carry no real estimate, so they are skipped.
+            this.chances.length = this.gameHistory.length;
+            if (stats && typeof stats.winRate === "number" && (stats.iters > 0 || stats.solved)) this.chances[this.gameHistory.length - 1] = 1 - stats.winRate;
             if (this.recorder) {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
