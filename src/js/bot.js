@@ -959,6 +959,14 @@ class Bot {
             const bit = 1 << p;
             goalMap = p === 0 ? dmMap0 : dmMap1;
             if ((dmState[slot] & bit) === 0) { s.distMapAt(p, goalMap, off); dmState[slot] |= bit; }
+        } else if (this.o.net) {
+            // With the net, evaluate() never runs, so nothing else fills this cache: claim the slot here
+            // (Neon review, 2026-12-01). Only timing changes; the maps are the same.
+            dmGen[slot] = gen; dmGoal[slot] = g0; dmK0[slot] = hl; dmK1[slot] = hh; dmK2[slot] = vl; dmK3[slot] = vh;
+            off = slot * 81;
+            goalMap = p === 0 ? dmMap0 : dmMap1;
+            s.distMapAt(p, goalMap, off);
+            dmState[slot] = 1 << p;
         } else {
             s.distMap(p, goalMap);
         }
