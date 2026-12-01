@@ -588,7 +588,7 @@ class Bot {
 
     // Exact search for the biggest winning margin (his idea, 2026-12-01), used once the opponent has no walls.
     // We step forward or place a wall that lengthens the opponent's path at once (up to marginMaxWalls); the
-    // opponent can only race, so it steps along a shortest path. The margin is the steps the opponent still
+    // opponent can only race, so it steps along a shortest path (any step when our pawn blocks them all). The margin is the steps the opponent still
     // needs when we arrive. Returns {move, margin} when we win in every line, else null (search as usual).
     // It deepens one wall at a time and keeps the deepest answer it finished within marginMaxMs: on a phone
     // without a JIT the full 4-wall search could take 12 s.
@@ -607,6 +607,10 @@ class Bot {
             if ((st.turn & 1) === op) {
                 const d0 = st.dist(op);
                 for (let i = 0; i < n; i++) { const c = st.clone(); c.play(pb[i]); if (c.winner === op || c.dist(op) < d0) kids.push(c); }
+                // Our pawn can stand in the way, so no step may bring it closer: then try every step it has
+                // (Astra review, 2026-12-01). Before, an empty list counted as an endless win for us.
+                if (kids.length === 0) for (let i = 0; i < n; i++) { const c = st.clone(); c.play(pb[i]); kids.push(c); }
+                if (kids.length === 0) return -Infinity;  // no legal step: unknown, so not a forced win
                 let best = Infinity;
                 for (const c of kids) {
                     const v = solve(c, wallsToTry, alpha, beta, false);
@@ -646,7 +650,7 @@ class Bot {
         for (let w = 0; w <= Math.min(this.o.marginMaxWalls, root.wallsLeft[me]); w++) {
             try {
                 const margin = solve(root, w, -Infinity, Infinity, true);
-                if (margin > 0 && this._marginMove >= 0) result = {move: this._marginMove, margin, walls: w};
+                if (margin > 0 && margin < Infinity && this._marginMove >= 0) result = {move: this._marginMove, margin, walls: w};
             } catch (e) {
                 if (e instanceof RangeError) break;
                 throw e;

@@ -166,3 +166,29 @@ test("preferProgress picks a near-equal forward step over a sideways one (determ
     const wall = mk(Q.H0 + 5, 100, 0.9);
     assert.strictEqual(bot.preferProgress({ children: [wall, forward] }, s, wall), wall);
 });
+
+// Astra review, 2026-12-01: when our pawn blocks every shortest step of the opponent, the margin search
+// counted the empty reply list as an endless win. A random game (seed 9000) reaches such a position at ply 49.
+test("margin search never claims an endless win", () => {
+    let seed = 9000;
+    const r = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
+    const s = Q.State.initial(), buf = new Int32Array(8);
+    let checked = 0;
+    for (let k = 0; k < 200 && s.winner === -1; k++) {
+        const t = s.turn & 1;
+        if (s.wallsLeft[t] > 0 && r() < 0.45) {
+            let ok = false;
+            for (let a = 0; a < 60; a++) { const m = Q.H0 + ((r() * 128) | 0); if (s.canPlay(m)) { s.play(m); ok = true; break; } }
+            if (ok) continue;
+        }
+        const n = s.pawnMoves(buf); s.play(buf[(r() * n) | 0]);
+        if (s.winner !== -1) break;
+        const me = s.turn & 1;
+        if (s.wallsLeft[me ^ 1] === 0 && s.wallsLeft[me] > 0 && r() < 0.3) {
+            const res = new Bot({ marginMaxMs: 1e9, marginMaxWalls: 2 }).marginSolve(s.clone());
+            if (res) assert.ok(Number.isFinite(res.margin), `margin ${res.margin} at ply ${k}`);
+            checked++;
+        }
+    }
+    assert.ok(checked > 0);
+});
