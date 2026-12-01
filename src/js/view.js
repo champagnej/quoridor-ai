@@ -490,9 +490,12 @@ class View {
                 this.button.cancel.disabled = false;
             };
         }
+        // Only fences that leave both pawns a way to their goal can be picked (his ask, 2026-12-01), so an
+        // impossible fence shows no shadow and cannot be selected.
+        const game = this.game;
         for (let i = 0; i < 8; i++) {
             for (let j = 0; j < 8; j++) {
-                if (this.game.validNextWalls.horizontal[i][j] === true) {
+                if (game.validNextWalls.horizontal[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j)) {
                     let element = this.htmlBoardTable.rows[i * 2 + 1].cells[j * 2];
                     if (this.isHoverPossible) {
                         element.setAttribute("onmouseenter", "View.horizontalWallShadow(this, true)");
@@ -500,7 +503,7 @@ class View {
                     }                    
                     element.onclick = onclickNextHorizontalWall.bind(this);
                 }
-                if (this.game.validNextWalls.vertical[i][j] === true) {
+                if (game.validNextWalls.vertical[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(i, j)) {
                     let element = this.htmlBoardTable.rows[i * 2].cells[j * 2 + 1];
                     if (this.isHoverPossible) {
                         element.setAttribute("onmouseenter", "View.verticalWallShadow(this, true)");
