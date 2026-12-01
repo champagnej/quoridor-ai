@@ -1,0 +1,38 @@
+# Changelog
+
+The version shows in the app's About box. Every version stays in git history, and each published one has a tag
+(for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
+
+## 0.11.5 (2026-12-01)
+
+- **Expert uses your whole turn on slow phones.** It keeps thinking while you think, for up to 10 s or 100,000
+  positions. It also looks at 32,000 positions or more before it moves, waiting up to 5 s if the phone is slow.
+  At the speed of a phone without a JIT, it won 62 of 96 games against the old Expert.
+- Moves are ranked for the search about 30% faster on a laptop, with the same search.
+
+## 0.11.4 (2026-12-01)
+
+- **Resign button**, next to Undo and Redo. It asks first, and the saved game is marked as resigned.
+
+## 0.11.3 (2026-12-01)
+
+- **Strong and Expert win by as many steps as they can.** Once the win is forced, the bot picks the line that leaves
+  you furthest from your goal. The result card shows the margin, such as "Expert AI wins by 6 steps".
+
+## 0.11.0 to 0.11.2 (2026-12-01)
+
+- Expert and Strong think on your turn, and Expert keeps what it found when you undo.
+- Both stop early once the best move can't change.
+- Both have a minimum search, so they stay strong on slow phones. Strong stays quicker than Expert.
+- A speed check page (`bench.html`) to compare a phone with a laptop.
+
+## 0.10.0 (2026-12-01)
+
+- New layout: one new-game card, player strips with walls left, tinted goal rows.
+- The result card asks how hard the level felt (1-5), saved with the game.
+- "Export my games" in About.
+- Redo steps to your next turn.
+
+## 0.9.1 and earlier
+
+See the git history and the README.

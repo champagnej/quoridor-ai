@@ -7,6 +7,8 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
 
 ## What changed
 
+Version by version notes are in [CHANGELOG.md](CHANGELOG.md).
+
 * **A new rules engine.** Positions live in bitboards, so the bot searches about 5x more positions per second
   than the original code. Its rules are checked move by move against the untouched original game.js, plus
   tests for the official rulebook's jump and fence cases.
