@@ -26,12 +26,14 @@ importScripts('net-weights.js');
 // coldTimeMs when your move surprised it. It stops early once no other move could catch up (earlyStop).
 // Not on the capped levels: there it saved about 40% of searches but scored 88/180 (Good) and 54/119 (Strong)
 // against the same bot without it, a lean toward weaker, and he finds Strong too easy already.
+// Strong and Expert have a floor (his call, 2026-12-01): on a slow device they keep searching past timeMs
+// until the root has minVisits visits (Strong: its full cap; Expert: twice that), but never past maxTimeMs.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100},
     7500: {maxIters: 320, timeMs: 100},
     20000: {maxIters: 7000, timeMs: 250},
-    60000: {maxIters: 16000, timeMs: 500},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1},
+    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 2500},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch

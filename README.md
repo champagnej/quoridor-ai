@@ -28,6 +28,8 @@ Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
   and when your move surprises it, it takes up to 1.5 s instead of 0.9 s. It also stops early once no
   other move could catch up. The capped levels don't stop early: in bot-vs-bot tests that saved about 40% of
   their searches but leaned weaker (88 of 180 at Good, 54 of 120 at Strong).
+* **A floor for Strong and Expert.** On a slow device these levels keep searching past their usual time
+  until Strong has done its full 16,000 searches and Expert 32,000, but never longer than 2.5 s and 3 s.
 
 ## Results
 

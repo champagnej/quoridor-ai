@@ -44,6 +44,9 @@ const DEFAULTS = {
     earlyStop: 0,         // 1 = stop once no other move can catch the leader in the searches left
     coldTimeMs: 0,        // if above timeMs: time per move when the bot knows little about the position
                           // (a reply it did not expect, or the first search after an undo)
+    minVisits: 0,         // keep searching past timeMs until the root has this many visits (counting what
+                          // it already knew), so a level stays as strong on a slow device...
+    maxTimeMs: 0,         // ...but never past this (0 = no floor). Worst case only.
     ponderMaxNodes: 2e6,  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
 };
 
@@ -370,7 +373,9 @@ class Bot {
         const known = reusedId >= 0 ? pool.nN[rootId] : 0;
         let timeMs = o.timeMs;
         if (o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
-        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop);
+        const minIters = o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
+        const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
+        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
 
         // Most visits wins; ties go to the higher mean value.
@@ -406,7 +411,7 @@ class Bot {
 
     // The search loop: grows the tree under rootId from rootState until the deadline or maxIters.
     // Returns the number of searches done. Used by chooseMove and by pondering.
-    _search(pool, rootState, rootId, deadline, maxIters, earlyStop) {
+    _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline) {
         const o = this.o;
         const s = this.s;
         const rand = this.rand;
@@ -422,7 +427,7 @@ class Bot {
         while (iters < maxIters || nFirst[rootId] === 0) {
             if ((iters & 31) === 0 && iters > 0 && nFirst[rootId] > 0) {
                 const t = now();
-                if (t >= deadline) break;
+                if (t >= deadline && (iters >= minIters || t >= hardDeadline)) break;
                 if (earlyStop && iters >= 64) {
                     // Stop once the runner-up could not catch the leader even if it got every search left.
                     let n1 = 0, n2 = 0;
@@ -430,7 +435,8 @@ class Bot {
                         const n = nN[i];
                         if (n > n1) { n2 = n1; n1 = n; } else if (n > n2) n2 = n;
                     }
-                    const left = Math.min(maxIters - iters, iters / Math.max(1e-3, t - tStart) * (deadline - t));
+                    const rate = iters / Math.max(1e-3, t - tStart);
+                    const left = Math.min(maxIters - iters, rate * (hardDeadline - t), Math.max(rate * (deadline - t), minIters - iters));
                     if (n1 - n2 > left) break;
                 }
             }
