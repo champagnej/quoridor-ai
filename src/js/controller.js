@@ -51,11 +51,12 @@ class Controller {
         }.bind(this);
     }
 
-    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations) {
+    // fences: {human, bot} starting fences for an odds game, or null for 10 each.
+    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null) {
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
         this.setNewWorker();
-        let game = new Game(isHumanPlayerFirst);
+        let game = new Game(isHumanPlayerFirst, false, fences);
         this.game = game;
         this.gameHistory = [];
         this.gameHistoryTrashCan = [];
@@ -65,7 +66,7 @@ class Controller {
             this.game.board.pawns[1].isHumanPlayer = true;
         }
         this.gameHistory.push(Game.clone(this.game));
-        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel);
+        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel, fences);
         this.view.game = this.game;
         this.view.render();
         if (this.aiDevelopMode) {

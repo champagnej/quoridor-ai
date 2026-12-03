@@ -1185,7 +1185,7 @@ class Bot {
                 ? this.raceLut[diff + 80]
                 : 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo)));
         } else {
-            const dw = s.wallsLeft[t] - s.wallsLeft[t ^ 1];
+            const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);  // odds games can go past 10
             v = (diff >= -80 && diff <= 80 && dw >= -10 && dw <= 10)
                 ? this.evalLut[(diff + 80) * 21 + dw + 10]
                 : 1 / (1 + Math.exp(-o.evalScale * (diff + o.tempo + o.wallWeight * dw)));

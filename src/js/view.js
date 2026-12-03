@@ -81,6 +81,18 @@ class View {
         for (const id of Object.keys(this.levelOptions)) {
             document.getElementById(id).onclick = () => this.selectLevel(id);
         }
+        // Starting fences for odds games (TODO 10, 2026-12-03): 0-20 each, or unlimited (stored as 100, shown as ∞).
+        this.fences = {human: 10, bot: 10};
+        try {
+            const saved = (localStorage.getItem("quoridorFences") || "").split(",").map(Number);
+            if (saved.length === 2 && saved.every(n => View.FENCE_STEPS.includes(n))) this.fences = {human: saved[0], bot: saved[1]};
+        } catch (e) { /* storage blocked */ }
+        for (const who of ["human", "bot"]) {
+            const [down, up] = document.querySelectorAll("#fences_" + who + " button");
+            down.onclick = () => this.stepFences(who, -1);
+            up.onclick = () => this.stepFences(who, 1);
+        }
+        this.renderFencePicker();
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
         document.getElementById("new_game_back").onclick = () => {
@@ -223,7 +235,27 @@ class View {
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
         this.gameLevel = this.aiLevel;
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations);
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {human: this.fences.human, bot: this.fences.bot});
+    }
+
+    static fenceLabel(n) { return n > 20 ? "∞" : String(n); }
+
+    stepFences(who, dir) {
+        const steps = View.FENCE_STEPS, i = steps.indexOf(this.fences[who]);
+        this.fences[who] = steps[Math.max(0, Math.min(steps.length - 1, i + dir))];
+        try { localStorage.setItem("quoridorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
+        this.renderFencePicker();
+    }
+
+    renderFencePicker() {
+        const steps = View.FENCE_STEPS;
+        for (const who of ["human", "bot"]) {
+            const box = document.getElementById("fences_" + who), [down, up] = box.querySelectorAll("button");
+            box.querySelector("output").textContent = View.fenceLabel(this.fences[who]);
+            down.disabled = this.fences[who] === steps[0];
+            up.disabled = this.fences[who] === steps[steps.length - 1];
+        }
+        document.getElementById("odds_note").classList.toggle("hidden", this.fences.human === 10 && this.fences.bot === 10);
     }
 
     selectLevel(id) {
@@ -406,7 +438,7 @@ class View {
         for (const i of [0, 1]) {
             const left = this.game.board.pawns[i].numberOfLeftWalls;
             const num = this.htmlWallNum["pawn" + i];
-            num.textContent = left;
+            num.textContent = View.fenceLabel(left);  // odds games can have up to 20, or unlimited
             let pips = "";
             for (let k = 0; k < 10; k++) pips += k < left ? "<i></i>" : '<i class="used"></i>';
             num.parentElement.querySelector(".wall_pips").innerHTML = pips;
@@ -677,3 +709,5 @@ class View {
     }
 }
 
+// Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞).
+View.FENCE_STEPS = [...Array(21).keys(), 100];

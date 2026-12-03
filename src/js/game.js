@@ -126,7 +126,7 @@ class PawnPosition {
 * Represents a pawn
 */
 class Pawn {
-    constructor(index, isHumanSide, isHumanPlayer, forClone = false) {
+    constructor(index, isHumanSide, isHumanPlayer, forClone = false, walls = 10) {
         this.index = null;
         this.isHumanSide = null;
         this.isHumanPlayer = null;
@@ -147,7 +147,7 @@ class Pawn {
                 this.position = new PawnPosition(0, 4);
                 this.goalRow = 8;
             }
-            this.numberOfLeftWalls = 10;
+            this.numberOfLeftWalls = walls;
         }
     }
 }
@@ -157,16 +157,18 @@ class Pawn {
 * Represents a Board
 */
 class Board {
-    constructor(isHumanPlayerFirst, forClone = false) {
+    // fences: starting fences {human, bot} for odds games (2026-12-03); 10 each when left out.
+    constructor(isHumanPlayerFirst, forClone = false, fences = null) {
         this.pawns = null;
         this.walls = null;
         if (!forClone) {
             // this.pawns[0] represents a light-colored pawn (which moves first).
             // this.pawns[1] represents a dark-colored pawn.
+            const h = fences ? fences.human : 10, b = fences ? fences.bot : 10;
             if (isHumanPlayerFirst === true) {
-                this.pawns = [new Pawn(0, true, true), new Pawn(1, false, false)];
+                this.pawns = [new Pawn(0, true, true, false, h), new Pawn(1, false, false, false, b)];
             } else {
-                this.pawns = [new Pawn(0, false, false), new Pawn(1, true, true)];
+                this.pawns = [new Pawn(0, false, false, false, b), new Pawn(1, true, true, false, h)];
             }
             // horizontal, vertical: each is a 8 by 8 2D array, true: there is a wall, false: there is not a wall.
             this.walls = {horizontal: create2DArrayInitializedTo(8, 8, false), vertical: create2DArrayInitializedTo(8, 8, false)};
@@ -179,7 +181,7 @@ class Board {
 * Represents a Quoridor game and the rule
 */
 class Game {
-    constructor(isHumanPlayerFirst, forClone = false) {
+    constructor(isHumanPlayerFirst, forClone = false, fences = null) {
         this.board = null;
         this.winner = null;
         this._turn = null;
@@ -191,7 +193,7 @@ class Game {
         this._validNextPositions = null;
         this._validNextPositionsUpdated = null;
         if (!forClone) {
-            this.board = new Board(isHumanPlayerFirst);
+            this.board = new Board(isHumanPlayerFirst, false, fences);
             this.winner = null;
             this._turn = 0;
 

@@ -3,6 +3,18 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.12.0 (2026-12-03)
+
+- **Odds games: pick how many fences you and the bot start with.** The new-game card has two pickers, You and
+  Bot, from 0 to 20 or unlimited (∞). A weaker player can take extra fences, or take the bot's away, and still
+  play Expert. Your choice is remembered for the next game. Unlimited is stored as 100 and shown as ∞.
+- The bot's evaluation never trained past 10 fences, so it treats any count above 10 as 10. Self-play from 0 vs
+  ∞, ∞ vs 0, 20 vs 3, 0 vs 0 and ∞ vs ∞ all play to a legal finish.
+- Odds games are saved with their fences, and they are left out of the level ratings (`harness/tune-levels.js`)
+  and the average win margin in About, since they are not standard games.
+- Not in this version: other kinds of odds (starting rows ahead, two moves at the start) and odds that adjust
+  themselves until you win about half your games. Both are in TODO 10 in the projects hub.
+
 ## 0.11.12 (2026-12-03)
 
 - **Expert sees what fences in hand are worth.** In your 7-step win on 12/01 you split the board into two lanes

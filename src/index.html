@@ -57,6 +57,11 @@
                         <button type="button" class="ai_level" id="expert_level">Expert</button>
                     </div>
                     <p class="device_note hidden" id="slow_device_note"></p>
+                    <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
+                    <div class="fence_picker">
+                        <div class="stepper" id="fences_human"><span class="stepper_label">You</span><button type="button" aria-label="Fewer fences for you">&minus;</button><output>10</output><button type="button" aria-label="More fences for you">+</button></div>
+                        <div class="stepper" id="fences_bot"><span class="stepper_label">Bot</span><button type="button" aria-label="Fewer fences for the bot">&minus;</button><output>10</output><button type="button" aria-label="More fences for the bot">+</button></div>
+                    </div>
                     <div class="field_label">Your pawn</div>
                     <div class="side_picker">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Light<small>moves first</small></span></button>

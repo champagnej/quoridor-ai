@@ -50,7 +50,8 @@ function loadGames(paths) {
         else Object.values(j).forEach(add);
     }
     // Skip test games: headless runs and the Claude app's browser pane.
-    return [...byId.values()].filter(g => !/HeadlessChrome| Claude\//.test(g.ua || ""));
+    // Odds games (g.fences, since 0.12.0) are not standard games, so they don't rate a level.
+    return [...byId.values()].filter(g => !/HeadlessChrome| Claude\//.test(g.ua || "") && !g.fences);
 }
 
 // Caps only apply to the version that is live now; older games get stats but no advice.

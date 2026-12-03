@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.11.12";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.12.0";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -54,12 +54,14 @@ class GameRecorder {
         try { localStorage.setItem("quoridorShareGames", on ? "1" : "0"); } catch (e) { /* storage blocked */ }
     }
 
-    start(level, humanFirst, levelName) {
+    start(level, humanFirst, levelName, fences) {
         const now = new Date();
         this.rec = {
             id: now.toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6),
             started: now.toISOString(), updated: now.toISOString(),
             level: String(level), levelName: levelName || null, app: APP_VERSION, humanFirst: !!humanFirst,
+            // Odds game: starting fences when not 10 each (100 = unlimited). Left out of level ratings and margins.
+            fences: fences && (fences.human !== 10 || fences.bot !== 10) ? {human: fences.human, bot: fences.bot} : null,
             moves: [],     // line of play: {by: "human"|"bot", move: game.js move, stats?}
             trash: [],     // undone moves, for redo
             branches: [],  // every line he undid: {at: ply it branched from, moves: [...]}
@@ -173,7 +175,7 @@ class GameRecorder {
     static describeMargins(games) {
         const byLevel = {};
         for (const g of games) {
-            if (g.result !== "bot" || g.resigned || typeof g.margin !== "number") continue;
+            if (g.result !== "bot" || g.resigned || g.fences || typeof g.margin !== "number") continue;
             const k = g.levelName || g.level;
             (byLevel[k] = byLevel[k] || []).push(g.margin);
         }
