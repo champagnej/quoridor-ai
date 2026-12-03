@@ -7,9 +7,9 @@
 * Copies src/ as the newest version, and each published tag from v0.9.1 on (the new bot) into v/<version>/, so any
 * old version can still be played. It writes versions.json (newest first) for the version list in About.
 *
-* Old copies get two changes. Their service worker is swapped for one that removes itself, because every version's
-* service worker deletes all caches but its own, so an old one would wipe the newest version's offline copy. And
-* each gets a small link back to the newest version. Tags must be fetched (actions/checkout with fetch-depth: 0).
+* Old copies get two changes. They register no service worker, because every version's service worker deletes all
+* caches but its own, so an old one would wipe the newest version's offline copy (their sw.js is also swapped for one
+* that removes itself, in case). And each gets a small link back to the newest version. Tags must be fetched (actions/checkout with fetch-depth: 0).
 */
 const fs = require("fs");
 const path = require("path");
@@ -48,7 +48,11 @@ for (const tag of tags) {
     const index = path.join(dir, "index.html");
     const link = `<a href="../../" style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:6px 10px;border-radius:8px;` +
         `background:#222;color:#fff;font:13px sans-serif;text-decoration:none;opacity:.85">v${v} (old) · back to newest</a>`;
-    fs.writeFileSync(index, fs.readFileSync(index, "utf8").replace(/<\/body>/i, link + "\n</body>"));
+    const html = fs.readFileSync(index, "utf8");
+    const reg = "navigator.serviceWorker.register('./sw.js')";
+    if (!html.includes(reg)) throw new Error(tag + ": service worker registration not found in index.html");
+    fs.writeFileSync(index, html.replace(reg, "Promise.reject(new Error('archived version: no service worker'))")
+        .replace(/<\/body>/i, link + "\n</body>"));
     versions.push({ version: v, path: "v/" + v + "/", date: git("log", "-1", "--format=%cs", tag) });
 }
 fs.writeFileSync(path.join(out, "versions.json"), JSON.stringify(versions, null, 1) + "\n");
