@@ -18,12 +18,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # all tags, so build-site.js can serve old versions at v/<version>/
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm test
+      - run: node harness/build-site.js _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: src
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

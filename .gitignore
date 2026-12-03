@@ -6,3 +6,4 @@ train/
 
 # wrangler's local cache (server/)
 .wrangler/
+_site/
