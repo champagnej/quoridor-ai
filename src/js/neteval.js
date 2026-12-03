@@ -41,7 +41,8 @@ function encode(s, out) {
     const cell = flip ? (x => FLIP_CELL[x]) : (x => x);
     const slot = flip ? (x => FLIP_SLOT[x]) : (x => x);
     out[0] = cell(s.pos[t]); out[1] = cell(s.pos[o]);
-    out[2] = s.wallsLeft[t]; out[3] = s.wallsLeft[o];
+    // Odds games can start with up to 20 fences or unlimited (100). The net never trained past 10, so it sees at most 10.
+    out[2] = Math.min(s.wallsLeft[t], 10); out[3] = Math.min(s.wallsLeft[o], 10);
     const hw = s.hWall, vw = s.vWall;
     for (let k = 0; k < 64; k++) { out[OFF_H + slot(k)] = hw[k] ? 1 : 0; out[OFF_V + slot(k)] = vw[k] ? 1 : 0; }
     s.distMap(t, mapA); s.distMap(o, mapB);
@@ -67,6 +68,83 @@ function expand(raw, out) {
     return out;
 }
 
+
+// Fence potential (shipped in v0.11.12; built 2026-12-01 after Jason split the board into lanes and saved 4 fences that added
+// 12 steps to Expert's path): what each side's fences in hand could still add to the other's path. Greedy, with
+// the pawns standing still, so it is a cheap estimate. Only fences that cut one shortest path of the target can
+// lengthen it, so only those are tried. harness/fence-potential.js writes the same numbers for training.
+const fpWork = Q ? new Q.State() : null, fpTmp = Q ? new Q.State() : null;
+const fpMap = new Int8Array(81), fpCand = new Int16Array(256);
+// flip: walk and list fences as if the board were flipped top to bottom, so ties break the same way in the
+// side-to-move view the training data uses (encode flips the board for the side heading to row 8).
+function fpCutters(s, p, flip) {
+    s.distMap(p, fpMap);
+    let n = 0, c = s.pos[p];
+    while (fpMap[c] > 0) {
+        const r = (c / 9) | 0, col = c % 9, o = s.open[c], want = fpMap[c] - 1;
+        let next = -1;
+        const upOk = (o & Q.UP) && r > 0 && fpMap[c - 9] === want, downOk = (o & Q.DOWN) && r < 8 && fpMap[c + 9] === want;
+        if (flip ? downOk : upOk) next = flip ? c + 9 : c - 9;
+        else if (flip ? upOk : downOk) next = flip ? c - 9 : c + 9;
+        else if ((o & Q.LEFT) && col > 0 && fpMap[c - 1] === want) next = c - 1;
+        else if ((o & Q.RIGHT) && col < 8 && fpMap[c + 1] === want) next = c + 1;
+        if (next < 0) break;
+        if (next === c - 9 || next === c + 9) {         // a step between rows: horizontal fences block it
+            const rr = Math.min(r, (next / 9) | 0);
+            if (col > 0) fpCand[n++] = Q.H0 + rr * 8 + col - 1;
+            if (col < 8) fpCand[n++] = Q.H0 + rr * 8 + col;
+        } else {                                        // a step between columns: vertical fences block it
+            const cc = Math.min(col, next % 9);
+            const a = r > 0 ? Q.V0 + (r - 1) * 8 + cc : -1, b = r < 8 ? Q.V0 + r * 8 + cc : -1;
+            const first = flip ? b : a, second = flip ? a : b;
+            if (first >= 0) fpCand[n++] = first;
+            if (second >= 0) fpCand[n++] = second;
+        }
+        c = next;
+    }
+    return n;
+}
+
+// out2[0]: steps `who`'s best single fence adds to the other pawn's path; out2[1]: greedy total with up to maxF fences.
+function fencePotential(s, who, maxF, out2, flip) {
+    const op = 1 - who, w = fpWork, t = fpTmp;
+    w.copyFrom(s); w.winner = -1;
+    out2[0] = 0; out2[1] = 0;
+    const n = Math.min(maxF, w.wallsLeft[who]);
+    for (let i = 0; i < n; i++) {
+        w.turn = who;
+        const d0 = w.dist(op), nc = fpCutters(w, op, flip);
+        let best = 0, bm = -1;
+        for (let k = 0; k < nc; k++) {
+            const m = fpCand[k];
+            if (!w.canPlay(m)) continue;
+            t.copyFrom(w); t.play(m);
+            const g = t.dist(op) - d0;
+            if (g > best) { best = g; bm = m; }
+        }
+        if (bm < 0) break;
+        if (i === 0) out2[0] = best;
+        out2[1] += best;
+        w.play(bm);
+    }
+    return out2;
+}
+
+// The position a raw encoding describes, with the side to move as pawn 0 heading for row 0.
+function fromRaw(raw) {
+    const s = Q.State.initial();
+    for (let k = 0; k < 64; k++) { if (raw[OFF_H + k]) s.placeH(k); if (raw[OFF_V + k]) s.placeV(k); }
+    s.pos[0] = raw[0]; s.pos[1] = raw[1];
+    s.wallsLeft[0] = raw[2]; s.wallsLeft[1] = raw[3];
+    s.turn = 0; s.winner = -1;
+    return s;
+}
+
+// Extra inputs after the first NET_IN (harness/train-fp.py --feat both): fences left one-hot (11 per side), fence
+// potential (4), and the fence race one-hot over -8..9 (18): (their steps + what my fences add) - (mine + theirs).
+const EXTRA0 = NET_IN;
+const fpA = new Int32Array(2), fpB = new Int32Array(2);
+
 function f32(a) {
     if (typeof a !== "string") return Float32Array.from(a);
     const bin = typeof atob === "function" ? atob(a) : Buffer.from(a, "base64").toString("binary");
@@ -80,6 +158,7 @@ class Net {
     // Arrays may be plain number lists (train.py JSON) or base64 float32 strings (net-weights.js).
     constructor(w) {
         this.h1 = w.h1; this.h2 = w.h2;
+        this.feat = w.feat === "both" ? "both" : null;  // extra fence inputs (fences left, fence potential), since v0.11.12
         this.W1 = f32(w.W1); this.b1 = f32(w.b1);
         this.W2 = f32(w.W2); this.b2 = f32(w.b2);
         this.W3 = f32(w.W3); this.b3 = w.b3;
@@ -109,6 +188,7 @@ class Net {
         addRow(452, raw[2]); addRow(453, raw[3]);
         const dm = raw[OFF_D0 + raw[0]], dop = raw[OFF_D1 + raw[1]];
         this.addRace(a1, dm, dop);
+        if (this.feat) this.addExtra(a1, fromRaw(raw), 0, 1, dm, dop);
         const h2 = this.h2, W2 = this.W2, a2 = this.a2;
         a2.set(this.b2);
         for (let i = 0; i < h1; i++) {
@@ -163,11 +243,13 @@ class Net {
         }
         const flip = s.goal[t] !== 0;
         const p0 = 0 + (flip ? FLIP_CELL[s.pos[t]] : s.pos[t]), p1 = 81 + (flip ? FLIP_CELL[s.pos[o]] : s.pos[o]);
-        const r0 = p0 * h1, r1 = p1 * h1, r2 = 452 * h1, r3 = 453 * h1, w0 = s.wallsLeft[t], w1 = s.wallsLeft[o];
+        const r0 = p0 * h1, r1 = p1 * h1, r2 = 452 * h1, r3 = 453 * h1, w0 = Math.min(s.wallsLeft[t], 10), w1 = Math.min(s.wallsLeft[o], 10);
         const acc = this.cacheAcc;
         for (let j = 0; j < h1; j++) a1[j] = acc[off + j] + W1[r0 + j] + W1[r1 + j] + w0 * W1[r2 + j] + w1 * W1[r3 + j];
         const mapOff = h * 162;  // this layout's distance maps, stored on the miss
-        this.addRace(a1, this.maps[mapOff + s.pos[t]], this.maps[mapOff + 81 + s.pos[o]]);
+        const dm = this.maps[mapOff + s.pos[t]], dop = this.maps[mapOff + 81 + s.pos[o]];
+        this.addRace(a1, dm, dop);
+        if (this.feat) this.addExtra(a1, s, t, o, dm, dop);
         return this.head();
     }
 
@@ -175,6 +257,17 @@ class Net {
         const h1 = this.h1, W1 = this.W1, diff = dop - dm;
         const r0 = RACE * h1, r1 = r0 + h1, r2 = r1 + h1, r3 = (RACE + 3 + Math.max(-8, Math.min(8, diff)) + 8) * h1;
         for (let j = 0; j < h1; j++) a1[j] += dm * W1[r0 + j] + dop * W1[r1 + j] + diff * W1[r2 + j] + W1[r3 + j];
+    }
+
+    addExtra(a1, s, t, o, dm, dop) {
+        const h1 = this.h1, W1 = this.W1, b = EXTRA0;
+        const add = (i, x) => { const base = i * h1; for (let j = 0; j < h1; j++) a1[j] += x * W1[base + j]; };
+        add(b + Math.min(s.wallsLeft[t], 10), 1); add(b + 11 + Math.min(s.wallsLeft[o], 10), 1);
+        const flip = s.goal[t] !== 0;
+        fencePotential(s, t, 3, fpA, flip); fencePotential(s, o, 3, fpB, flip);
+        add(b + 22, fpA[0] / 8); add(b + 23, fpA[1] / 16); add(b + 24, fpB[0] / 8); add(b + 25, fpB[1] / 16);
+        const race = (dop + fpA[1]) - (dm + fpB[1]);
+        add(b + 26 + Math.max(-8, Math.min(9, race)) + 8, 1);
     }
 
     // Layers 2 and 3 from the first-layer sums in a1.
@@ -195,7 +288,7 @@ class Net {
 
 let CACHE_SIZE = 4096;
 
-const api = { encode, expand, Net, RAW_LEN, NET_IN, setCacheSize(n) { CACHE_SIZE = n; } };
+const api = { encode, expand, Net, RAW_LEN, NET_IN, fencePotential, fromRaw, setCacheSize(n) { CACHE_SIZE = n; } };
 root.QNet = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 

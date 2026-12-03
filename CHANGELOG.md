@@ -3,6 +3,20 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.11.12 (2026-12-03)
+
+- **Expert sees what fences in hand are worth.** In your 7-step win on 12/01 you split the board into two lanes
+  and saved 4 fences that added 12 steps to Expert's path at the end. Expert had spent 9 of its 10 by move 34,
+  because its evaluation could not see what a saved fence could still do. The evaluation now gets that as an
+  input: for each side, how many steps its best fence, and its best 3 fences in a row, could add to the other's
+  path, plus how many fences each side has left. At move 12 of that game, the old Expert played the fence that
+  lost in 6 of 6 tries at 32,000 searches. The new one finds the winning fence (horizontal at 2,2) in 6 of 6.
+- **Measured at phone speed** (`harness/phone-match.js`, every time limit divided by 39): the new Expert beat
+  the 0.11.11 Expert in 133 of 208 games (64%, 95% range 57-71%), about evenly with either color, and 65 of 96 on
+  a second set of openings. A net retrained on the same games without the new inputs won only 27 of 96, so the
+  gain comes from the inputs. Each search costs more, so it does about 40% fewer, and an average move takes 2.4 s
+  instead of 2.2 s. The 5 s cap is unchanged.
+
 ## 0.11.11 (2026-12-01)
 
 - **The bot no longer wastes fences once it is winning.** In a game it had already won, Expert put a fence in a

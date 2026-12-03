@@ -1,0 +1,63 @@
+"use strict";
+/*
+* phone-match.js: Expert with a candidate net (NEW_NET) against Expert with the shipped net (src/js/net-weights.js),
+* at his phone's speed. It runs on the laptop and divides every time limit by K (his phone runs JavaScript without a
+* JIT, so K = 39). Position counts are not scaled. The side that just moved ponders for HUMAN_MS/K. Each opening
+* (6 random plies) is played twice, once with each side first. One JSON line per game goes to <out.jsonl>.
+*
+*   EXPERT='{"timeMs":900,"coldTimeMs":1500,"ponderMs":10000,"ponderMaxIters":100000,"earlyStop":1,"minVisits":32000,"maxTimeMs":5000,"marginPlay":1}'
+*   K_NEW=39 K_OLD=39 HUMAN_MS=3400 OLD="$EXPERT" NEW="$EXPERT" NEW_NET=train/both-zw0.5.json \
+*     node harness/phone-match.js . 3100 8 log/net2/m0.jsonl      (repo, first opening, openings, out)
+*
+* Run several at once with different first openings, at below-normal priority. v0.11.12's net was picked this way:
+* 133 of 208 games (openings 3100-3203) and 65 of 96 (3000-3047) against v0.11.11's net.
+*/
+// node phone-match.js <repo> <firstOpening> <count> <out.jsonl>
+const fs = require("fs"), path = require("path");
+const [repo, first, count, out] = process.argv.slice(2);
+const dir = path.join(repo, "src", "js");
+globalThis.self = globalThis;
+const Q = require(path.join(dir, "engine.js")), B = (require(path.join(dir, "bot.js")), require(process.env.NEW_BOT || path.join(dir, "bot.js"))), BO = process.env.OLD_BOT ? require(process.env.OLD_BOT) : B, N = require(path.join(dir, "neteval.js"));
+require(path.join(dir, "net-weights.js"));
+const NEW_W = JSON.parse(fs.readFileSync(process.env.NEW_NET, "utf8"));
+const K_NEW = +(process.env.K_NEW || 33), K_OLD = +(process.env.K_OLD || 39), HUMAN_MS = +(process.env.HUMAN_MS || 5000);
+const OLD = process.env.OLD ? JSON.parse(process.env.OLD) : {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000, marginPlay: 1};
+const NEW = JSON.parse(process.env.NEW || "null");
+const scale = (o, K) => { const r = Object.assign({}, o); for (const k of ["timeMs", "coldTimeMs", "ponderMs", "maxTimeMs", "marginMaxMs"]) if (r[k]) r[k] = r[k] / K; if (!r.marginMaxMs) r.marginMaxMs = 300 / K; return r; };
+function rng(seed) { return () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296); }
+function opening(i) {
+    const r = rng(1000 + i), s = Q.State.initial(), buf = new Int32Array(8);
+    for (let k = 0; k < 6; k++) {
+        if (r() < 0.6) { const n = s.pawnMoves(buf); s.play(buf[(r() * n) | 0]); }
+        else { for (;;) { const m = Q.H0 + ((r() * 128) | 0); if (s.canPlay(m)) { s.play(m); break; } } }
+    }
+    return s;
+}
+const now = () => Number(process.hrtime.bigint()) / 1e6;
+for (let i = +first; i < +first + +count; i++) {
+    for (const newFirst of [0, 1]) {
+        const s = opening(i);
+        const cfg = [], bots = [];
+        const newSide = newFirst ? (s.turn & 1) : 1 - (s.turn & 1);
+        cfg[newSide] = scale(NEW, K_NEW); cfg[1 - newSide] = scale(OLD, K_OLD); const KS = []; KS[newSide] = K_NEW; KS[1 - newSide] = K_OLD;
+        for (const t of [0, 1]) bots[t] = new (t === newSide ? B : BO).Bot(Object.assign({net: new N.Net(t === newSide ? NEW_W : self.QNetWeights)}, cfg[t]));
+        const ms = [[], []], fresh = [[], []];
+        const trail=[];while (s.winner === -1) { if (s.turn > 250) { fs.appendFileSync(out, JSON.stringify({i,newFirst,stuck:true,newSide,pos:Array.from(s.pos),walls:Array.from(s.wallsLeft),trail:trail.slice(-30)})+"\n"); break; }
+            const t = s.turn & 1, t0 = now();
+            const m = bots[t].chooseMove(s);
+            const st = bots[t].lastStats;
+            if (st.iters > 0) { ms[t].push((now() - t0) * KS[t]); fresh[t].push(st.iters); }
+            trail.push([t,m]); s.play(m);
+            const pm = Math.min(cfg[t].ponderMs || 0, HUMAN_MS / KS[t]);
+            if (pm > 0 && s.winner === -1 && bots[t].ponderStart(s)) {
+                const end = now() + pm;
+                while (now() < end && bots[t].ponderStep(Math.min(40 / KS[t], end - now())) > 0) {}
+            }
+        }
+        if (s.winner === -1) continue;
+        const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+        fs.appendFileSync(out, JSON.stringify({i, newFirst, newWon: s.winner === newSide, margin: s.dist(1 - s.winner), plies: s.turn, newWalls: s.wallsLeft[newSide], oldWalls: s.wallsLeft[1 - newSide],
+            newAvgMs: avg(ms[newSide]), newMaxMs: Math.round(Math.max(0, ...ms[newSide])), oldAvgMs: avg(ms[1 - newSide]),
+            oldMaxMs: Math.round(Math.max(0, ...ms[1 - newSide])), newFresh: avg(fresh[newSide]), oldFresh: avg(fresh[1 - newSide]), newMs: ms[newSide].map(Math.round), oldMs: ms[1 - newSide].map(Math.round)}) + "\n");
+    }
+}
