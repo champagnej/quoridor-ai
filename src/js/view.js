@@ -101,7 +101,9 @@ class View {
         };
         document.getElementById("restart_button").onclick = () => this.showNewGameBox();
 
-        // Result card: rate how the level felt, then look at the board or start again.
+        this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
+
+        // Result card: rate how the level felt, then look at the board, analyze, or start again.
         this.htmlRatingButtons = Array.from(document.querySelectorAll("#rating_buttons button"));
         for (const b of this.htmlRatingButtons) {
             b.onclick = () => {
@@ -161,11 +163,10 @@ class View {
         this._game = game;
 
         View.removeWalls();
-        this.htmlPawns[0].classList.remove("hidden");
-        this.htmlPawns[1].classList.remove("hidden");
+        for (const pawn of this.htmlPawns) pawn.classList.toggle("hidden", game === null);
 
         // The strip above the board shows the pawn that starts at the top (the AI), the strip below shows you.
-        const top = this.game.board.pawns[0].goalRow === 8 ? 0 : 1;
+        const top = game && game.board.pawns[0].goalRow === 8 ? 0 : 1;
         const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
         this.htmlStrip = {};
         this.htmlWallNum = {};
@@ -178,13 +179,13 @@ class View {
             this.htmlStrip["pawn" + pawnIndex] = strip;
             this.htmlWallNum["pawn" + pawnIndex] = strip.querySelector(".wall_num");
         });
-        strips[0].querySelector(".player_name").textContent = this.gameLevel + " AI";
+        strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
         strips[1].querySelector(".player_name").textContent = "You";
 
         // Tint each goal row with the color of the pawn heading there.
-        const humanIsLight = this.game.board.pawns[0].goalRow === 0;
-        this.htmlBoardTable.classList.toggle("human_light", humanIsLight);
-        this.htmlBoardTable.classList.toggle("human_dark", !humanIsLight);
+        const humanIsLight = game && game.board.pawns[0].goalRow === 0;
+        this.htmlBoardTable.classList.toggle("human_light", !!humanIsLight);
+        this.htmlBoardTable.classList.toggle("human_dark", !!game && !humanIsLight);
     }
     get game() {
         return this._game;
@@ -281,6 +282,7 @@ class View {
     showAbout() {
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved();
         document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8);
+        if (this.analysis) this.analysis.showSavedGames();
         this.htmlAboutBox.classList.remove("hidden");
     }
 
@@ -292,6 +294,7 @@ class View {
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const rec = this.controller.recorder && this.controller.recorder.rec;
+        document.getElementById("result_analyze").hidden = !rec;
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
     }
@@ -351,19 +354,41 @@ class View {
         boardTableContainer.appendChild(box);
     }
 
-    render() {
+    renderBoard() {
         // A new board state means nothing is waiting for Confirm.
         View.cancelWallShadows();
         this.button.confirm.disabled = true;
         this.button.cancel.disabled = true;
         this._removePreviousRender();
         this._renderNumberOfLeftWalls();
-        this._renderPawnPositions();
-        this._renderWalls();
-        this._renderWinChance();
-        const turnIndex = this.game.winner === null ? this.game.pawnIndexOfTurn : -1;
+        if (this.game) {
+            this._renderPawnPositions();
+            this._renderWalls();
+        }
+        const turnIndex = this.game && this.game.winner === null ? this.game.pawnIndexOfTurn : -1;
         this.htmlStrip.pawn0.classList.toggle("active", turnIndex === 0);
         this.htmlStrip.pawn1.classList.toggle("active", turnIndex === 1);
+    }
+
+    renderBestMove(move) {
+        this.htmlBoardTable.querySelector(".analysis_ghost")?.remove();
+        if (!move) return;
+        const [pawn, horizontal, vertical] = move;
+        const [row, col] = pawn || horizontal || vertical;
+        const cell = this.htmlBoardTable.rows[row * 2 + (horizontal ? 1 : 0)].cells[col * 2 + (vertical ? 1 : 0)];
+        if (horizontal) View.horizontalWallShadow(cell, true);
+        else if (vertical) View.verticalWallShadow(cell, true);
+        else {
+            const pawnShadow = document.createElement("div");
+            pawnShadow.classList.add("pawn", "pawn" + this.game.pawnIndexOfTurn, "shadow");
+            cell.appendChild(pawnShadow);
+        }
+        cell.lastElementChild.classList.add("analysis_ghost");
+    }
+
+    render() {
+        this.renderBoard();
+        this._renderWinChance();
         if (this.game.winner !== null) {
             const humanWon = this.game.winner.isHumanPlayer;
             this.printMessage(this.controller.resigned ? "You resigned" : humanWon ? "You win!" : this.gameLevel + " AI wins");
@@ -436,7 +461,7 @@ class View {
 
     _renderNumberOfLeftWalls() {
         for (const i of [0, 1]) {
-            const left = this.game.board.pawns[i].numberOfLeftWalls;
+            const left = this.game ? this.game.board.pawns[i].numberOfLeftWalls : 10;
             const num = this.htmlWallNum["pawn" + i];
             num.textContent = View.fenceLabel(left);  // odds games can have up to 20, or unlimited
             let pips = "";

@@ -420,6 +420,7 @@ button.button.hidden, input.hidden { display: none; }
     padding: 6px;
 }
 .card_actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+#result_analyze { grid-column: 1 / -1; }
 .rating_question { font-size: 15px; }
 .rating button { font-size: 16px; }
 .rating_scale {
@@ -452,6 +453,68 @@ button.button.hidden, input.hidden { display: none; }
     100% { visibility: hidden; z-index: 10; opacity: 0; }
 }
 
+/* ---------- analysis ---------- */
+.app.analyzing {
+    align-content: start;
+    grid-template-areas: "top" "opp" "board" "you" "controls";
+}
+.analyzing .controls, .analyzing #message_box, .analyzing #about_button, .analyzing #win_chance {
+    display: none;
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .app.analyzing {
+        align-content: center;
+        grid-template-rows: auto auto auto 1fr;
+        grid-template-areas: "board top" "board opp" "board you" "board controls";
+    }
+}
+#analysis_panel {
+    grid-area: controls;
+    align-self: start;
+    min-width: 0;
+}
+.analysis_header, .analysis_summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+.analysis_nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: 6px 0 8px;
+}
+.analysis_nav button { padding: 0 2px; font-size: 14px; }
+.analysis_nav button:disabled { opacity: 0.5; }
+.analysis_summary, #analysis_progress { font-size: 13px; }
+#analysis_progress { color: var(--muted); margin-bottom: 6px; }
+#analysis_graph {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: pointer;
+}
+#analysis_graph text { fill: var(--muted); font-size: 11px; }
+.analysis_grid { stroke: var(--line); }
+#analysis_cursor { stroke: var(--muted); stroke-dasharray: 3 2; }
+#analysis_curve { fill: none; stroke: var(--accent); stroke-width: 2; }
+#analysis_point { fill: var(--accent); stroke: var(--surface); }
+#analysis_point.pending { display: none; }
+#analysis_moves {
+    display: grid;
+    position: relative;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    max-height: 134px;
+    overflow: auto;
+}
+#analysis_moves button[aria-current] { color: var(--accent); border-color: var(--accent); }
+.analysis_mark { margin-left: 4px; font-weight: 700; }
+.analysis_mark.bot { color: var(--muted); font-weight: 400; }
+.analysis_ghost { pointer-events: none; }
+
 /* ---------- about sheet ---------- */
 .fade_box.sheet {
     position: fixed;
@@ -469,6 +532,23 @@ button.button.hidden, input.hidden { display: none; }
 }
 .sheet h1 { margin: 0 34px 8px 0; font-size: 21px; }
 .sheet h2 { margin: 18px 0 6px; font-size: 16px; }
+#saved_games_list {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    max-height: 200px;
+    overflow: auto;
+}
+#saved_games_list:empty { display: none; }
+#saved_games_list button, #analysis_moves button {
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    text-align: left;
+    font-size: 14px;
+}
 .sheet .small, .small { font-size: 13px; color: var(--muted); }
 button.close {
     position: absolute;

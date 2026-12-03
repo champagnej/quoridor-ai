@@ -28,6 +28,8 @@
     <script src="js/ai.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
+    <script src="js/analysis.js"></script>
+    <script src="js/analysis-board.js"></script>
     <script src="js/controller.js"></script>
 </head>
 <body>
@@ -87,6 +89,7 @@
                     <div class="card_actions">
                         <button type="button" class="secondary_button" id="result_close">See the board</button>
                         <button type="button" class="primary_button" id="result_new_game">New game</button>
+                        <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
                     </div>
                 </div>
             </div>
@@ -453,6 +456,34 @@
                 <input class="hidden" type="number" id="rollout_num">
             </div>
         </div>
+
+        <section id="analysis_panel" aria-label="Game analysis" hidden>
+            <div class="analysis_header">
+                <strong id="analysis_ply"></strong>
+                <button type="button" class="secondary_button" id="analysis_exit">Back to play</button>
+            </div>
+            <div class="analysis_nav" aria-label="Replay controls">
+                <button type="button" class="secondary_button">Start</button>
+                <button type="button" class="secondary_button">Back</button>
+                <button type="button" class="secondary_button">Forward</button>
+                <button type="button" class="secondary_button">End</button>
+            </div>
+            <div class="analysis_summary">
+                <span id="analysis_chance"></span>
+                <span id="analysis_best"></span>
+            </div>
+            <svg id="analysis_graph" viewBox="0 0 320 88" role="img" aria-label="Your win chance by ply">
+                <path class="analysis_grid" d="M36 10H312M36 44H312M36 78H312"/>
+                <text x="30" text-anchor="end" y="14">100%</text>
+                <text x="30" text-anchor="end" y="48">50%</text>
+                <text x="30" text-anchor="end" y="82">0%</text>
+                <path id="analysis_cursor"/>
+                <polyline id="analysis_curve"/>
+                <circle id="analysis_point" r="3.5"/>
+            </svg>
+            <div id="analysis_progress"></div>
+            <div id="analysis_moves" aria-label="Moves"></div>
+        </section>
     </div>
 
     <div class="fade_box in sheet hidden" id="about_box">
@@ -480,6 +511,7 @@
                 <span id="saved_games_count"></span>
             </p>
             <button type="button" class="secondary_button" id="export_games_button">Export my games</button>
+            <div id="saved_games_list" aria-label="Saved games"></div>
             <h2>Settings</h2>
             <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
             <p class="setting_note">No name or account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>

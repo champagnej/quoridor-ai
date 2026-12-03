@@ -1,0 +1,28 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const analysis = require("../src/js/analysis.js");
+
+const [, , file, count = analysis.DEEP_SEARCHES] = process.argv;
+const searches = Number(count);
+if (!file || !Number.isSafeInteger(searches) || searches < 1) {
+    console.error("Usage: node harness/analyze-game.js <game.json> [searches]");
+    process.exit(1);
+}
+
+const self = {};
+const source = name => fs.readFileSync(path.join(__dirname, "../src/js", name), "utf8");
+const Game = vm.runInNewContext(source("game.js") + "\n" + source("ai.js") + "\nGame;", {});
+vm.runInNewContext(source("net-weights.js"), {self});
+const record = JSON.parse(fs.readFileSync(file, "utf8"));
+let before;
+analysis.analyze(analysis.replay(record, Game), searches, self.QNetWeights, ({ply, humanChance}) => {
+    const played = record.moves[ply - 1];
+    const by = played ? played.by : "-";
+    const move = played ? analysis.notation(played.move) : "-";
+    const mark = played ? analysis.mistakeMark(before, humanChance, by) : "";
+    console.log(`${String(ply).padStart(2)}  ${by.padEnd(5)}  ${move.padEnd(3)}  ${(humanChance * 100).toFixed(1).padStart(5)}%  ${mark}`.trimEnd());
+    before = humanChance;
+});
