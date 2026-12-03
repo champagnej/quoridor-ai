@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.13.0 (2026-12-03)
+
+- **Analyze your games against the bot.** Open a finished game from its result card or pick a saved game in About.
+  Step through the moves, see your win chance and where either side lost ground, and preview Expert's best move.
+  Analysis starts with 2,000 searches per position, then refines the estimates with 20,000.
+
 ## 0.12.0 (2026-12-03)
 
 - **Odds games: pick how many fences you and the bot start with.** The new-game card has two pickers, You and

@@ -1,0 +1,69 @@
+"use strict";
+
+(function (root) {
+const node = typeof module !== "undefined" && module.exports;
+const QUICK_SEARCHES = 2000, DEEP_SEARCHES = 20000;
+// Starting defaults, in percentage points lost by the mover.
+const INACCURACY = 10, MISTAKE = 20, BLUNDER = 35;
+
+function notation(move) {
+    const [pawn, horizontal, vertical] = move;
+    const [row, col] = pawn || horizontal || vertical;
+    // Board column 0 is a (left), row 0 is 9 (top). A fence uses the square at its top-left anchor.
+    return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghi"[col] + (9 - row);
+}
+
+function replay(record, Referee = Game) {
+    const game = new Referee(record.humanFirst, false, record.fences);
+    const positions = [Referee.clone(game)];
+    for (const {move} of record.moves) {
+        if (game.winner !== null || !game.doMove(move, true)) {
+            throw new Error("Invalid move at ply " + positions.length);
+        }
+        positions.push(Referee.clone(game));
+    }
+    return positions;
+}
+
+function mistakeMark(before, after, by) {
+    const drop = (by === "human" ? before - after : after - before) * 100 + 1e-9;
+    if (drop >= BLUNDER) return "??";
+    if (drop >= MISTAKE) return "?";
+    if (drop >= INACCURACY) return "?!";
+    return "";
+}
+
+function analyze(positions, searches, weights, report) {
+    const Q = node ? require("./engine.js") : root.QEngine;
+    const {Bot} = node ? require("./bot.js") : root.QBot;
+    const {Net} = node ? require("./neteval.js") : root.QNet;
+    let seed;
+    // Seed each ply so the quick pass and the headless replay start from the same search.
+    const rand = () => {
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        return (seed >>> 0) / 4294967296;
+    };
+    // Expert's learned evaluator, with a fresh tree and a fixed budget. Skip its timed
+    // margin search and opening shortcut. The bot can still solve a pawn-only race exactly.
+    const bot = new Bot({net: new Net(weights), maxIters: searches, timeMs: Infinity, openingMoves: 0, reuse: 0, rand});
+    positions.forEach((game, ply) => {
+        const state = Q.State.fromOriginal(game);
+        let bestMove = null, winRate;
+        if (state.winner === -1) {
+            seed = ply + 1;
+            bestMove = Q.toOriginalMove(bot.chooseMove(state));
+            winRate = bot.lastStats.winRate;
+        } else {
+            winRate = Number(state.winner === state.toMove);
+        }
+        const humanChance = game.pawnOfTurn.isHumanPlayer ? winRate : 1 - winRate;
+        report({ply, bestMove, winRate, humanChance});
+    });
+}
+
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, notation, replay, mistakeMark, analyze};
+if (node) module.exports = api;
+else root.QAnalysis = api;
+})(typeof self !== "undefined" ? self : globalThis);

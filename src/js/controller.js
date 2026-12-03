@@ -28,7 +28,9 @@ class Controller {
         }
         this.worker = new Worker('js/worker.js');
         this.aiThinking = false;
+        const worker = this.worker;
         const onMessageFunc = function(event) {
+            if (worker !== this.worker) return;
             const data = event.data;
             if (typeof(data) === "number") {
                 this.view.adjustProgressBar(data * 100);
@@ -42,13 +44,28 @@ class Controller {
             }
         }
         this.worker.onmessage = onMessageFunc.bind(this);
-        const worker = this.worker;
         this.worker.onerror = function(error) {
             // A worker replaced by undo or a new game can still report a load error: ignore it.
             if (worker !== this.worker) return;
             console.log('Worker error: ' + error.message + '\n');
             throw error;
         }.bind(this);
+    }
+
+    pauseForAnalysis() {
+        if (this.worker !== null) this.worker.terminate();
+        this.worker = null;
+        this.aiThinking = false;
+        this.view.adjustProgressBar(0);
+    }
+
+    resumeAfterAnalysis() {
+        if (this.game === null || this.resigned) return;
+        this.setNewWorker();
+        // Keep a worker ready for undo from the result.
+        if (this.game.winner !== null) return;
+        if (this.game.pawnOfTurn.isHumanPlayer) this.ponder();
+        else this.aiDo();
     }
 
     // fences: {human, bot} starting fences for an odds game, or null for 10 each.
