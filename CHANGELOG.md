@@ -7,7 +7,11 @@ The version shows in the app's About box. Every version stays in git history, an
 
 - **Analyze your games against the bot.** Open a finished game from its result card or pick a saved game in About.
   Step through the moves, see your win chance and where either side lost ground, and preview Expert's best move.
-  Analysis starts with 2,000 searches per position, then refines the estimates with 20,000.
+  Analysis starts with 2,000 searches per position, then refines the estimates with 20,000. Moves are written like
+  thequoridor.com's: a step is the square it lands on (e2), a fence is h or v plus its top-left square (he3). On his
+  12/01 Expert win, the graph shows his chance rising from 50% to 77% over plies 13-16, where the bot lost the game.
+- **Play any older version.** About lists every published version, and each one stays playable at its own address
+  (v/0.11.5/ and so on), with its own bot, so you can compare them.
 
 ## 0.12.0 (2026-12-03)
 

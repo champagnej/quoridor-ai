@@ -283,7 +283,25 @@ class View {
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved();
         document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8);
         if (this.analysis) this.analysis.showSavedGames();
+        this.showVersions();
         this.htmlAboutBox.classList.remove("hidden");
+    }
+
+    // Older versions, from versions.json (written by harness/build-site.js on deploy; absent when run locally).
+    showVersions() {
+        fetch("versions.json", {cache: "no-store"}).then(r => (r.ok ? r.json() : null)).then(list => {
+            if (!Array.isArray(list) || list.length < 2) return;
+            const box = document.getElementById("versions_list");
+            box.replaceChildren(...list.map((v, i) => {
+                const a = document.createElement("a");
+                a.href = v.path;
+                a.textContent = "v" + v.version + (i === 0 ? " (this one)" : "");
+                a.title = v.date;
+                if (i === 0) a.className = "current";
+                return a;
+            }));
+            document.getElementById("versions_section").hidden = false;
+        }).catch(() => { /* offline or local: no list */ });
     }
 
     showResult(humanWon) {

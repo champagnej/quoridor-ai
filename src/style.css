@@ -540,6 +540,9 @@ button.button.hidden, input.hidden { display: none; }
     overflow: auto;
 }
 #saved_games_list:empty { display: none; }
+#versions_list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#versions_list a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; text-decoration: none; }
+#versions_list a.current { color: var(--muted); pointer-events: none; }
 #saved_games_list button, #analysis_moves button {
     min-height: 36px;
     padding: 4px 8px;

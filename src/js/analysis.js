@@ -56,7 +56,7 @@ function analyze(positions, searches, weights, report) {
             bestMove = Q.toOriginalMove(bot.chooseMove(state));
             winRate = bot.lastStats.winRate;
         } else {
-            winRate = Number(state.winner === state.toMove);
+            winRate = Number(state.winner === (state.turn & 1));  // after a win, the side to move is the loser
         }
         const humanChance = game.pawnOfTurn.isHumanPlayer ? winRate : 1 - winRate;
         report({ply, bestMove, winRate, humanChance});
