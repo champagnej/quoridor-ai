@@ -8,7 +8,7 @@ The version shows in the app's About box. Every version stays in git history, an
 - **Make and share custom maps.** Place permanent fences, choose each start square and fence count, or pick one
   of three starter maps. Open a shared link to save the map in your browser.
 - Play either side of a map against any bot level. Map games are saved with the map and side, and left out of
-  level ratings and average win margins.
+  level ratings and average win margins. The analysis board replays them on the side you played.
 
 ## 0.13.0 (2026-12-03)
 
