@@ -11,6 +11,7 @@ const Q = require("../src/js/engine.js");
 const src = path.join(__dirname, "..", "src", "js");
 const ctx = vm.createContext({console});
 vm.runInContext(fs.readFileSync(path.join(src, "game.js"), "utf8") + "\n;globalThis.Game = Game;", ctx);
+vm.runInContext(fs.readFileSync(path.join(src, "ai.js"), "utf8"), ctx);  // Game.clone lives in ai.js
 const { Game } = ctx;
 global.Game = Game;
 const M = require("../src/js/maps.js");
@@ -59,6 +60,26 @@ test("links carry a map exactly, names included", () => {
     assert.doesNotMatch(M.encode(m), /[+/=]/);
 });
 
+test("map links load in the browser and reject broken maps", () => {
+    const browser = vm.createContext({atob, btoa});
+    for (const file of ["game.js", "maps.js"]) {
+        vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), browser);
+    }
+    assert.equal(browser.QMaps.fromHash("#about"), null);
+    assert.equal(browser.QMaps.fromHash("#map=" + M.encode(M.SAMPLES[0])).name, "Two lanes");
+    assert.throws(() => browser.QMaps.fromHash("#map=e30"), /Invalid map link/);
+    const broken = {...M.SAMPLES[0], top: [8, 1]};
+    assert.throws(() => browser.QMaps.fromHash("#map=" + M.encode(broken)), /goal row/);
+});
+
+test("a shared map matches a saved copy regardless of fence placement order", () => {
+    const map = M.SAMPLES[1];
+    const same = {...map, fences: [...map.fences].reverse()};
+    assert.equal(M.findIdentical(M.SAMPLES, same), 1);
+    assert.equal(M.findIdentical(M.SAMPLES, {...same, walls: {bottom: 10, top: 0}}), -1);
+    assert.equal(M.findIdentical(M.SAMPLES, {...same, name: "Another map"}), -1);
+});
+
 test("the engine agrees with game.js on every map position (random games)", () => {
     const pbuf = new Int32Array(16);
     let positions = 0;
@@ -87,4 +108,24 @@ test("the engine agrees with game.js on every map position (random games)", () =
         }
     }
     assert.ok(positions > 500, "too few positions: " + positions);
+});
+
+test("analysis replays a map game on the side it was played, with its fences", () => {
+    const A = require("../src/js/analysis.js");
+    const base = M.SAMPLES[0], played = M.rotate(base), fences = {human: 4, bot: 12};
+    const g = new Game(false, false, fences, played), moves = [], r = rng(99), pbuf = new Int32Array(16);
+    for (let ply = 0; ply < 40 && g.winner === null; ply++) {
+        const s = Q.State.fromOriginal(g), n = s.pawnMoves(pbuf);
+        let m = pbuf[(r() * n) | 0];
+        if (r() < 0.3) for (let k = 0; k < 20; k++) { const w = Q.H0 + ((r() * 128) | 0); if (s.canPlay(w)) { m = w; break; } }
+        const move = Q.toOriginalMove(m);
+        assert.ok(g.doMove(move, true));
+        moves.push({by: ply % 2 ? "human" : "bot", move});
+    }
+    const record = {humanFirst: false, fences, map: {map: M.clean(base), side: 2}, moves};
+    const positions = A.replay(record, Game);
+    const last = positions[positions.length - 1];
+    assert.equal(positions.length, moves.length + 1);
+    assert.deepEqual(Q.State.fromOriginal(last).pos, Q.State.fromOriginal(g).pos);
+    assert.deepEqual([...Q.State.fromOriginal(last).wallsLeft], [...Q.State.fromOriginal(g).wallsLeft]);
 });

@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.14.0 (2026-12-03)
+
+- **Make and share custom maps.** Place permanent fences, choose each start square and fence count, or pick one
+  of three starter maps. Open a shared link to save the map in your browser.
+- Play either side of a map against any bot level. Map games are saved with the map and side, and left out of
+  level ratings and average win margins.
+
 ## 0.13.0 (2026-12-03)
 
 - **Analyze your games against the bot.** Open a finished game from its result card or pick a saved game in About.

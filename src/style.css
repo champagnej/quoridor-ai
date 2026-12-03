@@ -3,7 +3,7 @@
 * Wide or landscape = board on the left, everything else in a side column.
 * The board geometry (cells, gaps, walls) all comes from --board-table-side-length.
 */
-:root {
+:root, #map_editor_board {
     --board-table-side-length: min(94vw, calc(100vh - 290px), 680px);
     --long-short-ratio: 3.2;
     --short-length-number-in-board-table: calc(9 * var(--long-short-ratio) + 8);
@@ -12,7 +12,9 @@
     --wall-gap: calc(var(--short-length) * 0.25);
     --wall-length: calc(2 * var(--long-length) + var(--short-length) - 2 * var(--wall-gap));
     --wall-width: calc(var(--short-length) - 2 * var(--wall-gap));
+}
 
+:root {
     /* page */
     --bg: #f4f2ee;
     --surface: #ffffff;
@@ -29,6 +31,7 @@
     --groove: #3b4a63;
     --cell: #e7eaef;
     --wall: #e3a04a;
+    --map-wall: #53d6bb;
     --pawn-light: #f2c94c;
     --pawn-light-ring: #9a7414;
     --pawn-dark: #262a33;
@@ -205,8 +208,8 @@ tr.row td.col {
     border-radius: 12%;
 }
 /* Goal rows: you go up, the AI goes down. Each end is tinted with the color of the pawn that wants it. */
-table.human_light tr.row0 td.col, table.human_dark tr.row8 td.col { background-color: var(--goal-light); }
-table.human_light tr.row8 td.col, table.human_dark tr.row0 td.col { background-color: var(--goal-dark); }
+table.human_light tr.row.row0 td.col, table.human_dark tr.row.row8 td.col { background-color: var(--goal-light); }
+table.human_light tr.row.row8 td.col, table.human_dark tr.row.row0 td.col { background-color: var(--goal-dark); }
 
 div.pawn {
     display: inline-block;
@@ -240,6 +243,7 @@ div.horizontal_wall, div.vertical_wall {
 div.horizontal_wall { width: var(--wall-length); height: var(--wall-width); }
 div.vertical_wall { width: var(--wall-width); height: var(--wall-length); }
 div.horizontal_wall.shadow, div.vertical_wall.shadow { opacity: 0.55; box-shadow: none; }
+div.map_fence { background-color: var(--map-wall); }
 
 /* symbols in the player strips */
 div.pawn.symbol {
@@ -379,6 +383,7 @@ button.button.hidden, input.hidden { display: none; }
 }
 .side_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .field_hint { font-weight: 400; }
+.field_hint::before { content: "· "; }
 .field_hint.hidden { display: none; }
 .fence_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .stepper {
@@ -432,6 +437,72 @@ button.button.hidden, input.hidden { display: none; }
     color: var(--muted);
 }
 .rating_saved { min-height: 1.4em; margin: 8px 0 10px !important; font-size: 13px; color: var(--muted); }
+#result_box.unrated :is(.rating_question, .rating, .rating_scale, .rating_saved) { display: none; }
+
+/* ---------- map picker and editor ---------- */
+.map_setup { display: flex; gap: 8px; }
+/* The new-game card holds level, map, fences and side on a 375 px phone without scrolling (0.14.0). */
+#new_game_box h2 { margin-bottom: 6px; }
+#new_game_box .field_label { margin: 8px 0 4px; }
+#new_game_box #map_pick { height: 36px; }
+#new_game_box .side_button { height: 44px; }
+#new_game_box .stepper { height: 36px; }
+.map_choice { flex: 1; min-width: 0; }
+#map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#map_side .segmented { grid-template-columns: repeat(2, 36px); }
+#map_side button { height: 36px; }
+.card .map_import_status, .map_dialog .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.map_import_status:empty, .map_status:empty { display: none; }
+.map_dialog {
+    box-sizing: border-box;
+    width: calc(100% - 24px);
+    max-width: 444px;
+    max-height: calc(100% - 24px);
+    padding: 12px;
+    border: 0;
+    color: var(--text);
+    text-align: left;
+}
+.map_dialog::backdrop { background: var(--scrim); }
+.map_dialog button:disabled { opacity: 0.45; }
+.map_list_row { padding: 8px 0; border-top: 1px solid var(--line); }
+.map_list_name { margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
+.map_list_actions, #map_editor .card_actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.map_name_label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
+.map_dialog input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+#map_tools { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
+#map_tools button { min-height: 44px; }
+#map_editor_board {
+    --board-table-side-length: min(calc(100vw - 48px), 420px);
+    margin: 0 auto;
+    touch-action: manipulation;
+}
+#map_editor_board .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+#map_editor_board :is(.pawn, .map_fence) { user-select: none; }
+#map_editor_board:is([data-tool="bottom"], [data-tool="top"]) .map_fence { pointer-events: none; }
+#map_editor_board:is([data-tool="bottom"], [data-tool="top"]) .row .col,
+#map_editor_board[data-tool="erase"] .map_fence { cursor: pointer; }
+/* Give a finger a little room on each side of the same slots used in play. */
+#map_editor_board[data-tool="fence"] :is(.between_rows .col:not(.col8), .row:not(.row8) .between_cols)::after {
+    content: "";
+    position: absolute;
+    inset: -3px 1px;
+    z-index: 1;
+    cursor: pointer;
+}
+#map_editor_board[data-tool="fence"] .row .between_cols::after { inset: 1px -3px; }
+#map_editor .field_label { margin-top: 8px; }
+#map_editor .card_actions { margin-top: 10px; }
+.map_dialog #map_check { margin: 8px 0 0; font-size: 14px; }
 
 /* short messages over the board ("There must remain a path...") */
 .fade_box.inout {

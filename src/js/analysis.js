@@ -13,8 +13,19 @@ function notation(move) {
     return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghi"[col] + (9 - row);
 }
 
+// The map a saved game was played on, turned to the side he played (game records keep {map, side}), or null.
+function recordMap(record) {
+    const m = record.map;
+    if (!m || !m.map) return null;
+    const Maps = node ? require("./maps.js") : root.QMaps;
+    return m.side === 2 ? Maps.rotate(m.map) : m.map;
+}
+
 function replay(record, Referee = Game) {
-    const game = new Referee(record.humanFirst, false, record.fences);
+    const map = recordMap(record);
+    // A map game whose record has no fences used the map's fence counts.
+    const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
+    const game = new Referee(record.humanFirst, false, fences, map);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
         if (game.winner !== null || !game.doMove(move, true)) {

@@ -94,7 +94,7 @@ class AnalysisBoard {
             worker.onerror = () => {
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
             };
-            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, moves: this.moves});
+            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map, moves: this.moves});
         } catch (e) {
             this.progress.textContent = "Analysis could not start.";
         }

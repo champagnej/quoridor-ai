@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.13.0";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.14.0";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -54,14 +54,16 @@ class GameRecorder {
         try { localStorage.setItem("quoridorShareGames", on ? "1" : "0"); } catch (e) { /* storage blocked */ }
     }
 
-    start(level, humanFirst, levelName, fences) {
+    start(level, humanFirst, levelName, fences, map = null, side = 1) {
         const now = new Date();
         this.rec = {
             id: now.toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6),
             started: now.toISOString(), updated: now.toISOString(),
             level: String(level), levelName: levelName || null, app: APP_VERSION, humanFirst: !!humanFirst,
             // Odds game: starting fences when not 10 each (100 = unlimited). Left out of level ratings and margins.
-            fences: fences && (fences.human !== 10 || fences.bot !== 10) ? {human: fences.human, bot: fences.bot} : null,
+            // Map games always keep them, since a map can start with other counts.
+            fences: fences && (map || fences.human !== 10 || fences.bot !== 10) ? {human: fences.human, bot: fences.bot} : null,
+            map: map ? {map: QMaps.clean(map), side} : null,
             moves: [],     // line of play: {by: "human"|"bot", move: game.js move, stats?}
             trash: [],     // undone moves, for redo
             branches: [],  // every line he undid: {at: ply it branched from, moves: [...]}
@@ -98,7 +100,7 @@ class GameRecorder {
 
     // His answer to "how did this level feel for its level?" (1 too easy, 3 right, 5 too hard).
     rate(value) {
-        if (!this.rec) return;
+        if (!this.rec || this.rec.fences || this.rec.map) return;
         this.rec.rating = {value, at: new Date().toISOString(), plies: this.rec.moves.length, result: this.rec.result};
         this.save();
     }
@@ -164,7 +166,7 @@ class GameRecorder {
 
     static describeSaved() {
         const games = Object.values(GameRecorder.savedGames());
-        const rated = games.filter(g => g.rating).length;
+        const rated = games.filter(g => g.rating && !g.fences && !g.map).length;
         if (!games.length) return "No games saved yet.";
         return games.length + (games.length === 1 ? " game" : " games") + " saved, " + rated + " rated." +
             GameRecorder.describeMargins(games);
@@ -175,7 +177,7 @@ class GameRecorder {
     static describeMargins(games) {
         const byLevel = {};
         for (const g of games) {
-            if (g.result !== "bot" || g.resigned || g.fences || typeof g.margin !== "number") continue;
+            if (g.result !== "bot" || g.resigned || g.fences || g.map || typeof g.margin !== "number") continue;
             const k = g.levelName || g.level;
             (byLevel[k] = byLevel[k] || []).push(g.margin);
         }

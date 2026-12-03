@@ -82,17 +82,18 @@ class View {
             document.getElementById(id).onclick = () => this.selectLevel(id);
         }
         // Starting fences for odds games (TODO 10, 2026-12-03): 0-20 each, or unlimited (stored as 100, shown as ∞).
-        this.fences = {human: 10, bot: 10};
+        this.standardFences = {human: 10, bot: 10};
         try {
             const saved = (localStorage.getItem("quoridorFences") || "").split(",").map(Number);
-            if (saved.length === 2 && saved.every(n => View.FENCE_STEPS.includes(n))) this.fences = {human: saved[0], bot: saved[1]};
+            if (saved.length === 2 && saved.every(n => View.FENCE_STEPS.includes(n))) this.standardFences = {human: saved[0], bot: saved[1]};
         } catch (e) { /* storage blocked */ }
         for (const who of ["human", "bot"]) {
             const [down, up] = document.querySelectorAll("#fences_" + who + " button");
             down.onclick = () => this.stepFences(who, -1);
             up.onclick = () => this.stepFences(who, 1);
         }
-        this.renderFencePicker();
+        this.mapEditor = new MapEditor(this);
+        this.mapEditor.load();
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
         document.getElementById("new_game_back").onclick = () => {
@@ -162,7 +163,7 @@ class View {
     set game(game) {
         this._game = game;
 
-        View.removeWalls();
+        for (const wall of this.htmlBoardTable.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
         for (const pawn of this.htmlPawns) pawn.classList.toggle("hidden", game === null);
 
         // The strip above the board shows the pawn that starts at the top (the AI), the strip below shows you.
@@ -236,27 +237,39 @@ class View {
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
         this.gameLevel = this.aiLevel;
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {human: this.fences.human, bot: this.fences.bot});
+        this.humanFirst = isHumanPlayerFirst;
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, this.mapEditor.side);
     }
 
     static fenceLabel(n) { return n > 20 ? "∞" : String(n); }
 
+    static nextFenceCount(count, dir) {
+        const steps = View.FENCE_STEPS, i = count > 20 ? steps.length - 1 : count;
+        return steps[Math.max(0, Math.min(steps.length - 1, i + dir))];
+    }
+
+    static renderFenceStepper(box, count) {
+        const [down, up] = box.querySelectorAll("button");
+        box.querySelector("output").textContent = View.fenceLabel(count);
+        down.disabled = count === 0;
+        up.disabled = count > 20;
+    }
+
     stepFences(who, dir) {
-        const steps = View.FENCE_STEPS, i = steps.indexOf(this.fences[who]);
-        this.fences[who] = steps[Math.max(0, Math.min(steps.length - 1, i + dir))];
-        try { localStorage.setItem("quoridorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
+        this.fences[who] = View.nextFenceCount(this.fences[who], dir);
+        if (!this.mapEditor.map) {
+            try { localStorage.setItem("quoridorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
+        }
         this.renderFencePicker();
     }
 
     renderFencePicker() {
-        const steps = View.FENCE_STEPS;
         for (const who of ["human", "bot"]) {
-            const box = document.getElementById("fences_" + who), [down, up] = box.querySelectorAll("button");
-            box.querySelector("output").textContent = View.fenceLabel(this.fences[who]);
-            down.disabled = this.fences[who] === steps[0];
-            up.disabled = this.fences[who] === steps[steps.length - 1];
+            View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
         }
-        document.getElementById("odds_note").classList.toggle("hidden", this.fences.human === 10 && this.fences.bot === 10);
+        const note = document.getElementById("odds_note"), map = this.mapEditor.map;
+        note.textContent = map ? "map game, not rated" : "odds game, not rated";
+        note.classList.toggle("hidden", !map && this.fences.human === 10 && this.fences.bot === 10);
     }
 
     selectLevel(id) {
@@ -306,13 +319,14 @@ class View {
 
     showResult(humanWon) {
         const level = this.gameLevel;
-        const m = this.controller.resigned ? null : View.winMargin(this.game);
+        const m = this.controller.resigned || this.controller.map ? null : View.winMargin(this.game);
         const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
         document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const rec = this.controller.recorder && this.controller.recorder.rec;
         document.getElementById("result_analyze").hidden = !rec;
+        this.htmlResultBox.classList.toggle("unrated", !!(rec && (rec.fences || rec.map)));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
     }
@@ -534,24 +548,14 @@ class View {
     }
 
     _renderWalls() {
-        for (let i = 0; i < 8; i++) {
-            for (let j = 0; j < 8; j++) {
-                if(this.game.board.walls.horizontal[i][j] === true) {
-                    let horizontalWall = document.createElement("div");
-                    horizontalWall.classList.add("horizontal_wall");
-                    if (!this.htmlBoardTable.rows[i*2+1].cells[j*2].hasChildNodes()) {
-                        this.htmlBoardTable.rows[i*2+1].cells[j*2].appendChild(horizontalWall);
-                    }
-                }
-                if(this.game.board.walls.vertical[i][j] === true) {
-                    let verticalWall = document.createElement("div");
-                    verticalWall.classList.add("vertical_wall");
-                    if (!this.htmlBoardTable.rows[i*2].cells[j*2+1].hasChildNodes()) {
-                        this.htmlBoardTable.rows[i*2].cells[j*2+1].appendChild(verticalWall);
-                    }
+        const permanent = new Set(this.controller.map?.fences.map(f => f.join(",")));
+        for (const [t, walls] of [["h", this.game.board.walls.horizontal], ["v", this.game.board.walls.vertical]]) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                if (walls[r][c] && !View.wallCell(this.htmlBoardTable, t, r, c).hasChildNodes()) {
+                    View.addWall(this.htmlBoardTable, t, r, c, permanent.has([t, r, c].join(",")));
                 }
             }
-        }        
+        }
     }
 
     _renderValidNextWalls() {
@@ -598,7 +602,7 @@ class View {
         for (let i = 0; i < 8; i++) {
             for (let j = 0; j < 8; j++) {
                 if (game.validNextWalls.horizontal[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j)) {
-                    let element = this.htmlBoardTable.rows[i * 2 + 1].cells[j * 2];
+                    let element = View.wallCell(this.htmlBoardTable, "h", i, j);
                     if (this.isHoverPossible) {
                         element.setAttribute("onmouseenter", "View.horizontalWallShadow(this, true)");
                         element.setAttribute("onmouseleave", "View.horizontalWallShadow(this, false)");
@@ -606,7 +610,7 @@ class View {
                     element.onclick = onclickNextHorizontalWall.bind(this);
                 }
                 if (game.validNextWalls.vertical[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(i, j)) {
-                    let element = this.htmlBoardTable.rows[i * 2].cells[j * 2 + 1];
+                    let element = View.wallCell(this.htmlBoardTable, "v", i, j);
                     if (this.isHoverPossible) {
                         element.setAttribute("onmouseenter", "View.verticalWallShadow(this, true)");
                         element.setAttribute("onmouseleave", "View.verticalWallShadow(this, false)");
@@ -740,15 +744,15 @@ class View {
         }
     }
 
-    static removeWalls() {
-        let previousWalls = document.querySelectorAll("td > .horizontal_wall");
-        for (let i = 0; i < previousWalls.length; i++) {
-            previousWalls[i].remove();
-        }
-        previousWalls = document.querySelectorAll("td > .vertical_wall");
-        for (let i = 0; i < previousWalls.length; i++) {
-            previousWalls[i].remove();
-        }
+    static wallCell(board, t, r, c) {
+        return board.rows[r * 2 + (t === "h" ? 1 : 0)].cells[c * 2 + (t === "v" ? 1 : 0)];
+    }
+
+    static addWall(board, t, r, c, permanent) {
+        const wall = document.createElement("div");
+        wall.className = t === "h" ? "horizontal_wall" : "vertical_wall";
+        wall.classList.toggle("map_fence", permanent);
+        View.wallCell(board, t, r, c).appendChild(wall);
     }
 }
 
