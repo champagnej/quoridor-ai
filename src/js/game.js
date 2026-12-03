@@ -181,7 +181,9 @@ class Board {
 * Represents a Quoridor game and the rule
 */
 class Game {
-    constructor(isHumanPlayerFirst, forClone = false, fences = null) {
+    // map (2026-12-03): {fences: [["h"|"v", row, col], ...], bottom: [row, col], top: [row, col]} or null for the
+    // standard board. Its fences are permanent and belong to nobody. You always play from the bottom.
+    constructor(isHumanPlayerFirst, forClone = false, fences = null, map = null) {
         this.board = null;
         this.winner = null;
         this._turn = null;
@@ -212,6 +214,7 @@ class Game {
 
             this._validNextPositions = create2DArrayInitializedTo(9, 9, false);
             this._validNextPositionsUpdated = false;
+            if (map) this._applyMap(map);
         }
     }
 
@@ -700,6 +703,29 @@ class Game {
         this.pawnOfTurn.numberOfLeftWalls--;
         this.turn++;
         return true;
+    }
+
+    // Puts a map's start squares and permanent fences on a new board. Throws if the map breaks a rule: fences that
+    // overlap or cross, a start square on that pawn's own goal row or shared, or a pawn walled off from its goal.
+    _applyMap(map) {
+        const ok = ([r, c], goal) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 9 && c >= 0 && c < 9 && r !== goal;
+        if (!ok(map.bottom, 0) || !ok(map.top, 8)) throw new Error("map: a start square is off the board or on its own goal row");
+        if (map.bottom[0] === map.top[0] && map.bottom[1] === map.top[1]) throw new Error("map: both pawns start on the same square");
+        for (const p of this.board.pawns) {
+            const [r, c] = p.isHumanSide ? map.bottom : map.top;
+            p.position = new PawnPosition(r, c);
+        }
+        const left = this.board.pawns.map(p => p.numberOfLeftWalls);
+        for (const [t, r, c] of map.fences || []) {
+            const free = t === "h" ? this.validNextWalls.horizontal : t === "v" ? this.validNextWalls.vertical : null;
+            if (!free || !Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r > 7 || c < 0 || c > 7 || !free[r][c]) {
+                throw new Error("map: fence " + t + " " + r + "," + c + " is off the board or overlaps another");
+            }
+            if (t === "h") this.placeHorizontalWall(r, c); else this.placeVerticalWall(r, c);
+        }
+        this.board.pawns.forEach((p, i) => { p.numberOfLeftWalls = left[i]; });
+        this.turn = 0;
+        if (!this._existPathsToGoalLines()) throw new Error("map: a pawn has no path to its goal");
     }
 
     // only one argument must be provided by 2-element array.
