@@ -26,6 +26,8 @@
 
     <script src="js/game.js"></script>
     <script src="js/ai.js"></script>
+    <script src="js/maps.js"></script>
+    <script src="js/map-editor.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
     <script src="js/controller.js"></script>
@@ -57,6 +59,20 @@
                         <button type="button" class="ai_level" id="expert_level">Expert</button>
                     </div>
                     <p class="device_note hidden" id="slow_device_note"></p>
+                    <div class="map_setup">
+                        <div class="map_choice">
+                            <div class="field_label" id="map_label">Map</div>
+                            <button type="button" class="secondary_button" id="map_pick" aria-haspopup="dialog" aria-labelledby="map_label map_pick">Standard</button>
+                        </div>
+                        <div id="map_side" hidden>
+                            <div class="field_label" id="map_side_label">Map side</div>
+                            <div class="segmented" role="group" aria-labelledby="map_side_label">
+                                <button type="button" data-side="1">1</button>
+                                <button type="button" data-side="2">2</button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="map_import_status" id="map_import_status" role="status"></p>
                     <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
                     <div class="fence_picker">
                         <div class="stepper" id="fences_human"><span class="stepper_label">You</span><button type="button" aria-label="Fewer fences for you">&minus;</button><output>10</output><button type="button" aria-label="More fences for you">+</button></div>
@@ -454,6 +470,42 @@
             </div>
         </div>
     </div>
+
+    <dialog class="card map_dialog" id="map_list" aria-labelledby="map_list_title">
+        <h2 id="map_list_title">Maps</h2>
+        <div id="map_rows"></div>
+        <p class="map_status" role="status"></p>
+        <div class="card_actions">
+            <button type="button" class="secondary_button" id="map_list_close">Back</button>
+            <button type="button" class="primary_button" id="map_new">New map</button>
+        </div>
+    </dialog>
+
+    <dialog class="card map_dialog" id="map_editor" aria-labelledby="map_editor_title">
+        <h2 id="map_editor_title">Map editor</h2>
+        <label class="map_name_label" for="map_name">Map name</label>
+        <input type="text" id="map_name" placeholder="My map" maxlength="40">
+        <div class="segmented" id="map_tools" role="group" aria-label="Editor tools">
+            <button type="button" data-tool="fence" autofocus>Fence</button>
+            <button type="button" data-tool="bottom">Your start</button>
+            <button type="button" data-tool="top">Bot start</button>
+            <button type="button" data-tool="erase">Erase</button>
+        </div>
+        <div id="map_board_slot"></div>
+        <p id="map_check" role="status">Ready to play</p>
+        <div class="field_label">Starting fences</div>
+        <div class="fence_picker">
+            <div class="stepper" id="map_fences_bottom"><span class="stepper_label">You</span><button type="button" aria-label="Fewer fences for you">&minus;</button><output>10</output><button type="button" aria-label="More fences for you">+</button></div>
+            <div class="stepper" id="map_fences_top"><span class="stepper_label">Bot</span><button type="button" aria-label="Fewer fences for the bot">&minus;</button><output>10</output><button type="button" aria-label="More fences for the bot">+</button></div>
+        </div>
+        <p class="map_status" role="status"></p>
+        <div class="card_actions">
+            <button type="button" class="secondary_button" id="map_cancel">Cancel</button>
+            <button type="button" class="secondary_button" id="map_share">Share</button>
+            <button type="button" class="secondary_button" id="map_play">Play</button>
+            <button type="button" class="primary_button" id="map_save">Save</button>
+        </div>
+    </dialog>
 
     <div class="fade_box in sheet hidden" id="about_box">
         <div class="card">

@@ -59,6 +59,26 @@ test("links carry a map exactly, names included", () => {
     assert.doesNotMatch(M.encode(m), /[+/=]/);
 });
 
+test("map links load in the browser and reject broken maps", () => {
+    const browser = vm.createContext({atob, btoa});
+    for (const file of ["game.js", "maps.js"]) {
+        vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), browser);
+    }
+    assert.equal(browser.QMaps.fromHash("#about"), null);
+    assert.equal(browser.QMaps.fromHash("#map=" + M.encode(M.SAMPLES[0])).name, "Two lanes");
+    assert.throws(() => browser.QMaps.fromHash("#map=e30"), /Invalid map link/);
+    const broken = {...M.SAMPLES[0], top: [8, 1]};
+    assert.throws(() => browser.QMaps.fromHash("#map=" + M.encode(broken)), /goal row/);
+});
+
+test("a shared map matches a saved copy regardless of fence placement order", () => {
+    const map = M.SAMPLES[1];
+    const same = {...map, fences: [...map.fences].reverse()};
+    assert.equal(M.findIdentical(M.SAMPLES, same), 1);
+    assert.equal(M.findIdentical(M.SAMPLES, {...same, walls: {bottom: 10, top: 0}}), -1);
+    assert.equal(M.findIdentical(M.SAMPLES, {...same, name: "Another map"}), -1);
+});
+
 test("the engine agrees with game.js on every map position (random games)", () => {
     const pbuf = new Int32Array(16);
     let positions = 0;

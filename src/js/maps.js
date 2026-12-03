@@ -28,7 +28,7 @@ function rotate(map) {
 // The rules check: null if the map is playable, else what is wrong, in words. Uses game.js's own checks.
 function problem(map) {
     try {
-        new root.Game(true, false, null, map);
+        new Game(true, false, null, map);
         return null;
     } catch (e) {
         return String(e.message || e).replace(/^map: /, "");
@@ -62,7 +62,28 @@ function decode(text) {
     const json = typeof atob === "function"
         ? decodeURIComponent(escape(atob(b64)))
         : Buffer.from(b64, "base64").toString("utf8");
-    return clean(JSON.parse(json));
+    const map = JSON.parse(json);
+    if (!map || map.v !== VERSION || !Array.isArray(map.fences) || !Array.isArray(map.bottom) ||
+        !Array.isArray(map.top) || !map.walls) throw new Error("Invalid map link");
+    return clean(map);
+}
+
+function fromHash(hash) {
+    if (!hash.startsWith("#map=")) return null;
+    const map = decode(hash.slice(5)), reason = problem(map);
+    if (reason) throw new Error(reason);
+    return map;
+}
+
+// The order the fences were placed in doesn't change a saved map.
+function findIdentical(maps, map) {
+    const key = m => {
+        const normalized = clean(m);
+        normalized.fences.sort();
+        return JSON.stringify(normalized);
+    };
+    const wanted = key(map);
+    return maps.findIndex(m => key(m) === wanted);
 }
 
 // Starter maps. Each passes problem(); the PoC (harness) measures the bot on these too.
@@ -78,7 +99,7 @@ const SAMPLES = [
         fences: [["h", 4, 0], ["h", 4, 2], ["h", 4, 4], ["h", 2, 3], ["h", 2, 5], ["h", 2, 7]]},
 ];
 
-const api = {VERSION, rotate, problem, clean, encode, decode, SAMPLES};
+const api = {VERSION, rotate, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES};
 root.QMaps = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 
