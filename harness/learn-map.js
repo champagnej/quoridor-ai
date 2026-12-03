@@ -21,7 +21,7 @@ function main() {
     // A small search gives visit targets while leaving time to finish more games.
     const { values: a } = parseArgs({options: {
         map: {type: "string"}, out: {type: "string"}, seconds: {type: "string", default: "90"},
-        threads: {type: "string", default: "16"}, sims: {type: "string", default: "96"},
+        threads: {type: "string", default: "16"}, sims: {type: "string", default: "800"},  // 96 echoed the net back to itself; 800 still makes ~1,500 games in 90 s on 16 threads
         epochs: {type: "string", default: "3"},
     }});
     if (!a.map || !a.out) throw new Error("Pass --map and --out");
