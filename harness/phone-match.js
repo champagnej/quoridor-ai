@@ -8,37 +8,54 @@
 *   EXPERT='{"timeMs":900,"coldTimeMs":1500,"ponderMs":10000,"ponderMaxIters":100000,"earlyStop":1,"minVisits":32000,"maxTimeMs":5000,"marginPlay":1}'
 *   K_NEW=39 K_OLD=39 HUMAN_MS=3400 OLD="$EXPERT" NEW="$EXPERT" NEW_NET=train/both-zw0.5.json \
 *     node harness/phone-match.js . 3100 8 log/net2/m0.jsonl      (repo, first opening, openings, out)
+* MAP="Two lanes" (or a JSON file) and MAP_SIDE=2 change the board before the random plies.
 *
 * Run several at once with different first openings, at below-normal priority. v0.11.12's net was picked this way:
 * 133 of 208 games (openings 3100-3203) and 65 of 96 (3000-3047) against v0.11.11's net.
 */
 // node phone-match.js <repo> <firstOpening> <count> <out.jsonl>
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), os = require("os");
+const { loadMap, startingState } = require("./map-start.js");
 const [repo, first, count, out] = process.argv.slice(2);
-const dir = path.join(repo, "src", "js");
+const dir = path.resolve(repo, "src", "js");
+try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* ignore */ }
 globalThis.self = globalThis;
 const Q = require(path.join(dir, "engine.js")), B = (require(path.join(dir, "bot.js")), require(process.env.NEW_BOT || path.join(dir, "bot.js"))), BO = process.env.OLD_BOT ? require(process.env.OLD_BOT) : B, N = require(path.join(dir, "neteval.js"));
 require(path.join(dir, "net-weights.js"));
-const NEW_W = JSON.parse(fs.readFileSync(process.env.NEW_NET, "utf8"));
+const NEW_W = process.env.NEW_NET ? JSON.parse(fs.readFileSync(process.env.NEW_NET, "utf8")) : self.QNetWeights;
 const K_NEW = +(process.env.K_NEW || 33), K_OLD = +(process.env.K_OLD || 39), HUMAN_MS = +(process.env.HUMAN_MS || 5000);
 const OLD = process.env.OLD ? JSON.parse(process.env.OLD) : {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000, marginPlay: 1};
 const NEW = JSON.parse(process.env.NEW || "null");
+const map = process.env.MAP ? loadMap(dir, process.env.MAP) : null;
+const start = startingState(dir, map, Number(process.env.MAP_SIDE || 1));
 const scale = (o, K) => { const r = Object.assign({}, o); for (const k of ["timeMs", "coldTimeMs", "ponderMs", "maxTimeMs", "marginMaxMs"]) if (r[k]) r[k] = r[k] / K; if (!r.marginMaxMs) r.marginMaxMs = 300 / K; return r; };
 function rng(seed) { return () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296); }
+function randomFence(s, r) {
+    if (s.wallsLeft[s.turn & 1] <= 0) return null;
+    // Keep the seeded openings and fall back to a scan on maps with few or no legal slots.
+    for (let n = 0; n < 128; n++) {
+        const m = Q.H0 + ((r() * 128) | 0);
+        if (s.canPlay(m)) return m;
+    }
+    const legal = [];
+    for (let m = Q.H0; m < Q.H0 + 128; m++) if (s.canPlay(m)) legal.push(m);
+    return legal.length ? legal[(r() * legal.length) | 0] : null;
+}
 function opening(i) {
-    const r = rng(1000 + i), s = Q.State.initial(), buf = new Int32Array(8);
-    for (let k = 0; k < 6; k++) {
-        if (r() < 0.6) { const n = s.pawnMoves(buf); s.play(buf[(r() * n) | 0]); }
-        else { for (;;) { const m = Q.H0 + ((r() * 128) | 0); if (s.canPlay(m)) { s.play(m); break; } } }
+    const r = rng(1000 + i), s = start.clone(), buf = new Int32Array(8);
+    for (let k = 0; k < 6 && s.winner === -1; k++) {
+        const fence = r() < 0.6 ? null : randomFence(s, r);
+        s.play(fence ?? buf[(r() * s.pawnMoves(buf)) | 0]);
     }
     return s;
 }
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 for (let i = +first; i < +first + +count; i++) {
+    const opened = opening(i);
     for (const newFirst of [0, 1]) {
-        const s = opening(i);
+        const s = opened.clone();
         const cfg = [], bots = [];
-        const newSide = newFirst ? (s.turn & 1) : 1 - (s.turn & 1);
+        const newSide = newFirst ? (start.turn & 1) : 1 - (start.turn & 1);
         cfg[newSide] = scale(NEW, K_NEW); cfg[1 - newSide] = scale(OLD, K_OLD); const KS = []; KS[newSide] = K_NEW; KS[1 - newSide] = K_OLD;
         for (const t of [0, 1]) bots[t] = new (t === newSide ? B : BO).Bot(Object.assign({net: new N.Net(t === newSide ? NEW_W : self.QNetWeights)}, cfg[t]));
         const ms = [[], []], fresh = [[], []];

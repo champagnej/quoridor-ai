@@ -53,8 +53,11 @@ def main():
     ap.add_argument("--fp", nargs="+", required=True)
     ap.add_argument("--feat", default="base", choices=list(EXTRA))
     ap.add_argument("--out", default=None)
-    ap.add_argument("--h1", type=int, default=32)
-    ap.add_argument("--h2", type=int, default=16)
+    ap.add_argument("--init", help="start from an exported net with the same features")
+    ap.add_argument("--no-mirror", action="store_true")
+    ap.add_argument("--game-sizes", help="hold out whole games using the record counts from selfplay.js")
+    ap.add_argument("--h1", type=int)
+    ap.add_argument("--h2", type=int)
     ap.add_argument("--epochs", type=int, default=6)
     ap.add_argument("--batch", type=int, default=4096)
     ap.add_argument("--lr", type=float, default=2e-3)
@@ -67,18 +70,45 @@ def main():
     raw = np.concatenate([p[0] for p in parts]); q = np.concatenate([p[1] for p in parts]); z = np.concatenate([p[2] for p in parts])
     fp = np.concatenate(fps)
     assert len(fp) == len(raw), (len(fp), len(raw))
-    n = len(raw); nv = max(1000, n // 20)
+    n = len(raw)
+    if a.game_sizes:
+        with open(a.game_sizes) as f:
+            sizes = [size for size in json.load(f) if size]
+        if len(sizes) < 2 or any(size < 0 for size in sizes) or sum(sizes) != n:
+            ap.error("need at least two recorded games and game sizes matching the data")
+        nv = sum(sizes[-max(1, len(sizes) // 5):])
+    else:
+        nv = min(max(1000, n // 20), n - 1)
+    if n < 2:
+        ap.error("need at least two records")
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tr = [torch.from_numpy(x[:-nv]) for x in (raw, q, z, fp)]
     va = [torch.from_numpy(x[-nv:]).to(dev) for x in (raw, q, z, fp)]
-    tr_mir = torch.from_numpy(T.mirror(raw[:-nv]))  # fence potential is the same in the mirror image
+    # Fence potential is the same in the mirror image, but a map need not be.
+    tr_mir = None if a.no_mirror else torch.from_numpy(T.mirror(raw[:-nv]))
 
     torch.manual_seed(a.seed)
     nin = T.NET_IN + EXTRA[a.feat]
+    init = None
+    if a.init:
+        with open(a.init) as f:
+            init = json.load(f)
+        if init.get("feat", "base") != a.feat or init.get("nin", T.NET_IN) != nin:
+            ap.error("initial net has different input features")
+    a.h1 = a.h1 if a.h1 is not None else init["h1"] if init else 32
+    a.h2 = a.h2 if a.h2 is not None else init["h2"] if init else 16
     net = Net(nin, a.h1, a.h2).to(dev)
+    if init:
+        if (a.h1, a.h2) != (init["h1"], init["h2"]):
+            ap.error("initial net has different hidden layer sizes")
+        with torch.no_grad():
+            for i, layer in enumerate((net.l1, net.l2, net.l3), 1):
+                weight = torch.tensor(init[f"W{i}"]).reshape(layer.in_features, layer.out_features)
+                layer.weight.copy_(weight.T)
+                layer.bias.copy_(torch.tensor(init[f"b{i}"]).reshape_as(layer.bias))
     opt = torch.optim.Adam(net.parameters(), lr=a.lr)
     steps = a.epochs * math.ceil(len(tr[0]) / a.batch)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=steps)
+    sched = None if init else torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=steps)
     bce = nn.BCEWithLogitsLoss()
     X = lambda r, f: torch.cat([T.expand(r), extra(r, f, a.feat)], 1)
 
@@ -91,19 +121,28 @@ def main():
         net.train()
         return zl, acc
 
-    t0 = time.time()
+    t0 = time.monotonic()
+    before = evaluate()[0] if init else None
     for ep in range(a.epochs):
         perm = torch.randperm(len(tr[0]))
         for i in range(0, len(perm), a.batch):
             idx = perm[i:i + a.batch]
-            flip = torch.rand(len(idx)) < 0.5
-            rb = torch.where(flip[:, None], tr_mir[idx], tr[0][idx]).to(dev)
+            rb = tr[0][idx]
+            if tr_mir is not None:
+                flip = torch.rand(len(idx)) < 0.5
+                rb = torch.where(flip[:, None], tr_mir[idx], rb)
+            rb = rb.to(dev)
             fb = tr[3][idx].to(dev)
             tgt = (a.zw * tr[2][idx] + (1 - a.zw) * tr[1][idx]).to(dev)
             loss = bce(net(X(rb, fb)), tgt)
-            opt.zero_grad(); loss.backward(); opt.step(); sched.step()
+            opt.zero_grad(); loss.backward(); opt.step()
+            if sched is not None:
+                sched.step()
     zl, acc = evaluate()
-    print(f"feat={a.feat} zw={a.zw} h={a.h1}/{a.h2} seed={a.seed}  val outcome-loss {zl:.4f}  acc {acc:.3f}  {time.time() - t0:.0f}s")
+    elapsed = time.monotonic() - t0
+    if before is not None:
+        print(f"{nv} held-out records  outcome-loss {before:.4f} -> {zl:.4f}")
+    print(f"feat={a.feat} zw={a.zw} h={a.h1}/{a.h2} seed={a.seed}  val outcome-loss {zl:.4f}  acc {acc:.3f}  {elapsed:.2f}s")
     if a.out:
         sd = {k: v.detach().cpu().numpy() for k, v in net.state_dict().items()}
         w = {"h1": a.h1, "h2": a.h2, "feat": a.feat, "nin": nin,
@@ -113,8 +152,10 @@ def main():
         net.eval()
         with torch.no_grad():
             pv = torch.sigmoid(net(X(va[0][:8], va[3][:8]))).cpu().tolist()
-        w["check"] = [{"raw": va[0][k].cpu().tolist(), "p": pv[k]} for k in range(8)]
+        w["check"] = [{"raw": va[0][k].cpu().tolist(), "p": p} for k, p in enumerate(pv)]
         w["meta"] = {"data": a.data, "feat": a.feat, "zw": a.zw, "val": [zl, acc]}
+        if before is not None:
+            w["meta"].update(init=a.init, val_before=before, seconds=elapsed, held_out=nv)
         with open(a.out, "w") as f:
             json.dump(w, f, separators=(",", ":"))
 
