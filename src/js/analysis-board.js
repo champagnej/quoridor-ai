@@ -107,6 +107,7 @@ class AnalysisBoard {
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
         this.deep = [];
+        this.liveResults = [];
         this.chances = [];
         this.ply = null;
         this.variation = null;
@@ -269,7 +270,12 @@ class AnalysisBoard {
                 if (this.live !== live) return;
                 if (data.done) live.done = true;
                 else live.result = data;
-                this.renderCurrent();
+                // On the game line, infinite analysis is the deepest look at this ply, so the graph uses it too
+                // (his words, 2026-12-04: "they should always match").
+                if (!data.done && !line) {
+                    this.liveResults[this.ply] = data;
+                    this.resettle();
+                } else this.renderCurrent();
             };
             worker.onerror = () => {
                 if (this.live !== live) return;
@@ -341,10 +347,21 @@ class AnalysisBoard {
     receive(data) {
         const deep = data.searches === QAnalysis.DEEP_SEARCHES;
         const pass = deep ? this.deep : this.quick;
-        const ply = data.ply, total = this.positions.length;
+        const ply = data.ply;
         pass[ply] = data;
-        // A new result can change the plies before it (QAnalysis.settle), so the marks are redone each time.
-        this.chances = QAnalysis.settle(this.quick.map((result, i) => this.deep[i] || result), this.moves);
+        const total = this.positions.length;
+        // Each pass runs from the last position back to the first, so count what has arrived.
+        const quickDone = this.quick.filter(Boolean).length, deepDone = this.deep.filter(Boolean).length;
+        this.progress.textContent = deepDone === total ? "Analysis complete"
+            : quickDone < total ? "Quick pass · " + quickDone + "/" + total + " positions"
+            : "Deep pass · " + deepDone + "/" + total + " positions";
+        this.resettle(ply);
+    }
+
+    // A new result can change the plies before it (QAnalysis.settle), so the marks are redone each time.
+    resettle(ply = this.ply) {
+        this.chances = QAnalysis.settle(Array.from(this.positions, (_, i) =>
+            this.liveResults[i] || this.deep[i] || this.quick[i]), this.moves);
         this.moveButtons.forEach((button, i) => {
             const before = this.chances[i], after = this.chances[i + 1];
             const symbol = before === undefined || after === undefined ? "" : QAnalysis.mistakeMark(before, after, this.moves[i].by);
@@ -352,11 +369,6 @@ class AnalysisBoard {
             mark.textContent = symbol;
             mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[symbol] || "";
         });
-        // Each pass runs from the last position back to the first, so count what has arrived.
-        const quickDone = this.quick.filter(Boolean).length, deepDone = this.deep.filter(Boolean).length;
-        this.progress.textContent = deepDone === total ? "Analysis complete"
-            : quickDone < total ? "Quick pass · " + quickDone + "/" + total + " positions"
-            : "Deep pass · " + deepDone + "/" + total + " positions";
         this.renderReport();
         document.getElementById("analysis_curve").setAttribute("points", this.chances.flatMap((chance, i) =>
             chance === undefined ? [] : [this.graphX(i) + "," + this.graphY(chance)]).join(" "));
@@ -405,8 +417,8 @@ class AnalysisBoard {
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
         document.getElementById("analysis_best").textContent = this.positions[this.ply].winner !== null
             ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
-        // The summary and graph use the settled chance; infinite analysis shows its own fresh number.
-        const chance = live ? live.humanChance : this.chances[this.ply];
+        // The summary and the graph show the same settled chance; only a side line off the game uses its own number.
+        const chance = this.variation ? live?.humanChance ?? pass?.humanChance : this.chances[this.ply];
         document.getElementById("analysis_chance").textContent = chance !== undefined
             ? (this.leadText() ? this.leadText() + " · win chance " : "Your win chance ") +
                 Math.round(chance * 100) + "%" : "Your win chance …";

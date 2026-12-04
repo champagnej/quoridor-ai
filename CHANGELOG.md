@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.16 (2026-12-04)
+
+- **The win chance and the graph always match.** With Infinite on, the summary used to show the fresh search's
+  number while the graph showed the settled one. Now both show the settled chance, and Infinite's deeper result
+  feeds into it.
+
 ## 0.17.15 (2026-12-04)
 
 - **Accuracy on the analysis board**: a line under the graph shows how well you and the bot played, like
