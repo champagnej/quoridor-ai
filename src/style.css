@@ -419,6 +419,8 @@ button.button.hidden, input.hidden { display: none; }
 .fence_slider { padding-right: 10px; }
 .fence_slider .stepper_label { flex: 0 0 34px; }
 .fence_slider input { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
+#head_start .stepper_label { flex-basis: 66px; }
+#head_start output { min-width: 54px; white-space: nowrap; }
 .side_button {
     display: flex;
     align-items: center;
@@ -468,9 +470,14 @@ button.button.hidden, input.hidden { display: none; }
 #new_game_box .warning { margin: -4px 0 0; font-size: 14px; }
 #new_game_box #map_pick { height: 34px; }
 #new_game_box .side_button { height: 40px; }
-/* The fence sliders take two rows, so the pawn buttons go without a label: they say Light/Dark and who moves first. */
+/* The pawn buttons say Light/Dark and who moves first, leaving room for the sliders. */
 #new_game_box .stepper, .fence_slider { height: 28px; }
 #new_game_box .fence_picker { gap: 2px; margin-bottom: 4px; }
+#new_game_box .device_note { margin-top: 4px; line-height: 1.3; }
+/* On taller phones the card can extend past the board when the slow-device note is shown. */
+@media (max-width: 480px) and (min-height: 700px) {
+    #new_game_box .card { max-height: calc(100% + 70px); }
+}
 .map_choice { flex: 1; min-width: 0; }
 #map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .card .map_import_status, .map_dialog .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }

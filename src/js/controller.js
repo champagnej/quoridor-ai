@@ -90,13 +90,13 @@ class Controller {
     }
 
     // fences: {human, bot} starting fences for an odds game, or null for 10 each.
-    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1) {
+    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1, headStart = 0) {
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
         this.setNewWorker();
         this.map = map ? (side === 2 ? QMaps.rotate(map) : QMaps.clean(map)) : null;
         if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
-        this.game = new Game(isHumanPlayerFirst, false, fences, this.map);
+        this.game = new Game(isHumanPlayerFirst, false, fences, this.map, headStart);
         this.gameHistory = [];
         this.gameHistoryTrashCan = [];
         this.chances = [];  // chances[k]: your chance to win after ply k, from the bot's estimate (view.js shows it)
@@ -105,7 +105,7 @@ class Controller {
             this.game.board.pawns[1].isHumanPlayer = true;
         }
         this.gameHistory.push(Game.clone(this.game));
-        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel, fences, map, side);
+        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel, fences, map, side, headStart);
         this.view.game = this.game;
         this.view.render();
         if (this.aiDevelopMode) {
@@ -129,7 +129,7 @@ class Controller {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
                 this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex,
-                    this.map ? null : View.winMargin(this.game));
+                    this.map || this.recorder.rec?.headStart ? null : View.winMargin(this.game));
             }
             this.view.render();
             if (this.aiDevelopMode) {

@@ -52,6 +52,7 @@ class AnalysisBoard {
             const result = record.resigned ? "Resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
+            if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);
             if (Game.supportsMap(record.map?.map)) {
                 button.onclick = () => this.open(record, this.aboutButton);
             } else {
@@ -115,7 +116,8 @@ class AnalysisBoard {
             worker.onerror = () => {
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
             };
-            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map, moves: this.moves});
+            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
+                headStart: record.headStart, moves: this.moves});
         } catch (e) {
             this.progress.textContent = "Analysis could not start.";
         }

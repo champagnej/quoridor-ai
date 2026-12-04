@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.5 (2026-12-03)
+
+- **Give yourself or the bot a head start.** Use the new-game slider to start up to four steps closer
+  to the goal, on the standard board or a map. Head-start games are unrated.
+
 ## 0.15.4 (2026-12-03)
 
 - **Your maps are safer.** The map list has a My maps section at the top. A saved map is never dropped, even one a
