@@ -33,6 +33,8 @@ class MapEditor {
         this.board.onclick = e => this.editBoard(e);
 
         this.pick.onclick = () => this.showList();
+        this.standard = document.getElementById("map_standard");
+        this.standard.onclick = () => this.select(null);
         document.getElementById("map_new").onclick = () => this.edit();
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
         this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
@@ -105,7 +107,11 @@ class MapEditor {
         this.choice = id;
         const map = this.map;
         if (!map) this.choice = null;
-        this.pick.textContent = map ? map.name : "Standard";
+        this.pick.textContent = map ? map.name : "Maps…";
+        this.pick.classList.toggle("selected", !!map);
+        this.pick.setAttribute("aria-pressed", !!map);
+        this.standard.classList.toggle("selected", !map);
+        this.standard.setAttribute("aria-pressed", !map);
         if (map) {
             const {walls} = map;
             this.view.fences = {human: walls.bottom, bot: walls.top};

@@ -468,7 +468,8 @@ button.button.hidden, input.hidden { display: none; }
 #new_game_box .card { padding-top: 12px; padding-bottom: 10px; }
 /* With a game in progress the warning line must fit too, so the pawn buttons stay on screen (0.14.1). */
 #new_game_box .warning { margin: -4px 0 0; font-size: 14px; }
-#new_game_box #map_pick { height: 34px; }
+#new_game_box #map_picker { grid-template-columns: 1fr 1fr; padding: 3px; }
+#new_game_box #map_picker button { height: 28px; }
 #new_game_box .side_button { height: 40px; }
 /* The pawn buttons say Light/Dark and who moves first, leaving room for the sliders. */
 #new_game_box .stepper, .fence_slider { height: 28px; }
@@ -479,7 +480,7 @@ button.button.hidden, input.hidden { display: none; }
     #new_game_box .card { max-height: calc(100% + 70px); }
 }
 .map_choice { flex: 1; min-width: 0; }
-#map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#map_pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
 .map_dialog {

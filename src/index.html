@@ -66,7 +66,11 @@
                     <div class="map_setup">
                         <div class="map_choice">
                             <div class="field_label" id="map_label">Map</div>
-                            <button type="button" class="secondary_button" id="map_pick" aria-labelledby="map_label map_pick">Standard</button>
+                            <!-- Standard is always one tap away; the other button opens the map list (his ask, 2026-12-03). -->
+                            <div class="segmented" id="map_picker" role="group" aria-labelledby="map_label">
+                                <button type="button" id="map_standard">Standard</button>
+                                <button type="button" id="map_pick">Maps…</button>
+                            </div>
                         </div>
                     </div>
                     <p class="map_import_status" id="map_import_status" role="status"></p>
