@@ -180,8 +180,8 @@ class View {
 
     set game(game) {
         this._game = game;
-        const size = game?.size ?? 9;
-        View.buildBoard(this.htmlBoardTable, size);
+        const size = game?.size ?? 9, width = game?.width ?? size;
+        View.buildBoard(this.htmlBoardTable, size, width);
 
         for (const wall of this.htmlBoardTable.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
         for (const pawn of this.htmlPawns) pawn.classList.toggle("hidden", game === null);
@@ -207,7 +207,7 @@ class View {
         const humanIsLight = game && game.board.pawns[0].isHumanSide;
         this.htmlBoardTable.classList.toggle("human_light", !!humanIsLight);
         this.htmlBoardTable.classList.toggle("human_dark", !!game && !humanIsLight);
-        const goals = QMaps.defaultGoals(size);
+        const goals = QMaps.defaultGoals(size, width);
         if (game) {
             for (const p of game.board.pawns) {
                 if (p.goals) goals[p.isHumanSide ? "bottom" : "top"] = p.goals;
@@ -375,11 +375,13 @@ class View {
         document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
-        const canAnalyze = this.game.engineCompatible;
-        document.getElementById("result_analyze").hidden = !rec || !canAnalyze;
+        const canReplay = this.game.engineCompatible || this.game.size !== this.game.width;
+        const analyze = document.getElementById("result_analyze");
+        analyze.hidden = !rec || !canReplay;
+        analyze.textContent = this.game.engineCompatible ? "Analyze game" : "Replay game";
         const note = document.getElementById("result_analysis_note");
-        note.hidden = canAnalyze;
-        note.textContent = canAnalyze ? "" : View.ANALYSIS_MAP_NOTE;
+        note.hidden = canReplay;
+        note.textContent = canReplay ? "" : View.ANALYSIS_MAP_NOTE;
         this.htmlResultBox.classList.toggle("unrated", !!rec && GameRecorder.isOdds(rec));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
@@ -583,7 +585,7 @@ class View {
         };
         const game = this.game, valid = game.validNextPositions;
         let canStep = false;
-        for (let r = 0; r < game.size; r++) for (let c = 0; c < game.size; c++) {
+        for (let r = 0; r < game.size; r++) for (let c = 0; c < game.width; c++) {
             if (!valid[r][c]) continue;
             const cell = this.htmlBoardTable.rows[r * 2].cells[c * 2];
             const shadow = document.createElement("div");
@@ -599,7 +601,7 @@ class View {
     _renderWalls() {
         const permanent = new Set(this.game.mapFences.map(f => f.join(",")));
         for (const [t, walls] of [["h", this.game.board.walls.horizontal], ["v", this.game.board.walls.vertical]]) {
-            for (let r = 0; r < walls.length; r++) for (let c = 0; c < walls.length; c++) {
+            for (let r = 0; r < walls.length; r++) for (let c = 0; c < walls[r].length; c++) {
                 if (walls[r][c] && !View.wallCell(this.htmlBoardTable, t, r, c).hasChildNodes()) {
                     View.addWall(this.htmlBoardTable, t, r, c, permanent.has([t, r, c].join(",")));
                 }
@@ -650,7 +652,7 @@ class View {
         const game = this.game;
         let canFence = false;
         for (let i = 0; i < game.size - 1; i++) {
-            for (let j = 0; j < game.size - 1; j++) {
+            for (let j = 0; j < game.width - 1; j++) {
                 if (game.validNextWalls.horizontal[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j)) {
                     let element = View.wallCell(this.htmlBoardTable, "h", i, j);
                     if (this.isHoverPossible) {
@@ -686,7 +688,7 @@ class View {
             }
         }
 
-        if (arr2D.length === this.game.size && arr2D[0].length === this.game.size) {
+        if (arr2D.length === this.game.size && arr2D[0].length === this.game.width) {
             for (let i = 0; i < arr2D.length; i++) {
                 for (let j = 0; j < arr2D[0].length; j++) {
                     const textNode = document.createTextNode(arr2D[i][j])
@@ -797,19 +799,23 @@ class View {
         }
     }
 
-    static buildBoard(board, size) {
-        if (Number(board.dataset.size) === size) return;
+    static buildBoard(board, size, width = size) {
+        if (Number(board.dataset.size) === size && Number(board.dataset.width) === width) return;
         board.dataset.size = size;
-        board.style.setProperty("--board-size", size);
+        board.dataset.width = width;
+        const frame = board.id === "board_table" ? board.parentElement : board;
+        frame.style.setProperty("--board-rows", size);
+        frame.style.setProperty("--board-cols", width);
+        frame.classList.toggle("rectangular", size !== width);
         const grid = document.createElement("tbody");
-        const last = (size - 1) * 2;
-        for (let r = 0; r <= last; r++) {
+        const lastRow = (size - 1) * 2, lastCol = (width - 1) * 2;
+        for (let r = 0; r <= lastRow; r++) {
             const row = grid.insertRow();
             row.className = r % 2 ? "between_rows" : "row";
-            for (let c = 0; c <= last; c++) {
+            for (let c = 0; c <= lastCol; c++) {
                 const cell = row.insertCell();
                 cell.className = c % 2 ? "between_cols" : "col";
-                if (r < last && c < last && r % 2 !== c % 2) cell.classList.add("wall_slot");
+                if (r < lastRow && c < lastCol && r % 2 !== c % 2) cell.classList.add("wall_slot");
             }
         }
         board.replaceChildren(grid);

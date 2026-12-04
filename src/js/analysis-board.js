@@ -41,6 +41,11 @@ class AnalysisBoard {
         return record.levelName || (level ? level[0] : "Unknown level");
     }
 
+    canReplay(record) {
+        const map = record.map?.map, size = map?.size ?? 9;
+        return Game.supportsMap(map) || (map?.width ?? size) !== size;
+    }
+
     showSavedGames() {
         const list = document.getElementById("saved_games_list");
         list.replaceChildren();
@@ -53,7 +58,7 @@ class AnalysisBoard {
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
             if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);
-            if (Game.supportsMap(record.map?.map)) {
+            if (this.canReplay(record)) {
                 button.onclick = () => this.open(record, this.aboutButton);
             } else {
                 button.disabled = true;
@@ -79,7 +84,7 @@ class AnalysisBoard {
     }
 
     open(record, returnFocus) {
-        if (!Game.supportsMap(record.map?.map)) return;
+        if (!this.canReplay(record)) return;
         try {
             this.positions = QAnalysis.replay(record);
         } catch (e) {
@@ -87,6 +92,7 @@ class AnalysisBoard {
             return;
         }
         this.moves = record.moves;
+        this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
         this.deep = [];
         this.ply = null;
@@ -99,14 +105,16 @@ class AnalysisBoard {
         View.removePreviousFadeInoutBox();
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("analyzing");
+        this.panel.classList.toggle("replay_only", !this.canAnalyze);
         this.panel.hidden = false;
         view.gameLevel = this.levelName(record);
         this.renderMoveList();
         document.getElementById("analysis_curve").removeAttribute("points");
-        this.progress.textContent = "Quick pass · 0/" + this.positions.length + " positions";
+        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : View.ANALYSIS_MAP_NOTE;
         this.jump(0);
         this.exit.focus();
 
+        if (!this.canAnalyze) return;
         try {
             const worker = new Worker("js/analysis-worker.js");
             this.worker = worker;
@@ -147,7 +155,7 @@ class AnalysisBoard {
             const button = document.createElement("button");
             button.type = "button";
             button.onclick = () => this.jump(i + 1);
-            button.textContent = (i + 1) + ". " + QAnalysis.notation(move);
+            button.textContent = (i + 1) + ". " + QAnalysis.notation(move, this.positions[0].size);
             button.title = by === "human" ? "You" : "Bot";
             const mark = document.createElement("span");
             mark.className = "analysis_mark " + by;
@@ -180,7 +188,7 @@ class AnalysisBoard {
         document.getElementById("analysis_ply").textContent = "Ply " + ply + " / " + this.moves.length;
         this.view.game = this.positions[ply];
         this.view.renderBoard();
-        this.renderCurrent();
+        if (this.canAnalyze) this.renderCurrent();
     }
 
     receive(data) {

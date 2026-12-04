@@ -60,6 +60,95 @@ test("links carry a map exactly, names included", () => {
     assert.doesNotMatch(M.encode(m), /[+/=]/);
 });
 
+test("square links keep the original v2 payload, including the optional fence setting", () => {
+    const payload = [2, "Square", 9, "1s", "14", "000102030405060708", "202122232425262728", 76, 4, 10, 10];
+    for (const off of [false, true]) {
+        const map = M.clean({name: "Square", width: 9, fences: [["v", 0, 0]], barriers: [[4, 4]],
+            barrierFences: off ? false : undefined});
+        const expected = [...payload, ...(off ? [0] : [])];
+        const link = Buffer.from(JSON.stringify(expected)).toString("base64url");
+        assert.equal(M.encode(map), link);
+        assert.deepEqual(M.fromHash("#map=" + link), map);
+        assert.equal("width" in map, false);
+    }
+});
+
+test("rectangular links and rotation preserve edits on both axes", () => {
+    const map = M.clean({name: "Wide café", size: 11, width: 19, bottom: [9, 18],
+        barriers: [[1, 18]], fences: [["h", 9, 17], ["v", 0, 16]], barrierFences: false,
+        goals: {bottom: [[0, 18], [1, 17]], top: [[10, 0]]}, walls: {bottom: 12}});
+    const link = M.encode(map);
+    assert.equal(JSON.parse(Buffer.from(link, "base64url"))[0], 3);
+    assert.deepEqual(M.fromHash("#map=" + link), map);
+    const rotated = M.rotate(map);
+    assert.deepEqual(rotated.top, [1, 0]);
+    assert.deepEqual(rotated.fences, [["h", 0, 0], ["v", 9, 1]]);
+    assert.deepEqual(rotated.goals.top, [[10, 0], [9, 1]]);
+    assert.equal(M.problem(rotated), null);
+    assert.deepEqual(M.rotate(rotated), map);
+    assert.throws(() => M.encode({...map, barriers: [[11, 0]]}), /off the board/);
+    assert.match(M.problem({...map, width: 20}), /width/);
+});
+
+test("resizing one axis keeps edits that still fit and updates default starts and goals", () => {
+    const map = M.clean({size: 19, width: 11, top: [1, 1], walls: {top: 3},
+        fences: [["h", 2, 7], ["v", 17, 1]], barriers: [[3, 10], [18, 8]],
+        goals: {...M.defaultGoals(19, 11), bottom: [[0, 0], [0, 10]]}});
+    const shorter = M.resize(map, 9, 11);
+    assert.deepEqual(shorter.fences, [["h", 2, 7]]);
+    assert.deepEqual(shorter.barriers, [[3, 10]]);
+    assert.deepEqual(shorter.bottom, [8, 5]);
+    assert.deepEqual(shorter.top, [1, 1]);
+    assert.deepEqual(shorter.goals.top, M.defaultGoals(9, 11).top);
+    assert.deepEqual(shorter.walls, {bottom: 13, top: 3});
+    const square = M.resize(shorter, 9, 9);
+    assert.equal("width" in square, false);
+    assert.deepEqual(square.goals.bottom, [[0, 0]]);
+    assert.deepEqual(square.barriers, []);
+    assert.deepEqual(square.bottom, [8, 4]);
+    assert.deepEqual(square.walls, {bottom: 10, top: 3});
+});
+
+test("the classic bot and referee agree through complete games on both rectangular orientations", () => {
+    const {loadReferee} = require("../harness/map-start.js");
+    const {Game: Referee, AI} = loadReferee(src);
+    const A = require("../src/js/analysis.js");
+    const random = Math.random;
+    try {
+        for (const [size, width] of [[11, 19], [19, 11], [9, 5], [5, 9], [9, 9]]) {
+            const map = M.clean({size, width, barriers: [[2, width - 1]],
+                fences: [["h", size - 2, width - 2], ["v", size - 3, 0]], walls: {bottom: 2, top: 2}});
+            assert.equal(Referee.supportsMap(map), size === 9 && width === 9);
+            for (const side of [1, 2]) {
+                Math.random = rng(size * width + side);
+                const played = side === 1 ? map : M.rotate(map);
+                const humanFirst = side === 1, game = new Referee(humanFirst, false, null, played);
+                const bot = new AI(16, 0.2), moves = [];
+                for (let ply = 0; ply < 160 && game.winner === null; ply++) {
+                    const by = game.pawnOfTurn.isHumanPlayer ? "human" : "bot";
+                    // Mix random legal opening steps with bot play to visit different positions.
+                    const legal = game.getArrOfValidNextPositionTuples();
+                    const move = ply < 4 && by === "human" && legal.length
+                        ? [legal[Math.floor(Math.random() * legal.length)], null, null]
+                        : bot.chooseNextMove(Referee.clone(game));
+                    const label = `${width}×${size}, side ${side}, ply ${ply}`;
+                    assert.ok(move && game.doMove(move, true), label + ": " + JSON.stringify(move));
+                    moves.push({by, move});
+                }
+                assert.ok(game.winner, `${width}×${size}, side ${side} should finish`);
+                const positions = A.replay({humanFirst, map: {map, side}, moves}, Referee);
+                assert.deepEqual(positions[0].mapFences, played.fences);
+                assert.equal(positions[0].width, width);
+                assert.equal(positions.at(-1).winner.index, game.winner.index);
+                assert.deepEqual(positions.at(-1).board, game.board);
+            }
+        }
+    } finally {
+        Math.random = random;
+    }
+    assert.equal(A.notation([null, null, [9, 17]], 11), "vr2");
+});
+
 test("map links load in the browser and reject broken maps", () => {
     const browser = vm.createContext({atob, btoa});
     for (const file of ["game.js", "maps.js"]) {

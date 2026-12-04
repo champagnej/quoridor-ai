@@ -6,11 +6,11 @@ const QUICK_SEARCHES = 2000, DEEP_SEARCHES = 20000;
 // Starting defaults, in percentage points lost by the mover.
 const INACCURACY = 10, MISTAKE = 20, BLUNDER = 35;
 
-function notation(move) {
+function notation(move, size = 9) {
     const [pawn, horizontal, vertical] = move;
     const [row, col] = pawn || horizontal || vertical;
-    // Board column 0 is a (left), row 0 is 9 (top). A fence uses the square at its top-left anchor.
-    return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghi"[col] + (9 - row);
+    // Columns start at a, rows count up from the bottom. Fences use their top-left anchor.
+    return (pawn ? "" : horizontal ? "h" : "v") + String.fromCharCode(97 + col) + (size - row);
 }
 
 // The map a saved game was played on, turned to the side he played (game records keep {map, side}), or null.

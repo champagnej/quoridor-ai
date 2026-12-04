@@ -198,9 +198,8 @@
         <label class="map_name_label" for="map_name">Map name</label>
         <input type="text" id="map_name" placeholder="My map" maxlength="40">
         <div class="map_editor_options">
-            <div class="stepper" id="map_size"><span class="stepper_label">Size</span><button type="button" aria-label="Smaller board">&minus;</button><output aria-live="polite">9×9</output><button type="button" aria-label="Larger board">+</button></div>
-            <button type="button" class="secondary_button" id="map_undo" aria-label="Undo">Undo</button>
-            <button type="button" class="secondary_button" id="map_redo" aria-label="Redo">Redo</button>
+            <div class="stepper" id="map_width"><span class="stepper_label">Width</span><button type="button" aria-label="Decrease width">&minus;</button><output aria-live="polite">9</output><button type="button" aria-label="Increase width">+</button></div>
+            <div class="stepper" id="map_height"><span class="stepper_label">Height</span><button type="button" aria-label="Decrease height">&minus;</button><output aria-live="polite">9</output><button type="button" aria-label="Increase height">+</button></div>
         </div>
         <div class="segmented" id="map_tools" role="group" aria-label="Editor tools">
             <button type="button" data-tool="fence" autofocus>Fence</button>
@@ -213,7 +212,11 @@
         </div>
         <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
         <div class="map_board_box"><table id="map_editor_board" class="human_light" aria-label="Map board"></table></div>
-        <p id="map_check" role="status">Ready to play</p>
+        <div class="map_editor_status">
+            <p id="map_check" role="status">Ready to play</p>
+            <button type="button" class="secondary_button" id="map_undo" aria-label="Undo">Undo</button>
+            <button type="button" class="secondary_button" id="map_redo" aria-label="Redo">Redo</button>
+        </div>
         <div class="field_label">Starting fences</div>
         <div class="fence_picker">
             <div class="stepper fence_slider" id="map_fences_bottom"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>

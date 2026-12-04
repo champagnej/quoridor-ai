@@ -71,10 +71,15 @@ class MapEditor {
             if (this.returnToList) this.showList();
         });
 
-        this.sizeStepper = document.getElementById("map_size");
-        const [smaller, larger] = this.sizeStepper.querySelectorAll("button");
-        smaller.onclick = () => this.stepSize(-1);
-        larger.onclick = () => this.stepSize(1);
+        this.dimensions = {
+            width: document.getElementById("map_width"),
+            height: document.getElementById("map_height")
+        };
+        for (const [axis, stepper] of Object.entries(this.dimensions)) {
+            const [smaller, larger] = stepper.querySelectorAll("button");
+            smaller.onclick = () => this.stepSize(axis, -1);
+            larger.onclick = () => this.stepSize(axis, 1);
+        }
         // His ask (2026-12-03): on by default, switchable per map "so i can test it both ways".
         this.barrierFences = document.getElementById("map_barrier_fences");
         this.barrierFences.onchange = () => {
@@ -222,25 +227,27 @@ class MapEditor {
 
     // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
     static thumbnail(map, side = 72) {
-        const m = QMaps.clean(map), n = m.size, scale = window.devicePixelRatio || 1;
+        const m = QMaps.clean(map), {size, width = size} = m, scale = window.devicePixelRatio || 1;
+        const step = side / Math.max(size, width), gap = Math.max(1, step * 0.14), cell = step - gap;
         const canvas = document.createElement("canvas");
         canvas.className = "map_thumb";
-        canvas.width = canvas.height = Math.round(side * scale);
-        canvas.style.width = canvas.style.height = side + "px";
+        canvas.width = Math.round(step * width * scale);
+        canvas.height = Math.round(step * size * scale);
+        canvas.style.width = step * width + "px";
+        canvas.style.height = step * size + "px";
         canvas.setAttribute("role", "img");
         canvas.setAttribute("aria-label", "Preview of " + (map.name || "the standard board"));
         const ctx = canvas.getContext("2d"), css = getComputedStyle(document.documentElement);
         const color = name => css.getPropertyValue(name).trim();
-        ctx.scale(scale, scale);
-        const step = side / n, gap = Math.max(1, step * 0.14), cell = step - gap;
+        ctx.scale(canvas.width / (step * width), canvas.height / (step * size));
         ctx.fillStyle = color("--groove");
-        ctx.fillRect(0, 0, side, side);
-        const key = ([r, c]) => r * n + c;
+        ctx.fillRect(0, 0, step * width, step * size);
+        const key = ([r, c]) => r * width + c;
         const barriers = new Set(m.barriers.map(key));
         const mine = new Set(m.goals.bottom.map(key)), theirs = new Set(m.goals.top.map(key));
-        for (let r = 0; r < n; r++) {
-            for (let c = 0; c < n; c++) {
-                const k = r * n + c;
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < width; c++) {
+                const k = r * width + c;
                 ctx.fillStyle = color(barriers.has(k) ? "--barrier" : mine.has(k) ? "--goal-light"
                     : theirs.has(k) ? "--goal-dark" : "--cell");
                 ctx.fillRect(c * step + gap / 2, r * step + gap / 2, cell, cell);
@@ -340,11 +347,12 @@ class MapEditor {
         this.renderDraft();
     }
 
-    stepSize(dir) {
-        const size = this.draft.size + dir;
-        if (size < QMaps.MIN_SIZE || size > QMaps.MAX_SIZE) return;
+    stepSize(axis, dir) {
+        const {size, width = size} = this.draft;
+        const next = (axis === "width" ? width : size) + dir;
+        if (next < QMaps.MIN_SIZE || next > QMaps.MAX_SIZE) return;
         this.remember();
-        this.draft = QMaps.resize(this.draft, size);
+        this.draft = axis === "width" ? QMaps.resize(this.draft, size, next) : QMaps.resize(this.draft, next, width);
         this.renderDraft();
     }
 
@@ -358,13 +366,15 @@ class MapEditor {
     }
 
     renderDraft() {
-        const {size, barriers, goals} = this.draft;
-        View.buildBoard(this.board, size);
+        const {size, width = size, barriers, goals} = this.draft;
+        View.buildBoard(this.board, size, width);
         View.markSquares(this.board, barriers, goals);
-        const [smaller, larger] = this.sizeStepper.querySelectorAll("button");
-        this.sizeStepper.querySelector("output").textContent = size + "\u00d7" + size;
-        smaller.disabled = size === QMaps.MIN_SIZE;
-        larger.disabled = size === QMaps.MAX_SIZE;
+        for (const [axis, n] of [["width", width], ["height", size]]) {
+            const stepper = this.dimensions[axis], [smaller, larger] = stepper.querySelectorAll("button");
+            stepper.querySelector("output").textContent = n;
+            smaller.disabled = n === QMaps.MIN_SIZE;
+            larger.disabled = n === QMaps.MAX_SIZE;
+        }
         for (const el of this.board.querySelectorAll(".map_fence, .pawn")) el.remove();
         for (const [t, r, c] of this.draft.fences) View.addWall(this.board, t, r, c, true);
         for (const [i, side] of ["bottom", "top"].entries()) {

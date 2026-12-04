@@ -35,6 +35,7 @@ Game.clone = function(game) {
     const _clone = new Game(true, true);
     _clone.board = Board.clone(game.board);
     _clone.size = game.size ?? game._validNextPositions.length;
+    _clone.width = game.width ?? _clone.size;
     _clone.barriers = game.barriers ?? [];
     _clone.mapFences = game.mapFences ?? [];
     _clone.engineCompatible = game.engineCompatible ?? true;
@@ -573,7 +574,7 @@ class AI {
         // And if AI is loosing seriously, it get difficulty too.
         // So, if it is initial phase of a game or estimated winRate is low enough,
         // help AI to find shortest path pawn move.
-        if (((game.turn < 6 && game.pawnOfTurn.position.col === Math.floor(game.size / 2)) || winRate < 0.1) && bestMove[0] !== null) {
+        if (((game.turn < 6 && game.pawnOfTurn.position.col === Math.floor(game.width / 2)) || winRate < 0.1) && bestMove[0] !== null) {
             let rightMove = false;
             const nextPositions = AI.chooseShortestPathNextPawnPositionsThoroughly(game);
             for (const nextPosition of nextPositions) {
@@ -658,8 +659,8 @@ class AI {
             .map(i => new PawnPosition(...valids[i]));
     }
 
-    static goalPositions(pawn, size) {
-        return pawn.goals ?? Array.from({length: size}, (_, c) => [pawn.goalRow, c]);
+    static goalPositions(pawn, width) {
+        return pawn.goals ?? Array.from({length: width}, (_, c) => [pawn.goalRow, c]);
     }
 
     // get 2D array "next" to closest goal in the game
@@ -757,15 +758,15 @@ class AI {
     }
 
     static getRandomShortestPathToGoal2(pawn, game) {
-        const goals = AI.goalPositions(pawn, game.size);
+        const goals = AI.goalPositions(pawn, game.width);
         const heuristicCostEstimate = position => Math.min(...goals.map(([r, c]) =>
             Math.abs(r - position.row) + Math.abs(c - position.col)));
-        const gScore = create2DArrayInitializedTo(game.size, game.size, Infinity);
-        const fScore = create2DArrayInitializedTo(game.size, game.size, Infinity);
-        const closedSet = create2DArrayInitializedTo(game.size, game.size, false);
+        const gScore = create2DArrayInitializedTo(game.size, game.width, Infinity);
+        const fScore = create2DArrayInitializedTo(game.size, game.width, Infinity);
+        const closedSet = create2DArrayInitializedTo(game.size, game.width, false);
         const openSet = new PriorityQueue((a, b) => fScore[a.row][a.col] < fScore[b.row][b.col]);
-        const openSetOnceIncluded = create2DArrayInitializedTo(game.size, game.size, false);
-        const prev = create2DArrayInitializedTo(game.size, game.size, null);
+        const openSetOnceIncluded = create2DArrayInitializedTo(game.size, game.width, false);
+        const prev = create2DArrayInitializedTo(game.size, game.width, null);
         const pawnMoveTuples = shuffle([MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT]);
     
         const startPosition = pawn.position;
@@ -808,9 +809,9 @@ class AI {
     
     static getRandomShortestPathToGoal(pawn, game) {
         // This is one of bottle neck, so did inlining...
-        const visited = create2DArrayInitializedTo(game.size, game.size, false);
-        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
-        const prev = create2DArrayInitializedTo(game.size, game.size, null);
+        const visited = create2DArrayInitializedTo(game.size, game.width, false);
+        const dist = create2DArrayInitializedTo(game.size, game.width, Infinity);
+        const prev = create2DArrayInitializedTo(game.size, game.width, null);
         const pawnMoveTuples = shuffle([MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT]);
         const queue = [];
         
@@ -850,8 +851,8 @@ class AI {
     }
 
     static getShortestDistanceToEveryPosition(pawn, game) {
-        const visited = create2DArrayInitializedTo(game.size, game.size, false);
-        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
+        const visited = create2DArrayInitializedTo(game.size, game.width, false);
+        const dist = create2DArrayInitializedTo(game.size, game.width, Infinity);
     
         const pawnMoveTuples = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
         const queue = [];
@@ -877,10 +878,10 @@ class AI {
 
     // use breadth first search
     static getAllShortestPathsToEveryPosition(pawn, game) {
-        const searched = create2DArrayInitializedTo(game.size, game.size, false);
-        const visited = create2DArrayInitializedTo(game.size, game.size, false);
-        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
-        const multiPrev = create2DArrayInitializedTo(game.size, game.size, null);
+        const searched = create2DArrayInitializedTo(game.size, game.width, false);
+        const visited = create2DArrayInitializedTo(game.size, game.width, false);
+        const dist = create2DArrayInitializedTo(game.size, game.width, Infinity);
+        const multiPrev = create2DArrayInitializedTo(game.size, game.width, null);
 
         const pawnMoveTuples = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
         const queue = [];
@@ -917,7 +918,7 @@ class AI {
     // note that prev is generated with start position designated.
     // "next" which is partial reverse of "prev" needs a goal position.
     static getNextByReversingPrev(prev, goalPosition) {
-        const next = create2DArrayInitializedTo(prev.length, prev.length, null);
+        const next = create2DArrayInitializedTo(prev.length, prev[0].length, null);
         let prevPosition;
         let position = goalPosition;
         while(prevPosition = prev[position.row][position.col]) {
@@ -929,15 +930,15 @@ class AI {
 
     // Disturbing walls: (1) walls interrupt shortest paths of the pawn (2) walls near the pawn
     static getValidNextWallsDisturbPathOf(pawn, game) {
-        const validInterruptHorizontalWalls = create2DArrayInitializedTo(game.size - 1, game.size - 1, false);
-        const validInterruptVerticalWalls = create2DArrayInitializedTo(game.size - 1, game.size - 1, false);
+        const validInterruptHorizontalWalls = create2DArrayInitializedTo(game.size - 1, game.width - 1, false);
+        const validInterruptVerticalWalls = create2DArrayInitializedTo(game.size - 1, game.width - 1, false);
         
         // add (1) walls interrupt shortest paths of the pawn
-        const visited = create2DArrayInitializedTo(game.size, game.size, false);
+        const visited = create2DArrayInitializedTo(game.size, game.width, false);
         const t = AI.getAllShortestPathsToEveryPosition(pawn, game);
         const dist = t[0];
         const prev = t[1];
-        const goals = AI.goalPositions(pawn, game.size);
+        const goals = AI.goalPositions(pawn, game.width);
         const goalIndices = indicesOfMin(goals.map(([r, c]) => dist[r][c]));
         const queue = goalIndices.map(i => new PawnPosition(...goals[i]));
         for (let q = 0; q < queue.length; q++) {
@@ -949,14 +950,14 @@ class AI {
                 const pawnMoveTuple = position.getDisplacementPawnMoveTupleFrom(prevPosition);
                 // mark valid walls which can interupt the pawn move
                 if (pawnMoveTuple[0] === -1 && pawnMoveTuple[1] === 0) { // up
-                    if (prevPosition.col < game.size - 1) {
+                    if (prevPosition.col < game.width - 1) {
                         validInterruptHorizontalWalls[prevPosition.row-1][prevPosition.col] = true;
                     }
                     if (prevPosition.col > 0) {
                         validInterruptHorizontalWalls[prevPosition.row-1][prevPosition.col-1] = true;
                     }    
                 } else if (pawnMoveTuple[0] === 1 && pawnMoveTuple[1] === 0) { // down
-                    if (prevPosition.col < game.size - 1) {
+                    if (prevPosition.col < game.width - 1) {
                         validInterruptHorizontalWalls[prevPosition.row][prevPosition.col] = true;                   }
                     if (prevPosition.col > 0) {
                         validInterruptHorizontalWalls[prevPosition.row][prevPosition.col-1] = true;

@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.5 (2026-12-03)
+
+- **Make rectangular maps.** Set the width and height separately in the map editor, then save, share or play your map.
+
 ## 0.16.4 (2026-12-03)
 
 - **Map editor: press and drag to paint.** One drag places a row of barriers, goal squares or fences, or erases

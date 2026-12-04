@@ -53,7 +53,7 @@ function build(remote) {
         .map(f => JSON.parse(fs.readFileSync(path.join(out, f), "utf8")));
     function save(source, input) {
         const map = Maps.clean(input);
-        if (map.size !== 9 || Maps.findIdentical(maps, map) !== -1) return;
+        if (!Game.supportsMap(map) || Maps.findIdentical(maps, map) !== -1) return;
         new Game(true, false, null, map);
         maps.push(map);
         const slug = map.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "");

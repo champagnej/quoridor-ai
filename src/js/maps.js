@@ -2,7 +2,7 @@
 /*
 * maps.js: custom maps (2026-12-03, his ask: "a basic map editor.. i can easily use.. from my phone as well as pc").
 *
-* A v2 map stores its square board size, permanent fences, barriers, starts (bottom/top), goals and
+* A v2 map stores its height (size), width if different, permanent fences, barriers, starts (bottom/top), goals and
 * starting fence counts (walls.bottom/top). Coordinates are [row, col]. Fences use ["h"|"v", row, col]
 * anchors at the top left of their four squares. You play the bottom side. Side 2 rotates the map
 * 180 degrees and swaps starts, goals and fence counts. V1 maps use the standard 9x9 board and goal rows.
@@ -11,37 +11,43 @@
 */
 (function (root) {
 
-const VERSION = 2, MIN_SIZE = 5, MAX_SIZE = 19;
+const VERSION = 2, RECT_LINK_VERSION = 3, MIN_SIZE = 5, MAX_SIZE = 19;
 
-function defaultGoals(size) {
+function defaultGoals(size, width = size) {
     return {
-        bottom: Array.from({length: size}, (_, c) => [0, c]),
-        top: Array.from({length: size}, (_, c) => [size - 1, c]),
+        bottom: Array.from({length: width}, (_, c) => [0, c]),
+        top: Array.from({length: width}, (_, c) => [size - 1, c]),
     };
 }
 
-function defaultWalls(size) {
-    return Math.min(20, Math.round(10 * (size - 1) / 8));
+function defaultWalls(size, width) {
+    return Math.min(20, Math.round(10 * (Math.max(size, width) - 1) / 8));
 }
 
-function defaultStart(side, size) {
-    return [side === "bottom" ? size - 1 : 0, Math.floor(size / 2)];
+function defaultStart(side, size, width) {
+    return [side === "bottom" ? size - 1 : 0, Math.floor(width / 2)];
+}
+
+function validDimension(n) {
+    return Number.isInteger(n) && n >= MIN_SIZE && n <= MAX_SIZE;
 }
 
 function clean(map) {
-    const size = map.size ?? 9;
-    if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) throw new Error("map: size must be 5 to 19");
-    const walls = count => Number.isInteger(count) && count >= 0 && count <= 100 ? count : defaultWalls(size);
-    const goals = map.goals ?? defaultGoals(size);
+    const size = map.size ?? 9, width = map.width ?? size;
+    if (!validDimension(size)) throw new Error("map: size must be 5 to 19");
+    if (!validDimension(width)) throw new Error("map: width must be 5 to 19");
+    const walls = count => Number.isInteger(count) && count >= 0 && count <= 100 ? count : defaultWalls(size, width);
+    const goals = map.goals ?? defaultGoals(size, width);
     return {
         v: VERSION,
         name: String(map.name || "My map").slice(0, 40),
         size,
+        ...(width === size ? {} : {width}),
         fences: (map.fences ?? []).map(f => [...f]),
         barriers: (map.barriers ?? []).map(pos => [...pos]),
         goals: {bottom: goals.bottom.map(pos => [...pos]), top: goals.top.map(pos => [...pos])},
-        bottom: [...(map.bottom ?? defaultStart("bottom", size))],
-        top: [...(map.top ?? defaultStart("top", size))],
+        bottom: [...(map.bottom ?? defaultStart("bottom", size, width))],
+        top: [...(map.top ?? defaultStart("top", size, width))],
         walls: {bottom: walls(map.walls?.bottom), top: walls(map.walls?.top)},
         // Stored only when off: fences can run along barriers unless the map says no (2026-12-03).
         ...(map.barrierFences === false ? {barrierFences: false} : {}),
@@ -49,11 +55,11 @@ function clean(map) {
 }
 
 function rotate(map) {
-    const m = clean(map), last = m.size - 1;
-    const turn = ([r, c]) => [last - r, last - c];
+    const m = clean(map), lastRow = m.size - 1, lastCol = (m.width ?? m.size) - 1;
+    const turn = ([r, c]) => [lastRow - r, lastCol - c];
     return {
         ...m,
-        fences: m.fences.map(([t, r, c]) => [t, last - 1 - r, last - 1 - c]),
+        fences: m.fences.map(([t, r, c]) => [t, lastRow - 1 - r, lastCol - 1 - c]),
         barriers: m.barriers.map(turn),
         goals: {bottom: m.goals.top.map(turn), top: m.goals.bottom.map(turn)},
         bottom: turn(m.top),
@@ -62,22 +68,24 @@ function rotate(map) {
     };
 }
 
-function resize(map, size) {
-    const inside = ([r, c]) => r < size && c < size;
-    const goals = defaultGoals(size), walls = {};
+function resize(map, size, width = size) {
+    const oldWidth = map.width ?? map.size;
+    const inside = ([r, c]) => r < size && c < width;
+    const goals = defaultGoals(size, width), walls = {};
     const next = {
-        ...map, size, goals, walls,
+        ...map, size, width, goals, walls,
         fences: map.fences.filter(([, r, c]) => inside([r + 1, c + 1])),
         barriers: map.barriers.filter(inside),
     };
+    if (width === size) delete next.width;
     for (const side of ["bottom", "top"]) {
         const oldGoalRow = side === "bottom" ? 0 : map.size - 1;
         const kept = map.goals[side].filter(inside);
-        if (kept.length && !Game.isGoalRow(map.goals[side], map.size, oldGoalRow)) goals[side] = kept;
+        if (kept.length && !Game.isGoalRow(map.goals[side], oldWidth, oldGoalRow)) goals[side] = kept;
         // A start still on the old board's default square moves to the new one, so a bigger board doesn't start mid-board.
-        const atDefault = String(map[side]) === String(defaultStart(side, map.size));
-        next[side] = inside(map[side]) && !atDefault ? map[side] : defaultStart(side, size);
-        walls[side] = map.walls[side] === defaultWalls(map.size) ? defaultWalls(size) : map.walls[side];
+        const atDefault = String(map[side]) === String(defaultStart(side, map.size, oldWidth));
+        next[side] = inside(map[side]) && !atDefault ? map[side] : defaultStart(side, size, width);
+        walls[side] = map.walls[side] === defaultWalls(map.size, oldWidth) ? defaultWalls(size, width) : map.walls[side];
     }
     return next;
 }
@@ -110,19 +118,21 @@ function unpack(str, limit) {
 
 // Base64url keeps the link safe in chat and in the address bar.
 function encode(map) {
-    const m = clean(map), n = m.size, slots = n - 1;
-    const index = ([r, c], width) => {
-        if (![r, c].every(x => Number.isInteger(x) && x >= 0 && x < width)) {
+    const m = clean(map), {size, width = size} = m;
+    const index = ([r, c], rows, cols) => {
+        if (!Number.isInteger(r) || r < 0 || r >= rows || !Number.isInteger(c) || c < 0 || c >= cols) {
             throw new Error("map: a coordinate is off the board");
         }
-        return r * width + c;
+        return r * cols + c;
     };
-    const square = pos => index(pos, n);
+    const square = pos => index(pos, size, width);
     const fences = m.fences.map(([t, r, c]) => {
         if (t !== "h" && t !== "v") throw new Error("map: invalid fence");
-        return index([r, c], slots) + (t === "v" ? slots * slots : 0);
+        return index([r, c], size - 1, width - 1) + (t === "v" ? (size - 1) * (width - 1) : 0);
     });
-    const json = JSON.stringify([VERSION, m.name, n, pack(fences), pack(m.barriers.map(square)),
+    // Square links keep their old layout. Older apps reject the new link version.
+    const dimensions = m.width === undefined ? [VERSION, m.name, size] : [RECT_LINK_VERSION, m.name, size, width];
+    const json = JSON.stringify([...dimensions, pack(fences), pack(m.barriers.map(square)),
         pack(m.goals.bottom.map(square)), pack(m.goals.top.map(square)), square(m.bottom), square(m.top),
         m.walls.bottom, m.walls.top, ...(m.barrierFences === false ? [0] : [])]);
     const b64 = typeof btoa === "function"
@@ -137,16 +147,19 @@ function decode(text) {
         ? decodeURIComponent(escape(atob(b64)))
         : Buffer.from(b64, "base64").toString("utf8");
     const map = JSON.parse(json);
-    if (Array.isArray(map) && (map.length === 11 || map.length === 12) && map[0] === VERSION) {
-        const [, name, size, fences, barriers, bottomGoals, topGoals, bottom, top, bottomWalls, topWalls, barrierFences] = map;
-        if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) throw new Error("Invalid map link");
-        const area = size * size, slots = size - 1, anchors = slots * slots;
+    if (Array.isArray(map)) {
+        const [version, name, size, ...data] = map;
+        const width = version === RECT_LINK_VERSION ? data.shift() : size;
+        if ((version !== VERSION && version !== RECT_LINK_VERSION) || (data.length !== 8 && data.length !== 9)
+            || !validDimension(size) || !validDimension(width)) throw new Error("Invalid map link");
+        const [fences, barriers, bottomGoals, topGoals, bottom, top, bottomWalls, topWalls, barrierFences] = data;
+        const area = size * width, slots = width - 1, anchors = (size - 1) * slots;
         const square = n => {
             if (!Number.isInteger(n) || n < 0 || n >= area) throw new Error("Invalid map link");
-            return [Math.floor(n / size), n % size];
+            return [Math.floor(n / width), n % width];
         };
         return clean({
-            name, size,
+            name, size, width,
             fences: unpack(fences, 2 * anchors).map(n => {
                 const anchor = n % anchors;
                 return [n < anchors ? "h" : "v", Math.floor(anchor / slots), anchor % slots];
