@@ -18,6 +18,7 @@
 
 const Q = root.QEngine || (typeof require === "function" ? require("./engine.js") : null);
 const E = root.QEndgame || (typeof require === "function" ? require("./endgame.js") : null);
+const W = root.QWaiting || (typeof require === "function" ? require("./waiting.js") : null);
 const {
     State, UP, DOWN, LEFT, RIGHT, H0, V0,
     popcnt32,
@@ -59,6 +60,7 @@ const DEFAULTS = {
     ponderMaxIters: Infinity, // searches allowed on one opponent turn (keeps a capped level capped)
     openingMoves: 1,      // step straight forward at once for this many of our first moves, while no wall is down
     marginPlay: 0,        // 1 = once the opponent is out of walls and the win is certain, win by the most steps
+    waitingPlay: 0,       // 1 = play a won locked waiting game (zugzwang) exactly, from waiting.js
     marginMaxWalls: 4,    // walls one margin search may plan ahead
     marginMaxMs: 300,     // time for the margin search; it keeps the deepest answer it finished
 };
@@ -465,6 +467,18 @@ class Bot {
                 this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: tab.valueToMove(rootState), solved: true };
                 return m;
+            }
+        }
+
+        // A locked waiting game, where no fence can lengthen either route: solved exactly (waiting.js), so Strong and
+        // Expert stop throwing won zugzwang games (his 11x5 game, 2026-12-04: Expert gave the win back three times,
+        // and at 80,000 searches it still missed the only winning fence). A lost one is left to the search.
+        if (rootState.generic && o.waitingPlay && W) {
+            const r = W.solveState(rootState);
+            if (r?.moverWins && r.wins.length) {
+                this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
+                this.lastStats = { iters: 0, ms: now() - t0, winRate: 1, solved: true };
+                return r.wins[0];
             }
         }
 

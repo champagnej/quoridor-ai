@@ -278,7 +278,26 @@ function report(chances, moves, lost) {
     return sides;
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, report, turningPoints, analyze, deepen, lead};
+// The lead in moves, kept in step with the win chance (his words, 2026-12-04: "even should only show if the win
+// chance is roughly 50%", "if it's 100% it should be like 1+ move(s) ahead", "if win % is above 50%, it should
+// never show 1+ move(s) behind"). The two come from different searches, so when they disagree the chance sets the
+// side and the count drops to "1+". Returns [count or "1+" or 0, side: 1 ahead, -1 behind, 0 even].
+function leadSide(lead, chance) {
+    let n = Math.round(Math.abs(lead)), side = Math.sign(Math.round(lead));
+    if (chance === null || chance === undefined) return [n, side];
+    const favored = chance > 0.6 ? 1 : chance < 0.4 ? -1 : 0;
+    if (favored === 0) return side === 0 || side === Math.sign(chance - 0.5) ? [n, side] : [0, 0];
+    return side === favored ? [n, side] : ["1+", favored];
+}
+
+function leadWords(lead, chance, long) {
+    const [n, side] = leadSide(lead, chance);
+    if (!side) return long ? "You're even" : "even";
+    const word = side > 0 ? "ahead" : "behind";
+    return long ? "You're " + n + (n === 1 ? " move " : " moves ") + word : n + " " + word;
+}
+
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, report, turningPoints, leadSide, leadWords, analyze, deepen, lead};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

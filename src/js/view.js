@@ -598,8 +598,8 @@ class View {
         el.classList.remove("hidden");
         // Short enough for one line beside his name (his screenshot, 2026-12-04: it wrapped to three); the title says it
         // in full.
-        const lead = this._lead(), race = View.raceLead(this.game);
-        const short = lead || (race === null ? "" : Math.abs(race) + (race > 0 ? " ahead" : " behind"));
+        const lead = this._lead(chance), race = View.raceLead(this.game);
+        const short = lead || (race === null ? "" : QAnalysis.leadWords(race, chance));
         const percent = chance === null ? "…" : Math.round(chance * 100) + "%";
         el.textContent = chance === null ? short : short ? short + " · " + percent : percent + " to win";
         el.title = (lead ? "Lead with fences counted: " + lead : race === null ? ""
@@ -609,15 +609,14 @@ class View {
 
     // The lead in moves with fences counted (QAnalysis.lead), worked out while it is his turn so it never slows the
     // bot. Until it arrives, or on the bot's turn, the line shows the plain race count.
-    _lead() {
+    _lead(chance) {
         const rec = this.controller.recorder?.rec, history = this.controller.gameHistory;
         if (!rec || this.game.winner !== null || typeof Worker === "undefined") return "";
         const moves = rec.moves.slice(0, history.length - 1);
         const key = moves.length + ":" + JSON.stringify(moves.at(-1)?.move ?? null);
         const done = this.leadCache?.key === key ? this.leadCache.result : null;
         if (done) {
-            const n = Math.round(Math.abs(done.lead));
-            return n === 0 ? "even" : n + (done.lead > 0 ? " ahead" : " behind");
+            return QAnalysis.leadWords(done.lead, chance);
         }
         if (this.game.pawnOfTurn.isHumanPlayer && this.leadWork?.key !== key) {
             if (this.leadWork) this.leadWork.worker.terminate();

@@ -418,11 +418,11 @@ class AnalysisBoard {
         }
     }
 
-    leadText() {
+    leadText(chance) {
         const result = this.leads?.get(this.liveKey());
-        if (!result) return View.raceLabel(this.view.game);
-        const n = Math.round(Math.abs(result.lead));
-        return n === 0 ? "You're even" : "You're " + n + (n === 1 ? " move " : " moves ") + (result.lead > 0 ? "ahead" : "behind");
+        if (result) return QAnalysis.leadWords(result.lead, chance, true);
+        const race = View.raceLead(this.view.game);
+        return race === null ? "" : QAnalysis.leadWords(race, chance, true);
     }
 
     stopLive() {
@@ -536,7 +536,7 @@ class AnalysisBoard {
         // The summary and the graph show the same settled chance; only a side line off the game uses its own number.
         const chance = node.main ? this.chances[node.ply] : (live || pass)?.humanChance;
         document.getElementById("analysis_chance").textContent = chance !== undefined
-            ? (this.leadText() ? this.leadText() + " · win chance " : "Your win chance ") +
+            ? (this.leadText(chance) ? this.leadText(chance) + " · win chance " : "Your win chance ") +
                 Math.round(chance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");

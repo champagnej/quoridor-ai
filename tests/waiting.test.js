@@ -28,3 +28,17 @@ test("a locked position reads as solved in the analysis, not 50%", () => {
     A.analyze([positions[38], positions[39]], 200, undefined, r => { chances[r.ply] = r.humanChance; });
     assert.deepStrictEqual(chances, [1, 0]);
 });
+
+// Expert gave this game's win back three times and missed the only winning fence even at 80,000 searches. With
+// waitingPlay it takes the solver's fence in a standoff.
+test("Expert with waitingPlay finds the only winning fences at plies 30 and 38", () => {
+    const Any = require("../src/js/engine-any.js"), {Bot} = require("../src/js/bot.js");
+    const record = require("../harness/map-set/positions/11x5-lost-early.json");
+    const positions = A.replay(record, Game), size = positions[0].size;
+    for (const [ply, wins] of [[30, ["hb11"]], [38, ["hc2", "vc3"]]]) {
+        const bot = new Bot({maxIters: 500, timeMs: Infinity, waitingPlay: 1, openingMoves: 0});
+        const move = Any.toOriginalMove(bot.chooseMove(Any.State.fromOriginal(positions[ply])), size, positions[ply].width);
+        assert.ok(wins.includes(A.notation(move, size)), "ply " + ply + ": " + A.notation(move, size));
+        assert.strictEqual(bot.lastStats.winRate, 1);
+    }
+});

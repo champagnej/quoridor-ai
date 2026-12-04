@@ -130,10 +130,11 @@ function raceTable(s0, top) {
 }
 
 // The exact result of a locked position, or null when it is not locked: some legal fence still changes a route,
-// or a side has fewer fences than waiting spots (then the wait is not Kayles; not built yet). Returns whether the
-// side to move wins, and the moves that win, as original-format moves.
-function solveLocked(game) {
-    const s = Any.State.fromOriginal(game);
+// or a side has fewer fences than waiting spots (then the wait is not Kayles; not built yet). Big boards are left
+// out too: the table is swept whole, which is quick on his 11x5 map but not on 19x19 (Fable: fill it backward
+// like endgame.js for those). Returns whether the side to move wins and the engine move codes that win.
+const TABLE_LIMIT = 4e6;
+function solveState(s) {
     if (s.winner !== -1) return null;
     // Check that it is locked before solving the wait: the Kayles search is only cheap once the spots split into
     // small groups, which is what a locked position looks like.
@@ -146,24 +147,38 @@ function solveLocked(game) {
         if (e instanceof RangeError) return null;
         throw e;
     }
-    const rows = game.size, cols = game.width, t = s.toMove;
-    const top = Math.max(w.value, ...w.moves.map(m => m.value));
-    const {val, at} = raceTable(s, top);
+    const top = Math.max(w.value, ...w.moves.map(m => m.value)), cells = s.shape.cells;
+    if (cells * cells * 2 * (top + 1) > TABLE_LIMIT) return null;
+    const {val, at} = raceTable(s, top), t = s.toMove;
     const win = val[at(s.pos[0], s.pos[1], t, w.value)];
     if (!win) return null;
-    const wins = [], buf = new Int16Array(8), n = s.pawnMoves(buf);
-    for (let k = 0; k < n; k++) {
-        const to = buf[k];
-        if (s.isGoal(t, to) || val[t === 0 ? at(to, s.pos[1], 1, w.value) : at(s.pos[0], to, 0, w.value)] === -1) {
-            wins.push(Any.toOriginalMove(to, rows, cols));
+    // Only a standoff counts: neither side can gain by stepping, so the fences decide. While the pawns still race,
+    // the table holds the fences still, but a pawn step changes which fences are legal and can open a fence that
+    // lengthens a route (a test game from his ply 30 lost that way), so those positions are left to the search.
+    const steps = side => {
+        const c = s.clone(), b = new Int16Array(8), out = [];
+        c.turn = side;
+        const n = c.pawnMoves(b);
+        for (let k = 0; k < n; k++) {
+            const to = b[k];
+            if (c.isGoal(side, to) || val[side === 0 ? at(to, s.pos[1], 1, w.value) : at(s.pos[0], to, 0, w.value)] === -1) out.push(to);
         }
-    }
+        return out;
+    };
+    if (steps(t).length || steps(t ^ 1).length) return null;
+    const wins = [];
     // Each fence is judged by its real child: a fence can raise g as well as lower it.
-    for (const m of w.moves) if (val[at(s.pos[0], s.pos[1], t ^ 1, m.value)] === -1) wins.push(Any.toOriginalMove(s.H0 + m.id, rows, cols));
+    for (const m of w.moves) if (val[at(s.pos[0], s.pos[1], t ^ 1, m.value)] === -1) wins.push(s.H0 + m.id);
     return {moverWins: win === 1, wins, g: w.value, spots: w.spots};
 }
 
-const api = {graph, kayles, waitingValue, raceTable, solveLocked};
+// The same for a game in the page's format, with the winning moves in that format.
+function solveLocked(game) {
+    const r = solveState(Any.State.fromOriginal(game));
+    return r && {...r, wins: r.wins.map(code => Any.toOriginalMove(code, game.size, game.width))};
+}
+
+const api = {graph, kayles, waitingValue, raceTable, solveState, solveLocked};
 if (node) module.exports = api;
 else root.QWaiting = api;
 })(typeof self !== "undefined" ? self : globalThis);

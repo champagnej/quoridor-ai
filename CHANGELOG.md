@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.19 (2026-12-04)
+
+- **Strong and Expert play waiting games right.** When the pawns face off and only harmless fences are left, they
+  now play the exact winning fence instead of guessing. From the won positions in your 11x5 game, the new Expert
+  beat the old one 20 games out of 20.
+- **"Moves ahead" agrees with the win chance.** "Even" only shows between 40% and 60%. Above 50% it never says
+  behind, below 50% never ahead, and when the two disagree it says "1+ moves ahead" (or behind).
+
 ## 0.17.18 (2026-12-04)
 
 - **Where the game was lost, proven.** When both routes are locked and the game turns into a waiting game (zugzwang
