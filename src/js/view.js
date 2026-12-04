@@ -14,7 +14,13 @@ class View {
         this.numOfMCTSSimulations = null;
 
         this.htmlBoardTable = document.getElementById("board_table");
-        this.htmlPawns = [document.getElementById("pawn0"), document.getElementById("pawn1")];
+        View.buildBoard(this.htmlBoardTable, 9);
+        this.htmlPawns = [0, 1].map(i => {
+            const pawn = document.createElement("div");
+            pawn.id = "pawn" + i;
+            pawn.className = "pawn pawn" + i + " hidden";
+            return pawn;
+        });
         this.htmlMessageBox = document.getElementById("message_box");
         
         this.htmlAboutBox = document.getElementById("about_box");
@@ -165,12 +171,14 @@ class View {
 
     set game(game) {
         this._game = game;
+        const size = game?.size ?? 9;
+        View.buildBoard(this.htmlBoardTable, size);
 
         for (const wall of this.htmlBoardTable.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
         for (const pawn of this.htmlPawns) pawn.classList.toggle("hidden", game === null);
 
         // The strip above the board shows the pawn that starts at the top (the AI), the strip below shows you.
-        const top = game && game.board.pawns[0].goalRow === 8 ? 0 : 1;
+        const top = game && !game.board.pawns[0].isHumanSide ? 0 : 1;
         const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
         this.htmlStrip = {};
         this.htmlWallNum = {};
@@ -186,10 +194,17 @@ class View {
         strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
         strips[1].querySelector(".player_name").textContent = "You";
 
-        // Tint each goal row with the color of the pawn heading there.
-        const humanIsLight = game && game.board.pawns[0].goalRow === 0;
+        // Goal colors follow the pawns when you change which one moves first.
+        const humanIsLight = game && game.board.pawns[0].isHumanSide;
         this.htmlBoardTable.classList.toggle("human_light", !!humanIsLight);
         this.htmlBoardTable.classList.toggle("human_dark", !!game && !humanIsLight);
+        const goals = QMaps.defaultGoals(size);
+        if (game) {
+            for (const p of game.board.pawns) {
+                if (p.goals) goals[p.isHumanSide ? "bottom" : "top"] = p.goals;
+            }
+        }
+        View.markSquares(this.htmlBoardTable, game?.barriers ?? [], goals);
     }
     get game() {
         return this._game;
@@ -283,6 +298,7 @@ class View {
         const note = document.getElementById("odds_note"), map = this.mapEditor.map;
         note.textContent = map ? "map game, not rated" : "odds game, not rated";
         note.classList.toggle("hidden", !map && this.fences.human === 10 && this.fences.bot === 10);
+        document.getElementById("classic_bot_note").classList.toggle("hidden", Game.supportsMap(map));
     }
 
     selectLevel(id) {
@@ -338,7 +354,11 @@ class View {
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const rec = this.controller.recorder && this.controller.recorder.rec;
-        document.getElementById("result_analyze").hidden = !rec;
+        const canAnalyze = this.game.engineCompatible;
+        document.getElementById("result_analyze").hidden = !rec || !canAnalyze;
+        const note = document.getElementById("result_analysis_note");
+        note.hidden = canAnalyze;
+        note.textContent = canAnalyze ? "" : View.ANALYSIS_MAP_NOTE;
         this.htmlResultBox.classList.toggle("unrated", !!(rec && (rec.fences || rec.map)));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
@@ -446,9 +466,9 @@ class View {
             this.resultShownAt = null;
             this.htmlResultBox.classList.add("hidden");
             if (this.game.pawnOfTurn.isHumanPlayer) {
-                this._renderValidNextPawnPositions();
-                this._renderValidNextWalls();
-                this.printMessage("Your turn");
+                const canStep = this._renderValidNextPawnPositions();
+                const canFence = this._renderValidNextWalls();
+                this.printMessage(canStep || canFence ? "Your turn" : "You have no legal move");
             } else {
                 this.printMessage(this.gameLevel + " AI is thinking");
             }
@@ -481,6 +501,7 @@ class View {
                 element.removeAttribute("onmouseenter");
                 element.removeAttribute("onmouseleave");
                 element.onclick = null;
+                element.classList.remove("pawn_move");
             }
         }
         // remove pawn shadows which are for previous board
@@ -521,49 +542,41 @@ class View {
     }
 
     _renderValidNextPawnPositions() {
-        let onclickNextPawnPosition;
-        if (this.isHoverPossible) {
-            onclickNextPawnPosition = function(e) {
-                const x = e.target;
-                const row = x.parentElement.parentElement.rowIndex / 2;
-                const col = x.parentElement.cellIndex / 2;
-                this.controller.doMove([[row, col], null, null]);
-            };
-        } else {
-            onclickNextPawnPosition = function(e) {
-                View.cancelPawnClick();
-                View.cancelWallShadows();
-                const x = e.target;
-                let pawnShadows = document.getElementsByClassName("pawn shadow");
-                for (let i = 0; i < pawnShadows.length; i++) {
-                    if (pawnShadows[i] !== x) {
-                        pawnShadows[i].classList.add("hidden");
-                    }
-                }
-                x.classList.add("clicked");
-                this.button.confirm.disabled = false;
-                this.button.cancel.disabled = false;
-            };
-        }
-        for (let i = 0; i < 9; i++) {
-            for (let j = 0; j < 9; j++) {
-                if (this.game.validNextPositions[i][j] === true) {
-                    let element = this.htmlBoardTable.rows[i * 2].cells[j * 2];
-                    let pawnShadow = document.createElement("div");
-                    pawnShadow.classList.add("pawn");
-                    pawnShadow.classList.add("pawn" + this.game.pawnIndexOfTurn);
-                    pawnShadow.classList.add("shadow");
-                    element.appendChild(pawnShadow);
-                    pawnShadow.onclick = onclickNextPawnPosition.bind(this);
-                }
+        const click = e => {
+            const cell = e.currentTarget;
+            if (this.isHoverPossible) {
+                this.controller.doMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
+                return;
             }
+            View.cancelPawnClick();
+            View.cancelWallShadows();
+            const selected = cell.querySelector(".pawn.shadow");
+            for (const shadow of this.htmlBoardTable.querySelectorAll(".pawn.shadow")) {
+                shadow.classList.toggle("hidden", shadow !== selected);
+            }
+            selected.classList.add("clicked");
+            this.button.confirm.disabled = false;
+            this.button.cancel.disabled = false;
+        };
+        const game = this.game, valid = game.validNextPositions;
+        let canStep = false;
+        for (let r = 0; r < game.size; r++) for (let c = 0; c < game.size; c++) {
+            if (!valid[r][c]) continue;
+            const cell = this.htmlBoardTable.rows[r * 2].cells[c * 2];
+            const shadow = document.createElement("div");
+            shadow.className = "pawn pawn" + game.pawnIndexOfTurn + " shadow";
+            cell.appendChild(shadow);
+            cell.classList.add("pawn_move");
+            cell.onclick = click;
+            canStep = true;
         }
+        return canStep;
     }
 
     _renderWalls() {
-        const permanent = new Set(this.controller.map?.fences.map(f => f.join(",")));
+        const permanent = new Set(this.game.mapFences.map(f => f.join(",")));
         for (const [t, walls] of [["h", this.game.board.walls.horizontal], ["v", this.game.board.walls.vertical]]) {
-            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+            for (let r = 0; r < walls.length; r++) for (let c = 0; c < walls.length; c++) {
                 if (walls[r][c] && !View.wallCell(this.htmlBoardTable, t, r, c).hasChildNodes()) {
                     View.addWall(this.htmlBoardTable, t, r, c, permanent.has([t, r, c].join(",")));
                 }
@@ -573,7 +586,7 @@ class View {
 
     _renderValidNextWalls() {
         if (this.game.pawnOfTurn.numberOfLeftWalls <= 0) {
-            return;
+            return false;
         }
         let onclickNextHorizontalWall, onclickNextVerticalWall;
         if (this.isHoverPossible) {
@@ -612,8 +625,9 @@ class View {
         // Only fences that leave both pawns a way to their goal can be picked (his ask, 2026-12-01), so an
         // impossible fence shows no shadow and cannot be selected.
         const game = this.game;
-        for (let i = 0; i < 8; i++) {
-            for (let j = 0; j < 8; j++) {
+        let canFence = false;
+        for (let i = 0; i < game.size - 1; i++) {
+            for (let j = 0; j < game.size - 1; j++) {
                 if (game.validNextWalls.horizontal[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j)) {
                     let element = View.wallCell(this.htmlBoardTable, "h", i, j);
                     if (this.isHoverPossible) {
@@ -621,6 +635,7 @@ class View {
                         element.setAttribute("onmouseleave", "View.horizontalWallShadow(this, false)");
                     }                    
                     element.onclick = onclickNextHorizontalWall.bind(this);
+                    canFence = true;
                 }
                 if (game.validNextWalls.vertical[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(i, j)) {
                     let element = View.wallCell(this.htmlBoardTable, "v", i, j);
@@ -629,9 +644,11 @@ class View {
                         element.setAttribute("onmouseleave", "View.verticalWallShadow(this, false)");
                     }
                     element.onclick = onclickNextVerticalWall.bind(this);
+                    canFence = true;
                 }
             }
         }
+        return canFence;
     }
 
     // this is for debug or test
@@ -646,7 +663,7 @@ class View {
             }
         }
 
-        if (arr2D.length === 9 && arr2D[0].length === 9) {
+        if (arr2D.length === this.game.size && arr2D[0].length === this.game.size) {
             for (let i = 0; i < arr2D.length; i++) {
                 for (let j = 0; j < arr2D[0].length; j++) {
                     const textNode = document.createTextNode(arr2D[i][j])
@@ -757,6 +774,33 @@ class View {
         }
     }
 
+    static buildBoard(board, size) {
+        if (Number(board.dataset.size) === size) return;
+        board.dataset.size = size;
+        board.style.setProperty("--board-size", size);
+        const grid = document.createElement("tbody");
+        const last = (size - 1) * 2;
+        for (let r = 0; r <= last; r++) {
+            const row = grid.insertRow();
+            row.className = r % 2 ? "between_rows" : "row";
+            for (let c = 0; c <= last; c++) {
+                const cell = row.insertCell();
+                cell.className = c % 2 ? "between_cols" : "col";
+                if (r < last && c < last && r % 2 !== c % 2) cell.classList.add("wall_slot");
+            }
+        }
+        board.replaceChildren(grid);
+    }
+
+    static markSquares(board, barriers, goals) {
+        for (const cell of board.querySelectorAll(".barrier, .goal_bottom, .goal_top")) {
+            cell.classList.remove("barrier", "goal_bottom", "goal_top");
+        }
+        for (const [kind, squares] of [["barrier", barriers], ["goal_bottom", goals.bottom], ["goal_top", goals.top]]) {
+            for (const [r, c] of squares) board.rows[r * 2].cells[c * 2].classList.add(kind);
+        }
+    }
+
     static wallCell(board, t, r, c) {
         return board.rows[r * 2 + (t === "h" ? 1 : 0)].cells[c * 2 + (t === "v" ? 1 : 0)];
     }
@@ -770,4 +814,5 @@ class View {
 }
 
 // Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞).
+View.ANALYSIS_MAP_NOTE = "Analysis needs a 9×9 board with standard goals and no barriers.";
 View.FENCE_STEPS = [...Array(21).keys(), 100];

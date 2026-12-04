@@ -11,11 +11,15 @@ PawnPosition.clone = function(pawnPosition) {
 };
 
 Pawn.clone = function(pawn) {
-    const _clone = new Pawn(pawn.index, pawn.isHumanPlayer, true);
+    const _clone = new Pawn(pawn.index, pawn.isHumanSide, pawn.isHumanPlayer, true);
     _clone.index = pawn.index;
+    _clone.isHumanSide = pawn.isHumanSide ?? (pawn.goalRow === 0);
     _clone.isHumanPlayer = pawn.isHumanPlayer;
     _clone.position = PawnPosition.clone(pawn.position);
     _clone.goalRow = pawn.goalRow;
+    // A pawn's goal squares and lookup grid stay fixed for the whole game.
+    _clone.goals = pawn.goals ?? null;
+    _clone.goalGrid = pawn.goalGrid ?? null;
     _clone.numberOfLeftWalls = pawn.numberOfLeftWalls;
     return _clone;
 };
@@ -30,6 +34,10 @@ Board.clone = function(board) {
 Game.clone = function(game) {
     const _clone = new Game(true, true);
     _clone.board = Board.clone(game.board);
+    _clone.size = game.size ?? game._validNextPositions.length;
+    _clone.barriers = game.barriers ?? [];
+    _clone.mapFences = game.mapFences ?? [];
+    _clone.engineCompatible = game.engineCompatible ?? true;
     if (game.winner === null) {
         _clone.winner = null;
     } else {
@@ -254,19 +262,19 @@ class MonteCarloTreeSearch {
         return max;
     }
 
-    search(numOfSimulations) {
+    search(numOfSimulations, deadline = Infinity) {
         const uctConst = this.uctConst;
 
         let currentNode = this.root;   
         const limitOfTotalNumOfSimulations = this.totalNumOfSimulations + numOfSimulations;
-        while (this.totalNumOfSimulations < limitOfTotalNumOfSimulations) {         
+        while (this.totalNumOfSimulations < limitOfTotalNumOfSimulations && (deadline === Infinity || performance.now() < deadline)) {
             // Selection
             if (currentNode.isTerminal) {
-                this.rollout(currentNode);
+                this.rollout(currentNode, deadline);
                 currentNode = this.root;
             } else if (currentNode.isLeaf) {
                 if (currentNode.isNew) {
-                    this.rollout(currentNode);
+                    this.rollout(currentNode, deadline);
                     currentNode = this.root;
                 } else {
                     // Expansion
@@ -325,7 +333,7 @@ class MonteCarloTreeSearch {
                             }
                         }
                     }
-                    this.rollout(randomChoice(currentNode.children));
+                    this.rollout(randomChoice(currentNode.children) ?? currentNode, deadline);
                     currentNode = this.root;
                 }
             } else {
@@ -336,7 +344,7 @@ class MonteCarloTreeSearch {
 
     selectBestMove() {
         const best = this.root.maxSimsChild;
-        return {move: best.move, winRate: best.winRate};
+        return best ? {move: best.move, winRate: best.winRate} : null;
     }
     
     getSimulationGameAtNode(node) {
@@ -357,8 +365,7 @@ class MonteCarloTreeSearch {
     }
 
     // also called playout
-    rollout(node) {
-        this.totalNumOfSimulations++;
+    rollout(node, deadline) {
         const simulationGame = this.getSimulationGameAtNode(node);
         
         // the pawn of this node is the pawn who moved immediately before,
@@ -386,7 +393,20 @@ class MonteCarloTreeSearch {
         ];
         let pawnMoveFlag = false;
         
-        while (simulationGame.winner === null) {
+        let winner = simulationGame.winner;
+        while (winner === null) {
+            if (deadline !== Infinity && performance.now() >= deadline) return;
+            if (AI.arePawnsAdjacent(simulationGame) && !simulationGame.getArrOfValidNextPositionTuples().length) {
+                // A narrow passage can leave a pawn with fences as its only moves.
+                const move = simulationGame.pawnOfTurn.numberOfLeftWalls > 0 && AI.chooseNextWallRandomly(simulationGame);
+                if (!move) {
+                    winner = simulationGame.pawnOfNotTurn;
+                    break;
+                }
+                simulationGame.doMove(move);
+                cacheForPawns[0].updated = cacheForPawns[1].updated = false;
+                continue;
+            }
             if (!cacheForPawns[0].updated) {
                 const t = AI.get2DArrayPrevAndNextAndDistanceToGoalFor(simulationGame.pawn0, simulationGame);
                 cacheForPawns[0].prev = t[0];
@@ -451,7 +471,6 @@ class MonteCarloTreeSearch {
                     cacheForPawns[0].updated = false;
                     cacheForPawns[1].updated = false;
                 } else {
-                    console.log("No probable walls possible")
                     pawnMoveFlag = true;
                 }
             } else {
@@ -470,14 +489,16 @@ class MonteCarloTreeSearch {
                 }
                 simulationGame.movePawn(prevPosition.row, prevPosition.col);
             }
+            winner = simulationGame.winner;
         }
 
         // Backpropagation
+        this.totalNumOfSimulations++;
         let ancestor = node;
         let ancestorPawnIndex = nodePawnIndex;
         while(ancestor !== null) {
             ancestor.numSims++;
-            if (simulationGame.winner.index === ancestorPawnIndex) {
+            if (winner.index === ancestorPawnIndex) {
                 ancestor.numWins += 1;
             }
             ancestor = ancestor.parent;
@@ -497,8 +518,13 @@ class AI {
         this.forWorker = forWorker; // boolean;
     }
 
-    chooseNextMove(game) {
+    chooseNextMove(game, timeMs = Infinity) {
+        const deadline = timeMs === Infinity ? Infinity : performance.now() + timeMs;
         const d0 = new Date();
+        if (!game.getArrOfValidNextPositionTuples().length) {
+            if (this.forWorker) postMessage(1);
+            return game.pawnOfTurn.numberOfLeftWalls > 0 ? AI.chooseNextWallRandomly(game) : null;
+        }
         
         // heuristic:
         // for first move of each pawn
@@ -516,19 +542,26 @@ class AI {
 
         const mcts = new MonteCarloTreeSearch(game, this.uctConst);
         
-        if (this.forWorker) {
-            const nSearch = 50;
-            const nBatch = Math.ceil(this.numOfMCTSSimulations / nSearch);
-            postMessage(0);
-            for (let i = 0; i < nSearch; i++) {
-                mcts.search(nBatch);
-                postMessage((i+1)/nSearch);
+        if (this.forWorker) postMessage(0);
+        let nextProgress = 0.02;
+        while (mcts.totalNumOfSimulations < this.numOfMCTSSimulations &&
+            (deadline === Infinity || performance.now() < deadline)) {
+            const remaining = this.numOfMCTSSimulations - mcts.totalNumOfSimulations;
+            mcts.search(Math.min(remaining, 50), deadline);
+            const progress = Math.max(mcts.totalNumOfSimulations / this.numOfMCTSSimulations,
+                timeMs === Infinity ? 0 : 1 - (deadline - performance.now()) / timeMs);
+            if (this.forWorker && progress >= nextProgress) {
+                postMessage(Math.min(1, progress));
+                nextProgress = progress + 0.02;
             }
-        } else {
-            mcts.search(this.numOfMCTSSimulations);
         }
+        if (this.forWorker) postMessage(1);
 
         const best = mcts.selectBestMove();
+        if (!best) {
+            const p = AI.chooseShortestPathNextPawnPosition(game);
+            return [[p.row, p.col], null, null];
+        }
         let bestMove = best.move;
         const winRate = best.winRate;
         
@@ -537,7 +570,7 @@ class AI {
         // And if AI is loosing seriously, it get difficulty too.
         // So, if it is initial phase of a game or estimated winRate is low enough,
         // help AI to find shortest path pawn move.
-        if (((game.turn < 6 && game.pawnOfTurn.position.col === 4) || winRate < 0.1) && bestMove[0] !== null) {
+        if (((game.turn < 6 && game.pawnOfTurn.position.col === Math.floor(game.size / 2)) || winRate < 0.1) && bestMove[0] !== null) {
             let rightMove = false;
             const nextPositions = AI.chooseShortestPathNextPawnPositionsThoroughly(game);
             for (const nextPosition of nextPositions) {
@@ -553,7 +586,7 @@ class AI {
             }
         }
         // heuristic: common openings
-        if (game.turn < 5 && game.pawnOfNotTurn.position.col === 4 && game.pawnOfNotTurn.position.row === 6 && Math.random() < 0.5) {
+        if (game.engineCompatible && game.turn < 5 && game.pawnOfNotTurn.position.col === 4 && game.pawnOfNotTurn.position.row === 6 && Math.random() < 0.5) {
             const bestMoves = [
                 [null, [5, 3], null], 
                 [null, [5, 4], null],
@@ -561,9 +594,10 @@ class AI {
                 [null, null, [4, 4]]
             ];
             console.log("original move:", bestMove);
-            bestMove = randomChoice(bestMoves); 
+            const legal = bestMoves.filter(move => game.pawnOfTurn.numberOfLeftWalls > 0 && game.isPossibleNextMove(move));
+            if (legal.length) bestMove = randomChoice(legal);
         }
-        if (game.turn < 5 && game.pawnOfNotTurn.position.col === 4 && game.pawnOfNotTurn.position.row === 2 && Math.random() < 0.5) {
+        if (game.engineCompatible && game.turn < 5 && game.pawnOfNotTurn.position.col === 4 && game.pawnOfNotTurn.position.row === 2 && Math.random() < 0.5) {
             const bestMoves = [
                 [null, [2, 3], null], 
                 [null, [2, 4], null],
@@ -571,7 +605,8 @@ class AI {
                 [null, null, [3, 4]]
             ];
             console.log("original move:", bestMove);
-            bestMove = randomChoice(bestMoves); 
+            const legal = bestMoves.filter(move => game.pawnOfTurn.numberOfLeftWalls > 0 && game.isPossibleNextMove(move));
+            if (legal.length) bestMove = randomChoice(legal);
         }
 
         const d1 = new Date();
@@ -605,35 +640,38 @@ class AI {
     }
 
     static chooseShortestPathNextPawnPositionsThoroughly(game) {
-        const valids = indicesOfValueIn2DArray(game.validNextPositions, true);
-        const distances = [];
-        for (let i = 0; i < valids.length; i++) {
-            const clonedGame = Game.clone(game);
-            clonedGame.movePawn(valids[i][0], valids[i][1]);
-            const distance = AI.getShortestDistanceToGoalFor(clonedGame.pawnOfNotTurn, clonedGame);
-            distances.push(distance);
-        }
-        const nextPositions = [];
-        for (const index of (indicesOfMin(distances))) {
-            nextPositions.push(new PawnPosition(valids[index][0], valids[index][1]));
-        }
-        return nextPositions;
+        return AI.rankNextPawnPositions(game, indicesOfMin);
     }
 
     static chooseLongestPathNextPawnPositionsThoroughly(game) {
-        const valids = indicesOfValueIn2DArray(game.validNextPositions, true);
-        const distances = [];
-        for (let i = 0; i < valids.length; i++) {
-            const clonedGame = Game.clone(game);
-            clonedGame.movePawn(valids[i][0], valids[i][1]);
-            const distance = AI.getShortestDistanceToGoalFor(clonedGame.pawnOfNotTurn, clonedGame);
-            distances.push(distance);
+        return AI.rankNextPawnPositions(game, indicesOfMax);
+    }
+
+    // One search from the goals gives the distance of all legal destinations, including jumps.
+    static rankNextPawnPositions(game, bestIndices) {
+        const valids = game.getArrOfValidNextPositionTuples();
+        const pawn = game.pawnOfTurn;
+        const goals = AI.goalPositions(pawn, game.size);
+        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
+        const steps = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
+        const queue = [...goals];
+        for (const [r, c] of goals) dist[r][c] = 0;
+        for (let i = 0; i < queue.length; i++) {
+            const [r, c] = queue[i];
+            for (const step of steps) {
+                const nr = r + step[0], nc = c + step[1];
+                if (game.isOpenWay(r, c, step) && dist[nr][nc] === Infinity) {
+                    dist[nr][nc] = dist[r][c] + 1;
+                    queue.push([nr, nc]);
+                }
+            }
         }
-        const nextPositions = [];
-        for (const index of (indicesOfMax(distances))) {
-            nextPositions.push(new PawnPosition(valids[index][0], valids[index][1]));
-        }
-        return nextPositions;
+        return bestIndices(valids.map(([r, c]) => dist[r][c]))
+            .map(i => new PawnPosition(...valids[i]));
+    }
+
+    static goalPositions(pawn, size) {
+        return pawn.goals ?? Array.from({length: size}, (_, c) => [pawn.goalRow, c]);
     }
 
     // get 2D array "next" to closest goal in the game
@@ -687,11 +725,11 @@ class AI {
         for (let i = 0; i < nextVerticals.length; i++) {
             nextMoves.push([null, null, nextVerticals[i]]);
         }
+        if (nextMoves.length === 0) return null;
         let nextMoveIndex = randomIndex(nextMoves);
         while(!game.isPossibleNextMove(nextMoves[nextMoveIndex])) {
             nextMoves.splice(nextMoveIndex, 1);
             if (nextMoves.length === 0) {
-                console.log("Is it really possible???")
                 return null;  // is it possible?? I'm not sure..
             }
             nextMoveIndex = randomIndex(nextMoves);
@@ -716,7 +754,6 @@ class AI {
         while(!game.isPossibleNextMove(nextMoves[nextMoveIndex])) {
             nextMoves.splice(nextMoveIndex, 1);
             if (nextMoves.length === 0) {
-                console.log("Is it really possible???")
                 return null;  // is it possible?? I'm not sure..
             }
             nextMoveIndex = randomIndex(nextMoves);
@@ -732,14 +769,15 @@ class AI {
     }
 
     static getRandomShortestPathToGoal2(pawn, game) {
-        const goalRow = pawn.goalRow;
-        const heuristicCostEstimate = position => Math.abs(goalRow - position.row);
-        const gScore = create2DArrayInitializedTo(9, 9, Infinity);
-        const fScore = create2DArrayInitializedTo(9, 9, Infinity);
-        const closedSet = create2DArrayInitializedTo(9, 9, false);
+        const goals = AI.goalPositions(pawn, game.size);
+        const heuristicCostEstimate = position => Math.min(...goals.map(([r, c]) =>
+            Math.abs(r - position.row) + Math.abs(c - position.col)));
+        const gScore = create2DArrayInitializedTo(game.size, game.size, Infinity);
+        const fScore = create2DArrayInitializedTo(game.size, game.size, Infinity);
+        const closedSet = create2DArrayInitializedTo(game.size, game.size, false);
         const openSet = new PriorityQueue((a, b) => fScore[a.row][a.col] < fScore[b.row][b.col]);
-        const openSetOnceIncluded = create2DArrayInitializedTo(9, 9, false);
-        const prev = create2DArrayInitializedTo(9, 9, null);
+        const openSetOnceIncluded = create2DArrayInitializedTo(game.size, game.size, false);
+        const prev = create2DArrayInitializedTo(game.size, game.size, null);
         const pawnMoveTuples = shuffle([MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT]);
     
         const startPosition = pawn.position;
@@ -751,7 +789,7 @@ class AI {
     
         while (!openSet.isEmpty()) {
             const currentPosition = openSet.pop();
-            if (currentPosition.row === goalRow) {
+            if (pawn.isGoal(currentPosition.row, currentPosition.col)) {
                 const goalPosition = currentPosition
                 return [gScore, prev, goalPosition];
             }
@@ -782,52 +820,18 @@ class AI {
     
     static getRandomShortestPathToGoal(pawn, game) {
         // This is one of bottle neck, so did inlining...
-        //const visited = create2DArrayInitializedTo(9, 9, false);
-        //const dist = create2DArrayInitializedTo(9, 9, Infinity);
-        //const prev = create2DArrayInitializedTo(9, 9, null);
-        const visited = [
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-            [false, false, false, false, false, false, false, false, false],
-        ];
-        const dist = [
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity],
-            [Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity]
-        ];
-        const prev = [
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null],
-            [null, null, null, null, null, null, null, null, null]
-        ];
-        
+        const visited = create2DArrayInitializedTo(game.size, game.size, false);
+        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
+        const prev = create2DArrayInitializedTo(game.size, game.size, null);
         const pawnMoveTuples = shuffle([MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT]);
         const queue = [];
         
         visited[pawn.position.row][pawn.position.col] = true;
         dist[pawn.position.row][pawn.position.col] = 0;
         queue.push(pawn.position);
-        while (queue.length > 0) {
-            let position = queue.shift();
-            if (position.row === pawn.goalRow) {
+        for (let q = 0; q < queue.length; q++) {
+            const position = queue[q];
+            if (pawn.isGoal(position.row, position.col)) {
                 const goalPosition = position;
                 return [dist, prev, goalPosition];
             }
@@ -858,16 +862,16 @@ class AI {
     }
 
     static getShortestDistanceToEveryPosition(pawn, game) {
-        const visited = create2DArrayInitializedTo(9, 9, false);
-        const dist = create2DArrayInitializedTo(9, 9, Infinity);
+        const visited = create2DArrayInitializedTo(game.size, game.size, false);
+        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
     
         const pawnMoveTuples = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
         const queue = [];
         visited[pawn.position.row][pawn.position.col] = true;
         dist[pawn.position.row][pawn.position.col] = 0;
         queue.push(pawn.position)
-        while (queue.length > 0) {
-            let position = queue.shift();
+        for (let q = 0; q < queue.length; q++) {
+            const position = queue[q];
             for (let i = 0; i < pawnMoveTuples.length; i++) {
                 if (game.isOpenWay(position.row, position.col, pawnMoveTuples[i])) {
                     const nextPosition = position.newAddMove(pawnMoveTuples[i]);
@@ -885,18 +889,18 @@ class AI {
 
     // use breadth first search
     static getAllShortestPathsToEveryPosition(pawn, game) {
-        const searched = create2DArrayInitializedTo(9, 9, false);
-        const visited = create2DArrayInitializedTo(9, 9, false);
-        const dist = create2DArrayInitializedTo(9, 9, Infinity);
-        const multiPrev = create2DArrayInitializedTo(9, 9, null);
+        const searched = create2DArrayInitializedTo(game.size, game.size, false);
+        const visited = create2DArrayInitializedTo(game.size, game.size, false);
+        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
+        const multiPrev = create2DArrayInitializedTo(game.size, game.size, null);
 
         const pawnMoveTuples = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
         const queue = [];
         visited[pawn.position.row][pawn.position.col] = true;
         dist[pawn.position.row][pawn.position.col] = 0;
         queue.push(pawn.position)
-        while (queue.length > 0) {
-            let position = queue.shift();
+        for (let q = 0; q < queue.length; q++) {
+            const position = queue[q];
             for (let i = 0; i < pawnMoveTuples.length; i++) {
                 if (game.isOpenWay(position.row, position.col, pawnMoveTuples[i])) {
                     const nextPosition = position.newAddMove(pawnMoveTuples[i]);
@@ -925,7 +929,7 @@ class AI {
     // note that prev is generated with start position designated.
     // "next" which is partial reverse of "prev" needs a goal position.
     static getNextByReversingPrev(prev, goalPosition) {
-        const next = create2DArrayInitializedTo(9, 9, null);
+        const next = create2DArrayInitializedTo(prev.length, prev.length, null);
         let prevPosition;
         let position = goalPosition;
         while(prevPosition = prev[position.row][position.col]) {
@@ -937,60 +941,47 @@ class AI {
 
     // Disturbing walls: (1) walls interrupt shortest paths of the pawn (2) walls near the pawn
     static getValidNextWallsDisturbPathOf(pawn, game) {
-        const validInterruptHorizontalWalls = create2DArrayInitializedTo(8, 8, false);
-        const validInterruptVerticalWalls = create2DArrayInitializedTo(8, 8, false);
+        const validInterruptHorizontalWalls = create2DArrayInitializedTo(game.size - 1, game.size - 1, false);
+        const validInterruptVerticalWalls = create2DArrayInitializedTo(game.size - 1, game.size - 1, false);
         
         // add (1) walls interrupt shortest paths of the pawn
-        const visited = create2DArrayInitializedTo(9, 9, false);
+        const visited = create2DArrayInitializedTo(game.size, game.size, false);
         const t = AI.getAllShortestPathsToEveryPosition(pawn, game);
         const dist = t[0];
         const prev = t[1];
-        const goalRow = pawn.goalRow;
-        const goalCols = indicesOfMin(dist[goalRow]);
-        
-        const queue = [];
-        for (let i = 0; i < goalCols.length; i++) {
-            const goalPosition = new PawnPosition(goalRow, goalCols[i]);
-            queue.push(goalPosition);
-        }
-        
-        while (queue.length > 0) {
-            let position = queue.shift();
-            let prevs = prev[position.row][position.col];
-            if (prevs === null) {
-                // for debug
-                if (queue.length !== 0) {
-                    throw "some error occured...."
-                }
-                continue; // this can be "break;"
-                // because if condition holds ture only if current position is start position.
-            }
+        const goals = AI.goalPositions(pawn, game.size);
+        const goalIndices = indicesOfMin(goals.map(([r, c]) => dist[r][c]));
+        const queue = goalIndices.map(i => new PawnPosition(...goals[i]));
+        for (let q = 0; q < queue.length; q++) {
+            const position = queue[q];
+            const prevs = prev[position.row][position.col];
+            if (prevs === null) continue;
             for (let i = 0; i < prevs.length; i++) {
                 let prevPosition = prevs[i];
                 const pawnMoveTuple = position.getDisplacementPawnMoveTupleFrom(prevPosition);
                 // mark valid walls which can interupt the pawn move
                 if (pawnMoveTuple[0] === -1 && pawnMoveTuple[1] === 0) { // up
-                    if (prevPosition.col < 8) {
+                    if (prevPosition.col < game.size - 1) {
                         validInterruptHorizontalWalls[prevPosition.row-1][prevPosition.col] = true;
                     }
                     if (prevPosition.col > 0) {
                         validInterruptHorizontalWalls[prevPosition.row-1][prevPosition.col-1] = true;
                     }    
                 } else if (pawnMoveTuple[0] === 1 && pawnMoveTuple[1] === 0) { // down
-                    if (prevPosition.col < 8) {
+                    if (prevPosition.col < game.size - 1) {
                         validInterruptHorizontalWalls[prevPosition.row][prevPosition.col] = true;                   }
                     if (prevPosition.col > 0) {
                         validInterruptHorizontalWalls[prevPosition.row][prevPosition.col-1] = true;
                     }  
                 } else if (pawnMoveTuple[0] === 0 && pawnMoveTuple[1] === -1) { // left
-                    if (prevPosition.row < 8) {
+                    if (prevPosition.row < game.size - 1) {
                         validInterruptVerticalWalls[prevPosition.row][prevPosition.col-1] = true;
                     }
                     if (prevPosition.row > 0) {
                         validInterruptVerticalWalls[prevPosition.row-1][prevPosition.col-1] = true;
                     }  
                 } else if (pawnMoveTuple[0] === 0 && pawnMoveTuple[1] === 1) { // right
-                    if (prevPosition.row < 8) {
+                    if (prevPosition.row < game.size - 1) {
                         validInterruptVerticalWalls[prevPosition.row][prevPosition.col] = true;
                     }
                     if (prevPosition.row > 0) {

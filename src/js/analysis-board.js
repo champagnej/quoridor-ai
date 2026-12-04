@@ -52,7 +52,15 @@ class AnalysisBoard {
             const result = record.resigned ? "Resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
-            button.onclick = () => this.open(record, this.aboutButton);
+            if (Game.supportsMap(record.map?.map)) {
+                button.onclick = () => this.open(record, this.aboutButton);
+            } else {
+                button.disabled = true;
+                const note = document.createElement("small");
+                note.className = "small";
+                note.textContent = View.ANALYSIS_MAP_NOTE;
+                button.appendChild(note);
+            }
             if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
             const resume = document.createElement("button");
             resume.type = "button";
@@ -70,6 +78,7 @@ class AnalysisBoard {
     }
 
     open(record, returnFocus) {
+        if (!Game.supportsMap(record.map?.map)) return;
         try {
             this.positions = QAnalysis.replay(record);
         } catch (e) {

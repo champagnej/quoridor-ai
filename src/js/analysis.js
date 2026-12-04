@@ -45,6 +45,7 @@ function mistakeMark(before, after, by) {
 }
 
 function analyze(positions, searches, weights, report) {
+    if (positions.some(game => game.engineCompatible === false)) throw new Error("Analysis requires a standard board");
     const Q = node ? require("./engine.js") : root.QEngine;
     const {Bot} = node ? require("./bot.js") : root.QBot;
     const {Net} = node ? require("./neteval.js") : root.QNet;

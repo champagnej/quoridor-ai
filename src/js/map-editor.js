@@ -8,7 +8,12 @@ class MapEditor {
         this.side = 1;
         try {
             const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
-            if (Array.isArray(stored.saved)) this.saved = stored.saved;
+            if (Array.isArray(stored.saved)) {
+                this.saved = stored.saved.flatMap(item => {
+                    try { return QMaps.problem(item.map) ? [] : [{id: item.id, map: QMaps.clean(item.map)}]; }
+                    catch (e) { return []; }
+                });
+            }
             this.choice = stored.choice || null;
             this.side = stored.side === 2 ? 2 : 1;
         } catch (e) { /* storage blocked */ }
@@ -24,13 +29,7 @@ class MapEditor {
         this.playButton = document.getElementById("map_play");
         this.shareButton = document.getElementById("map_share");
 
-        // The editor uses the same squares and wall slots as the game board.
-        this.board = view.htmlBoardTable.cloneNode(true);
-        this.board.id = "map_editor_board";
-        this.board.classList.add("human_light");
-        this.board.setAttribute("aria-label", "Map board");
-        for (const pawn of this.board.querySelectorAll(".pawn")) pawn.remove();
-        document.getElementById("map_board_slot").replaceWith(this.board);
+        this.board = document.getElementById("map_editor_board");
         this.board.onclick = e => this.editBoard(e);
 
         this.pick.onclick = () => this.showList();
@@ -49,6 +48,15 @@ class MapEditor {
         this.editor.addEventListener("close", () => {
             if (this.returnToList) this.showList();
         });
+
+        this.sizeStepper = document.getElementById("map_size");
+        const [smaller, larger] = this.sizeStepper.querySelectorAll("button");
+        smaller.onclick = () => this.stepSize(-1);
+        larger.onclick = () => this.stepSize(1);
+        document.getElementById("map_default_goals").onclick = () => {
+            this.draft.goals = QMaps.defaultGoals(this.draft.size);
+            this.renderDraft();
+        };
 
         this.steppers = {
             bottom: document.getElementById("map_fences_bottom"),
@@ -168,16 +176,36 @@ class MapEditor {
         const cell = e.target.closest("td");
         if (!cell) return;
         const row = cell.parentElement.rowIndex, col = cell.cellIndex, tool = this.board.dataset.tool;
-        if (tool === "bottom" || tool === "top") {
-            if (row % 2 || col % 2) return;
-            this.draft[tool] = [row / 2, col / 2];
+        if (row % 2 === 0 && col % 2 === 0) {
+            const square = [row / 2, col / 2];
+            const atSquare = ([r, c]) => r === square[0] && c === square[1];
+            const toggle = list => {
+                const i = list.findIndex(atSquare);
+                if (i >= 0) list.splice(i, 1);
+                else list.push(square);
+            };
+            if (tool === "bottom" || tool === "top") this.draft[tool] = square;
+            else if (tool === "barriers") toggle(this.draft.barriers);
+            else if (tool === "bottom-goals") toggle(this.draft.goals.bottom);
+            else if (tool === "top-goals") toggle(this.draft.goals.top);
+            else if (tool === "erase") {
+                this.draft.barriers = this.draft.barriers.filter(pos => !atSquare(pos));
+                for (const side of ["bottom", "top"]) this.draft.goals[side] = this.draft.goals[side].filter(pos => !atSquare(pos));
+            } else return;
         } else {
-            if (row % 2 === col % 2 || row === 16 || col === 16) return;
+            if (!cell.classList.contains("wall_slot") || (tool !== "fence" && tool !== "erase")) return;
             const t = row % 2 ? "h" : "v", r = row >> 1, c = col >> 1;
             const i = this.draft.fences.findIndex(f => f[0] === t && f[1] === r && f[2] === c);
             if (i >= 0) this.draft.fences.splice(i, 1);
             else if (tool === "fence") this.draft.fences.push([t, r, c]);
         }
+        this.renderDraft();
+    }
+
+    stepSize(dir) {
+        const size = this.draft.size + dir;
+        if (size < QMaps.MIN_SIZE || size > QMaps.MAX_SIZE) return;
+        this.draft = QMaps.resize(this.draft, size);
         this.renderDraft();
     }
 
@@ -187,6 +215,13 @@ class MapEditor {
     }
 
     renderDraft() {
+        const {size, barriers, goals} = this.draft;
+        View.buildBoard(this.board, size);
+        View.markSquares(this.board, barriers, goals);
+        const [smaller, larger] = this.sizeStepper.querySelectorAll("button");
+        this.sizeStepper.querySelector("output").textContent = size + "\u00d7" + size;
+        smaller.disabled = size === QMaps.MIN_SIZE;
+        larger.disabled = size === QMaps.MAX_SIZE;
         for (const el of this.board.querySelectorAll(".map_fence, .pawn")) el.remove();
         for (const [t, r, c] of this.draft.fences) View.addWall(this.board, t, r, c, true);
         for (const [i, side] of ["bottom", "top"].entries()) {
@@ -236,7 +271,7 @@ class MapEditor {
             status.textContent = "Map added: " + map.name;
             this.view.showNewGameBox();
         } catch (e) {
-            status.textContent = "This map link is invalid.";
+            status.textContent = "Could not open map: " + e.message;
         }
         history.replaceState(history.state, "", location.pathname + location.search);
         clearTimeout(this.importNotice);
