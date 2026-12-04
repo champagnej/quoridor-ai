@@ -1,89 +1,90 @@
 /*
-* Layout: phone = one column (opponent strip, board, your strip, status, buttons).
-* Wide or landscape = board on the left, everything else in a side column.
-* The board geometry (cells, gaps, walls) all comes from --board-table-side-length.
+* Version 1, "Paper": a calm, quiet page. Ink on paper, one game color (the fences), no boxes around text.
+* Type scale: 13 / 15 / 17 / 22 px. Spacing: 4 / 8 / 12 / 16 / 24 px.
+* Layout: phone = one column (bar, opponent, board, you, status, buttons). Wide = a bar across the top, the board on
+* the left and one side column. The board geometry (cells, gaps, walls) all comes from --board-table-side-length.
 */
 :root {
-    --board-table-side-length: min(94vw, calc(100vh - 290px), 680px);
-    --long-short-ratio: 3.2;
+    --board-table-side-length: min(94vw, calc(100vh - 270px), 680px);
+    --long-short-ratio: 3.6;
     --board-rows: 9;
     --board-cols: 9;
 }
-:root, #board_table_container, #map_editor_board {
+:root, .app, #board_table_container, #map_editor_board {
     --board-long-side: max(var(--board-rows), var(--board-cols));
     --short-length-number-in-board-table: calc(var(--board-long-side) * (var(--long-short-ratio) + 1) - 1);
     --short-length: calc(var(--board-table-side-length) / var(--short-length-number-in-board-table));
     --long-length: calc(var(--long-short-ratio) * var(--short-length));
     --board-width: calc(var(--board-cols) * (var(--long-length) + var(--short-length)) - var(--short-length));
     --board-height: calc(var(--board-rows) * (var(--long-length) + var(--short-length)) - var(--short-length));
-    --wall-gap: calc(var(--short-length) * 0.25);
+    --wall-gap: calc(var(--short-length) * 0.18);
     --wall-length: calc(2 * var(--long-length) + var(--short-length) - 2 * var(--wall-gap));
     --wall-width: calc(var(--short-length) - 2 * var(--wall-gap));
 }
 
 :root {
-    /* page */
-    --bg: #f4f2ee;
-    --surface: #ffffff;
-    --surface-2: #efede8;
-    --text: #1d232b;
-    --muted: #6b7380;
-    --line: #dedad2;
-    --accent: #2f5bd3;
-    --accent-text: #ffffff;
-    --analysis-hint: #1748c4;
-    --analysis-hint-edge: #f8faff;
-    --scrim: rgba(244, 242, 238, 0.8);
-    --shadow: 0 10px 30px rgba(20, 24, 31, 0.16), 0 2px 6px rgba(20, 24, 31, 0.08);
+    --bg: #f7f5f0;
+    --surface: #fdfcf9;
+    --surface-2: #eeebe4;
+    --text: #1c1b19;
+    --muted: #77726a;
+    --line: #e2ddd3;
+    --accent: #1c1b19;          /* ink: selection, primary buttons, the win-chance curve */
+    --accent-text: #fdfcf9;
+    --danger: #b4432a;
+    --analysis-hint: rgba(28, 27, 25, 0.55);
+    --analysis-hint-edge: rgba(253, 252, 249, 0.9);
+    --scrim: rgba(247, 245, 240, 0.6);
+    --shadow: 0 1px 2px rgba(28, 27, 25, 0.06), 0 8px 24px rgba(28, 27, 25, 0.08);
 
     /* board: the same in light and dark mode, like a real board */
-    --groove: #3b4a63;
-    --cell: #e7eaef;
-    --wall: #e3a04a;
-    --map-wall: #53d6bb;
-    --barrier: #151d2b;
-    --pawn-light: #f2c94c;
-    --pawn-light-ring: #9a7414;
-    --pawn-dark: #262a33;
-    --pawn-dark-ring: #000000;
-    --goal-light: #f3e2a6;
-    --goal-dark: #b8bfca;
+    --groove: #d3cbbd;
+    --cell: #efeae1;
+    --wall: #b9572e;            /* the one game color */
+    --map-wall: #3d3934;        /* fences that are part of a map are ink, like barriers */
+    --barrier: #3d3934;
+    --pawn-light: #fdfcf8;
+    --pawn-light-ring: #1c1b19;
+    --pawn-dark: #1c1b19;
+    --pawn-dark-ring: #1c1b19;
+    --goal-light: #f8eed3;      /* each pawn's goal row, tinted toward that pawn */
+    --goal-dark: #e0dbd2;
 }
 @supports (height: 100svh) {
-    :root { --board-table-side-length: min(94vw, calc(100svh - 290px), 680px); }
+    :root { --board-table-side-length: min(94vw, calc(100svh - 270px), 680px); }
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #121418;
-        --surface: #1c2027;
-        --surface-2: #252a33;
-        --text: #e8eaed;
-        --muted: #9aa3ae;
-        --line: #2f3540;
-        --accent: #5b82f0;
-        --analysis-hint: #67aaff;
-        --analysis-hint-edge: #132c60;
-        --scrim: rgba(18, 20, 24, 0.78);
-        --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        --bg: #171716;
+        --surface: #1f1f1d;
+        --surface-2: #2a2927;
+        --text: #ecebe7;
+        --muted: #9b978f;
+        --line: #33322f;
+        --accent: #ecebe7;
+        --accent-text: #171716;
+        --danger: #e07a5a;
+        --analysis-hint: rgba(28, 27, 25, 0.6);
+        --scrim: rgba(23, 23, 22, 0.8);
+        --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
 }
 
 html { box-sizing: border-box; }
 *, *:before, *:after { box-sizing: inherit; }
-html, body {
-    margin: 0;
-    background: var(--bg);
-}
+html, body { margin: 0; background: var(--bg); }
 body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    font-size: 16px;
+    font-size: 15px;
+    line-height: 1.4;
     color: var(--text);
     -webkit-tap-highlight-color: transparent;
 }
-a, a:link, a:visited { color: var(--accent); text-decoration: none; }
-a:hover, a:active { text-decoration: underline; }
+a, a:link, a:visited { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--text); }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* ---------- page layout ---------- */
 .app {
@@ -93,15 +94,9 @@ button:disabled { cursor: not-allowed; }
     justify-content: center;
     align-content: center;
     grid-template-columns: var(--board-table-side-length);
-    grid-template-areas:
-        "top"
-        "opp"
-        "board"
-        "you"
-        "msg"
-        "controls";
+    grid-template-areas: "top" "opp" "board" "you" "msg" "controls";
     row-gap: 8px;
-    padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom));
+    padding: max(8px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom));
 }
 .topbar { grid-area: top; }
 .player_panel.top { grid-area: opp; }
@@ -109,97 +104,116 @@ button:disabled { cursor: not-allowed; }
 .player_panel.bottom { grid-area: you; }
 #message_box { grid-area: msg; }
 .controls { grid-area: controls; }
+#new_game_box { grid-area: setup; }
+
+/* New game: the board shows the chosen map above (or beside) the settings, nothing else on screen. */
+.app:has(> #new_game_box:not(.hidden)) {
+    --board-table-side-length: min(72vw, calc(100svh - 520px), 300px);
+    grid-template-columns: min(94vw, 420px);
+    grid-template-areas: "top" "board" "setup";
+    align-content: start;
+    row-gap: 12px;
+}
+.app:has(> #new_game_box:not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
+.app:has(> #new_game_box:not(.hidden)) #board_table_container { justify-self: center; }
+.app:has(> #new_game_box:not(.hidden)) #restart_button { visibility: hidden; }
+/* The map list needs the room on a phone; the board comes back with the settings. */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app:has(#map_list:not([hidden])) #board_table_container { display: none; }
+}
 
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
-    :root {
-        --board-table-side-length: min(calc(100vh - 48px), calc(100vw - 380px), 760px);
-    }
+    :root { --board-table-side-length: min(calc(100vh - 96px), calc(100vw - 380px), 760px); }
     @supports (height: 100svh) {
-        :root { --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 380px), 760px); }
+        :root { --board-table-side-length: min(calc(100svh - 96px), calc(100vw - 380px), 760px); }
     }
     .app {
         grid-template-columns: var(--board-table-side-length) 300px;
-        grid-template-rows: auto auto 1fr auto auto;
+        grid-template-rows: auto auto auto auto auto 1fr;
         grid-template-areas:
-            "board top"
+            "top top"
             "board opp"
-            "board msg"
             "board you"
-            "board controls";
-        column-gap: 24px;
-        row-gap: 10px;
-    }
-    /* Let the controls end alongside a short board. */
-    body:has(#board_table_container.rectangular) {
-        display: grid;
-        min-height: 100vh;
-        min-height: 100svh;
+            "board msg"
+            "board controls"
+            "board .";
+        column-gap: 32px;
+        row-gap: 8px;
         align-content: center;
     }
+    .topbar { margin-bottom: 8px; }
+    /* A narrow map's board keeps the side column right beside it. */
+    .app { grid-template-columns: var(--board-width) 300px; }
+    .app > #board_table_container { width: var(--board-width); }
+    .app:has(> #new_game_box:not(.hidden)) {
+        --board-table-side-length: min(calc(100svh - 96px), calc(100vw - 420px), 620px);
+        grid-template-columns: var(--board-width) 340px;
+        grid-template-rows: auto 1fr;
+        grid-template-areas: "top top" "board setup";
+        align-content: center;
+    }
+    .app:has(> #new_game_box:not(.hidden)) #board_table_container { justify-self: start; }
+    body:has(#board_table_container.rectangular) { display: grid; min-height: 100svh; align-content: center; }
     .app:has(> #board_table_container.rectangular) { min-height: 0; }
-    #board_table_container.rectangular { align-self: center; }
-    .player_panel { background: var(--surface); border: 1px solid var(--line); }
+    #board_table_container.rectangular { align-self: start; }
 }
 
 /* ---------- top bar ---------- */
 .topbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
+    height: 44px;
+}
+.brand { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.topbar_actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.nav_button, .back_button {
     height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 15px;
+    font-weight: 600;
 }
-.brand {
-    font-weight: 700;
-    font-size: 19px;
-    letter-spacing: 0.01em;
-}
+.back_button { padding-left: 4px; }
+.back_button::before { content: "‹"; display: inline-block; margin-right: 6px; font-size: 22px; line-height: 0; vertical-align: -1px; }
 .icon_button {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
+    border: 0;
     border-radius: 50%;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    font-weight: 700;
-    font-size: 16px;
+    background: none;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
 }
+.app:not(.analyzing) #analysis_exit { display: none; }
+.analyzing :is(.brand, .topbar_actions) { display: none; }
 
-/* ---------- player strips ---------- */
+/* ---------- player lines: plain text, no boxes ---------- */
 .player_panel {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding: 0 10px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    transition: background-color 0.2s, border-color 0.2s;
+    gap: 8px;
+    height: 32px;
+    color: var(--muted);
+    transition: color 0.2s;
 }
-.player_panel.active {
-    background: var(--surface);
-    border-color: var(--accent);
-}
+.player_panel.active { color: var(--text); }
 .player_name { font-weight: 600; }
-.win_chance { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.win_chance { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .win_chance.hidden { display: none; }
-p.setting_note { font-size: 12px; color: var(--muted); text-align: left; margin: 2px 0 10px 28px; }
-label.setting { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; cursor: pointer; }
 .walls_left {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 8px;
-    color: var(--muted);
+    gap: 6px;
     font-variant-numeric: tabular-nums;
 }
-.wall_pips { display: flex; gap: 3px; }
-.wall_pips i {
-    display: block;
-    width: 4px;
-    height: 14px;
-    border-radius: 2px;
-    background: var(--wall);
-}
-.wall_pips i.used { background: var(--line); }
+/* One count: the number, after a small fence mark. */
+.walls_left::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--wall); }
+.wall_pips { display: none; }
 span.wall_num { min-width: 1.2em; text-align: right; font-weight: 600; color: var(--text); }
 
 /* ---------- board ---------- */
@@ -210,52 +224,37 @@ span.wall_num { min-width: 1.2em; text-align: right; font-weight: 600; color: va
 }
 table {
     table-layout: fixed;
-    border-radius: 10px;
+    border-radius: 6px;
     background-color: var(--groove);
     border-collapse: collapse;
     text-align: center;
     width: var(--board-width);
     height: var(--board-height);
     padding: 0;
-    box-shadow: 0 6px 18px rgba(20, 24, 31, 0.18);
 }
 td { position: relative; padding: 0; }
 tr.row { height: var(--long-length); }
 td.col { width: var(--long-length); }
 tr.between_rows { height: var(--short-length); }
 td.between_cols { width: var(--short-length); }
-tr.row td.col {
-    background-color: var(--cell);
-    border-radius: 12%;
-}
-/* Tint goals in the color of the pawn heading there. */
+tr.row td.col { background-color: var(--cell); border-radius: 3px; }
 table.human_light td.goal_bottom, table.human_dark td.goal_top { background-color: var(--goal-light); }
 table.human_light td.goal_top, table.human_dark td.goal_bottom { background-color: var(--goal-dark); }
-table.human_light td.goal_bottom.goal_top {
-    background: linear-gradient(135deg, var(--goal-light) 50%, var(--goal-dark) 50%);
-}
-table.human_dark td.goal_bottom.goal_top {
-    background: linear-gradient(135deg, var(--goal-dark) 50%, var(--goal-light) 50%);
-}
-table tr.row td.barrier { background: var(--barrier); border-radius: 4%; }
+table.human_light td.goal_bottom.goal_top { background: linear-gradient(135deg, var(--goal-light) 50%, var(--goal-dark) 50%); }
+table.human_dark td.goal_bottom.goal_top { background: linear-gradient(135deg, var(--goal-dark) 50%, var(--goal-light) 50%); }
+table tr.row td.barrier { background: var(--barrier); border-radius: 3px; }
 
 div.pawn {
     display: inline-block;
-    width: calc(var(--long-length) * 0.68);
-    height: calc(var(--long-length) * 0.68);
+    width: calc(var(--long-length) * 0.62);
+    height: calc(var(--long-length) * 0.62);
     border-radius: 50%;
     vertical-align: middle;
 }
-div.pawn.pawn0 {
-    background: radial-gradient(circle at 35% 30%, #fff3c4 0%, var(--pawn-light) 45%, #d9a920 100%);
-    box-shadow: 0 0 0 1.5px var(--pawn-light-ring), 0 2px 4px rgba(0, 0, 0, 0.3);
-}
-div.pawn.pawn1 {
-    background: radial-gradient(circle at 35% 30%, #59606e 0%, var(--pawn-dark) 50%, #0e1014 100%);
-    box-shadow: 0 0 0 1.5px var(--pawn-dark-ring), 0 2px 4px rgba(0, 0, 0, 0.35);
-}
-div.pawn.shadow { opacity: 0.3; box-shadow: none; cursor: pointer; }
-div.pawn.clicked { opacity: 0.75; }
+div.pawn.pawn0 { background: var(--pawn-light); box-shadow: inset 0 0 0 1.5px var(--pawn-light-ring), 0 1px 2px rgba(0, 0, 0, 0.18); }
+div.pawn.pawn1 { background: var(--pawn-dark); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+div.pawn.shadow { opacity: 0.28; box-shadow: inset 0 0 0 1.5px var(--pawn-light-ring); cursor: pointer; }
+div.pawn.clicked { opacity: 0.7; }
 div.pawn.hidden { visibility: hidden; }
 table .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; }
 td.pawn_move { cursor: pointer; }
@@ -268,21 +267,15 @@ div.horizontal_wall, div.vertical_wall {
     left: var(--wall-gap);
     top: var(--wall-gap);
     background-color: var(--wall);
-    border-radius: 3px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    border-radius: 2px;
     z-index: 2;
 }
 div.horizontal_wall { width: var(--wall-length); height: var(--wall-width); }
 div.vertical_wall { width: var(--wall-width); height: var(--wall-length); }
-div.horizontal_wall.shadow, div.vertical_wall.shadow { opacity: 0.55; box-shadow: none; }
+div.horizontal_wall.shadow, div.vertical_wall.shadow { opacity: 0.45; }
 div.map_fence { background-color: var(--map-wall); }
 
-/* symbols in the player strips */
-div.pawn.symbol {
-    width: 20px;
-    height: 20px;
-    flex: none;
-}
+div.pawn.symbol { width: 14px; height: 14px; flex: none; }
 
 /* ---------- status line ---------- */
 #message_box {
@@ -290,59 +283,52 @@ div.pawn.symbol {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 30px;
+    height: 28px;
     color: var(--muted);
-    font-size: 15px;
     text-align: center;
 }
 #progress_bar {
     position: absolute;
     left: 0;
     bottom: 0;
-    /* width is set on the element's style by view.js */
-    height: 3px;
-    border-radius: 2px;
-    background-color: var(--accent);
+    height: 2px;
+    background-color: var(--text);
+    opacity: 0.5;
 }
 
 /* ---------- buttons ---------- */
+/* Primary = filled ink, secondary = a hairline outline, quiet actions = plain text. */
 .controls { display: grid; gap: 8px; }
 .confirm_row, .main_row { display: grid; gap: 8px; }
-.confirm_row { grid-template-columns: 1fr 1fr; }
-.main_row { grid-template-columns: repeat(4, 1fr); }
+.confirm_row { grid-template-columns: 1fr 2fr; }
+.main_row { grid-template-columns: repeat(3, 1fr); }
 button.button, .primary_button, .secondary_button {
     height: 44px;
-    border-radius: 10px;
+    padding: 0 12px;
     border: 1px solid var(--line);
-    background: var(--surface);
+    border-radius: 8px;
+    background: none;
     font-size: 15px;
     font-weight: 600;
-    padding: 0 6px;
     white-space: nowrap;
 }
-.confirm_row button.button { height: 50px; font-size: 16px; }
-button.button.confirm, .primary_button {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-}
-button.button:disabled { opacity: 0.45; }
-button.button.confirm:disabled { background: var(--surface-2); border-color: var(--line); color: var(--muted); opacity: 1; }
+.main_row button.button { border-color: transparent; color: var(--text); }
+button.button.confirm, .primary_button { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.button:disabled { opacity: 0.35; }
+button.button.confirm:disabled { background: none; border-color: var(--line); color: var(--muted); opacity: 1; }
 button.button.hidden, input.hidden { display: none; }
 
-/* Confirm/cancel are for touch screens only (tap to preview, then confirm). view.js reads the
-   display of #confirm_button to tell whether hover works, so keep that rule. */
 @media (hover: hover) {
     #confirm_button, #cancel_button { display: none; }
     .confirm_row { display: none; }
     body.touch .confirm_row { display: grid; }
-    button.button:not(:disabled):hover, .secondary_button:hover, .segmented button:hover,
-    .rating button:hover, .side_button:hover, .icon_button:hover { filter: brightness(0.96); }
-    button.button.confirm:not(:disabled):hover, .primary_button:hover { filter: brightness(1.08); }
-    div.pawn.shadow:hover { opacity: 0.7; }
+    :is(button.button, .secondary_button, .nav_button, .back_button, .icon_button, .segmented button, .rating button,
+        .side_button, #analysis_moves button, #saved_games_list button):not(:disabled):hover { background-color: var(--surface-2); }
+    :is(button.button.confirm, .primary_button, #play_first):not(:disabled):hover { background: var(--accent); opacity: 0.88; }
+    div.pawn.shadow:hover { opacity: 0.6; }
 }
 
-/* ---------- overlays on the board ---------- */
+/* ---------- cards over the board (result, update) ---------- */
 .fade_box {
     position: absolute;
     inset: 0;
@@ -353,238 +339,201 @@ button.button.hidden, input.hidden { display: none; }
     visibility: hidden;
     opacity: 0;
 }
-.fade_box.in {
-    z-index: 10;
-    visibility: visible;
-    opacity: 1;
-    animation: fade_in 0.2s ease-out;
-}
+.fade_box.in { z-index: 10; visibility: visible; opacity: 1; animation: fade_in 0.18s ease-out; }
 .fade_box.in.hidden { display: none; }
 @keyframes fade_in { from { opacity: 0; } to { opacity: 1; } }
-
-.overlay {
-    border-radius: 10px;
-    background: var(--scrim);
-}
-/* Keep the cards usable when a wide board leaves very little height. */
+.overlay { border-radius: 6px; background: var(--scrim); }
 #board_table_container.rectangular > .overlay { position: fixed; }
 .card {
     position: relative;
-    width: min(92%, 380px);
+    width: min(92%, 360px);
     max-height: 96%;
     overflow: auto;
-    padding: 18px 16px 16px;
-    border-radius: 14px;
+    padding: 24px 20px 20px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
     background: var(--surface);
     box-shadow: var(--shadow);
     text-align: center;
 }
-.card h2 { margin: 0 0 12px; font-size: 19px; }
-.card p { margin: 0 0 12px; line-height: 1.4; }
-.field_label {
-    margin: 14px 0 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-    text-align: left;
-}
-.warning { color: #c2410c; font-size: 14px; }
-.card p.device_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: left; line-height: 1.4; }
+.card h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.card p { margin: 0 0 12px; }
+.field_label { margin: 16px 0 8px; font-size: 13px; color: var(--muted); text-align: left; }
+.warning { color: var(--danger); font-size: 13px; }
+.card p.device_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: left; }
 .device_note.hidden { display: none; }
 .warning.hidden, .text_button.hidden, button.close.hidden { display: none; }
 
+/* ---------- New game: part of the page, not a box ---------- */
+.fade_box.setup_box { position: relative; inset: auto; display: block; }
+.setup_box .card {
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
+}
+.setup_box h2 { margin: 0; font-size: 22px; }
+#new_game_box .warning { margin: 4px 0 0; }
+.setup_box button.close { top: -4px; right: -8px; }
+
+/* Segmented controls: one quiet track, the choice in ink. */
 .segmented, .rating {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 4px;
-    padding: 4px;
-    border-radius: 10px;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 8px;
     background: var(--surface-2);
 }
 .segmented button, .rating button {
-    height: 38px;
+    height: 36px;
     padding: 0 2px;
     border: none;
-    border-radius: 7px;
+    border-radius: 6px;
     background: transparent;
     font-size: 13px;
     font-weight: 600;
+    color: var(--muted);
 }
-.segmented button.selected, .rating button.selected {
-    background: var(--surface);
-    color: var(--accent);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-}
-.side_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.segmented button.selected, .rating button.selected { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+#map_picker { grid-template-columns: 1fr 1fr; }
+#map_pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .field_hint { font-weight: 400; }
 .field_hint::before { content: "· "; }
 .field_hint.hidden { display: none; }
-.fence_picker { display: grid; grid-template-columns: 1fr; gap: 4px; }
-.stepper {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 40px;
-    padding: 0 4px 0 12px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    font-weight: 600;
-}
-.stepper_label { flex: 1; text-align: left; font-size: 13px; }
-.stepper button { width: 32px; height: 32px; border: none; border-radius: 7px; background: var(--surface); font-size: 18px; font-weight: 600; }
+.fence_picker { display: grid; grid-template-columns: 1fr; gap: 0; }
+.stepper { display: flex; align-items: center; gap: 12px; height: 36px; font-size: 15px; }
+.stepper_label { flex: 1; text-align: left; }
+.stepper button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 17px; }
 .stepper button:disabled { opacity: 0.35; }
-.stepper output { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
-/* Fence sliders get a full row each, so a phone has room to land on one count. */
-.fence_slider { padding-right: 10px; }
-.fence_slider .stepper_label { flex: 0 0 34px; }
-.fence_slider input { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
-#head_start .stepper_label { flex-basis: 66px; }
-#head_start output { min-width: 54px; white-space: nowrap; }
+.stepper output { min-width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fence_slider .stepper_label { flex: 0 0 84px; }
+.fence_slider input { flex: 1; min-width: 0; margin: 0; accent-color: var(--text); }
+#head_start output { min-width: 56px; white-space: nowrap; }
+
+/* Starting a game: two pawns, then Beat the bot as the third way in. */
+.side_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
 .side_button {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 60px;
+    gap: 12px;
+    height: 56px;
     padding: 0 12px;
-    border-radius: 10px;
     border: 1px solid var(--line);
-    background: var(--surface);
+    border-radius: 8px;
+    background: none;
     font-weight: 600;
     text-align: left;
 }
-.side_button small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
-.swatch { flex: none; width: 26px; height: 26px; border-radius: 50%; }
-.swatch.light { background: var(--pawn-light); box-shadow: 0 0 0 1.5px var(--pawn-light-ring); }
-.swatch.dark { background: var(--pawn-dark); box-shadow: 0 0 0 1.5px var(--pawn-dark-ring); }
-.text_button {
-    margin-top: 12px;
-    border: none;
-    background: none;
-    color: var(--accent);
-    font-weight: 600;
-    padding: 6px;
-}
-.card_actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.side_button small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+#play_first { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#play_first small { color: inherit; opacity: 0.7; }
+#play_bot_picks { grid-column: 1 / -1; height: 44px; justify-content: center; border-color: transparent; }
+#play_bot_picks span { display: flex; gap: 8px; align-items: baseline; }
+.swatch { flex: none; width: 22px; height: 22px; border-radius: 50%; }
+.swatch.light { background: var(--pawn-light); box-shadow: inset 0 0 0 1.5px var(--pawn-light-ring); }
+.swatch.dark { background: var(--pawn-dark); box-shadow: 0 0 0 1px var(--line); }
+.text_button { margin-top: 12px; border: none; background: none; color: var(--text); font-weight: 600; padding: 8px; }
+.card_actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 #result_analyze { grid-column: 1 / -1; }
-.rating_question { font-size: 15px; }
-.rating button { font-size: 16px; }
-.rating_scale {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-    padding: 0 6px;
-    font-size: 12px;
-    color: var(--muted);
-}
-.rating_saved { min-height: 1.4em; margin: 8px 0 10px !important; font-size: 13px; color: var(--muted); }
+
+/* ---------- result card ---------- */
+.rating_question { font-size: 15px; color: var(--muted); }
+.rating button { font-size: 15px; }
+.rating_scale { display: flex; justify-content: space-between; margin-top: 4px; padding: 0 4px; font-size: 13px; color: var(--muted); }
+.rating_saved { min-height: 1.4em; margin: 8px 0 0 !important; font-size: 13px; color: var(--muted); }
 #result_box.unrated :is(.rating_question, .rating, .rating_scale, .rating_saved) { display: none; }
 
-/* ---------- map picker and editor ---------- */
-.map_setup { display: flex; gap: 8px; }
-/* The new-game card holds level, map, fences and side on a 375 px phone without scrolling (0.14.0). */
-#new_game_box h2 { margin-bottom: 2px; }
-#new_game_box .field_label { margin: 6px 0 4px; }
-#new_game_box .card { padding-top: 12px; padding-bottom: 10px; }
-/* With a game in progress the warning line must fit too, so the pawn buttons stay on screen (0.14.1). */
-#new_game_box .warning { margin: -4px 0 0; font-size: 14px; }
-#new_game_box #map_picker { grid-template-columns: 1fr 1fr; padding: 3px; }
-#new_game_box #map_picker button { height: 28px; }
-#new_game_box .side_button { height: 40px; }
-#play_bot_picks { grid-column: 1 / -1; justify-content: center; }
-/* The pawn buttons say Light/Dark and who moves first, leaving room for the sliders. */
-#new_game_box .stepper, .fence_slider { height: 28px; }
-#new_game_box .fence_picker { gap: 2px; margin-bottom: 4px; }
-#new_game_box .device_note { margin-top: 4px; line-height: 1.3; }
-/* On taller phones the card can extend past the board when the slow-device note is shown. */
-@media (max-width: 480px) and (min-height: 700px) {
-    #new_game_box .card { max-height: calc(100% + 70px); }
-}
-.map_choice { flex: 1; min-width: 0; }
-#map_pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+/* ---------- map list and editor ---------- */
+.card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
+.map_page h2 { margin-bottom: 12px; }
+#map_tabs { grid-template-columns: 1fr 1fr 1fr; margin-bottom: 8px; }
+#map_rows { max-height: min(52svh, 520px); overflow: auto; }
+.map_list_row { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.map_thumb { border-radius: 4px; }
+.map_list_name { font-weight: 600; overflow-wrap: anywhere; }
+.map_list_name small { font-weight: 400; color: var(--muted); }
+.map_list_actions { display: flex; gap: 4px; }
+.map_list_row .map_list_actions button { height: 36px; min-width: 44px; border-color: transparent; }
+.map_list_row .map_list_actions button:first-child { border-color: var(--line); }
+.map_list_empty { margin: 16px 0; font-size: 13px; color: var(--muted); }
+.map_page .card_actions { margin-top: 16px; }
+
 .map_dialog {
     box-sizing: border-box;
     width: calc(100% - 24px);
-    max-width: 444px;
+    max-width: 460px;
     max-height: calc(100% - 24px);
-    padding: 12px;
-    border: 0;
+    padding: 20px;
+    border: 1px solid var(--line);
     color: var(--text);
     text-align: left;
 }
 .map_dialog::backdrop { background: var(--scrim); }
-.map_dialog button:disabled { opacity: 0.45; }
-.map_list_row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
-.map_thumb { grid-row: span 2; border-radius: 6px; }
-/* Beside the picture there is room for two buttons a row on a phone. */
-.map_list_row .map_list_actions { grid-template-columns: 1fr; }
-.map_list_row .map_list_actions.with_more { grid-template-columns: 1fr 44px; }
-/* Delete sits apart from Save and Play, as a plain red link, so it isn't tapped by mistake. */
-.map_dialog .map_delete { display: block; margin: 10px auto 0; padding: 6px 12px; border: 0; background: none;
-    color: #c2410c; font-size: 14px; text-decoration: underline; }
+.map_dialog button:disabled { opacity: 0.35; }
+.map_dialog h2 { margin-bottom: 16px; }
+.map_dialog .map_delete { display: block; margin: 12px auto 0; padding: 8px 12px; border: 0; background: none; color: var(--danger); font-size: 13px; }
 .map_dialog .map_delete[hidden] { display: none; }
-.map_list_row .map_list_actions button { height: 34px; min-height: 34px; }
-.map_list_name { margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
-.map_list_name small { font-weight: 400; color: var(--muted); }
-.map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; text-align: left; cursor: pointer; }
-#map_editor .map_switch input { flex: none; width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--accent); }
-#map_tabs { grid-template-columns: 1fr 1fr 1fr; margin: 8px 0 4px; }
-.map_list_empty { margin: 12px 0; font-size: 14px; color: var(--muted); }
-.map_list_actions, #map_editor .card_actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.map_name_label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
-.map_dialog input {
-    box-sizing: border-box;
+.map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; cursor: pointer; }
+#map_editor .map_switch input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--text); }
+.map_name_label { display: block; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.map_dialog input[type="text"] {
     width: 100%;
-    padding: 8px;
+    height: 44px;
+    padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--surface);
+    background: var(--bg);
     color: var(--text);
     font: inherit;
 }
-.map_editor_options { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
-.map_editor_options .stepper { flex: 1; gap: 4px; padding-left: 8px; }
-.map_editor_options .stepper button { flex: 0 0 32px; }
-.map_editor_options .stepper output { min-width: 20px; }
-.map_editor_status { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.map_editor_status #map_check { flex: 1; margin: 0; }
-#map_tools { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
-#map_tools button { min-height: 44px; }
-/* The board takes its box's width, which leaves room for the dialog's scrollbar, so the board can't run off the edge
-   (his catch, 2026-12-03). */
-.map_board_box { container-type: inline-size; }
+.map_editor_options { display: flex; gap: 24px; margin: 12px 0; }
+.map_editor_options .stepper { flex: 1; gap: 8px; }
+.map_editor_options .stepper output { min-width: 20px; text-align: center; }
+#map_tools { grid-template-columns: repeat(4, 1fr); margin: 0 0 12px; }
+#map_tools button { height: 36px; }
+.map_editor_status { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.map_editor_status #map_check { flex: 1; margin: 0; font-size: 13px; color: var(--muted); }
+.map_editor_status #map_check.warning { color: var(--danger); }
+.map_editor_status button { height: 36px; border-color: transparent; }
+#map_editor .card_actions { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
+#map_editor .card_actions .secondary_button { border-color: transparent; }
+.map_board_box { container-type: inline-size; margin-top: 4px; }
 #map_editor_board {
     --board-table-side-length: min(100cqw, 420px);
     margin: 0 auto;
-    /* A drag paints squares and fences, so it must not scroll the page. */
     touch-action: none;
 }
 #map_editor_board :is(.col, .map_fence) { user-select: none; }
 #map_editor_board:not([data-tool="fence"], [data-tool="erase"]) .map_fence { pointer-events: none; }
 #map_editor_board:not([data-tool="fence"]) .row .col,
 #map_editor_board[data-tool="erase"] .map_fence { cursor: pointer; }
-/* Give a finger a little room on each side of the same slots used in play. */
-#map_editor_board[data-tool="fence"] .wall_slot::after {
-    content: "";
-    position: absolute;
-    inset: -2px 1px;
-    z-index: 1;
-    cursor: pointer;
-}
+#map_editor_board[data-tool="fence"] .wall_slot::after { content: ""; position: absolute; inset: -2px 1px; z-index: 1; cursor: pointer; }
 #map_editor_board[data-tool="fence"] .row .wall_slot::after { inset: 1px -2px; }
-#map_editor .field_label { margin-top: 8px; }
-#map_editor .card_actions { margin-top: 10px; }
-.map_dialog #map_check { font-size: 14px; }
+
+/* On a wide screen the editor puts the board on the left and the tools beside it. */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+    .map_dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 32px; align-items: start; max-width: 960px; }
+    .map_dialog > * { grid-column: 2; }
+    .map_dialog .map_board_box { grid-column: 1; grid-row: 1 / span 20; align-self: center; margin: 0; }
+    #map_editor_board { --board-table-side-length: min(100cqw, calc(100svh - 80px), 560px); }
+}
 
 /* short messages over the board ("There must remain a path...") */
 .fade_box.inout {
     inset: auto 6% 5% 6%;
-    padding: 10px 14px;
-    border-radius: 10px;
-    background: rgba(20, 24, 31, 0.9);
-    color: #fff;
-    font-size: 14px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: rgba(28, 27, 25, 0.92);
+    color: #fdfcf9;
+    font-size: 13px;
     text-align: center;
     animation-name: fade_inout;
 }
@@ -598,62 +547,43 @@ button.button.hidden, input.hidden { display: none; }
 }
 
 /* ---------- analysis ---------- */
-.app.analyzing {
-    align-content: start;
-    grid-template-areas: "top" "opp" "board" "you" "controls";
-}
-.app.analyzing:has(#analysis_lines:not([hidden])) {
-    grid-template-areas: "top" "opp" "board" "variations" "you" "controls";
-}
-.analyzing .controls, .analyzing #message_box, .analyzing #about_button, .analyzing #win_chance {
-    display: none;
-}
+.app.analyzing { align-content: start; grid-template-areas: "top" "opp" "board" "you" "controls"; }
+.app.analyzing:has(#analysis_lines:not([hidden])) { grid-template-areas: "top" "opp" "board" "variations" "you" "controls"; }
+.analyzing .controls, .analyzing #message_box, .analyzing #win_chance { display: none; }
 .replay_only :is(.analysis_summary, #analysis_graph, #analysis_best_toggle, #analysis_infinite_toggle, #analysis_live) { display: none; }
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
     .app.analyzing {
         align-content: center;
         grid-template-rows: auto auto auto 1fr;
-        grid-template-areas: "board top" "board opp" "board you" "board controls";
+        grid-template-areas: "top top" "board opp" "board you" "board controls";
     }
     .app.analyzing:has(#analysis_show_best:checked):not(:has(.replay_only)) {
-        --board-table-side-length: min(calc(100svh - 145px), calc(100vw - 380px), 760px);
+        --board-table-side-length: min(calc(100svh - 210px), calc(100vw - 380px), 760px);
     }
     .app.analyzing:has(#analysis_lines:not([hidden])) {
         grid-template-rows: auto auto auto 1fr auto;
-        grid-template-areas: "board top" "board opp" "board you" "board controls" "variations controls";
+        grid-template-areas: "top top" "board opp" "board you" "board controls" "variations controls";
     }
 }
-#analysis_panel {
-    grid-area: controls;
-    align-self: start;
-    min-width: 0;
-}
-.analysis_header, .analysis_summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-}
-.analysis_nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    margin: 6px 0 8px;
-}
-.analysis_nav button { padding: 0 2px; font-size: 14px; }
-.analysis_nav button:disabled { opacity: 0.5; }
-:is(#analysis_best_toggle, #analysis_infinite_toggle) { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; }
-:is(#analysis_best_toggle, #analysis_infinite_toggle) input { accent-color: var(--accent); }
-#analysis_return { margin-top: 4px; min-height: 30px; padding: 0 8px; font-size: 14px; }
+#analysis_panel { grid-area: controls; align-self: start; min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.analysis_header, .analysis_summary { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
+#analysis_ply { margin-right: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.analysis_nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px 0 12px; }
+.analysis_nav button { height: 40px; padding: 0 2px; border-color: transparent; background: var(--surface-2); }
+.analysis_nav button:disabled { opacity: 0.4; }
+:is(#analysis_best_toggle, #analysis_infinite_toggle) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+:is(#analysis_best_toggle, #analysis_infinite_toggle) input { margin: 0; accent-color: var(--text); }
+#analysis_return { width: 100%; height: 36px; margin-top: 8px; }
+.analysis_summary { justify-content: space-between; }
+#analysis_chance { font-weight: 600; }
+#analysis_best { color: var(--muted); }
 #analysis_lines {
     grid-area: variations;
     justify-self: center;
     align-self: start;
     display: grid;
-    gap: 3px;
-    width: 100%;
-    max-height: 96px;
+    width: var(--board-width);
+    max-height: 108px;
     overflow: auto;
 }
 #analysis_lines button {
@@ -661,19 +591,18 @@ button.button.hidden, input.hidden { display: none; }
     grid-template-columns: 4ch auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
-    min-height: 28px;
-    padding: 3px 8px;
-    border: 1px solid var(--line);
-    border-inline-start: 3px solid var(--accent);
-    border-radius: 6px;
-    background: var(--surface);
+    min-height: 36px;
+    padding: 0 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
     text-align: start;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
+#analysis_lines button:last-child { border-bottom: 0; }
 #analysis_lines button[aria-current], #analysis_lines button:hover { background: var(--surface-2); }
-#analysis_lines button[data-rank="2"] { border-inline-start-color: color-mix(in srgb, var(--accent) 74%, var(--surface)); }
-#analysis_lines button[data-rank="3"] { border-inline-start-color: color-mix(in srgb, var(--accent) 54%, var(--surface)); }
-#analysis_lines small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+#analysis_lines small { color: var(--muted); font-size: 13px; white-space: nowrap; }
 #analysis_lines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #analysis_hints {
     position: absolute;
@@ -686,117 +615,102 @@ button.button.hidden, input.hidden { display: none; }
     pointer-events: none;
     fill: var(--analysis-hint);
     stroke: var(--analysis-hint-edge);
-    stroke-width: 0.24;
+    stroke-width: 0.2;
     stroke-linejoin: round;
     paint-order: stroke;
 }
-#analysis_hints [data-rank="2"] { opacity: 0.74; }
-#analysis_hints [data-rank="3"] { opacity: 0.54; }
+#analysis_hints [data-rank="2"] { opacity: 0.6; }
+#analysis_hints [data-rank="3"] { opacity: 0.4; }
 #analysis_hints[hidden], #analysis_lines[hidden] { display: none; }
-.analysis_summary, #analysis_progress { font-size: 13px; }
-#analysis_progress { color: var(--muted); margin-bottom: 6px; }
-#analysis_report { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
+.analysis_summary, #analysis_progress, #analysis_report, #analysis_live { font-size: 13px; }
+#analysis_progress { color: var(--muted); margin: 4px 0 8px; }
+#analysis_report { display: flex; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 8px; }
 #analysis_report > span:first-child { color: var(--muted); }
-#analysis_report .link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-#analysis_live { font-size: 13px; color: var(--accent); }
-#analysis_graph {
-    display: block;
-    width: 100%;
-    height: auto;
-    cursor: pointer;
-}
+#analysis_report .link { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+#analysis_report .link:hover { text-decoration-color: var(--text); }
+#analysis_live { color: var(--muted); }
+#analysis_graph { display: block; width: 100%; height: auto; margin: 8px 0 4px; cursor: pointer; }
 #analysis_graph text { fill: var(--muted); font-size: 11px; }
 .analysis_grid { stroke: var(--line); }
-#analysis_cursor { stroke: var(--muted); stroke-dasharray: 3 2; }
-#analysis_curve { fill: none; stroke: var(--accent); stroke-width: 2; }
-#analysis_point { fill: var(--accent); stroke: var(--surface); }
+#analysis_cursor { stroke: var(--muted); stroke-dasharray: 2 3; }
+#analysis_curve { fill: none; stroke: var(--text); stroke-width: 1.5; }
+#analysis_point { fill: var(--text); stroke: var(--bg); }
 #analysis_point.pending { display: none; }
+/* Moves: two plain columns, like a score sheet. */
 #analysis_moves {
     display: grid;
     position: relative;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    max-height: 134px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 168px;
     overflow: auto;
+    border-top: 1px solid var(--line);
 }
-#analysis_moves button[aria-current] { color: var(--accent); border-color: var(--accent); }
-/* Side lines he plays, under the move they replace, like lichess; lines inside a line go in brackets. */
-.analysis_side {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 4px;
-    padding: 2px 0 2px 10px;
-    border-left: 2px solid var(--line);
+#analysis_moves button {
+    min-height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    text-align: left;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
-#analysis_moves .analysis_side button { min-height: 28px; padding: 2px 6px; border-color: transparent; background: none; }
-#analysis_moves .analysis_side button[aria-current] { border-color: var(--accent); }
-.analysis_inner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--muted); font-style: italic; }
+#analysis_moves button[aria-current] { background: var(--text); color: var(--bg); }
+.analysis_side { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 2px 0 2px 12px; border-left: 2px solid var(--line); }
+#analysis_moves .analysis_side button { min-height: 28px; padding: 0 6px; }
+.analysis_inner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--muted); }
 .analysis_inner::before { content: "("; }
 .analysis_inner::after { content: ")"; }
-.analysis_turn { flex-basis: 100%; margin-top: 2px; }
+.analysis_turn { flex-basis: 100%; }
 .analysis_step { border-radius: 4px; }
-.analysis_step:hover { background: var(--accent); color: var(--surface); }
-.analysis_mark { margin-left: 4px; font-weight: 700; }
+.analysis_step:hover { background: var(--text); color: var(--bg); }
+.analysis_mark { margin-left: 4px; font-weight: 600; color: var(--danger); }
+#analysis_moves button[aria-current] .analysis_mark { color: inherit; }
 .analysis_mark.bot { color: var(--muted); font-weight: 400; }
 .analysis_ghost { pointer-events: none; }
 
-/* ---------- about sheet ---------- */
-.fade_box.sheet {
-    position: fixed;
-    z-index: -1;
-    background: var(--scrim);
-}
+/* ---------- About ---------- */
+.fade_box.sheet { position: fixed; z-index: -1; background: var(--scrim); }
 .fade_box.sheet.in { z-index: 50; }
-.sheet .card {
-    width: min(94vw, 540px);
-    max-height: 90vh;
-    max-height: 90svh;
-    padding: 22px 22px 18px;
-    text-align: left;
-    font-size: 15px;
-}
-.sheet h1 { margin: 0 34px 8px 0; font-size: 21px; }
-.sheet h2 { margin: 18px 0 6px; font-size: 16px; }
-#saved_games_list {
-    display: grid;
-    gap: 6px;
-    margin-top: 8px;
-    max-height: 200px;
-    overflow: auto;
-}
+.sheet .card { width: min(94vw, 540px); max-height: 90svh; padding: 24px; text-align: left; }
+.sheet h1 { margin: 0 40px 8px 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.sheet h2 { margin: 24px 0 8px; font-size: 15px; font-weight: 600; }
+#saved_games_list { display: grid; margin-top: 8px; max-height: 220px; overflow: auto; border-top: 1px solid var(--line); }
 #saved_games_list:empty { display: none; }
-.saved_game_row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
-#saved_games_list button:disabled { cursor: default; color: var(--muted); }
-#saved_games_list .small { display: block; }
-#saved_games_list button.continue { text-align: center; font-weight: 600; color: var(--accent); }
-#versions_list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-#versions_list a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; text-decoration: none; }
-#versions_list a.current { color: var(--muted); pointer-events: none; }
-#saved_games_list button, #analysis_moves button {
-    min-height: 36px;
-    padding: 4px 8px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--surface);
+.saved_game_row { display: grid; grid-template-columns: 1fr auto; }
+#saved_games_list button {
+    min-height: 40px;
+    padding: 0 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
     text-align: left;
-    font-size: 14px;
+    font-size: 13px;
 }
+#saved_games_list button:disabled { cursor: default; color: var(--muted); }
+#saved_games_list button.continue { font-weight: 600; }
+#versions_list { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+#versions_list a { font-size: 13px; }
+#versions_list a.current { color: var(--muted); pointer-events: none; text-decoration: none; }
+p.setting_note { font-size: 13px; color: var(--muted); margin: 4px 0 12px 26px; }
+label.setting { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+label.setting input { accent-color: var(--text); }
 .sheet .small, .small { font-size: 13px; color: var(--muted); }
 button.close {
     position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 32px;
-    height: 32px;
+    top: 16px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
     border: none;
     border-radius: 50%;
-    background: var(--surface-2);
-    font-size: 20px;
+    background: none;
+    font-size: 22px;
     line-height: 1;
+    color: var(--muted);
 }
 span.no_wrap { white-space: nowrap; }
 
 /* A press-twice button after its first press (Resign, Delete this map). */
-button.armed, button.armed:hover { background: #c2410c; border-color: #c2410c; color: #fff; text-decoration: none; }
+button.armed, button.armed:hover { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; }
