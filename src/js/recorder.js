@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.17.6";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.17.7";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 

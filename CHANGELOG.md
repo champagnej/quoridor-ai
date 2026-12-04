@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.7 (2026-12-04)
+
+- **Each best-move line shows how much of the search it got**, like "61% of search". Lines are ranked by that,
+  the way the bot picks its own move, so a line below can show a slightly higher win chance from fewer looks.
+- **Infinite analysis shows its depth**, how many moves ahead its main line reaches, and its lines grow longer
+  the longer you leave it on a position.
+
 ## 0.17.6 (2026-12-04)
 
 - **Infinite analysis.** Turn on Infinite on the analysis board and the bot keeps thinking about the position on

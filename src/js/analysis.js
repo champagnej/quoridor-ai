@@ -65,7 +65,7 @@ function analysisBot(game, searches, weights) {
 }
 
 // One fresh search of one position: the best move, win chances and top lines.
-function score({bot, Q, random}, game, seed) {
+function score({bot, Q, random}, game, seed, depth = 6) {
     const state = Q.State.fromOriginal(game);
     let bestMove = null, winRate, lines = [], solved = false;
     if (state.winner === -1) {
@@ -74,7 +74,10 @@ function score({bot, Q, random}, game, seed) {
         if (move >= 0) bestMove = Q.toOriginalMove(move, game.size, game.width);
         winRate = bot.lastStats.winRate;
         solved = !!bot.lastStats.solved;
-        lines = bot.topLines().map(line => ({...line,
+        // Lines are ranked by how much the search looked at them, like the bot's own pick, so a lower line can show a
+        // slightly higher chance from fewer looks; share says how much (his question, 2026-12-04, 83% above 85%).
+        const searched = Math.max(1, bot.lastStats.iters || 0);
+        lines = bot.topLines(3, depth).map(line => ({...line, share: Math.min(1, line.visits / searched),
             moves: line.moves.map(code => Q.toOriginalMove(code, game.size, game.width))}));
         // Exact endgames can choose a move without building a search tree.
         if (!lines.length && bestMove) lines = [{moves: [bestMove], visits: 0, winRate}];
@@ -108,10 +111,11 @@ function deepen(game, weights, nodeLimit, report) {
     for (const searches of LIVE_SEARCHES) {
         if (searches * nodesPerSearch > nodeLimit) break;
         bot.bot.o.maxIters = searches;
-        const result = score(bot, game, 1);
+        // Lines run as deep as the search trusts them, so the depth shown grows the longer it thinks.
+        const result = score(bot, game, 1, 60);
         const pool = bot.bot.lastSearchPool;
         if (pool && !result.solved) nodesPerSearch = Math.max(1, pool.nodeCount / searches);
-        report({searches, ...result});
+        report({searches, depth: result.lines[0]?.moves.length || 0, ...result});
         if (result.solved) break;
     }
 }

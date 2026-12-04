@@ -289,7 +289,8 @@ class AnalysisBoard {
         const live = this.live;
         this.liveStatus.hidden = !live;
         if (!live) return;
-        const searches = live.result ? Math.round(live.result.searches / 1000) + "k searches" : "";
+        const searches = live.result ? (live.result.depth ? "depth " + live.result.depth + " · " : "") +
+            Math.round(live.result.searches / 1000) + "k searches" : "";
         this.liveStatus.textContent = live.failed ? "Infinite analysis stopped"
             : live.result?.solved ? "Infinite · solved"
             : live.done ? "Infinite · stopped at " + searches + (live.result?.searches < QAnalysis.LIVE_SEARCHES.at(-1) ? " (memory limit)" : "")
@@ -351,16 +352,19 @@ class AnalysisBoard {
         const list = this.linesList;
         list.hidden = !lines?.length;
         if (this.renderedLines !== lines) {
-            const rows = (lines || []).map(({moves, humanChance}, index) => {
+            const rows = (lines || []).map(({moves, humanChance, share}, index) => {
                 const button = document.createElement("button");
                 button.type = "button";
                 button.dataset.rank = index + 1;
                 const chance = document.createElement("strong");
                 chance.textContent = Math.round(humanChance * 100) + "%";
+                const looked = document.createElement("small");
+                looked.textContent = share ? Math.round(share * 100) + "% of search" : "";
                 const line = document.createElement("span");
                 line.textContent = moves.map(move => QAnalysis.notation(move, this.view.game.size)).join(" · ");
-                button.title = "Your win chance " + chance.textContent + " · " + line.textContent;
-                button.append(chance, line);
+                button.title = "Your win chance " + chance.textContent + (share ? " · " + looked.textContent : "") +
+                    " · " + line.textContent;
+                button.append(chance, looked, line);
                 button.onclick = () => this.playLine(lines, index);
                 return button;
             });

@@ -656,7 +656,7 @@ button.button.hidden, input.hidden { display: none; }
 }
 #analysis_lines button {
     display: grid;
-    grid-template-columns: 4ch minmax(0, 1fr);
+    grid-template-columns: 4ch auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
     min-height: 28px;
@@ -671,6 +671,7 @@ button.button.hidden, input.hidden { display: none; }
 #analysis_lines button[aria-current], #analysis_lines button:hover { background: var(--surface-2); }
 #analysis_lines button[data-rank="2"] { border-inline-start-color: color-mix(in srgb, var(--accent) 74%, var(--surface)); }
 #analysis_lines button[data-rank="3"] { border-inline-start-color: color-mix(in srgb, var(--accent) 54%, var(--surface)); }
+#analysis_lines small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 #analysis_lines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #analysis_hints {
     position: absolute;
