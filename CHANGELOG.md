@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.20 (2026-12-04)
+
+- **Proven results stay on the graph.** A position the waiting-game solver proved is no longer overwritten by the
+  graph's look back from the end, so a game you were proven to be losing no longer shows 100% the whole way.
+
 ## 0.17.19 (2026-12-04)
 
 - **Strong and Expert play waiting games right.** When the pawns face off and only harmless fences are left, they

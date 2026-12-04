@@ -165,7 +165,8 @@ function settle(results, moves) {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     for (let i = chances.length - 2; i >= 0; i--) {
         const result = results[i], after = chances[i + 1];
-        if (!result || after === undefined || !moves[i]) continue;
+        // A proven verdict is the truth at that ply, so hindsight never overrides it.
+        if (!result || after === undefined || !moves[i] || result.solved) continue;
         const {by, move} = moves[i];
         const top = result.lines?.[0], line = result.lines?.find(l => same(l.moves[0], move));
         const nearBest = same(result.bestMove, move) ||
