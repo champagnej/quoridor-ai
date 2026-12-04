@@ -225,10 +225,11 @@ function fenceOdds(s) {
     return (reserve(s.toMove) / reserve(s.toMove ^ 1)) ** (1 - weight);
 }
 
-function attackPressure(path, walls) {
+function attackPressure(path, walls, severalGoals) {
     const reserve = walls - MAP_FENCES;
-    // The first few ways to extend a tunnel matter more than the tenth.
-    return (1.25 * path.steps + 24 * path.steps / (path.steps + 5)) * reserve / (reserve + MAP_FENCES);
+    // A pawn with several goals can switch routes, so the detours add up less.
+    const perStep = severalGoals ? 0.25 : 1.25;
+    return (perStep * path.steps + 24 * path.steps / (path.steps + 5)) * reserve / (reserve + MAP_FENCES);
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -1300,8 +1301,10 @@ class Bot {
         const t = s.toMove, op = t ^ 1, moves = this.childBuf, priors = this.anyPriors;
         const map = s.distanceMap(t), here = map[s.pos[t]], there = s.dist(op);
         let count = np, sum = 0;
-        // A fence can shore up a route before it changes either distance.
-        const priorSlope = 1.6 - 0.65 * attackWeight(s);
+        // On single-goal routes, a quiet fence can shore up the only way through.
+        const weight = attackWeight(s);
+        const narrow = weight > 0 && (s.rules.goals[0].length === 1 || s.rules.goals[1].length === 1);
+        const priorSlope = narrow ? 1.6 - 0.65 * weight : 1.6;
         for (let i = 0; i < np; i++) {
             moves[i] = this.pawnBuf[i];
             priors[i] = this.movePrior(here - map[moves[i]], 0, priorSlope);
@@ -1608,7 +1611,8 @@ class Bot {
     attackBalance(s) {
         // "It formed a barrier around myself and the goal." Even our own fences can shield his route.
         const [a0, a1] = s.attackability(), [w0, w1] = s.wallsLeft;
-        return attackPressure(a1, w0) - attackPressure(a0, w1);
+        const goals = s.rules.goals;
+        return attackPressure(a1, w0, goals[1].length > 1) - attackPressure(a0, w1, goals[0].length > 1);
     }
 
     evaluateRace(s, wantMargin, mover, d0, d1, attack = 0) {
