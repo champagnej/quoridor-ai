@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.8 (2026-12-03)
+
+- **Expert spends its fences once it is truly lost.** It used to count every spare fence as worth almost two
+  steps, so a lost Expert kept its fences instead of using them to slow you down. Below a 3% chance to win, spare
+  fences now count for nothing. Normal games play the same.
+
 ## 0.15.7 (2026-12-03)
 
 - The win chance shows again on maps the classic bot plays. It is what that bot believes, and it can be far off.
