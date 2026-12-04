@@ -55,6 +55,8 @@ function losses(results, moves) {
         if (!result) return undefined;
         const line = result.lines?.find(l => same(l.moves[0], move));
         const played = same(result.bestMove, move) ? result.humanChance : line ? line.humanChance : results[i + 1]?.humanChance;
+        // An exact verdict after the move against a search guess before it compares two different depths, so skip it.
+        if (!line && !same(result.bestMove, move) && results[i + 1]?.solved && !result.solved) return undefined;
         if (played === undefined) return undefined;
         return Math.max(0, (by === "human" ? result.humanChance - played : played - result.humanChance) * 100);
     });
@@ -106,10 +108,49 @@ function score({bot, Q, random}, game, seed, depth = 6) {
         winRate = Number(state.winner === (state.turn & 1));  // after a win, the side to move is the loser
         solved = true;
     }
+    // A locked position is solved exactly (waiting.js): the search reads such waiting games as about even.
+    const exact = state.winner === -1 ? locked(game) : null;
+    if (exact) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), wins = m => exact.wins.some(w => same(w, m));
+        winRate = Number(exact.moverWins);
+        solved = true;
+        if (exact.moverWins && !wins(bestMove)) bestMove = exact.wins[0];
+        for (const line of lines) line.winRate = Number(wins(line.moves[0]));
+        if (exact.moverWins && !lines.some(line => wins(line.moves[0]))) lines.unshift({moves: [bestMove], visits: 0, winRate: 1});
+    }
     const humanChance = game.pawnOfTurn.isHumanPlayer ? winRate : 1 - winRate;
     // Lines show your chance too, like the summary above them, whoever is to move.
     for (const line of lines) line.humanChance = game.pawnOfTurn.isHumanPlayer ? line.winRate : 1 - line.winRate;
     return {bestMove, winRate, humanChance, lines, solved};
+}
+
+// Exact verdicts for locked positions (waiting.js), kept per position since both passes ask for the same ones.
+const lockedCache = new WeakMap();
+function locked(game) {
+    const W = node ? require("./waiting.js") : root.QWaiting;
+    if (!W) return null;
+    if (!lockedCache.has(game)) lockedCache.set(game, W.solveLocked(game));
+    return lockedCache.get(game);
+}
+
+// Where the game turned (his words, 2026-12-04: "if we know the result, couldn't it use that information somehow to
+// come up with a better picture of where i messed up?" and "the analysis in general should be able to find the move
+// where i lost it more quickly"). Every locked position has an exact verdict in milliseconds, so each move that
+// changed who wins is read off directly, with the moves that would have kept it. His 11x5 game turned seven times
+// from move 31 to 39; the last turn is where the loser lost it. Unlocked stretches have no verdict and no swings yet.
+function turningPoints(positions, moves) {
+    const humanWins = positions.map(game => {
+        if (game.winner) return game.winner.isHumanPlayer;
+        const exact = locked(game);
+        return exact ? exact.moverWins === game.pawnOfTurn.isHumanPlayer : undefined;
+    });
+    const swings = [];
+    moves.forEach(({by, move}, i) => {
+        const before = humanWins[i], after = humanWins[i + 1];
+        if (before === undefined || after === undefined || before === after) return;
+        swings.push({ply: i + 1, by, move, wins: locked(positions[i])?.wins || []});
+    });
+    return {humanWins, swings};
 }
 
 // Your chance at each ply, with later searches correcting earlier ones (his ask, 2026-12-04: "when the best move is
@@ -144,8 +185,8 @@ function analyze(positions, searches, weights, report, backward = false) {
     if (backward) order.reverse();
     // Seed each ply so the quick pass and the headless replay start from the same search, in either order.
     for (const ply of order) {
-        const {bestMove, winRate, humanChance, lines} = score(bot, positions[ply], ply + 1);
-        report({ply, bestMove, winRate, humanChance, lines});
+        const {bestMove, winRate, humanChance, lines, solved} = score(bot, positions[ply], ply + 1);
+        report({ply, bestMove, winRate, humanChance, lines, solved});
     }
 }
 
@@ -237,7 +278,7 @@ function report(chances, moves, lost) {
     return sides;
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, report, analyze, deepen, lead};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, report, turningPoints, analyze, deepen, lead};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

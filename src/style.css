@@ -734,6 +734,7 @@ button.button.hidden, input.hidden { display: none; }
 .analysis_inner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--muted); font-style: italic; }
 .analysis_inner::before { content: "("; }
 .analysis_inner::after { content: ")"; }
+.analysis_turn { flex-basis: 100%; margin-top: 2px; }
 .analysis_step { border-radius: 4px; }
 .analysis_step:hover { background: var(--accent); color: var(--surface); }
 .analysis_mark { margin-left: 4px; font-weight: 700; }

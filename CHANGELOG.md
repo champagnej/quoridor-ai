@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.18 (2026-12-04)
+
+- **Where the game was lost, proven.** When both routes are locked and the game turns into a waiting game (zugzwang
+  with fences), the analysis now solves it exactly in milliseconds. It shows a line like "Lost by you at 39. va11 ·
+  hc2 or vc3 kept it · the lead changed 7 times". Tap it to go to the position before the move.
+- **The graph shows the real swings** in those positions (100% or 0%) instead of a flat 50%, and each move that
+  changed who wins gets ??.
+
 ## 0.17.17 (2026-12-04)
 
 - **Explore your own lines, like lichess.** On the analysis board you can play any move or fence. It starts a

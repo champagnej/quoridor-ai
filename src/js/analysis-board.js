@@ -111,6 +111,7 @@ class AnalysisBoard {
         this.deep = [];
         this.chances = [];
         this.marks = [];
+        this.turns = null;
         this.ply = null;
         // The game and every side line he plays form one tree, like lichess (his ask, 2026-12-04: "it's hard for me
         // to explore my own variations"). this.main[ply] is the game's own position after ply moves.
@@ -144,7 +145,11 @@ class AnalysisBoard {
             const worker = new Worker("js/analysis-worker.js");
             this.worker = worker;
             worker.onmessage = ({data}) => {
-                if (worker === this.worker) this.receive(data);
+                if (worker !== this.worker) return;
+                if (data.turns) {
+                    this.turns = data;
+                    this.renderReport();
+                } else this.receive(data);
             };
             worker.onerror = () => {
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
@@ -491,7 +496,23 @@ class AnalysisBoard {
         el.hidden = !parts.length;
         const label = document.createElement("span");
         label.textContent = "Accuracy";
-        el.replaceChildren(label, ...parts);
+        el.replaceChildren(...(parts.length ? [label, ...parts] : []));
+        // Where the game was lost, when a locked waiting game proves it: the last move that changed who wins, and
+        // the moves that would have kept it. Clicking goes to the position before it, where best moves show them.
+        const last = this.turns?.swings.at(-1);
+        if (last) {
+            const size = this.positions[0].size, line = document.createElement("div");
+            line.className = "analysis_turn link";
+            const who = last.by === "human" ? "you" : "the bot", count = this.turns.swings.length;
+            line.textContent = "Lost by " + who + " at " + last.ply + ". " + QAnalysis.notation(last.move, size) +
+                (last.wins.length ? " · " + last.wins.slice(0, 3).map(m => QAnalysis.notation(m, size)).join(" or ") + " kept it" : "") +
+                (count > 1 ? " · the lead changed " + count + " times" : "");
+            line.title = "Proven by solving the waiting game exactly. Every change: " +
+                this.turns.swings.map(t => t.ply + ". " + QAnalysis.notation(t.move, size)).join(", ");
+            line.onclick = () => this.jump(last.ply - 1);
+            el.hidden = false;
+            el.appendChild(line);
+        }
     }
 
     graphX(ply) { return 36 + 276 * ply / Math.max(1, this.moves.length); }

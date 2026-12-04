@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("game.js", "maps.js", "ai.js", "engine.js", "engine-any.js", "endgame.js", "bot.js", "neteval.js", "net-weights.js", "analysis.js");
+importScripts("game.js", "maps.js", "ai.js", "engine.js", "engine-any.js", "waiting.js", "endgame.js", "bot.js", "neteval.js", "net-weights.js", "analysis.js");
 
 onmessage = function(event) {
     const positions = QAnalysis.replay(event.data);
@@ -27,6 +27,8 @@ onmessage = function(event) {
         close();
         return;
     }
+    // Exact turning points of locked waiting games come first: they take well under a second.
+    postMessage({turns: true, ...QAnalysis.turningPoints(positions, event.data.moves)});
     for (const searches of [QAnalysis.QUICK_SEARCHES, QAnalysis.DEEP_SEARCHES]) {
         QAnalysis.analyze(positions, searches, self.QNetWeights, result => {
             postMessage({searches, ...result});
