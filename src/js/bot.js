@@ -34,6 +34,7 @@ const DEFAULTS = {
     scoreScale: 4,        // steps per unit of the centered score sigmoid
     scoreWallWeight: null, // steps a spare fence adds to the score margin: null = wallWeight, or 0 once clearly behind
     scoreLostBelow: 0.03, // ...clearly behind = the bot's own win chance on its last move was below this
+    delayBelow: 0.03,     // use the delay tie-break when this search puts our chances below 3%
     noEmptyWallsBelow: 0, // below this win chance, a fence that adds nothing to the opponent's path gives way (0: off)
     c: 0.2,               // UCT constant inside the sqrt, as in the original
     rolloutPlies: 2,      // play out near-term jumps before estimating the race
@@ -207,6 +208,13 @@ function hashWalls32(hLo, hHi, vLo, vHi, g0) {
     return (h ^ (h >>> 13)) | 0;
 }
 
+function fenceOdds(s) {
+    if (!s.generic) return 1;
+    // Very large reserves matter to the odds, but changing every leaf's value can throw away wins.
+    const reserve = side => 1 + Math.max(0, s.wallsLeft[side] - 20) / 30;
+    return reserve(s.toMove) / reserve(s.toMove ^ 1);
+}
+
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
 
 class Bot {
@@ -333,6 +341,9 @@ class Bot {
         });
         if (score) {
             np.score.center = score.center;
+            np.score.wallW = score.wallW;
+            np.score.delaySide = score.delaySide;
+            np.score.delayCenter = score.delayCenter;
             np.score.epoch = score.epoch;
             copyScore(oldRootId, 0);
         }
@@ -472,7 +483,9 @@ class Bot {
         if (!pawnOnly && !hopeless && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
         const minIters = !pawnOnly && !hopeless && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
         const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
-        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline);
+        const odds = fenceOdds(rootState);
+        const delayBelow = o.delayBelow / (o.delayBelow + (1 - o.delayBelow) * odds);
+        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline, delayBelow);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
 
         // Most visits wins; ties go to the higher mean value.
@@ -491,16 +504,21 @@ class Bot {
             const bn = nN[bestIdx];
             if (ni > bn || (ni === bn && ni > 0 && this._nodeMean(pool, i) > this._nodeMean(pool, bestIdx))) bestIdx = i;
         }
-        const best = this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
+        const delaying = pool.score?.delaySide === rootState.toMove;
+        const best = delaying ? rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst]
+            : this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
         const bestMove = best.move;
+        const rawWinRate = best.n ? best.w / best.n : 0.5;
         this.lastStats = {
             iters,
             ms: now() - t0,
-            winRate: best.n ? best.w / best.n : 0.5,
+            winRate: rawWinRate * odds / (1 - rawWinRate + rawWinRate * odds),
+            rawWinRate,
             reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
             pondered: this.ponderIters,
             timeMs,
             turn: rootState.turn,
+            delaying,
         };
         if (iters > 200) this.lastRate = iters / Math.max(1, now() - t0);
         this.ponderState = null;
@@ -550,22 +568,62 @@ class Bot {
     // below 3% won 97/199 and in 5-vs-unlimited-fences games kept fewer fences (1.7 vs 2.3) and lost by 16.5 vs 17.4.
     _pickScoreWallWeight() {
         const o = this.o, last = this.lastStats;
+        const chance = last?.rawWinRate ?? last?.winRate;
         this.scoreWallW = o.scoreWallWeight !== null ? o.scoreWallWeight
-            : last && typeof last.winRate === "number" && last.winRate < o.scoreLostBelow ? 0 : o.wallWeight;
+            : typeof chance === "number" && chance < o.scoreLostBelow ? 0 : o.wallWeight;
     }
 
-    _centerScore(score, s) {
+    _centerScore(score, s, delaySide = -1) {
         this._pickScoreWallWeight();
+        if (delaySide !== -1) this.scoreWallW = 0;
+        const delayCenter = delaySide === -1 ? 0 : this._finishTurns(s, delaySide);
         const t = s.turn & 1;
         const margin = this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1));
         // Keep the center in pawn 0's view so a turn change alone does not discard score samples.
         const center = t === 0 ? margin : -margin;
-        // A new fence credit also changes every stored margin, so those samples go too.
-        if (center !== score.center || this.scoreWallW !== score.wallW) {
+        // A change in what the score rewards also makes the old samples go stale.
+        if (center !== score.center || this.scoreWallW !== score.wallW ||
+            delaySide !== score.delaySide || delayCenter !== score.delayCenter) {
             score.center = center;
             score.wallW = this.scoreWallW;
+            score.delaySide = delaySide;
+            score.delayCenter = delayCenter;
             score.epoch++;
         }
+    }
+
+    _finishTurns(s, loser) {
+        const winner = loser ^ 1;
+        // Count the winner's turns already played so a terminal leaf still records the delay.
+        const elapsed = ((s.turn + loser) >> 1) + (s.generic ? s.extra[loser] : 0);
+        return elapsed + s.dist(winner);
+    }
+
+    _clearlyLost(pool, root, delayBelow) {
+        const first = pool.nFirst[root], end = first + pool.nLen[root];
+        let visits = 0;
+        for (let i = first; i < end; i++) visits = Math.max(visits, pool.nN[i]);
+        if (visits < 32) return false;
+        const enough = Math.max(16, visits / 8);
+        for (let i = first; i < end; i++) {
+            const n = pool.nN[i];
+            if (n >= enough && pool.nW[i] >= n * delayBelow) return false;
+        }
+        return true;
+    }
+
+    _delayChoice(pool, first, count, leader) {
+        const score = pool.score;
+        let pick = leader, best = -Infinity;
+        // Visits accumulated before the switch favor the old objective.
+        for (let i = first; i < first + count; i++) {
+            if (score.stamp[i] !== score.epoch || score.count[i] < 32) continue;
+            if (pool.nMean[i] > best) {
+                pick = i;
+                best = pool.nMean[i];
+            }
+        }
+        return pick;
     }
 
     _nodeMean(pool, i) {
@@ -577,7 +635,7 @@ class Bot {
 
     // The search loop: grows the tree under rootId from rootState until the deadline or maxIters.
     // Returns the number of searches done. Used by chooseMove and by pondering.
-    _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline) {
+    _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline, delayBelow = 0) {
         pool.finishedRoot = null;
         const o = this.o;
         const s = this.s;
@@ -602,8 +660,10 @@ class Bot {
         });
         const score = pool.score;
         const weight = o.scoreWeight, winWeight = 1 - weight;
-        const epoch = score ? score.epoch : 0;
-        const center = score ? ((rootState.turn & 1) === 0 ? score.center : -score.center) : 0;
+        let epoch = score ? score.epoch : 0;
+        let center = score ? (rootSide === 0 ? score.center : -score.center) : 0;
+        let delaying = score?.delaySide === rootSide;
+        const canDelay = score && delayBelow > 0 && rootState.wallsLeft[rootSide] > 0;
         const neutral = weight * 0.5;
         let iters = 0;
         const tStart = now();
@@ -615,7 +675,14 @@ class Bot {
             if ((iters & 31) === 0 && iters > 0 && nFirst[rootId] > 0) {
                 const t = now();
                 if (t >= deadline && (iters >= minIters || t >= hardDeadline)) break;
-                if (earlyStop && iters >= 64) {
+                if (canDelay && !delaying && iters >= 128 && (iters === 128 || (iters & 255) === 0) &&
+                    this._clearlyLost(pool, rootId, delayBelow)) {
+                    this._centerScore(score, rootState, rootSide);
+                    epoch = score.epoch;
+                    center = rootSide === 0 ? score.center : -score.center;
+                    delaying = true;
+                }
+                if (earlyStop && !delaying && iters >= 64) {
                     // Stop once the runner-up could not catch the leader even if it got every search left.
                     let n1 = 0, n2 = 0;
                     for (let i = nFirst[rootId], end = i + nLen[rootId]; i < end; i++) {
@@ -742,8 +809,15 @@ class Bot {
 
             let stepScore;
             if (score) {
-                const margin = nFlags[node] === FLAG_NORMAL ? this.leafMargin : score.exact[node];
-                const moverCenter = (movers ? movers[depth] === rootSide : depth & 1) ? center : -center;
+                let margin = nFlags[node] === FLAG_NORMAL ? this.leafMargin : score.exact[node];
+                const ours = movers ? movers[depth] === rootSide : depth & 1;
+                if (delaying) {
+                    // Cap the delay term at one step of margin across all lines.
+                    const later = this._finishTurns(s, rootSide) - score.delayCenter;
+                    const delay = Math.max(-0.5, Math.min(0.5, later / 4));
+                    margin += ours ? delay * (1 - win) : -delay * win;
+                }
+                const moverCenter = ours ? center : -center;
                 stepScore = 1 / (1 + Math.exp((moverCenter - margin) / o.scoreScale));
             }
 
