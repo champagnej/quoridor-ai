@@ -333,6 +333,7 @@ class View {
         const inProgress = this.game !== null && this.game.winner === null && this.controller.gameHistory.length > 1;
         document.getElementById("new_game_warning").classList.toggle("hidden", !inProgress);
         document.getElementById("new_game_back").classList.toggle("hidden", this.game === null);
+        this.mapEditor?.closeList();
         this.button.undo.disabled = true;
         this.button.redo.disabled = true;
         this.button.resign.disabled = true;

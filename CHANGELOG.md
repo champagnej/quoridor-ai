@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.1 (2026-12-03)
+
+- **The map list shows a small picture of each map,** so you can see its barriers, goals and fences before you play.
+- **The map list is now part of the New game card** instead of a separate window. Back returns to the card.
+
 ## 0.16.0 (2026-12-03)
 
 - **Expert now plays every 9×9 map.** All levels use the stronger bot on these maps, including ones with

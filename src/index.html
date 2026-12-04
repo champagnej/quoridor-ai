@@ -51,6 +51,7 @@
             <div class="fade_box in overlay" id="new_game_box">
                 <div class="card">
                     <button type="button" class="close hidden" id="new_game_back" aria-label="Back to the game">&times;</button>
+                    <div id="new_game_main">
                     <h2>New game</h2>
                     <p class="warning hidden" id="new_game_warning">The game in progress will end.</p>
                     <div class="field_label">Bot level</div>
@@ -65,7 +66,7 @@
                     <div class="map_setup">
                         <div class="map_choice">
                             <div class="field_label" id="map_label">Map</div>
-                            <button type="button" class="secondary_button" id="map_pick" aria-haspopup="dialog" aria-labelledby="map_label map_pick">Standard</button>
+                            <button type="button" class="secondary_button" id="map_pick" aria-labelledby="map_label map_pick">Standard</button>
                         </div>
                     </div>
                     <p class="map_import_status" id="map_import_status" role="status"></p>
@@ -78,6 +79,21 @@
                     <div class="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Light<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Dark<small>moves second</small></span></button>
+                    </div>
+                    </div>
+                    <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
+                    <div class="map_page" id="map_list" hidden>
+                        <h2 id="map_list_title">Maps</h2>
+                        <div class="segmented" id="map_tabs" role="group" aria-label="Which maps">
+                            <button type="button" data-tab="mine">My maps</button>
+                            <button type="button" data-tab="default">Default maps</button>
+                        </div>
+                        <div id="map_rows"></div>
+                        <p class="map_status" role="status"></p>
+                        <div class="card_actions">
+                            <button type="button" class="secondary_button" id="map_list_close">Back</button>
+                            <button type="button" class="primary_button" id="map_new">New map</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -172,19 +188,6 @@
         </section>
     </div>
 
-    <dialog class="card map_dialog" id="map_list" aria-labelledby="map_list_title">
-        <h2 id="map_list_title">Maps</h2>
-        <div class="segmented" id="map_tabs" role="group" aria-label="Which maps">
-            <button type="button" data-tab="mine">My maps</button>
-            <button type="button" data-tab="default">Default maps</button>
-        </div>
-        <div id="map_rows"></div>
-        <p class="map_status" role="status"></p>
-        <div class="card_actions">
-            <button type="button" class="secondary_button" id="map_list_close">Back</button>
-            <button type="button" class="primary_button" id="map_new">New map</button>
-        </div>
-    </dialog>
 
     <dialog class="card map_dialog" id="map_editor" aria-labelledby="map_editor_title">
         <h2 id="map_editor_title">Map editor</h2>

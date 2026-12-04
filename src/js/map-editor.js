@@ -37,7 +37,8 @@ class MapEditor {
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
         this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
         for (const button of this.tabs) button.onclick = () => this.showList(button.dataset.tab);
-        document.getElementById("map_list_close").onclick = () => this.list.close();
+        this.main = document.getElementById("new_game_main");
+        document.getElementById("map_list_close").onclick = () => this.closeList();
         for (const button of this.tools) button.onclick = () => this.selectTool(button.dataset.tool);
         this.saveButton.onclick = () => this.save();
         this.playButton.onclick = () => {
@@ -136,6 +137,7 @@ class MapEditor {
         for (const {id, map} of tab === "mine" ? this.saved : [{id: null, map: {name: "Standard"}}, ...starters]) {
             const row = document.createElement("div"), name = document.createElement("div");
             row.className = "map_list_row";
+            row.appendChild(MapEditor.thumbnail(id === null ? {} : map));
             name.className = "map_list_name";
             name.textContent = map.name;
             row.appendChild(name);
@@ -152,7 +154,7 @@ class MapEditor {
             };
             add("Play", () => {
                 this.select(id);
-                this.list.close();
+                this.closeList();
             });
             if (this.saved.some(item => item.id === id)) {
                 add("Edit", () => this.edit(id, map));
@@ -168,7 +170,57 @@ class MapEditor {
             row.appendChild(actions);
             rows.appendChild(row);
         }
-        if (!this.list.open) this.list.showModal();
+        if (this.list.hidden) {
+            this.main.hidden = true;
+            this.list.hidden = false;
+            this.list.closest(".card").scrollTop = 0;
+        }
+    }
+
+    closeList() {
+        this.list.hidden = true;
+        this.main.hidden = false;
+    }
+
+    // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
+    static thumbnail(map, side = 72) {
+        const m = QMaps.clean(map), n = m.size, scale = window.devicePixelRatio || 1;
+        const canvas = document.createElement("canvas");
+        canvas.className = "map_thumb";
+        canvas.width = canvas.height = Math.round(side * scale);
+        canvas.style.width = canvas.style.height = side + "px";
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", "Preview of " + (map.name || "the standard board"));
+        const ctx = canvas.getContext("2d"), css = getComputedStyle(document.documentElement);
+        const color = name => css.getPropertyValue(name).trim();
+        ctx.scale(scale, scale);
+        const step = side / n, gap = Math.max(1, step * 0.14), cell = step - gap;
+        ctx.fillStyle = color("--groove");
+        ctx.fillRect(0, 0, side, side);
+        const key = ([r, c]) => r * n + c;
+        const barriers = new Set(m.barriers.map(key));
+        const mine = new Set(m.goals.bottom.map(key)), theirs = new Set(m.goals.top.map(key));
+        for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+                const k = r * n + c;
+                ctx.fillStyle = color(barriers.has(k) ? "--barrier" : mine.has(k) ? "--goal-light"
+                    : theirs.has(k) ? "--goal-dark" : "--cell");
+                ctx.fillRect(c * step + gap / 2, r * step + gap / 2, cell, cell);
+            }
+        }
+        ctx.fillStyle = color("--map-wall");
+        for (const [t, r, c] of m.fences) {
+            if (t === "h") ctx.fillRect(c * step + gap / 2, (r + 1) * step - gap / 2, 2 * step - gap, gap);
+            else ctx.fillRect((c + 1) * step - gap / 2, r * step + gap / 2, gap, 2 * step - gap);
+        }
+        for (const [side_, fill] of [["bottom", "--pawn-light"], ["top", "--pawn-dark"]]) {
+            const [r, c] = m[side_];
+            ctx.fillStyle = color(fill);
+            ctx.beginPath();
+            ctx.arc((c + 0.5) * step, (r + 0.5) * step, cell * 0.38, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+        return canvas;
     }
 
     edit(id = null, map = {}) {
@@ -181,7 +233,6 @@ class MapEditor {
         this.selectTool("fence");
         this.renderDraft();
         this.returnToList = true;
-        this.list.close();
         this.editor.showModal();
     }
 
@@ -307,6 +358,7 @@ class MapEditor {
         this.select(item ? item.id : this.keep(map));
         this.tab = "mine";  // the list next opens where the new map is
         this.returnToList = false;
+        this.closeList();
         this.editor.close();
         this.pick.focus();
         return true;

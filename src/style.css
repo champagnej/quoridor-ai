@@ -480,7 +480,7 @@ button.button.hidden, input.hidden { display: none; }
 }
 .map_choice { flex: 1; min-width: 0; }
 #map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.card .map_import_status, .map_dialog .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
 .map_dialog {
     box-sizing: border-box;
@@ -494,7 +494,11 @@ button.button.hidden, input.hidden { display: none; }
 }
 .map_dialog::backdrop { background: var(--scrim); }
 .map_dialog button:disabled { opacity: 0.45; }
-.map_list_row { padding: 8px 0; border-top: 1px solid var(--line); }
+.map_list_row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.map_thumb { grid-row: span 2; border-radius: 6px; }
+/* Beside the picture there is room for two buttons a row on a phone. */
+.map_list_row .map_list_actions { grid-template-columns: repeat(2, 1fr); }
+.map_list_row .map_list_actions button { height: 34px; min-height: 34px; }
 .map_list_name { margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
 .map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; text-align: left; cursor: pointer; }
 #map_editor .map_switch input { flex: none; width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--accent); }
