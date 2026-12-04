@@ -656,7 +656,7 @@ button.button.hidden, input.hidden { display: none; }
 }
 #analysis_lines button {
     display: grid;
-    grid-template-columns: 4ch auto minmax(0, 1fr);
+    grid-template-columns: 9ch auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
     min-height: 28px;

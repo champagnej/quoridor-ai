@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.11 (2026-12-04)
+
+- **Win chances also show as a lead in moves**, like "4 moves behind · 10% to win", in play and on the
+  analysis board. It is the same estimate in other units: a 10% chance is what the bot would give a pawn about
+  4 steps behind in a plain race.
+
 ## 0.17.10 (2026-12-04)
 
 - **The bot understands when a path can't be blocked any more.** On bigger maps with lots of fences on both sides,

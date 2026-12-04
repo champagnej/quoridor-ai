@@ -304,6 +304,28 @@ class View {
 
     static fenceLabel(n) { return n > 20 ? "∞" : String(n); }
 
+    // A win chance as a lead in moves (his ask, 2026-12-04: "i don't really know what it means when it gives me like
+    // a 10% chance of winning other than i'm likely losing... but 4 moves behind kinda tells me more"). The bot's race
+    // evaluation turns a lead of d steps into the chance 1 / (1 + e^(-0.55 d)), so this reads that back. It is the
+    // same estimate in other units, so it is exactly as right or wrong as the percent next to it.
+    static lead(chance) {
+        const p = Math.min(1 - 1e-9, Math.max(1e-9, chance));
+        return Math.log(p / (1 - p)) / 0.55;
+    }
+
+    static leadLabel(chance) {
+        const lead = View.lead(chance), steps = Math.round(Math.abs(lead));
+        if (steps === 0) return "even";
+        const amount = steps >= 10 ? "10+ moves" : steps === 1 ? "1 move" : steps + " moves";
+        return amount + (lead > 0 ? " ahead" : " behind");
+    }
+
+    // Short form for the best-move lines: +2, −4, 0 or +10.
+    static leadShort(chance) {
+        const steps = Math.min(10, Math.round(Math.abs(View.lead(chance))));
+        return steps === 0 ? "0" : (View.lead(chance) > 0 ? "+" : "−") + steps;
+    }
+
     // Fence sliders (his ask, 2026-12-03): 0 to 20, then ∞ at the far right.
     static wireFenceSlider(box, onChange) {
         const input = box.querySelector("input");
@@ -561,7 +583,9 @@ class View {
             if (typeof chances[k] === "number") chance = chances[k];
         }
         el.classList.remove("hidden");
-        el.textContent = chance === null ? "Win chance pending" : Math.round(chance * 100) + "% to win";
+        el.textContent = chance === null ? "Win chance pending"
+            : this.game.winner !== null ? Math.round(chance * 100) + "% to win"
+            : View.leadLabel(chance) + " · " + Math.round(chance * 100) + "% to win";
     }
 
     _renderNumberOfLeftWalls() {
