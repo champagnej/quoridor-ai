@@ -1,0 +1,1 @@
+{"v":2,"name":"Seeded 7 / 2","size":7,"fences":[["v",5,2]],"barriers":[[4,0],[1,3],[3,2]],"goals":{"bottom":[[0,4],[0,1]],"top":[[6,0],[6,5]]},"bottom":[6,3],"top":[0,3],"walls":{"bottom":8,"top":8},"barrierFences":false}

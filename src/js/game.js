@@ -195,7 +195,7 @@ class Game {
         this.size = size;
         this.barriers = [];
         this.mapFences = [];
-        this.engineCompatible = size === 9;
+        this.engineCompatible = Game.supportsMap(map);
         this.board = null;
         this.winner = null;
         this._turn = null;
@@ -715,7 +715,9 @@ class Game {
     }
 
     static supportsMap(map) {
-        return (map?.size ?? 9) === 9;
+        const rows = map?.size ?? 9, cols = map?.width ?? rows;
+        return Number.isInteger(rows) && rows >= 5 && rows <= 19 &&
+            Number.isInteger(cols) && cols >= 5 && cols <= 19;
     }
 
     // Barriers close every edge into their square, including the landing edge of a straight jump.

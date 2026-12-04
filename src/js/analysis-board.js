@@ -53,15 +53,7 @@ class AnalysisBoard {
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
             if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);
-            if (Game.supportsMap(record.map?.map)) {
-                button.onclick = () => this.open(record, this.aboutButton);
-            } else {
-                button.disabled = true;
-                const note = document.createElement("small");
-                note.className = "small";
-                note.textContent = View.ANALYSIS_MAP_NOTE;
-                button.appendChild(note);
-            }
+            button.onclick = () => this.open(record, this.aboutButton);
             if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
             const resume = document.createElement("button");
             resume.type = "button";
@@ -79,7 +71,6 @@ class AnalysisBoard {
     }
 
     open(record, returnFocus) {
-        if (!Game.supportsMap(record.map?.map)) return;
         try {
             this.positions = QAnalysis.replay(record);
         } catch (e) {
@@ -147,7 +138,7 @@ class AnalysisBoard {
             const button = document.createElement("button");
             button.type = "button";
             button.onclick = () => this.jump(i + 1);
-            button.textContent = (i + 1) + ". " + QAnalysis.notation(move);
+            button.textContent = (i + 1) + ". " + QAnalysis.notation(move, this.positions[0].size);
             button.title = by === "human" ? "You" : "Bot";
             const mark = document.createElement("span");
             mark.className = "analysis_mark " + by;
@@ -212,7 +203,7 @@ class AnalysisBoard {
         const move = result && result.bestMove;
         this.view.renderBestMove(move);
         document.getElementById("analysis_best").textContent = this.view.game.winner !== null
-            ? "Game over" : move ? "Best move " + QAnalysis.notation(move) : "Best move …";
+            ? "Game over" : move ? "Best move " + QAnalysis.notation(move, this.view.game.size) : "Best move …";
         document.getElementById("analysis_chance").textContent = result
             ? "Your win chance " + Math.round(result.humanChance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);

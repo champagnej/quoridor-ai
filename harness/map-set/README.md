@@ -12,3 +12,12 @@ the runner prints the win rate, 95% Wilson interval, and results for both sides.
 
 To add new uploaded layouts after pulling games, run `node harness/make-map-set.js <games/remote>`.
 The script keeps the existing set when it adds maps.
+
+The `any/` folder holds standard boards and two seeded custom maps each at sizes 5, 7, 11, 13, 15 and 19.
+It also holds the shared center goal map from game `2026-12-04T04-29-49-732Z-lxjx`. The custom maps vary
+the goal squares, barriers and starting fences, with both settings for fences along barriers.
+
+Run `node harness/any-match.js classic log/any-classic.jsonl` to play Expert against the classic bot, or
+`node harness/any-match.js pruning log/any-pruning.jsonl` to compare the generic engine with pruning on and
+off on sizes 15 and 19. Both run at K=39 and swap sides for each seeded opening. Add an opening count for
+more pairs. Run `node harness/any-speed.js` for local iterations per second with 95% bootstrap intervals.

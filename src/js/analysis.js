@@ -6,11 +6,11 @@ const QUICK_SEARCHES = 2000, DEEP_SEARCHES = 20000;
 // Starting defaults, in percentage points lost by the mover.
 const INACCURACY = 10, MISTAKE = 20, BLUNDER = 35;
 
-function notation(move) {
+function notation(move, rows = 9) {
     const [pawn, horizontal, vertical] = move;
     const [row, col] = pawn || horizontal || vertical;
-    // Board column 0 is a (left), row 0 is 9 (top). A fence uses the square at its top-left anchor.
-    return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghi"[col] + (9 - row);
+    // A fence uses the square at its top-left anchor.
+    return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghijklmnopqrs"[col] + (rows - row);
 }
 
 // The map a saved game was played on, turned to the side he played (game records keep {map, side}), or null.
@@ -45,8 +45,10 @@ function mistakeMark(before, after, by) {
 }
 
 function analyze(positions, searches, weights, report) {
-    if (positions.some(game => game.engineCompatible === false)) throw new Error("Analysis requires a 9×9 board");
-    const Q = node ? require("./engine.js") : root.QEngine;
+    if (!positions.length) return;
+    const Any = node ? require("./engine-any.js") : root.QEngineAny;
+    const generic = Any.usesGeneric(positions[0]);
+    const Q = generic ? Any : node ? require("./engine.js") : root.QEngine;
     const {Bot} = node ? require("./bot.js") : root.QBot;
     const {Net} = node ? require("./neteval.js") : root.QNet;
     let seed;
@@ -57,16 +59,15 @@ function analyze(positions, searches, weights, report) {
         seed ^= seed << 5;
         return (seed >>> 0) / 4294967296;
     };
-    // Expert's learned evaluator, with a fresh tree and a fixed budget. Skip its timed
-    // margin search and opening shortcut. The bot can still solve a pawn-only race exactly.
-    const bot = new Bot({net: new Net(weights), maxIters: searches, timeMs: Infinity, openingMoves: 0, reuse: 0, rand});
+    // Each position gets a fresh search, with the evaluator used on that board.
+    const bot = new Bot({net: generic ? null : new Net(weights), maxIters: searches, timeMs: Infinity, openingMoves: 0, reuse: 0, rand});
     positions.forEach((game, ply) => {
         const state = Q.State.fromOriginal(game);
         let bestMove = null, winRate;
         if (state.winner === -1) {
             seed = ply + 1;
             const move = bot.chooseMove(state);
-            if (move >= 0) bestMove = Q.toOriginalMove(move);
+            if (move >= 0) bestMove = Q.toOriginalMove(move, game.size, game.width);
             winRate = bot.lastStats.winRate;
         } else {
             winRate = Number(state.winner === (state.turn & 1));  // after a win, the side to move is the loser

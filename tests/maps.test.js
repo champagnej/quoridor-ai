@@ -184,7 +184,7 @@ test("barriers block steps and straight jumps, opening both diagonals", () => {
     const clone = Game.clone(g);
     assert.equal(clone.pawnOfTurn.isHumanSide, true);
     assert.equal(clone.size, 5);
-    assert.equal(clone.engineCompatible, false);
+    assert.equal(clone.engineCompatible, true);
     assert.equal(clone.movePawn(2, 3, true), true);
     assert.equal(g.turn, 0);
 });
@@ -275,7 +275,7 @@ test("seeded legal games finish on 5, 9 and 15 square custom boards", () => {
     }
 });
 
-test("non-9x9 records replay for Continue and stay out of engine analysis", () => {
+test("non-9x9 records replay for Continue and engine analysis", () => {
     const A = require("../src/js/analysis.js");
     const map = M.SAMPLES[3], rotated = M.rotate(map);
     const g = new Game(false, false, null, rotated);
@@ -285,7 +285,13 @@ test("non-9x9 records replay for Continue and stay out of engine analysis", () =
     const positions = A.replay(record, Game);
     assert.equal(positions[1].size, rotated.size);
     assert.deepEqual(positions[1].board.pawns, g.board.pawns);
-    assert.throws(() => A.analyze(positions, 1, null, () => {}), /9\u00d79 board/);
+    const analysis = [];
+    A.analyze(positions, 4, null, result => analysis.push(result));
+    assert.equal(analysis.length, 2);
+    for (const result of analysis) {
+        assert.ok(positions[result.ply].isPossibleNextMove(result.bestMove));
+        assert.ok(result.humanChance >= 0 && result.humanChance <= 1);
+    }
 });
 
 test("analysis scores a 9x9 map with a barrier jump onto a custom goal", () => {
@@ -333,17 +339,24 @@ test("a pawn-only map can leave both pawns stuck with no winner", () => {
     assert.ok(s.canPlay(bot.chooseMove(s)));
 });
 
-// His rule (2026-12-03): the win chance always shows, even a rough one, so he can catch a bot that is way off.
-// The worker sends the classic bot's lastStats as the move's stats; this keeps them coming.
-test("the classic bot reports its win chance on a map it plays", () => {
-    const AI = vm.runInContext("AI", ctx);
-    const map = M.clean({size: 7, barriers: [[3, 3]]});
-    const g = new Game(true, false, null, map);
-    // Past the first move of each pawn, which can be a straight step with no search.
-    for (const move of [[[5, 3], null, null], [[1, 3], null, null], [[5, 2], null, null]]) assert.equal(g.doMove(move, true), true);
-    const ai = new AI(300, 0.2, false, false);
-    assert.ok(ai.chooseNextMove(g, 2000));
-    assert.equal(typeof ai.lastStats?.winRate, "number");
-    assert.ok(ai.lastStats.iters > 0);
-    assert.match(fs.readFileSync(path.join(src, "worker.js"), "utf8"), /stats: \{winRate: \+st\.winRate/);
+test("every worker level reports a win chance on every generic board size", () => {
+    const replies = [], worker = vm.createContext({atob, performance, onmessage: null,
+        postMessage: message => replies.push(message), setTimeout: fn => fn()});
+    worker.self = worker;
+    worker.importScripts = file => vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), worker);
+    worker.importScripts("worker.js");
+    for (let size = 5; size <= 19; size++) {
+        if (size === 9) continue;
+        const last = size - 1;
+        const map = M.clean({size, bottom: [last - 1, last], top: [0, 2],
+            goals: {bottom: [[last, last]], top: [[last, 2]]}});
+        const game = new Game(true, false, null, map);
+        for (const simulations of [2500, 7500, 20000, 60000, "expert"]) {
+            worker.onmessage({data: {game: structuredClone(game), numOfMCTSSimulations: simulations}});
+            const reply = structuredClone(replies.at(-1));
+            assert.deepEqual(reply.move, [[last, last], null, null]);
+            assert.equal(reply.stats.winRate, 1);
+            assert.equal(reply.stats.solved, 0);
+        }
+    }
 });

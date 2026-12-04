@@ -146,14 +146,6 @@ class View {
         const share = document.getElementById("share_games");
         share.checked = GameRecorder.sharing();
         share.onchange = () => GameRecorder.setSharing(share.checked);
-        // Win chance (his ask, 2026-12-01): off by default, remembered in this browser.
-        this.htmlShowWinChance = document.getElementById("show_win_chance");
-        try { this.htmlShowWinChance.checked = localStorage.getItem("quoridorShowWinChance") === "1"; } catch (e) { /* storage blocked */ }
-        this.htmlShowWinChance.onchange = () => {
-            try { localStorage.setItem("quoridorShowWinChance", this.htmlShowWinChance.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
-            if (this.game) this._renderWinChance();
-        };
-
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
                 this._removePreviousRender();
@@ -314,10 +306,7 @@ class View {
         this.headStartInput.value = this.headStart;
         this.headStartInput.setAttribute("aria-valuetext", label);
         const note = document.getElementById("odds_note"), map = this.mapEditor.map;
-        // A map Expert's engine can't play yet says so in this one short hint, which keeps the card on a phone screen.
-        note.textContent = this.headStart || !map ? "odds game, not rated"
-            : Game.supportsMap(map) ? "map game, not rated" : "classic bot, not rated";
-        note.title = map && !Game.supportsMap(map) ? "The classic bot plays this map at every level, including Expert." : "";
+        note.textContent = this.headStart || !map ? "odds game, not rated" : "map game, not rated";
         note.classList.toggle("hidden", !map && !this.headStart && this.fences.human === 10 && this.fences.bot === 10);
     }
 
@@ -376,11 +365,7 @@ class View {
         document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
-        const canAnalyze = this.game.engineCompatible;
-        document.getElementById("result_analyze").hidden = !rec || !canAnalyze;
-        const note = document.getElementById("result_analysis_note");
-        note.hidden = canAnalyze;
-        note.textContent = canAnalyze ? "" : View.ANALYSIS_MAP_NOTE;
+        document.getElementById("result_analyze").hidden = !rec;
         this.htmlResultBox.classList.toggle("unrated", !!rec && GameRecorder.isOdds(rec));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
@@ -534,18 +519,16 @@ class View {
         }
     }
 
-    // Your chance to win as the bot last estimated it, for the position shown or the latest one before it.
-    // Hidden when the setting is off, before the bot's first estimate, and once the game is over.
+    // Keep showing the latest estimate while the bot thinks.
     _renderWinChance() {
         const el = document.getElementById("win_chance");
-        let chance = null;
+        let chance = this.game.winner === null ? null : Number(this.game.winner.isHumanPlayer);
         const chances = this.controller.chances || [];
         for (let k = Math.min(this.controller.gameHistory.length, chances.length) - 1; k >= 0 && chance === null; k--) {
             if (typeof chances[k] === "number") chance = chances[k];
         }
-        const show = this.htmlShowWinChance.checked && chance !== null && this.game.winner === null;
-        el.classList.toggle("hidden", !show);
-        if (show) el.textContent = Math.round(chance * 100) + "% to win";
+        el.classList.remove("hidden");
+        el.textContent = chance === null ? "Win chance pending" : Math.round(chance * 100) + "% to win";
     }
 
     _renderNumberOfLeftWalls() {
@@ -837,5 +820,4 @@ class View {
 }
 
 // Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞).
-View.ANALYSIS_MAP_NOTE = "Analysis needs a 9×9 board.";
 View.FENCE_STEPS = [...Array(21).keys(), 100];

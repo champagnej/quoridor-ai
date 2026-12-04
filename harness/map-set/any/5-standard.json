@@ -1,0 +1,1 @@
+{"v":2,"name":"Standard 5","size":5,"fences":[],"barriers":[],"goals":{"bottom":[[0,0],[0,1],[0,2],[0,3],[0,4]],"top":[[4,0],[4,1],[4,2],[4,3],[4,4]]},"bottom":[4,2],"top":[0,2],"walls":{"bottom":5,"top":5}}

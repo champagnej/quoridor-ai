@@ -30,6 +30,7 @@
     <script src="js/map-editor.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
+    <script src="js/engine-any.js"></script>
     <script src="js/analysis.js"></script>
     <script src="js/analysis-board.js"></script>
     <script src="js/controller.js"></script>
@@ -120,7 +121,6 @@
                         <button type="button" class="primary_button" id="result_new_game">New game</button>
                         <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
                     </div>
-                    <p class="small" id="result_analysis_note" hidden></p>
                 </div>
             </div>
 
@@ -257,7 +257,6 @@
             <h2>Settings</h2>
             <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
             <p class="setting_note">No name or account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
-            <label class="setting"><input type="checkbox" id="show_win_chance"> Show your chance to win, as the bot sees it</label>
             <div id="versions_section" hidden>
                 <h2>Versions</h2>
                 <p class="small">Every published version stays playable, each with its own bot, so you can compare them.</p>

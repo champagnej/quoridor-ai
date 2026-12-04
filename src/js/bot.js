@@ -42,6 +42,7 @@ const DEFAULTS = {
     tempo: 0.5,           // the player to move is half a step ahead
     raceScale: 2.5,       // slope once nobody has walls (the race is nearly decided)
     wallSet: "union",     // probable walls plus walls cutting an opposing shortest path
+    pruneWalls: true,     // keep path fences and setups on large generic boards
     policy: 2,            // exploration strength for detour-weighted move priors (0 = plain UCT)
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
@@ -124,15 +125,16 @@ function getEvalLuts(raceScale, evalScale, wallWeight, tempo) {
 
 // Flat struct-of-arrays MCTS node pool.
 // Note: node 0 is always the root, so nFirst[i] === 0 unambiguously means "unexpanded".
-function createPool(cap, useScore) {
+function createPool(cap, useScore, wide = false) {
+    const Small = wide ? Uint16Array : Uint8Array;
     return {
         cap,
         nodeCount: 0,
         dirtyEnd: 0, // slots >= dirtyEnd are guaranteed zero-initialized in nFirst/nN/nFlags
-        nMove: new Uint8Array(cap),
+        nMove: new Small(cap),
         nFirst: new Int32Array(cap),
-        nLen: new Uint8Array(cap),
-        nUnvisited: new Uint8Array(cap),
+        nLen: new Small(cap),
+        nUnvisited: new Small(cap),
         nN: new Int32Array(cap),
         nW: new Float64Array(cap),
         nMean: new Float64Array(cap),
@@ -152,10 +154,10 @@ function growPool(pool, minCap) {
     let newCap = pool.cap;
     while (newCap < minCap) newCap <<= 1;
     const copyInto = (Ctor, old) => { const a = new Ctor(newCap); a.set(old); return a; };
-    pool.nMove = copyInto(Uint8Array, pool.nMove);
+    pool.nMove = copyInto(pool.nMove.constructor, pool.nMove);
     pool.nFirst = copyInto(Int32Array, pool.nFirst);
-    pool.nLen = copyInto(Uint8Array, pool.nLen);
-    pool.nUnvisited = copyInto(Uint8Array, pool.nUnvisited);
+    pool.nLen = copyInto(pool.nLen.constructor, pool.nLen);
+    pool.nUnvisited = copyInto(pool.nUnvisited.constructor, pool.nUnvisited);
     pool.nN = copyInto(Int32Array, pool.nN);
     pool.nW = copyInto(Float64Array, pool.nW);
     pool.nMean = copyInto(Float64Array, pool.nMean);
@@ -172,16 +174,17 @@ function growPool(pool, minCap) {
 }
 
 // Reusable scratch pool for bots with reuse=0 (avoids allocating/faulting MBs per Bot instance).
-const sharedScratchPools = [null, null];
-function getScratchPool(minCap, useScore) {
-    const i = useScore ? 1 : 0;
+const sharedScratchPools = [null, null, null, null];
+function getScratchPool(minCap, useScore, wide) {
+    const i = (useScore ? 1 : 0) + (wide ? 2 : 0);
     let pool = sharedScratchPools[i];
-    if (!pool) pool = sharedScratchPools[i] = createPool(minCap, useScore);
+    if (!pool) pool = sharedScratchPools[i] = createPool(minCap, useScore, wide);
     else if (pool.cap < minCap) growPool(pool, minCap);
     return pool;
 }
 
 function sameState(a, b) {
+    if (a.generic || b.generic) return a.generic && b.generic && a.samePosition(b);
     return a.turn === b.turn
         && a.pos[0] === b.pos[0] && a.pos[1] === b.pos[1]
         && a.rules.key === b.rules.key
@@ -267,6 +270,24 @@ class Bot {
         this.newSolvesLeft = 0;
     }
 
+    useEngine(state) {
+        if (state.generic === this.s.generic) return;
+        this.s = new state.constructor();
+        this.after = new state.constructor();
+        this.tmp = null;
+        this.gainState = null;
+        this.prevRootId = -1;
+        this.ponderState = null;
+        if (this.pool) this.pool = createPool(this.pool.cap, this.o.scoreWeight > 0, !!state.generic);
+        this.childBuf = state.generic ? new Uint16Array(19 * 19 + 2 * 18 * 18) : new Uint8Array(210);
+        this.map0 = state.generic ? new Float64Array(361) : new Int8Array(81);
+        if (state.generic) {
+            this.pathMover = new Uint8Array(this.path.length);
+            this.fenceDists = [0, 0];
+            this.anyPriors = new Float32Array(this.childBuf.length);
+        }
+    }
+
     _resetPoolToRoot(pool) {
         if (pool.nodeCount > pool.dirtyEnd) pool.dirtyEnd = pool.nodeCount;
         pool.nodeCount = 1;
@@ -302,7 +323,7 @@ class Bot {
     // Compact live subtree rooted at oldRootId into fresh index 0..newCount-1 (keeps pool bounded under reuse=1).
     _compactSubtree(pool, oldRootId) {
         const score = pool.score;
-        const np = createPool(pool.cap, score !== null);
+        const np = createPool(pool.cap, score !== null, pool.nMove instanceof Uint16Array);
         const copyScore = score && ((from, to) => {
             np.score.sum[to] = score.sum[from];
             np.score.count[to] = score.count[from];
@@ -379,12 +400,13 @@ class Bot {
     chooseMove(rootState) {
         const t0 = now();
         const o = this.o;
+        this.useEngine(rootState);
         if (rootState.winner !== -1) throw new Error("chooseMove called on a finished game");
 
         // Original heuristic: first move of each pawn goes straight forward if that is a shortest step.
         // openingMoves stretches it over the first few moves (his idea, 2026-12-01: the opening should be quick)
         // until anyone places a wall; a blocked step (the pawns meet) falls through to the search.
-        if (!rootState.rules.custom && rootState.turn < 2 * o.openingMoves && (rootState.turn < 2 ||
+        if (!rootState.generic && !rootState.rules.custom && rootState.turn < 2 * o.openingMoves && (rootState.turn < 2 ||
             (rootState.hWallLo | rootState.hWallHi | rootState.vWallLo | rootState.vWallHi) === 0)) {
             const m = this.firstMove(rootState);
             if (m >= 0) {
@@ -397,7 +419,7 @@ class Bot {
         this.newSolvesLeft = o.maxNewSolves;
 
         // The opponent is out of walls and we can force the win: take the line that wins by the most steps.
-        if (o.marginPlay) {
+        if (!rootState.generic && o.marginPlay) {
             const r = this.marginSolve(rootState);
             if (r) {
                 this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
@@ -407,7 +429,7 @@ class Bot {
         }
 
         // No walls left on either side: play the exact endgame move.
-        if (rootState.wallsLeft[0] === 0 && rootState.wallsLeft[1] === 0) {
+        if (!rootState.generic && rootState.wallsLeft[0] === 0 && rootState.wallsLeft[1] === 0) {
             const tab = this.raceTable(rootState);
             if (tab) {
                 const m = tab.bestMove(rootState);
@@ -424,7 +446,7 @@ class Bot {
             const want = o.maxIters < Infinity
                 ? Math.min(524288, Math.max(8192, o.maxIters * 20))
                 : 262144;
-            pool = getScratchPool(want, o.scoreWeight > 0);
+            pool = getScratchPool(want, o.scoreWeight > 0, rootState.generic);
         }
 
         const reusedId = o.reuse ? this.reuseRoot(rootState) : -1;
@@ -517,7 +539,22 @@ class Bot {
         const rand = this.rand;
         const cConst = o.c;
         const cLogTab = this.cLogTab;
-        const path = this.path;
+        let path = this.path;
+        let movers = rootState.generic ? this.pathMover : null;
+        const rootSide = rootState.turn & 1;
+        // A head start can give a parent and child the same mover.
+        if (movers) movers[0] = rootSide ^ 1;
+        const recordMover = movers && ((depth, side) => {
+            if (depth === path.length) {
+                this.path = new Int32Array(depth * 2);
+                this.path.set(path);
+                path = this.path;
+                this.pathMover = new Uint8Array(depth * 2);
+                this.pathMover.set(movers);
+                movers = this.pathMover;
+            }
+            movers[depth] = side;
+        });
         const score = pool.score;
         const weight = o.scoreWeight, winWeight = 1 - weight;
         const epoch = score ? score.epoch : 0;
@@ -565,7 +602,7 @@ class Bot {
                 let best;
                 if (o.policy > 0) {
                     const scale = o.policy * Math.sqrt(nN[node] + 1);
-                    const unvisited = 1 - nMean[node];
+                    const unvisited = movers && movers[depth] === (s.turn & 1) ? nMean[node] : 1 - nMean[node];
                     let bestU = -Infinity;
                     for (let i = first; i < end; i++) {
                         const ni = nN[i];
@@ -620,6 +657,7 @@ class Bot {
                     }
                 }
                 node = best;
+                if (movers) recordMover(depth + 1, s.turn & 1);
                 path[++depth] = node;
                 s.play(nMove[node]);
             }
@@ -631,7 +669,7 @@ class Bot {
             } else if (flag >= 2) {
                 win = (flag - 2) * 0.5;
             } else if (nN[node] === 0 && node !== rootId) {
-                win = this.leafValue(pool, node, s);
+                win = this.leafValue(pool, node, s, movers ? movers[depth] : undefined);
             } else {
                 // Expansion
                 this.expand(pool, node, s);
@@ -649,17 +687,18 @@ class Bot {
                             if (pool.nPrior[i] > pool.nPrior[child]) child = i;
                         }
                     } else child += (rand() * nLen[node]) | 0;
+                    if (movers) recordMover(depth + 1, s.turn & 1);
                     s.play(nMove[child]);
                     node = child;
                     path[++depth] = node;
-                    win = this.leafValue(pool, node, s);
+                    win = this.leafValue(pool, node, s, movers ? movers[depth] : undefined);
                 }
             }
 
             let stepScore;
             if (score) {
                 const margin = nFlags[node] === FLAG_NORMAL ? this.leafMargin : score.exact[node];
-                const moverCenter = (depth & 1) ? center : -center;
+                const moverCenter = (movers ? movers[depth] === rootSide : depth & 1) ? center : -center;
                 stepScore = 1 / (1 + Math.exp((moverCenter - margin) / o.scoreScale));
             }
 
@@ -681,12 +720,12 @@ class Bot {
                     score.sum[cur] = sum;
                     score.stamp[cur] = epoch;
                     nMean[cur] = winWeight * winMean + weight * (sum / count);
-                    stepScore = 1 - stepScore;
+                    if (!movers || movers[d] !== movers[d - 1]) stepScore = 1 - stepScore;
                 } else {
                     nMean[cur] = winMean;
                 }
                 if (prevN === 0 && d > 0) nUnvisited[path[d - 1]]--;
-                win = 1 - win;
+                if (!movers || movers[d] !== movers[d - 1]) win = 1 - win;
             }
             if (nFlags[rootId] !== FLAG_NORMAL || (nFirst[rootId] > 0 && nLen[rootId] === 1)) break;
         }
@@ -695,6 +734,7 @@ class Bot {
 
     // Puts rootState's wall layout into the distMap cache so hot root rollouts hit from iter 1.
     _warmRoot(rootState) {
+        if (rootState.generic) return;
         const key = rootState.rules.key;
         if (this.dmRulesKey !== key) {
             if (this.dmRulesKey !== null) {
@@ -795,9 +835,10 @@ class Bot {
     // move): the branch our last search expected, or a fresh tree (after an undo or a forced move).
     // ponderStep(ms) grows it. When the real reply comes, chooseMove picks up the matching branch.
     ponderStart(state) {
+        this.useEngine(state);
         const pool = this.pool;
         if (!pool || state.winner !== -1) return false;
-        if (state.wallsLeft[0] === 0 && state.wallsLeft[1] === 0) return false; // exact endgame, no search
+        if (!state.generic && state.wallsLeft[0] === 0 && state.wallsLeft[1] === 0) return false; // exact endgame, no search
         let id = this._expectedChild(state);
         if (id < 0) id = this._resetPoolToRoot(pool);
         else if (pool.nodeCount > (pool.cap >> 1) && pool.nodeCount > 65536) {
@@ -834,9 +875,10 @@ class Bot {
             if (pool.nMove[i] === this.lastMove) { mine = i; break; }
         }
         if (mine < 0 || pool.nFlags[mine] !== FLAG_NORMAL) return -1;
-        const tmp = (this.tmp = this.tmp || new State());
+        const tmp = (this.tmp = this.tmp || new this.s.constructor());
         tmp.copyFrom(this.prevState);
         tmp.play(this.lastMove);
+        if (tmp.generic && tmp.toMove === this.prevState.toMove) return -1;
         if (state && !sameState(tmp, state)) return -1;
         return mine;
     }
@@ -862,9 +904,10 @@ class Bot {
         // Short of a near-sure win, the search's wall stands: overriding its wall timing in close games leaned
         // toward winning by less and losing by more (2026-12-01, against the same Strong: 7.7 vs 9.6 steps won).
         const opDist = rootState.dist(op);
-        const tmp = (this.gainState = this.gainState || new State());
+        const tmp = (this.gainState = this.gainState || new this.s.constructor());
+        const h0 = rootState.H0 ?? H0;
         const gain = ch => {
-            if (ch.move < H0) return here - map[ch.move];
+            if (ch.move < h0) return here - map[ch.move];
             tmp.copyFrom(rootState);
             tmp.play(ch.move);
             return tmp.dist(op) - opDist;
@@ -873,28 +916,28 @@ class Bot {
         // gets you one step closer, but if you're dead lost, then at least try to do the fences". So an empty fence
         // gives way to the fence that lengthens his path most, or else to the best step toward the goal. Off by
         // default: at 3% in 5-vs-unlimited games it cut empty fences (6 vs 10) but lost by more (18.8 vs 16.5 steps).
-        if (best.move >= H0 && bestMean < this.o.noEmptyWallsBelow && gain(best) <= 0) {
+        if (best.move >= h0 && bestMean < this.o.noEmptyWallsBelow && gain(best) <= 0) {
             let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
             for (const ch of root.children) {
                 if (ch.n === 0) continue;
                 const g = gain(ch);
-                if (ch.move >= H0) {
+                if (ch.move >= h0) {
                     if (g > wallGain || (g === wallGain && wall && ch.n > wall.n)) { wall = ch; wallGain = g; }
                 } else if (g > stepGain || (g === stepGain && ch.n > step.n)) { step = ch; stepGain = g; }
             }
             if (wall || step) return wall || step;
         }
-        if (best.move >= H0 && bestMean < this.o.marginFrom) return best;
+        if (best.move >= h0 && bestMean < this.o.marginFrom) return best;
         const floor = losing ? -Infinity : bestMean - this.o.progressMargin;
         const wallsMayReplace = !losing && bestMean >= this.o.marginFrom;
         let pick = best, pickGain = gain(best);
         for (const ch of root.children) {
             if (ch === best || ch.n === 0 || mean(ch) < floor) continue;
-            const isWall = ch.move >= H0;
+            const isWall = ch.move >= h0;
             if (isWall && !wallsMayReplace) continue;
             const g = gain(ch);
             const better = g > pickGain ||
-                (g === pickGain && pick !== best && (pick.move >= H0) === isWall && ch.n > pick.n);
+                (g === pickGain && pick !== best && (pick.move >= h0) === isWall && ch.n > pick.n);
             if (better) { pick = ch; pickGain = g; }
         }
         return pick;
@@ -906,7 +949,7 @@ class Bot {
         const pool = this.pool;
         if (!pool) return -1;
         let mine;
-        const tmp = (this.tmp = this.tmp || new State());
+        const tmp = (this.tmp = this.tmp || new this.s.constructor());
         if (this.ponderState) {
             mine = this.ponderRootId;
             tmp.copyFrom(this.ponderState);
@@ -919,7 +962,10 @@ class Bot {
         const op = tmp.turn & 1;
         let x = -1;
         if (tmp.pos[op] !== rootState.pos[op]) x = rootState.pos[op];
-        else {
+        else if (tmp.generic) {
+            const id = rootState.fences.findIndex((f, i) => f === 2 && tmp.fences[i] !== 2);
+            if (id >= 0) x = tmp.H0 + id;
+        } else {
             const dhLo = tmp.hWallLo ^ rootState.hWallLo;
             const dhHi = tmp.hWallHi ^ rootState.hWallHi;
             const dvLo = tmp.vWallLo ^ rootState.vWallLo;
@@ -952,14 +998,14 @@ class Bot {
     }
 
     // Win chance of a freshly reached node. Exact nodes stop expanding, but still have a score.
-    leafValue(pool, nodeId, s) {
+    leafValue(pool, nodeId, s, mover = (s.turn & 1) ^ 1) {
         const score = pool.score;
         if (s.winner !== -1) {
             pool.nFlags[nodeId] = FLAG_TERMINAL;
             if (score) score.exact[nodeId] = s.dist(s.winner ^ 1);
             return 1;
         }
-        if (s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
+        if (!s.generic && s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
             const tab = this.raceTable(s);
             if (tab) {
                 const ex = 1 - tab.valueToMove(s);
@@ -979,18 +1025,20 @@ class Bot {
             if (score) {
                 const d = this.netDists, t = s.turn & 1;
                 d[0] = NaN;
-                vn = 1 - net.value(s, d);
+                vn = net.value(s, d);
+                if (t !== mover) vn = 1 - vn;
                 // Custom nets can supply just a win chance.
-                this.leafMargin = Number.isNaN(d[0])
-                    ? -this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1))
-                    : -this.estimatedMargin(s, d[0], d[1]);
+                this.leafMargin = (t === mover ? 1 : -1) * (Number.isNaN(d[0])
+                    ? this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1))
+                    : this.estimatedMargin(s, d[0], d[1]));
             } else {
-                vn = 1 - net.value(s);
+                vn = net.value(s);
+                if ((s.turn & 1) !== mover) vn = 1 - vn;
             }
             const mix = this.o.netMix;
-            return mix >= 1 ? vn : mix * vn + (1 - mix) * this.evaluate(s);
+            return mix >= 1 ? vn : mix * vn + (1 - mix) * this.evaluate(s, false, mover);
         }
-        return this.evaluate(s, score !== null);
+        return this.evaluate(s, score !== null, mover);
     }
 
     firstMove(st) {
@@ -1018,6 +1066,8 @@ class Bot {
                 return;
             }
         }
+
+        if (s.generic) { this.expandAny(pool, nodeId, s, np); return; }
 
         const cb = this.childBuf;
         let nc = 0;
@@ -1111,6 +1161,39 @@ class Bot {
         if (this.o.policy > 0) this.setMovePriors(s, pool, first, nc);
     }
 
+    expandAny(pool, nodeId, s, np) {
+        const t = s.toMove, op = t ^ 1, moves = this.childBuf, priors = this.anyPriors;
+        const map = s.distanceMap(t), here = map[s.pos[t]], there = s.dist(op);
+        let count = np, sum = 0;
+        for (let i = 0; i < np; i++) {
+            moves[i] = this.pawnBuf[i];
+            priors[i] = this.movePrior(here - map[moves[i]], 0);
+            sum += priors[i];
+        }
+        if (s.wallsLeft[t] > 0) {
+            const prune = this.o.pruneWalls !== false && s.H0 > 81 && np > 0;
+            const candidates = s.wallCandidates(prune), distances = this.fenceDists;
+            const cost = s.wallsLeft[t] > 20 ? 1 : this.o.wallWeight;
+            for (const id of candidates) {
+                if (!s.fenceDistances(id, distances)) continue;
+                const delta = distances[op] - there - (distances[t] - here);
+                moves[count] = s.H0 + id;
+                priors[count] = this.movePrior(delta, cost);
+                sum += priors[count++];
+            }
+        }
+        if (count === 0) return;
+        const first = this._allocChildren(pool, nodeId, count);
+        for (let i = 0; i < count; i++) {
+            pool.nMove[first + i] = moves[i];
+            pool.nPrior[first + i] = priors[i] / sum;
+        }
+    }
+
+    movePrior(delta, cost) {
+        return Math.exp(Math.max(-5, Math.min(5, 1.6 * (delta - cost))));
+    }
+
     // A one-step gain is a pawn tempo. A wall must earn its tempo and use up
     // a reserve. Keep a nonzero prior even on quiet walls that set up a later trap.
     // Same numbers as playing each move and measuring both paths, but cheaper (2026-12-01, for phones
@@ -1149,7 +1232,7 @@ class Bot {
             }
             const delta = newOp - newT - margin;
             const cost = move >= H0 ? this.o.wallWeight : 0;
-            const weight = Math.exp(Math.max(-5, Math.min(5, 1.6 * (delta - cost))));
+            const weight = this.movePrior(delta, cost);
             sum += weight;
             pool.nPrior[i] = weight;
         }
@@ -1227,10 +1310,10 @@ class Bot {
 
     // Value in [0, 1] for the player who just moved (the one not to move in s).
     // s is scratch and gets changed.
-    evaluate(s, wantMargin = false) {
+    evaluate(s, wantMargin = false, mover = (s.turn & 1) ^ 1) {
+        if (s.generic) return this.evaluateAny(s, wantMargin, mover);
         const o = this.o;
         const rand = this.rand;
-        const mover = (s.turn & 1) ^ 1;
         const pb = this.pawnBuf, db = this.distBuf;
 
         // Pollution-free 2-hit direct-mapped wall-layout distMap cache:
@@ -1348,7 +1431,6 @@ class Bot {
             }
         }
 
-        const t = s.turn & 1;
         let d0, d1;
         if (cachedSlot >= 0) {
             if ((cacheState & 1) !== 0) d0 = dmMap0[cacheOff + s.pos[0]];
@@ -1359,7 +1441,34 @@ class Bot {
             d0 = knownD0 >= 0 ? knownD0 : s.dist(0);
             d1 = knownD1 >= 0 ? knownD1 : s.dist(1);
         }
-        const diff = (t === 0 ? d1 - d0 : d0 - d1);
+        return this.evaluateRace(s, wantMargin, mover, d0, d1);
+    }
+
+    evaluateAny(s, wantMargin, mover) {
+        // Look ahead through close encounters so jumps and immediate goal moves count.
+        const pb = this.pawnBuf;
+        for (let ply = 0; ply < this.o.rolloutPlies; ply++) {
+            const t = s.toMove, n = s.pawnMoves(pb);
+            if (!n) break;
+            const map = s.distanceMap(t);
+            let pick = pb[0], ties = 1;
+            for (let i = 1; i < n; i++) {
+                const d = map[pb[i]];
+                if (d < map[pick]) { pick = pb[i]; ties = 1; }
+                else if (d === map[pick] && this.rand() * ++ties < 1) pick = pb[i];
+            }
+            s.movePawn(pick);
+            if (s.winner !== -1) {
+                if (wantMargin) this.leafMargin = (s.winner === mover ? 1 : -1) * s.dist(s.winner ^ 1);
+                return s.winner === mover ? 1 : 0;
+            }
+        }
+        return this.evaluateRace(s, wantMargin, mover, s.dist(0), s.dist(1));
+    }
+
+    evaluateRace(s, wantMargin, mover, d0, d1) {
+        const o = this.o, t = s.turn & 1;
+        const diff = (t === 0 ? d1 - d0 : d0 - d1) + (s.generic ? s.extra[t] - s.extra[t ^ 1] : 0);
         if (wantMargin) {
             const margin = this.estimatedMargin(s, t === 0 ? d0 : d1, t === 0 ? d1 : d0);
             this.leafMargin = t === mover ? margin : -margin;
