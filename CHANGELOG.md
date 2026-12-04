@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.9 (2026-12-04)
+
+- **The analysis board works backward from the end of the game**, so each win chance and mark is final when it
+  appears. The graph fills in from the right.
+
 ## 0.17.8 (2026-12-04)
 
 - **Playing the best move no longer lowers your win chance on the analysis board.** Each position's search is

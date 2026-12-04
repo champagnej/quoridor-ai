@@ -114,14 +114,18 @@ function settle(results, moves) {
     return chances;
 }
 
-function analyze(positions, searches, weights, report) {
+// backward goes from the last position to the first, like analysis usually does (his words, 2026-12-04: "analysis
+// typically works backwards starting from the end"), so each settled chance is final when it arrives.
+function analyze(positions, searches, weights, report, backward = false) {
     if (!positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
-    // Seed each ply so the quick pass and the headless replay start from the same search.
-    positions.forEach((game, ply) => {
-        const {bestMove, winRate, humanChance, lines} = score(bot, game, ply + 1);
+    const order = positions.map((game, ply) => ply);
+    if (backward) order.reverse();
+    // Seed each ply so the quick pass and the headless replay start from the same search, in either order.
+    for (const ply of order) {
+        const {bestMove, winRate, humanChance, lines} = score(bot, positions[ply], ply + 1);
         report({ply, bestMove, winRate, humanChance, lines});
-    });
+    }
 }
 
 // Infinite analysis (his ask, 2026-12-04: "can infinite analysis be something you can toggle"): search one position

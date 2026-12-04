@@ -301,7 +301,7 @@ class AnalysisBoard {
     receive(data) {
         const deep = data.searches === QAnalysis.DEEP_SEARCHES;
         const pass = deep ? this.deep : this.quick;
-        const ply = data.ply, count = ply + 1, total = this.positions.length;
+        const ply = data.ply, total = this.positions.length;
         pass[ply] = data;
         // A new result can change the plies before it (QAnalysis.settle), so the marks are redone each time.
         this.chances = QAnalysis.settle(this.quick.map((result, i) => this.deep[i] || result), this.moves);
@@ -312,12 +312,13 @@ class AnalysisBoard {
             mark.textContent = symbol;
             mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[symbol] || "";
         });
-        const phase = deep || count === total ? "Deep" : "Quick";
-        const done = deep || count < total ? count : 0;
-        this.progress.textContent = deep && count === total ? "Analysis complete"
-            : phase + " pass · " + done + "/" + total + " positions";
-        document.getElementById("analysis_curve").setAttribute("points", this.chances.map((chance, i) =>
-            this.graphX(i) + "," + this.graphY(chance)).join(" "));
+        // Each pass runs from the last position back to the first, so count what has arrived.
+        const quickDone = this.quick.filter(Boolean).length, deepDone = this.deep.filter(Boolean).length;
+        this.progress.textContent = deepDone === total ? "Analysis complete"
+            : quickDone < total ? "Quick pass · " + quickDone + "/" + total + " positions"
+            : "Deep pass · " + deepDone + "/" + total + " positions";
+        document.getElementById("analysis_curve").setAttribute("points", this.chances.flatMap((chance, i) =>
+            chance === undefined ? [] : [this.graphX(i) + "," + this.graphY(chance)]).join(" "));
         if (ply === this.ply) this.renderCurrent();
     }
 

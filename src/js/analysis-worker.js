@@ -16,7 +16,7 @@ onmessage = function(event) {
     for (const searches of [QAnalysis.QUICK_SEARCHES, QAnalysis.DEEP_SEARCHES]) {
         QAnalysis.analyze(positions, searches, self.QNetWeights, result => {
             postMessage({searches, ...result});
-        });
+        }, true);
     }
     close();
 };
