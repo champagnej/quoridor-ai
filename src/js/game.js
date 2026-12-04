@@ -199,6 +199,7 @@ class Game {
         this.board = null;
         this.winner = null;
         this._turn = null;
+        this.extraMoves = [0, 0];
         this.validNextWalls = null;
         this._probableNextWalls = null;
         this._probableValidNextWalls = null;
@@ -396,7 +397,7 @@ class Game {
         if (this.pawnOfTurn.isGoal(row, col)) {
             this.winner = this.pawnOfTurn;
         }
-        this.turn++;
+        this._nextTurn();
         return true;
     }
 
@@ -682,7 +683,7 @@ class Game {
         
         this.adjustProbableValidNextWallForAfterPlaceHorizontalWall(row, col);
         this.pawnOfTurn.numberOfLeftWalls--;
-        this.turn++;
+        this._nextTurn();
         return true;
     }
 
@@ -704,7 +705,7 @@ class Game {
         
         this.adjustProbableValidNextWallForAfterPlaceVerticalWall(row, col);
         this.pawnOfTurn.numberOfLeftWalls--;
-        this.turn++;
+        this._nextTurn();
         return true;
     }
 
@@ -803,24 +804,21 @@ class Game {
         if (!this._existPathsToGoalLines()) throw new Error("map: a pawn has no path to its goal");
     }
 
-    // Positive gives the human a start, negative gives it to the bot.
+    // A head start is extra moves in a row at the start, any moves, fences too (his ask, 2026-12-03: "like play
+    // moves or build fences too", it matters on custom maps). Positive is the human's, negative the bot's.
+    // extraMoves[i] is what pawn i has left; a move that uses one skips the other side's turn.
     _applyHeadStart(headStart) {
-        const [pawn, other] = this.pawn0.isHumanSide === (headStart > 0) ?
-            [this.pawn0, this.pawn1] : [this.pawn1, this.pawn0];
-        const distance = this.distancesToGoal(pawn);
-        const forward = pawn.isHumanSide ? MOVE_UP : MOVE_DOWN;
-        const center = (this.size - 1) / 2;
-        for (let i = 0; i < Math.abs(headStart); i++) {
-            const {row, col} = pawn.position;
-            const next = [forward, MOVE_LEFT, MOVE_RIGHT, pawn.isHumanSide ? MOVE_DOWN : MOVE_UP]
-                .filter(way => this.isOpenWay(row, col, way) &&
-                    distance[row + way[0]][col + way[1]] === distance[row][col] - 1)
-                .sort((a, b) => Number(b === forward) - Number(a === forward) ||
-                    Math.abs(col + a[1] - center) - Math.abs(col + b[1] - center))[0];
-            if (!next) break;
-            const position = pawn.position.newAddMove(next);
-            if (pawn.isGoal(position.row, position.col) || position.equals(other.position)) break;
-            pawn.position = position;
+        const pawn = this.pawn0.isHumanSide === (headStart > 0) ? this.pawn0 : this.pawn1;
+        this.extraMoves[pawn === this.pawn0 ? 0 : 1] = Math.abs(headStart);
+    }
+
+    _nextTurn() {
+        const i = this.pawnIndexOfTurn;
+        if (this.extraMoves[i] > 0 && this.winner === null) {
+            this.extraMoves[i]--;
+            this.turn += 2;
+        } else {
+            this.turn++;
         }
     }
 

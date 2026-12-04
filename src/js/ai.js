@@ -44,6 +44,7 @@ Game.clone = function(game) {
         _clone.winner = _clone.board.pawns[game.winner.index];
     }
     _clone._turn = game._turn;
+    _clone.extraMoves = [...(game.extraMoves ?? [0, 0])];
     _clone.validNextWalls = {
         horizontal: create2DArrayClonedFrom(game.validNextWalls.horizontal),
         vertical: create2DArrayClonedFrom(game.validNextWalls.vertical)

@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.11 (2026-12-03)
+
+- **A head start is now extra moves.** You +2 means you move three times in a row at the start, steps or fences,
+  your choice. The bot uses its extra moves the same way. Before, a head start just moved the pawn forward.
+
 ## 0.15.10 (2026-12-03)
 
 - **My maps and Default maps are separate pages** in the map list. It opens on My maps once you have saved one.

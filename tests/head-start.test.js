@@ -25,34 +25,35 @@ function squares(game) {
         .map(({position}) => [position.row, position.col]);
 }
 
-test("either side can start ahead, with Light still moving first", () => {
+test("a head start is extra moves in a row, pawn steps or fences, with Light still moving first", () => {
     for (const humanFirst of [true, false]) {
-        for (const [headStart, expected] of [[2, [[6, 4], [0, 4]]], [-3, [[8, 4], [3, 4]]]]) {
+        for (const headStart of [2, -3]) {
             const game = new Game(humanFirst, false, null, null, headStart);
-            assert.deepEqual(squares(game), expected);
-            assert.equal(game.turn, 0);
+            assert.deepEqual(squares(game), [[8, 4], [0, 4]]);
             assert.equal(game.pawnOfTurn.isHumanPlayer, humanFirst);
-            assert.equal(game.engineCompatible, true);
+            const mine = game.board.pawns.find(p => p.isHumanPlayer === (headStart > 0));
+            if (game.pawnOfTurn !== mine) game.doMove([game.getArrOfValidNextPositionTuples()[0], null, null], true);
+            // The side with the head start moves 1 + |headStart| times before the other side moves again.
+            for (let k = 0; k <= Math.abs(headStart); k++) {
+                assert.equal(game.pawnOfTurn, mine);
+                const move = k === 1 ? [null, [3, 0], null] : [game.getArrOfValidNextPositionTuples()[0], null, null];
+                assert.equal(game.doMove(move, true), true);
+            }
+            assert.notEqual(game.pawnOfTurn, mine);
+            assert.equal(mine.numberOfLeftWalls, 9);
         }
     }
 });
 
-test("a head start follows a shortest path around fences, preferring forward and then center", () => {
-    const fenced = {bottom: [8, 3], top: [0, 4], fences: [["h", 6, 2]]};
-    for (const [steps, pos] of [[1, [7, 3]], [2, [7, 4]], [3, [6, 4]], [4, [5, 4]]]) {
-        assert.deepEqual(squares(new Game(true, false, null, fenced, steps))[0], pos);
-    }
-    const barrier = {size: 7, bottom: [6, 2], top: [0, 3], barriers: [[5, 2]]};
-    assert.deepEqual(squares(new Game(true, false, null, barrier, 2))[0], [5, 3]);
-});
-
-test("a head start stops before a goal square or the other pawn", () => {
-    const goal = {size: 5, bottom: [4, 2], top: [0, 0], goals: {bottom: [[2, 2]], top: [[4, 0]]}};
-    const stopped = new Game(true, false, null, goal, 4);
-    assert.deepEqual(squares(stopped)[0], [3, 2]);
-    assert.equal(stopped.winner, null);
-    const occupied = {bottom: [8, 4], top: [6, 4]};
-    assert.deepEqual(squares(new Game(true, false, null, occupied, 4)), [[7, 4], [6, 4]]);
+test("extra moves stop once the game is won, and clones keep what is left", () => {
+    const map = {size: 5, bottom: [4, 2], top: [0, 0], goals: {bottom: [[2, 2]], top: [[4, 0]]}};
+    const game = new Game(true, false, null, map, 4);
+    game.doMove([[3, 2], null, null], true);
+    const copy = Game.clone(game);
+    assert.equal(copy.extraMoves[0], 3);
+    game.doMove([[2, 2], null, null], true);
+    assert.equal(game.winner, game.pawn0);
+    assert.equal(copy.pawnOfTurn, copy.pawn0);
 });
 
 test("a saved head start survives replay, Continue and undo to the start", () => {
@@ -64,7 +65,6 @@ test("a saved head start survives replay, Continue and undo to the start", () =>
     });
     controller.startNewGame(true, "expert", null, map, 2, -2);
     const initial = squares(controller.game);
-    assert.notDeepEqual(initial, squares(new Game(true, false, null, ctx.QMaps.rotate(map))));
     for (const ply of [0, 1]) {
         assert.equal(controller.game.turn, ply);
         controller.doMove([controller.game.getArrOfValidNextPositionTuples()[0], null, null]);
@@ -92,17 +92,19 @@ test("head-start odds stay out of ratings and margins", () => {
     assert.equal(GameRecorder.describeMargins([{...recorder.rec, result: "bot", margin: 5}]), "");
 });
 
-test("a head start keeps engine moves and the opening shortcut in agreement with the referee", () => {
+test("during extra moves the engine sees the same side to move and the same legal moves as the referee", () => {
     const moves = new Int32Array(16);
     const bot = new Bot({openingMoves: 3});
     const map = {bottom: [8, 4], top: [0, 4], fences: [["h", 6, 4]]};
-    for (const [board, expectedOpening] of [[null, 58], [map, -1]]) {
+    for (const board of [null, map]) {
         const game = new Game(true, false, null, board, 1);
+        game.doMove([[7, 4], null, null], true);
+        assert.equal(game.pawnOfTurn, game.pawn0);
         assert.equal(game.engineCompatible, true);
         assert.equal(Game.supportsMap(board), true);
         const state = Q.State.fromOriginal(game);
         assert.equal(state.pos[0], 67);
-        assert.equal(bot.firstMove(state), expectedOpening);
+        assert.equal(state.turn & 1, 0);
         const legal = Array.from(game.getArrOfValidNextPositionTuples(), ([r, c]) => r * 9 + c);
         assert.deepEqual([...moves.slice(0, state.pawnMoves(moves))].sort(), legal.sort());
         for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {

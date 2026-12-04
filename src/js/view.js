@@ -488,7 +488,9 @@ class View {
             if (this.game.pawnOfTurn.isHumanPlayer) {
                 const canStep = this._renderValidNextPawnPositions();
                 const canFence = this._renderValidNextWalls();
-                this.printMessage(canStep || canFence ? "Your turn" : "You have no legal move");
+                const extra = this.game.extraMoves?.[this.game.pawnIndexOfTurn];
+                this.printMessage(!canStep && !canFence ? "You have no legal move"
+                    : extra ? "Your turn, " + extra + (extra === 1 ? " extra move" : " extra moves") + " after this" : "Your turn");
             } else {
                 this.printMessage(this.gameLevel + " AI is thinking");
             }

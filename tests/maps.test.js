@@ -284,7 +284,8 @@ test("the classic bot reports its win chance on a map it plays", () => {
     const AI = vm.runInContext("AI", ctx);
     const map = M.clean({size: 7, barriers: [[3, 3]]});
     const g = new Game(true, false, null, map);
-    g.doMove([[5, 3], null, null], true);
+    // Past the first move of each pawn, which can be a straight step with no search.
+    for (const move of [[[5, 3], null, null], [[1, 3], null, null], [[5, 2], null, null]]) assert.equal(g.doMove(move, true), true);
     const ai = new AI(300, 0.2, false, false);
     assert.ok(ai.chooseNextMove(g, 2000));
     assert.equal(typeof ai.lastStats?.winRate, "number");
