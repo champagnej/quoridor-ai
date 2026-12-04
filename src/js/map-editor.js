@@ -34,6 +34,9 @@ class MapEditor {
 
         this.pick.onclick = () => this.showList();
         document.getElementById("map_new").onclick = () => this.edit();
+        // My maps and Default maps each get their own page (his ask, 2026-12-03).
+        this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
+        for (const button of this.tabs) button.onclick = () => this.showList(button.dataset.tab);
         document.getElementById("map_list_close").onclick = () => this.list.close();
         for (const button of this.tools) button.onclick = () => this.selectTool(button.dataset.tool);
         this.saveButton.onclick = () => this.save();
@@ -112,26 +115,25 @@ class MapEditor {
         this.persist();
     }
 
-    showList() {
+    // Opens on the page last shown, or My maps once there are any.
+    showList(tab = this.tab ?? (this.saved.length ? "mine" : "default")) {
+        this.tab = tab;
+        for (const button of this.tabs) {
+            const selected = button.dataset.tab === tab;
+            button.classList.toggle("selected", selected);
+            button.setAttribute("aria-pressed", selected);
+        }
         const rows = document.getElementById("map_rows");
         rows.replaceChildren();
         this.list.querySelector(".map_status").textContent = "";
         const starters = QMaps.SAMPLES.map((map, i) => ({id: "sample-" + i, map}));
-        const heading = text => {
-            const h = document.createElement("h3");
-            h.className = "map_list_heading";
-            h.textContent = text;
-            rows.appendChild(h);
-        };
-        heading("My maps");
-        if (!this.saved.length) {
+        if (tab === "mine" && !this.saved.length) {
             const note = document.createElement("p");
             note.className = "map_list_empty";
-            note.textContent = "Maps you save show up here.";
+            note.textContent = "Maps you save show up here. Tap New map to make one.";
             rows.appendChild(note);
         }
-        for (const [i, {id, map}] of [...this.saved, {id: null, map: {name: "Standard"}}, ...starters].entries()) {
-            if (i === this.saved.length) heading("Default maps");
+        for (const {id, map} of tab === "mine" ? this.saved : [{id: null, map: {name: "Standard"}}, ...starters]) {
             const row = document.createElement("div"), name = document.createElement("div");
             row.className = "map_list_row";
             name.className = "map_list_name";
@@ -303,6 +305,7 @@ class MapEditor {
         const item = this.saved.find(entry => entry.id === this.editing);
         if (item) item.map = map;
         this.select(item ? item.id : this.keep(map));
+        this.tab = "mine";  // the list next opens where the new map is
         this.returnToList = false;
         this.editor.close();
         this.pick.focus();

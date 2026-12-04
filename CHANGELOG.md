@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.10 (2026-12-03)
+
+- **My maps and Default maps are separate pages** in the map list. It opens on My maps once you have saved one.
+
 ## 0.15.9 (2026-12-03)
 
 - The map list's second section is now called Default maps.
