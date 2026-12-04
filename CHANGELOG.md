@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.21 (2026-12-04)
+
+- **Bot picks.** A third button in New game lets the bot choose. It looks at all four ways to start (your pawn on
+  either end, moving first or second) with your map, fences and head start, and takes the one it thinks it wins most.
+  The status line says what it picked and how sure it is. It's a test you can run on the bot: design a map, let it
+  pick, and if you still win, that game shows where the bot went wrong. Those games are marked in your records.
+
 ## 0.17.20 (2026-12-04)
 
 - **Proven results stay on the graph.** A position the waiting-game solver proved is no longer overwritten by the

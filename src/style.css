@@ -490,6 +490,7 @@ button.button.hidden, input.hidden { display: none; }
 #new_game_box #map_picker { grid-template-columns: 1fr 1fr; padding: 3px; }
 #new_game_box #map_picker button { height: 28px; }
 #new_game_box .side_button { height: 40px; }
+#play_bot_picks { grid-column: 1 / -1; justify-content: center; }
 /* The pawn buttons say Light/Dark and who moves first, leaving room for the sliders. */
 #new_game_box .stepper, .fence_slider { height: 28px; }
 #new_game_box .fence_picker { gap: 2px; margin-bottom: 4px; }

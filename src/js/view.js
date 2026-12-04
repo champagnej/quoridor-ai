@@ -111,6 +111,7 @@ class View {
         this.mapEditor.load();
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
+        document.getElementById("play_bot_picks").onclick = () => this.botPicksSide();
         // The card's × or a tap outside it returns to the game (12/03: on a phone the old bottom button was off screen).
         const backToGame = () => {
             this.htmlNewGameBox.classList.add("hidden");
@@ -278,14 +279,61 @@ class View {
 
     // New game ends the game in progress as a resignation (his call, 2026-12-03: he thought it already did, and
     // unfinished games piled up).
-    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations) {
+    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, side = 1, botPick = null) {
         if (this.gameInProgress()) this.controller.resign();
         this.htmlNewGameBox.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
         this.gameLevel = this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, 1, this.headStart);
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side, this.headStart);
+        // The bot's pick shows in the status line for the first moves, so it isn't lost under "Your turn".
+        this.botPickNote = botPick ? "the bot picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
+        if (botPick && this.controller.recorder?.rec) {
+            this.controller.recorder.rec.botPick = botPick;
+            this.controller.recorder.save();
+        }
+        this.render();
+    }
+
+    // The bot picks its side (his idea, 2026-12-04: "I design a map however I want... the bot looks and sees which side
+    // wins, and then it'll play that side and then it'll make the winning moves... done means I can't design a map
+    // that will ever beat your bot"). It searches the start of all four setups (his pawn on either end of the map,
+    // moving first or second, with his fence and head-start settings) and gives him the one with his lowest chance.
+    // Games record botPick, so the ones he wins are easy to find and study.
+    botPicksSide() {
+        const button = document.getElementById("play_bot_picks"), label = button.querySelector("small");
+        const options = [[true, 1], [false, 1], [true, 2], [false, 2]], results = [];
+        const map = this.mapEditor.map;
+        button.disabled = true;
+        const next = () => {
+            if (results.length === options.length) {
+                button.disabled = false;
+                label.textContent = "takes the side it thinks wins";
+                const best = results.reduce((a, b) => (b.humanChance < a.humanChance ? b : a));
+                this.startNewGame(best.humanFirst, this.numOfMCTSSimulations, best.side,
+                    {botChance: 1 - best.humanChance, options: results});
+                return;
+            }
+            const [humanFirst, side] = options[results.length];
+            label.textContent = "thinking… " + (results.length + 1) + "/" + options.length;
+            try {
+                const worker = new Worker("js/analysis-worker.js");
+                worker.onmessage = ({data}) => {
+                    results.push({humanFirst, side, humanChance: data.humanChance});
+                    next();
+                };
+                worker.onerror = () => {
+                    results.push({humanFirst, side, humanChance: 0.5});
+                    next();
+                };
+                worker.postMessage({humanFirst, fences: {...this.fences}, map: map ? {map, side} : null,
+                    headStart: this.headStart, moves: [], single: true});
+            } catch (e) {
+                button.disabled = false;
+            }
+        };
+        next();
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
@@ -464,6 +512,10 @@ class View {
         document.getElementById("rating_saved").textContent = value ? "Saved. Thanks, this helps tune the levels." : " ";
     }
 
+    _pickNote() {
+        return this.botPickNote && this.controller.gameHistory.length <= 3 ? " · " + this.botPickNote : "";
+    }
+
     printMessage(message) {
         let textNode;
         for (let i = 0; i < this.htmlMessageBox.childNodes.length; i++) {
@@ -543,10 +595,11 @@ class View {
                 const canStep = this._renderValidNextPawnPositions();
                 const canFence = this._renderValidNextWalls();
                 const extra = this.game.extraMoves?.[this.game.pawnIndexOfTurn];
-                this.printMessage(!canStep && !canFence ? "You have no legal move"
-                    : extra ? "Your turn, " + extra + (extra === 1 ? " extra move" : " extra moves") + " after this" : "Your turn");
+                this.printMessage((!canStep && !canFence ? "You have no legal move"
+                    : extra ? "Your turn, " + extra + (extra === 1 ? " extra move" : " extra moves") + " after this" : "Your turn")
+                    + this._pickNote());
             } else {
-                this.printMessage(this.gameLevel + " AI is thinking");
+                this.printMessage(this.gameLevel + " AI is thinking" + this._pickNote());
             }
 
             if (this.aiDevelopMode) {
