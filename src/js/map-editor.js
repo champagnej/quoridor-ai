@@ -143,31 +143,44 @@ class MapEditor {
             row.appendChild(name);
             const actions = document.createElement("div");
             actions.className = "map_list_actions";
-            const add = (label, action) => {
+            const add = (to, label, action) => {
                 const button = document.createElement("button");
                 button.type = "button";
                 button.className = "secondary_button";
                 button.textContent = label;
                 button.setAttribute("aria-label", label + " " + map.name);
                 button.onclick = action;
-                actions.appendChild(button);
+                to.appendChild(button);
+                return button;
             };
-            add("Play", () => {
+            add(actions, "Play", () => {
                 this.select(id);
                 this.closeList();
             });
+            row.appendChild(actions);
+            // Play is the usual tap, so the rest wait behind one More button.
             if (this.saved.some(item => item.id === id)) {
-                add("Edit", () => this.edit(id, map));
-                add("Share", () => this.share(map, this.list));
-                add("Delete", () => {
+                const more = document.createElement("div");
+                more.className = "map_list_actions map_list_more";
+                more.hidden = true;
+                add(more, "Edit", () => this.edit(id, map));
+                add(more, "Share", () => this.share(map, this.list));
+                add(more, "Delete", () => {
                     if (!confirm("Delete “" + map.name + "”?")) return;
                     this.saved = this.saved.filter(item => item.id !== id);
                     if (this.choice === id) this.select(null);
                     else this.persist();
                     this.showList();
                 });
+                const toggle = add(actions, "⋯", () => {
+                    more.hidden = !more.hidden;
+                    toggle.setAttribute("aria-expanded", !more.hidden);
+                });
+                toggle.setAttribute("aria-label", "More for " + map.name);
+                toggle.setAttribute("aria-expanded", false);
+                actions.classList.add("with_more");
+                row.appendChild(more);
             }
-            row.appendChild(actions);
             rows.appendChild(row);
         }
         if (this.list.hidden) {

@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.2 (2026-12-03)
+
+- **Each map in the list has just Play and a ⋯ button.** Tap ⋯ to edit, share or delete one of your maps.
+
 ## 0.16.1 (2026-12-03)
 
 - **The map list shows a small picture of each map,** so you can see its barriers, goals and fences before you play.
