@@ -463,9 +463,14 @@ class Bot {
         // moves, and it shouldn't be that hard to find the move that loses by least amount").
         // A third of the usual time picked the same step in 19/19 of his no-fence positions and 29/30 random 9x9 ones.
         const pawnOnly = rootState.wallsLeft[rootState.turn & 1] === 0;
+        // Its own last move in this game said it has no chance: think half as long, Expert too (his ask, 2026-12-03).
+        // Only a move or two back, so a new game or an undo never inherits it.
+        const last = this.lastStats, gap = last && last.turn !== undefined ? rootState.turn - last.turn : -1;
+        const hopeless = gap >= 1 && gap <= 4 && last.winRate <= 0.01;
         if (pawnOnly) timeMs = o.timeMs / 3;
-        if (!pawnOnly && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
-        const minIters = !pawnOnly && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
+        else if (hopeless) timeMs = o.timeMs / 2;
+        if (!pawnOnly && !hopeless && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
+        const minIters = !pawnOnly && !hopeless && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
         const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
         const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
@@ -495,6 +500,7 @@ class Bot {
             reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
             pondered: this.ponderIters,
             timeMs,
+            turn: rootState.turn,
         };
         if (iters > 200) this.lastRate = iters / Math.max(1, now() - t0);
         this.ponderState = null;

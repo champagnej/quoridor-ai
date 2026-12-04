@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.3 (2026-12-03)
+
+- **The bot moves faster once it knows it has no chance**, on every level including Expert. In a lost game it
+  now takes well under half a second a move instead of 1 to 2 seconds.
+
 ## 0.17.2 (2026-12-03)
 
 - **The bot moves faster once it's out of fences.** With only a few pawn steps to choose from, it now takes about
