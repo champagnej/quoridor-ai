@@ -6,12 +6,16 @@
 :root {
     --board-table-side-length: min(94vw, calc(100vh - 290px), 680px);
     --long-short-ratio: 3.2;
-    --board-size: 9;
+    --board-rows: 9;
+    --board-cols: 9;
 }
-:root, #board_table, #map_editor_board {
-    --short-length-number-in-board-table: calc(var(--board-size) * var(--long-short-ratio) + var(--board-size) - 1);
+:root, #board_table_container, #map_editor_board {
+    --board-long-side: max(var(--board-rows), var(--board-cols));
+    --short-length-number-in-board-table: calc(var(--board-long-side) * (var(--long-short-ratio) + 1) - 1);
     --short-length: calc(var(--board-table-side-length) / var(--short-length-number-in-board-table));
     --long-length: calc(var(--long-short-ratio) * var(--short-length));
+    --board-width: calc(var(--board-cols) * (var(--long-length) + var(--short-length)) - var(--short-length));
+    --board-height: calc(var(--board-rows) * (var(--long-length) + var(--short-length)) - var(--short-length));
     --wall-gap: calc(var(--short-length) * 0.25);
     --wall-length: calc(2 * var(--long-length) + var(--short-length) - 2 * var(--wall-gap));
     --wall-width: calc(var(--short-length) - 2 * var(--wall-gap));
@@ -121,6 +125,15 @@ button:disabled { cursor: not-allowed; }
         column-gap: 24px;
         row-gap: 10px;
     }
+    /* Let the controls end alongside a short board. */
+    body:has(#board_table_container.rectangular) {
+        display: grid;
+        min-height: 100vh;
+        min-height: 100svh;
+        align-content: center;
+    }
+    .app:has(> #board_table_container.rectangular) { min-height: 0; }
+    #board_table_container.rectangular { align-self: center; }
     .player_panel { background: var(--surface); border: 1px solid var(--line); }
 }
 
@@ -189,7 +202,7 @@ span.wall_num { min-width: 1.2em; text-align: right; font-weight: 600; color: va
 #board_table_container {
     position: relative;
     width: var(--board-table-side-length);
-    height: var(--board-table-side-length);
+    height: var(--board-height);
 }
 table {
     table-layout: fixed;
@@ -197,8 +210,8 @@ table {
     background-color: var(--groove);
     border-collapse: collapse;
     text-align: center;
-    width: var(--board-table-side-length);
-    height: var(--board-table-side-length);
+    width: var(--board-width);
+    height: var(--board-height);
     padding: 0;
     box-shadow: 0 6px 18px rgba(20, 24, 31, 0.18);
 }
@@ -243,7 +256,7 @@ div.pawn.hidden { visibility: hidden; }
 table .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; }
 td.pawn_move { cursor: pointer; }
 #board_table :is(.horizontal_wall, .vertical_wall) { pointer-events: none; }
-#board_table { touch-action: manipulation; }
+#board_table { margin: 0 auto; touch-action: manipulation; }
 
 div.horizontal_wall, div.vertical_wall {
     display: inline-block;
@@ -349,6 +362,8 @@ button.button.hidden, input.hidden { display: none; }
     border-radius: 10px;
     background: var(--scrim);
 }
+/* Keep the cards usable when a wide board leaves very little height. */
+#board_table_container.rectangular > .overlay { position: fixed; }
 .card {
     position: relative;
     width: min(92%, 380px);
@@ -523,8 +538,11 @@ button.button.hidden, input.hidden { display: none; }
     font: inherit;
 }
 .map_editor_options { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
-.map_editor_options .stepper { flex: 1; }
-#map_size output { min-width: 3.2em; }
+.map_editor_options .stepper { flex: 1; gap: 4px; padding-left: 8px; }
+.map_editor_options .stepper button { flex: 0 0 32px; }
+.map_editor_options .stepper output { min-width: 20px; }
+.map_editor_status { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.map_editor_status #map_check { flex: 1; margin: 0; }
 #map_tools { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 #map_tools button { min-height: 44px; }
 /* The board takes its box's width, which leaves room for the dialog's scrollbar, so the board can't run off the edge
@@ -551,7 +569,7 @@ button.button.hidden, input.hidden { display: none; }
 #map_editor_board[data-tool="fence"] .row .wall_slot::after { inset: 1px -2px; }
 #map_editor .field_label { margin-top: 8px; }
 #map_editor .card_actions { margin-top: 10px; }
-.map_dialog #map_check { margin: 8px 0 0; font-size: 14px; }
+.map_dialog #map_check { font-size: 14px; }
 
 /* short messages over the board ("There must remain a path...") */
 .fade_box.inout {
@@ -581,6 +599,7 @@ button.button.hidden, input.hidden { display: none; }
 .analyzing .controls, .analyzing #message_box, .analyzing #about_button, .analyzing #win_chance {
     display: none;
 }
+.replay_only :is(.analysis_summary, #analysis_graph) { display: none; }
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
     .app.analyzing {
         align-content: center;

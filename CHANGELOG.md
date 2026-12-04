@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.7 (2026-12-03)
+
+- **Make rectangular maps.** Set the width and height separately in the map editor, then save, share or play your map.
+
 ## 0.16.6 (2026-12-03)
 
 - **⋯ on one of your maps opens the map editor,** where you can change, share or delete it. Delete is at the
