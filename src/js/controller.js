@@ -129,7 +129,7 @@ class Controller {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
                 this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex,
-                    this.map || this.recorder.rec?.headStart ? null : View.winMargin(this.game));
+                    this.game.winMargin());
             }
             this.view.render();
             if (this.aiDevelopMode) {

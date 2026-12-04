@@ -239,6 +239,16 @@ test("any goal square wins, and walls must preserve a path to at least one goal"
     assert.equal(new Game(true, false, null, corridor).placeHorizontalWall(2, 0, true), true);
 });
 
+test("a map game's margin counts the loser's steps to their own goal squares, around barriers", () => {
+    const map = M.clean({size: 5, bottom: [3, 2], top: [0, 0], barriers: [[1, 0], [1, 1]],
+        goals: {bottom: [[2, 2]], top: [[4, 0]]}});
+    const g = new Game(true, false, null, map);
+    assert.equal(g.winMargin(), null);
+    assert.equal(g.doMove([[2, 2], null, null], true), true);
+    // The top pawn must go around the barriers: right two, down four, left two.
+    assert.equal(g.winMargin(), 8);
+});
+
 test("seeded legal games finish on 5, 9 and 15 square custom boards", () => {
     const AI = vm.runInContext("AI", ctx);
     for (const size of [5, 9, 15]) for (let i = 0; i < 6; i++) {

@@ -818,6 +818,15 @@ class Game {
         }
     }
 
+    // Steps the loser still needed when the game ended, or null while it goes on. It uses the referee's own search,
+    // so barriers and custom goal squares count, and maps show the margin too (his ask, 2026-12-03).
+    winMargin() {
+        if (this.winner === null) return null;
+        const pawn = this.board.pawns[1 - this.winner.index], {row, col} = pawn.position;
+        const d = this.distancesToGoal(pawn)[row][col];
+        return Number.isFinite(d) ? d : null;
+    }
+
     // Search from all goals to find the shortest distance from any open square.
     distancesToGoal(pawn) {
         const goals = pawn.goals ?? Array.from({length: this.size}, (_, c) => [pawn.goalRow, c]);

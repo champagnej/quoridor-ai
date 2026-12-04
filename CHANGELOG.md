@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.5 (2026-12-03)
+
+- **Map and head-start games show how many steps the game was won by again**, like standard games. It counts
+  barriers and custom goal squares.
+
 ## 0.16.4 (2026-12-03)
 
 - **Map editor: press and drag to paint.** One drag places a row of barriers, goal squares or fences, or erases

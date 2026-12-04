@@ -370,7 +370,8 @@ class View {
     showResult(humanWon) {
         const level = this.gameLevel;
         const rec = this.controller.recorder && this.controller.recorder.rec;
-        const m = this.controller.resigned || this.controller.map || rec?.headStart ? null : View.winMargin(this.game);
+        // Maps and head starts show the margin too (his ask, 2026-12-03); odds games still stay out of the averages.
+        const m = this.controller.resigned ? null : View.winMargin(this.game);
         const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
         document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
@@ -409,8 +410,7 @@ class View {
 
     static winMargin(game) {
         if (game.winner === null) return null;
-        const d = AI.getShortestDistanceToGoalFor(game.board.pawns[1 - game.winner.index], game);
-        return Number.isFinite(d) ? d : null;
+        return game.winMargin();
     }
 
     showRating(value) {
