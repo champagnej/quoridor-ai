@@ -74,6 +74,8 @@
     --pawn-dark-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.06), 0 2px 3px rgba(0, 0, 0, 0.4);
     --symbol-light-shadow: none;
     --symbol-dark-shadow: 0 0 0 1px #5b5047;
+    --pawn-ring: #1c1b19;
+    --outlined: 0;
     --wall-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
@@ -119,12 +121,50 @@
     --cell-radius: 3px;
     --board-frame: none;
     --pawn-size: 0.62;
-    --pawn-light-shadow: inset 0 0 0 1.5px #1c1b19, 0 1px 2px rgba(0, 0, 0, 0.18);
+    --pawn-light-shadow: inset 0 0 0 1.5px var(--pawn-ring), 0 1px 2px rgba(0, 0, 0, 0.18);
     --pawn-dark-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-    --symbol-light-shadow: inset 0 0 0 1.5px #1c1b19;
+    --symbol-light-shadow: inset 0 0 0 1.5px var(--pawn-ring);
     --symbol-dark-shadow: none;
+    --outlined: 1;
     --wall-shadow: none;
 }
+
+/* ---------- Customize: presets on top of either theme. index.html sets these data-* attributes before the first
+   paint; js/customize.js changes them and greys out mixes that would hide a pawn, a goal row or the fences. ---------- */
+:root[data-board="maple"]  { --groove: #6e4a2f; --cell: #d7b282; --barrier: #3a2718; }
+:root[data-board="walnut"] { --groove: #3b2819; --cell: #a87d52; --barrier: #24180f; }
+:root[data-board="paper"]  { --groove: #d3cbbd; --cell: #efeae1; --barrier: #3d3934; }
+:root[data-board="slate"]  { --groove: #36404a; --cell: #9ba7b3; --barrier: #20262c; }
+:root[data-board="felt"]   { --groove: #22402f; --cell: #7ea486; --barrier: #142619; }
+:root[data-board="stone"]  { --groove: #8a847a; --cell: #d5d0c6; --barrier: #4a463f; }
+:root[data-pieces="ivory"] { --pawn-light: #f3ebdc; --pawn-dark: #241a13; }
+:root[data-pieces="ink"]   { --pawn-light: #fdfcf8; --pawn-dark: #1c1b19; }
+:root[data-pieces="ruby"]  { --pawn-light: #f6eddc; --pawn-dark: #9c2a24; }
+:root[data-pieces="navy"]  { --pawn-light: #eef3f8; --pawn-dark: #1c3354; }
+:root[data-pieces="jade"]  { --pawn-light: #f1f5ea; --pawn-dark: #1f4d3a; }
+:root[data-piece-style="raised"] {
+    --outlined: 0;
+    --pawn-light-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 2px 3px rgba(0, 0, 0, 0.35);
+    --pawn-dark-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.06), 0 2px 3px rgba(0, 0, 0, 0.4);
+    --symbol-light-shadow: none;
+}
+:root[data-piece-style="outlined"] {
+    --outlined: 1;
+    --pawn-light-shadow: inset 0 0 0 1.5px var(--pawn-ring), 0 1px 2px rgba(0, 0, 0, 0.18);
+    --pawn-dark-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --symbol-light-shadow: inset 0 0 0 1.5px var(--pawn-ring);
+}
+:root[data-goals="honey"]  { --goal-light: #e9cf9f; --goal-dark: #b58b5d; }
+:root[data-goals="cream"]  { --goal-light: #f8eed3; --goal-dark: #e0dbd2; }
+:root[data-goals="rose"]   { --goal-light: #f0c4bb; --goal-dark: #b07a70; }
+:root[data-goals="sky"]    { --goal-light: #cde0f1; --goal-dark: #8aa6c0; }
+:root[data-goals="mint"]   { --goal-light: #d2ead4; --goal-dark: #86b290; }
+:root[data-fences="amber"]      { --wall: #e9a23b; }
+:root[data-fences="terracotta"] { --wall: #b9572e; }
+:root[data-fences="ink"]        { --wall: #1c1b19; }
+:root[data-fences="cobalt"]     { --wall: #3d6fd0; }
+:root[data-fences="crimson"]    { --wall: #d1342c; }
+:root[data-fences="ivory"]      { --wall: #f5efe2; }
 
 html { box-sizing: border-box; }
 *, *:before, *:after { box-sizing: inherit; }
@@ -163,7 +203,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .player_panel.bottom { grid-area: you; }
 #message_box { grid-area: msg; }
 .controls { grid-area: controls; }
-#new_game_box { grid-area: setup; }
+#new_game_box, #customize_box { grid-area: setup; }
 #result_box { grid-area: result; }
 
 /* The result takes the place of the status and the buttons, under the board. */
@@ -171,25 +211,25 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .app:has(> #result_box:not(.hidden)) :is(#message_box, .controls) { display: none; }
 
 /* New game: the board shows the chosen map above (or beside) the settings, nothing else on screen. */
-.app:has(> #new_game_box:not(.hidden)) {
-    --board-table-side-length: min(72vw, calc(100svh - 520px), 300px);
+.app:has(> :is(#new_game_box, #customize_box):not(.hidden)) {
+    --board-table-side-length: min(72vw, calc(100svh - 566px), 300px);
     grid-template-columns: min(94vw, 420px);
     grid-template-areas: "top" "board" "setup";
     align-content: start;
     row-gap: 12px;
 }
-.app:has(> #new_game_box:not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
-.app:has(> #new_game_box:not(.hidden)) #board_table_container { justify-self: center; }
-.app:has(> #new_game_box:not(.hidden)) #restart_button { visibility: hidden; }
+.app:has(> :is(#new_game_box, #customize_box):not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
+.app:has(> :is(#new_game_box, #customize_box):not(.hidden)) #board_table_container { justify-self: center; }
+.app:has(> :is(#new_game_box, #customize_box):not(.hidden)) #restart_button { visibility: hidden; }
 /* The map list needs the room on a phone; the board comes back with the settings. */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app:has(#map_list:not([hidden])) #board_table_container { display: none; }
 }
 
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
-    :root { --board-table-side-length: min(calc(100vh - 140px), calc(100vw - 400px), 900px); }
+    :root { --board-table-side-length: min(calc(100vh - 160px), calc(100vw - 400px), 900px); }
     @supports (height: 100svh) {
-        :root { --board-table-side-length: min(calc(100svh - 140px), calc(100vw - 400px), 900px); }
+        :root { --board-table-side-length: min(calc(100svh - 160px), calc(100vw - 400px), 900px); }
     }
     /* Playing: the opponent above the board and you below it, the bar, status and buttons beside it. */
     .app {
@@ -217,7 +257,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
             "you .";
     }
     /* New game: the map preview on the left, the settings in the side column under the same bar. */
-    .app:has(> #new_game_box:not(.hidden)) {
+    .app:has(> :is(#new_game_box, #customize_box):not(.hidden)) {
         --board-table-side-length: min(calc(100svh - 72px), calc(100vw - 440px), 760px);
         grid-template-columns: var(--board-width) 340px;
         grid-template-rows: auto 1fr;
@@ -225,7 +265,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
         align-content: center;
         align-items: start;
     }
-    .app:has(> #new_game_box:not(.hidden)) #board_table_container { justify-self: start; }
+    .app:has(> :is(#new_game_box, #customize_box):not(.hidden)) #board_table_container { justify-self: start; }
     body:has(#board_table_container.rectangular) { display: grid; min-height: 100svh; align-content: center; }
     .app:has(> #board_table_container.rectangular) { min-height: 0; }
 }
@@ -389,7 +429,7 @@ button.button.hidden, input.hidden { display: none; }
 }
 .card h2 { margin: 0 0 8px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .card p { margin: 0 0 12px; }
-.field_label { margin: 16px 0 8px; font-size: 13px; color: var(--muted); text-align: left; }
+.field_label { margin: 12px 0 6px; font-size: 13px; color: var(--muted); text-align: left; }
 .warning { color: var(--danger); font-size: 13px; }
 .card p.device_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: left; }
 .device_note.hidden { display: none; }
@@ -442,12 +482,12 @@ button.button.hidden, input.hidden { display: none; }
 #head_start output { min-width: 56px; white-space: nowrap; }
 
 /* Starting a game: two pawns, then Beat the bot as the third way in. */
-.side_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+.side_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .side_button {
     display: flex;
     align-items: center;
     gap: 12px;
-    height: 56px;
+    height: 52px;
     padding: 0 16px;
     border: 0;
     border-radius: 12px;
@@ -465,6 +505,39 @@ button.button.hidden, input.hidden { display: none; }
 .swatch.dark { background: var(--pawn-dark); box-shadow: 0 0 0 1px var(--muted); }
 .text_button { margin-top: 12px; border: none; background: none; color: var(--accent); font-weight: 600; padding: 8px; }
 .card_actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+
+/* ---------- Customize: New game's layout, the board itself is the live preview ---------- */
+.customize_box h2 { margin: 0 0 4px; font-size: 22px; }
+.look_pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.look_pair .segmented { grid-template-columns: 1fr 1fr; }
+.look_name { font-weight: 400; color: var(--text); }
+.look_name::before { content: "· "; color: var(--muted); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.look_swatch {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: var(--surface-2);
+}
+.look_swatch.selected { box-shadow: 0 0 0 2px var(--accent); }
+.look_swatch:disabled { opacity: 0.3; cursor: not-allowed; }
+.look_swatch:disabled::after { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 2px; background: var(--muted); transform: rotate(-35deg); }
+.look_swatch i { display: block; }
+.look_board i { width: 18px; height: 18px; border-radius: 3px; }
+.look_pieces { gap: 0; grid-auto-flow: column; }
+.look_pieces i { width: 16px; height: 16px; border-radius: 50%; }
+.look_pieces i + i { margin-left: -4px; }
+.look_goals { grid-auto-flow: row; gap: 2px; }
+.look_goals i { width: 22px; height: 8px; border-radius: 2px; }
+.look_fences i { width: 22px; height: 5px; border-radius: 1px; }
+.look_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.look_note[hidden] { display: none; }
+.customize_box .card_actions { margin-top: 12px; }
 
 /* ---------- result: under the board, in the buttons' place ---------- */
 .result_panel h2 { margin: 0 0 4px; font-size: 22px; }
@@ -559,7 +632,26 @@ dialog.map_dialog {
 .map_editor_status button { height: 36px; }
 #map_editor .card_actions { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
 .map_board_box { container-type: inline-size; margin-top: 8px; padding: 6px; }
-#map_editor_board { --board-table-side-length: min(calc(100cqw - 12px), 440px); margin: 0 auto; touch-action: none; }
+#map_editor_board { --board-table-side-length: min(calc(100cqw - 12px), calc(100svh - 470px), 440px); margin: 0 auto; touch-action: none; }
+/* On a phone the whole editor fits one screen: the name is the title, the switches are small, both fence counts
+   share a row. */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .map_dialog h2 { height: 36px; margin-bottom: 4px; }
+    .map_name_label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .map_editor_options { margin: 8px 0; }
+    #map_tools { margin-bottom: 8px; }
+    #map_tools button { height: 30px; }
+    .map_switch { margin: 0 0 4px; font-size: 13px; }
+    #map_editor .map_switch input { width: 16px; height: 16px; }
+    .map_board_box { margin-top: 4px; padding: 4px 6px; }
+    .map_editor_status { margin-top: 4px; }
+    #map_editor .field_label { margin: 4px 0 0; }
+    #map_editor .fence_picker { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+    #map_editor .fence_slider { gap: 8px; }
+    #map_editor .fence_slider .stepper_label { flex: 0 0 auto; }
+    #map_editor .card_actions { margin-top: 8px; }
+    .map_dialog .map_delete { margin-top: 4px; }
+}
 #map_editor_board :is(.col, .map_fence) { user-select: none; }
 #map_editor_board:not([data-tool="fence"], [data-tool="erase"]) .map_fence { pointer-events: none; }
 #map_editor_board:not([data-tool="fence"]) .row .col,
@@ -623,6 +715,29 @@ dialog.map_dialog {
         grid-template-rows: auto auto auto 1fr auto;
         grid-template-areas: "board top" "board opp" "board you" "board controls" "variations controls";
     }
+}
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app.analyzing {
+        --board-table-side-length: min(92vw, calc(100svh - 470px));
+        height: 100svh;
+        grid-template-rows: auto auto auto auto minmax(0, 1fr);
+        row-gap: 4px;
+    }
+    .app.analyzing:has(#analysis_lines:not([hidden])) {
+        --board-table-side-length: min(92vw, calc(100svh - 548px));
+        grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    }
+    .analyzing #analysis_panel { display: flex; flex-direction: column; min-height: 0; }
+    .analyzing #analysis_panel[hidden] { display: none; }
+    .analyzing #analysis_moves { flex: 1 1 0; min-height: 64px; max-height: none; }
+    .analyzing .analysis_nav { margin: 4px 0 6px; }
+    .analyzing .analysis_nav button { height: 36px; }
+    .analyzing #analysis_graph { max-height: 64px; margin: 4px 0 0; }
+    .analyzing #analysis_lines { max-height: 74px; margin-top: 4px; }
+    .analyzing #analysis_lines button { min-height: 24px; }
+    .analyzing .player_panel { height: 28px; }
+    .analyzing #analysis_progress { margin: 2px 0 4px; }
+    .analyzing #analysis_report { margin-bottom: 4px; }
 }
 #analysis_panel { grid-area: controls; align-self: start; min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); }
 .analysis_header, .analysis_summary { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
@@ -768,6 +883,6 @@ button.armed, button.armed:hover { background: var(--danger) !important; color: 
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app { grid-template-rows: auto auto auto auto auto 1fr; align-content: stretch; }
     .app:has(> #result_box:not(.hidden)) { grid-template-rows: auto auto auto auto 1fr; }
-    .app:is(.analyzing, :has(> #new_game_box:not(.hidden))) { grid-template-rows: none; align-content: start; }
+    .app:is(.analyzing, :has(> :is(#new_game_box, #customize_box):not(.hidden))) { grid-template-rows: none; align-content: start; }
     :is(.controls, #result_box) { align-self: end; }
 }

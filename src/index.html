@@ -22,6 +22,13 @@
             try { if (localStorage.getItem("quoridorTheme") === "light") theme = "light"; } catch (e) { /* storage blocked */ }
             document.documentElement.dataset.theme = theme;
             document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5f0" : "#151617";
+            // Customize's board, pieces, goal rows and fences, on top of the theme (js/customize.js).
+            try {
+                const look = JSON.parse(localStorage.getItem("quoridorLook") || "{}");
+                for (const key of ["board", "pieces", "pieceStyle", "goals", "fences"]) {
+                    if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
+                }
+            } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
         })();
     </script>
 
@@ -37,6 +44,7 @@
     <script src="js/ai.js"></script>
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
+    <script src="js/customize.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
     <script src="js/engine-any.js"></script>
@@ -151,6 +159,30 @@
                     <button type="button" class="secondary_button" id="result_close">Close</button>
                     <button type="button" class="primary_button" id="result_new_game">New game</button>
                     <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customize is a page like New game; the board beside it is the live preview (his ask, 2026-12-04). -->
+        <div class="fade_box in setup_box customize_box hidden" id="customize_box" role="region" aria-labelledby="customize_title">
+            <div class="card">
+                <h2 id="customize_title">Customize</h2>
+                <div class="look_pair">
+                    <div><div class="field_label">Mode</div><div class="segmented" id="look_theme" role="group" aria-label="Mode"></div></div>
+                    <div><div class="field_label">Pieces</div><div class="segmented" id="look_pieceStyle" role="group" aria-label="Piece style"></div></div>
+                </div>
+                <div class="field_label">Board <span class="look_name" data-look-name="board"></span></div>
+                <div class="swatches" id="look_board" role="group" aria-label="Board"></div>
+                <div class="field_label">Piece colors <span class="look_name" data-look-name="pieces"></span></div>
+                <div class="swatches" id="look_pieces" role="group" aria-label="Piece colors"></div>
+                <div class="field_label">Goal rows <span class="look_name" data-look-name="goals"></span></div>
+                <div class="swatches" id="look_goals" role="group" aria-label="Goal rows"></div>
+                <div class="field_label">Your fences <span class="look_name" data-look-name="fences"></span></div>
+                <div class="swatches" id="look_fences" role="group" aria-label="Fence color"></div>
+                <p class="look_note" id="look_note" hidden>Crossed out: it would hide a pawn, a goal row or the fences.</p>
+                <div class="card_actions">
+                    <button type="button" class="secondary_button" id="look_reset">Reset to default</button>
+                    <button type="button" class="primary_button" id="look_done">Done</button>
                 </div>
             </div>
         </div>
@@ -284,7 +316,8 @@
             <h2>Settings</h2>
             <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
             <p class="setting_note">No name or account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
-            <label class="setting"><input type="checkbox" id="dark_mode" checked> Dark mode</label>
+            <p><button type="button" class="secondary_button" id="customize_button">Customize the look</button></p>
+            <p class="small">Dark or light mode, the board, the pieces, the goal rows and the fences.</p>
             <div id="versions_section" hidden>
                 <h2>Versions</h2>
                 <p class="small">Every published version stays playable, each with its own bot, so you can compare them.</p>

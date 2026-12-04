@@ -150,16 +150,9 @@ class View {
         const share = document.getElementById("share_games");
         share.checked = GameRecorder.sharing();
         share.onchange = () => GameRecorder.setSharing(share.checked);
-        // Dark mode (his call, 2026-12-04): the dark Tabletop look by default, the light Paper look when it is off. The
-        // theme is first set by a script in index.html's head, before the page paints.
-        const dark = document.getElementById("dark_mode");
-        dark.checked = document.documentElement.dataset.theme !== "light";
-        dark.onchange = () => {
-            const theme = dark.checked ? "dark" : "light";
-            document.documentElement.dataset.theme = theme;
-            document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5f0" : "#151617";
-            try { localStorage.setItem("quoridorTheme", theme); } catch (e) { /* storage blocked */ }
-        };
+        // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
+        this.customize = new Customize(this);
+        document.getElementById("customize_button").onclick = () => this.showCustomize();
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
                 this._removePreviousRender();
@@ -501,6 +494,27 @@ class View {
         this.htmlResultBox.classList.add("hidden");
         this.htmlNewGameBox.classList.remove("hidden");
         this.previewMap();
+    }
+
+    // Customize takes New game's place: the board stays as the live preview. With no game going, the preview gets two
+    // sample fences so the fence color shows; they go when the board is drawn again.
+    showCustomize() {
+        this.customizeFromNewGame = !this.htmlNewGameBox.classList.contains("hidden") || this.game === null;
+        for (const box of [this.htmlAboutBox, this.htmlNewGameBox, this.htmlResultBox]) box.classList.add("hidden");
+        this.htmlCustomizeBox = this.customize.box;
+        this.htmlCustomizeBox.classList.remove("hidden");
+        if (this.customizeFromNewGame && !this.gameInProgress() && !this.htmlBoardTable.querySelector(".horizontal_wall:not(.map_fence), .vertical_wall:not(.map_fence)")) {
+            const size = this.htmlBoardTable.rows.length >> 1, width = this.htmlBoardTable.rows[0].cells.length >> 1;
+            const mid = Math.max(1, (size >> 1) - 1), col = Math.max(0, (width >> 1) - 2);
+            View.addWall(this.htmlBoardTable, "h", mid, col, false);
+            View.addWall(this.htmlBoardTable, "v", mid, Math.min(width - 2, col + 2), false);
+        }
+        this.customize.render();
+    }
+
+    closeCustomize() {
+        this.customize.box.classList.add("hidden");
+        if (this.customizeFromNewGame) this.showNewGameBox();
     }
 
     showAbout() {
