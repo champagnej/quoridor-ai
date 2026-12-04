@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.17 (2026-12-04)
+
+- **Explore your own lines, like lichess.** On the analysis board you can play any move or fence. It starts a
+  side line, shown under the move it replaces, and lines inside lines show in brackets. Click any move in a bot
+  line to play the line up to that move. Each side-line position gets its own search, and Back to game returns.
+- **Fairer ?! ? ?? marks.** A move is marked only when the same search found a clearly better move at that point,
+  so a lost position no longer pins the loss on whichever move came last.
+- **Infinite shows its own win chance** next to its depth, and no longer changes the graph. The graph compares
+  every move at the same depth.
+
 ## 0.17.16 (2026-12-04)
 
 - **The win chance and the graph always match.** With Infinite on, the summary used to show the fresh search's

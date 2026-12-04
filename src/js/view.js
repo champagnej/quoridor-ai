@@ -221,7 +221,7 @@ class View {
                 const row = clickedPawn.parentElement.parentElement.rowIndex / 2;
                 const col = clickedPawn.parentElement.cellIndex / 2;
                 View.cancelPawnClick();
-                this.controller.doMove([[row, col], null, null]);
+                this.submitMove([[row, col], null, null]);
             } else {
                 const horizontalWallShadows = document.getElementsByClassName("horizontal_wall shadow");
                 const verticalWallShadows = document.getElementsByClassName("vertical_wall shadow");
@@ -230,13 +230,13 @@ class View {
                     const row = (horizontalWallShadow.parentElement.parentElement.rowIndex - 1) / 2;
                     const col = horizontalWallShadow.parentElement.cellIndex / 2;
                     View.cancelWallShadows();
-                    this.controller.doMove([null, [row, col], null]);
+                    this.submitMove([null, [row, col], null]);
                 } else if (verticalWallShadows.length > 0) {
                     const verticalWallShadow = verticalWallShadows[0];
                     const row = verticalWallShadow.parentElement.parentElement.rowIndex / 2;
                     const col = (verticalWallShadow.parentElement.cellIndex - 1) / 2;
                     View.cancelWallShadows();
-                    this.controller.doMove([null, null, [row, col]]);
+                    this.submitMove([null, null, [row, col]]);
                 }
             }
         };
@@ -486,6 +486,13 @@ class View {
         boardTableContainer.appendChild(box);
     }
 
+    // The analysis board takes moves played on the board for its own side lines (his ask, 2026-12-04: lichess-style
+    // "explore my own variations"); otherwise a move goes to the game.
+    submitMove(move) {
+        if (this.moveHandler) this.moveHandler(move);
+        else this.controller.doMove(move);
+    }
+
     renderBoard() {
         // A new board state means nothing is waiting for Confirm.
         View.cancelWallShadows();
@@ -652,7 +659,7 @@ class View {
         const click = e => {
             const cell = e.currentTarget;
             if (this.isHoverPossible) {
-                this.controller.doMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
+                this.submitMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
                 return;
             }
             View.cancelPawnClick();
@@ -702,14 +709,14 @@ class View {
                 View.horizontalWallShadow(x, false);
                 const row = (x.parentElement.rowIndex - 1) / 2;
                 const col = x.cellIndex / 2;
-                this.controller.doMove([null, [row, col], null]);
+                this.submitMove([null, [row, col], null]);
             };
             onclickNextVerticalWall = function(e) {
                 const x = e.currentTarget;
                 View.verticalWallShadow(x, false);
                 const row = x.parentElement.rowIndex / 2;
                 const col = (x.cellIndex - 1) / 2;
-                this.controller.doMove([null, null, [row, col]]);
+                this.submitMove([null, null, [row, col]]);
             };
         } else {
             onclickNextHorizontalWall = function(e) {

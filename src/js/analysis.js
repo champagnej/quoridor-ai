@@ -44,6 +44,27 @@ function mistakeMark(before, after, by) {
     return "";
 }
 
+// How much each move gave away (his words, 2026-12-04: "a blunder means another move played is significantly better").
+// It compares the played move with the best move from the same search of the same position, so a lost position
+// doesn't pin its loss on whichever move came last. The played move's chance is its own line when the search kept
+// one, else the search of the position after it. results[i] is the search of position i; moves[i] is played from it.
+function losses(results, moves) {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    return moves.map(({by, move}, i) => {
+        const result = results[i];
+        if (!result) return undefined;
+        const line = result.lines?.find(l => same(l.moves[0], move));
+        const played = same(result.bestMove, move) ? result.humanChance : line ? line.humanChance : results[i + 1]?.humanChance;
+        if (played === undefined) return undefined;
+        return Math.max(0, (by === "human" ? result.humanChance - played : played - result.humanChance) * 100);
+    });
+}
+
+function lossMark(loss) {
+    if (loss === undefined) return "";
+    return mistakeMark(loss / 100, 0, "human");
+}
+
 // A bot for analysis, with the evaluator used on that board, and a seeded random source.
 function analysisBot(game, searches, weights) {
     const Any = node ? require("./engine-any.js") : root.QEngineAny;
@@ -194,20 +215,21 @@ function lead(game, searches = LEAD_SEARCHES) {
 
 // How well each side played (his ask, 2026-12-04: "if it's win % decreases after it plays a move, then it may have not
 // been the best move, and therefore resulting in a loss"). Each move's loss is the drop in the mover's own win chance
-// across it, from the settled chances, so a best move loses nothing. Accuracy per move uses lichess's curve,
+// across it (or, given losses, its loss against the best move at that ply), so a best move loses nothing. Accuracy per move uses lichess's curve,
 // 103.17 e^(-0.0435 d) - 3.17 for a drop of d points (0 points = 100%, 10 = 61%, 35 = 19%), averaged over the game.
-function report(chances, moves) {
+function report(chances, moves, lost) {
     const sides = {};
     for (const by of ["human", "bot"]) sides[by] = {moves: 0, lost: 0, accuracy: 0, marks: {"?!": 0, "?": 0, "??": 0}, worst: null};
     moves.forEach(({by}, i) => {
         const before = chances[i], after = chances[i + 1];
-        if (before === undefined || after === undefined || !sides[by]) return;
-        const drop = Math.max(0, (by === "human" ? before - after : after - before) * 100);
+        if (lost ? lost[i] === undefined : before === undefined || after === undefined) return;
+        if (!sides[by]) return;
+        const drop = lost ? lost[i] : Math.max(0, (by === "human" ? before - after : after - before) * 100);
         const side = sides[by];
         side.moves++;
         side.lost += drop;
         side.accuracy += Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
-        const mark = mistakeMark(before, after, by);
+        const mark = lost ? lossMark(drop) : mistakeMark(before, after, by);
         if (mark) side.marks[mark]++;
         if (drop > (side.worst?.drop ?? 0.5)) side.worst = {ply: i + 1, drop};
     });
@@ -215,7 +237,7 @@ function report(chances, moves) {
     return sides;
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, settle, report, analyze, deepen, lead};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, report, analyze, deepen, lead};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

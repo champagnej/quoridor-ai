@@ -719,6 +719,23 @@ button.button.hidden, input.hidden { display: none; }
     overflow: auto;
 }
 #analysis_moves button[aria-current] { color: var(--accent); border-color: var(--accent); }
+/* Side lines he plays, under the move they replace, like lichess; lines inside a line go in brackets. */
+.analysis_side {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+    padding: 2px 0 2px 10px;
+    border-left: 2px solid var(--line);
+}
+#analysis_moves .analysis_side button { min-height: 28px; padding: 2px 6px; border-color: transparent; background: none; }
+#analysis_moves .analysis_side button[aria-current] { border-color: var(--accent); }
+.analysis_inner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--muted); font-style: italic; }
+.analysis_inner::before { content: "("; }
+.analysis_inner::after { content: ")"; }
+.analysis_step { border-radius: 4px; }
+.analysis_step:hover { background: var(--accent); color: var(--surface); }
 .analysis_mark { margin-left: 4px; font-weight: 700; }
 .analysis_mark.bot { color: var(--muted); font-weight: 400; }
 .analysis_ghost { pointer-events: none; }

@@ -19,15 +19,14 @@ class AnalysisBoard {
         this.aboutButton = document.getElementById("about_button");
         this.positions = null;
         this.worker = null;
-        this.variation = null;
+        this.node = null;
         this.live = null;
 
         this.exit.onclick = () => this.close();
         try { this.showBest.checked = localStorage.getItem("quoridorBestMoves") === "on"; } catch (e) {}
         this.showBest.onchange = () => {
             try { localStorage.setItem("quoridorBestMoves", this.showBest.checked ? "on" : "off"); } catch (e) {}
-            if (this.variation) this.jump(this.ply);
-            else this.renderCurrent();
+            if (this.positions) this.renderCurrent();
         };
         try { this.infinite.checked = localStorage.getItem("quoridorInfinite") === "on"; } catch (e) {}
         this.infinite.onchange = () => {
@@ -36,22 +35,25 @@ class AnalysisBoard {
             if (this.positions && this.canAnalyze) this.renderCurrent();
         };
         this.returnToGame.onclick = () => {
-            const index = this.variation.index;
             this.jump(this.ply);
-            (this.linesList.children[index] || this.showBest).focus();
+            this.showBest.focus();
         };
         this.resultButton.onclick = () => this.open(view.controller.recorder.rec, this.resultButton);
         this.buttons = Array.from(this.panel.querySelectorAll(".analysis_nav button"));
         const [start, back, forward, end] = this.buttons;
-        start.onclick = () => this.navigate(0);
-        back.onclick = () => this.navigate((this.variation?.step ?? this.ply) - 1);
-        forward.onclick = () => this.navigate((this.variation?.step ?? this.ply) + 1);
-        end.onclick = () => this.navigate((this.variation?.positions || this.positions).length - 1);
+        start.onclick = () => this.jump(0);
+        back.onclick = () => this.step(-1);
+        forward.onclick = () => this.step(1);
+        end.onclick = () => {
+            let node = this.node;
+            while (node.children.length) node = node.children[0];
+            this.select(node);
+        };
         document.addEventListener("keydown", e => {
             if (!this.positions || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
             e.preventDefault();
-            this.navigate((this.variation?.step ?? this.ply) + (e.key === "ArrowLeft" ? -1 : 1));
+            this.step(e.key === "ArrowLeft" ? -1 : 1);
         });
         this.graph.onclick = e => {
             if (!this.quick.length) return;
@@ -107,10 +109,19 @@ class AnalysisBoard {
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
         this.deep = [];
-        this.liveResults = [];
         this.chances = [];
+        this.marks = [];
         this.ply = null;
-        this.variation = null;
+        // The game and every side line he plays form one tree, like lichess (his ask, 2026-12-04: "it's hard for me
+        // to explore my own variations"). this.main[ply] is the game's own position after ply moves.
+        this.nextId = 0;
+        this.main = this.positions.map((game, ply) => ({id: this.nextId++, game, ply, main: true, mainPly: ply,
+            move: this.moves[ply - 1]?.move, children: []}));
+        this.main.forEach((node, ply) => {
+            node.parent = this.main[ply - 1] || null;
+            if (this.main[ply + 1]) node.children.push(this.main[ply + 1]);
+        });
+        this.node = null;
         this.returnFocus = returnFocus;
         const view = this.view;
         this.playLevel = view.gameLevel;
@@ -123,7 +134,6 @@ class AnalysisBoard {
         this.panel.classList.toggle("replay_only", !this.canAnalyze);
         this.panel.hidden = false;
         view.gameLevel = this.levelName(record);
-        this.renderMoveList();
         document.getElementById("analysis_curve").removeAttribute("points");
         this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "This game can be replayed but not scored.";
         this.jump(0);
@@ -153,8 +163,11 @@ class AnalysisBoard {
         this.leads = null;
         if (this.worker) this.worker.terminate();
         this.worker = null;
+        if (this.sideWork) this.sideWork.terminate();
+        this.sideWork = null;
         this.positions = null;
-        this.variation = null;
+        this.node = null;
+        this.view.moveHandler = null;
         this.panel.hidden = true;
         this.renderLines(null);
         this.hints.setAttribute("hidden", "");
@@ -171,96 +184,183 @@ class AnalysisBoard {
         this.returnFocus.focus();
     }
 
+    // The game's moves in a grid, and under each move the side lines that replace it, in one row each; a side line's
+    // own side lines show inside it in brackets, like lichess.
     renderMoveList() {
-        this.movesList.replaceChildren();
-        this.moveButtons = this.moves.map(({by, move}, i) => {
+        const size = this.positions[0].size, buttons = this.moveButtons = new Map();
+        const moveButton = (node, label) => {
             const button = document.createElement("button");
             button.type = "button";
-            button.onclick = () => this.jump(i + 1);
-            button.textContent = (i + 1) + ". " + QAnalysis.notation(move, this.positions[0].size);
+            button.onclick = () => this.select(node);
+            button.textContent = label;
+            if (node === this.node) button.setAttribute("aria-current", "step");
+            buttons.set(node, button);
+            return button;
+        };
+        const sideLine = (first, into) => {
+            for (let node = first; node; node = node.children[0]) {
+                into.appendChild(moveButton(node, node.ply + ". " + QAnalysis.notation(node.move, size)));
+                if (node === first) continue;
+                for (const other of node.parent.children.slice(1)) {
+                    const inner = document.createElement("span");
+                    inner.className = "analysis_inner";
+                    sideLine(other, inner);
+                    into.appendChild(inner);
+                }
+            }
+        };
+        const list = [];
+        this.moves.forEach(({by, move}, i) => {
+            const node = this.main[i + 1];
+            const button = moveButton(node, (i + 1) + ". " + QAnalysis.notation(move, size));
             button.title = by === "human" ? "You" : "Bot";
             const mark = document.createElement("span");
             mark.className = "analysis_mark " + by;
+            mark.textContent = this.marks?.[i] || "";
+            mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[mark.textContent] || "";
             button.appendChild(mark);
-            this.movesList.appendChild(button);
-            return button;
+            list.push(button);
+            for (const other of this.main[i].children.slice(1)) {
+                const row = document.createElement("div");
+                row.className = "analysis_side";
+                sideLine(other, row);
+                list.push(row);
+            }
         });
-        this.movesList.scrollTop = 0;
+        const scroll = this.movesList.scrollTop;
+        this.movesList.replaceChildren(...list);
+        this.movesList.scrollTop = scroll;
     }
 
     jump(ply) {
-        ply = Math.max(0, Math.min(this.moves.length, ply));
-        if (ply === this.ply && !this.variation) return;
-        this.variation = null;
-        this.moveButtons[this.ply - 1]?.removeAttribute("aria-current");
-        this.ply = ply;
-        const button = this.moveButtons[ply - 1];
+        this.select(this.main[Math.max(0, Math.min(this.moves.length, ply))]);
+    }
+
+    step(direction) {
+        const next = direction < 0 ? this.node.parent : this.node.children[0];
+        if (next) this.select(next);
+    }
+
+    select(node) {
+        if (node === this.node) return;
+        this.node = node;
+        this.ply = node.mainPly;
+        this.renderMoveList();
+        const button = this.moveButtons.get(node), list = this.movesList;
         if (button) {
-            button.setAttribute("aria-current", "step");
-            const list = this.movesList;
             if (button.offsetTop < list.scrollTop) list.scrollTop = button.offsetTop;
             if (button.offsetTop + button.offsetHeight > list.scrollTop + list.clientHeight) {
                 list.scrollTop = button.offsetTop + button.offsetHeight - list.clientHeight;
             }
         } else {
-            this.movesList.scrollTop = 0;
+            list.scrollTop = 0;
         }
         this.renderPosition();
     }
 
-    navigate(step) {
-        if (!this.variation) return this.jump(step);
-        this.variation.step = Math.max(0, Math.min(this.variation.positions.length - 1, step));
-        this.renderPosition();
+    // A move from the board or from a bot line: follow it if the tree has it, otherwise start a side line.
+    addMove(node, move) {
+        const same = node.children.find(child => JSON.stringify(child.move) === JSON.stringify(move));
+        if (same) return same;
+        if (node.game.winner !== null) return null;
+        const game = Game.clone(node.game);
+        if (!game.doMove(move, true)) return null;
+        const child = {id: this.nextId++, game, move, parent: node, children: [], main: false,
+            mainPly: node.mainPly, ply: node.ply + 1};
+        node.children.push(child);
+        return child;
     }
 
-    playLine(lines, index) {
-        const positions = [this.positions[this.ply]];
-        const game = Game.clone(positions[0]);
-        for (const move of lines[index].moves) {
-            if (game.winner !== null || !game.doMove(move, true)) break;
-            positions.push(Game.clone(game));
+    play(move) {
+        const node = this.addMove(this.node, move);
+        if (node) this.select(node);
+    }
+
+    // Clicking a bot line plays it to the move he clicked (the whole line when he clicks its score), so Forward
+    // walks the rest.
+    playLine(moves, upTo) {
+        let node = this.node, target = null;
+        for (const [i, move] of moves.entries()) {
+            node = this.addMove(node, move);
+            if (!node) break;
+            if (i === upTo || !target) target = node;
+            if (i >= upTo && upTo !== null) break;
         }
-        if (positions.length === 1) return;
-        this.variation = {lines, index, positions, step: 1};
-        this.renderPosition();
-        this.returnToGame.focus();
+        if (target) this.select(target);
+    }
+
+    // The moves from the start to a node, the way the worker replays them.
+    pathMoves(node) {
+        const tail = [];
+        for (; !node.main; node = node.parent) tail.unshift({move: node.move});
+        return this.moves.slice(0, node.ply).concat(tail);
     }
 
     renderPosition() {
-        const line = this.variation;
-        const step = line ? line.step : this.ply;
-        const positions = line ? line.positions : this.positions;
-        const last = positions.length - 1;
+        const node = this.node, side = !node.main;
         const [start, back, forward, end] = this.buttons;
-        start.disabled = back.disabled = step === 0;
-        forward.disabled = end.disabled = step === last;
-        this.returnToGame.hidden = !line;
-        document.getElementById("analysis_ply").textContent = (line ? "Line " + (line.index + 1) + " · " : "Ply ") + step + " / " + last;
-        this.view.game = positions[step];
-        this.view.renderBoard();
+        start.disabled = back.disabled = !node.parent;
+        forward.disabled = end.disabled = !node.children.length;
+        this.returnToGame.hidden = !side;
+        document.getElementById("analysis_ply").textContent = (side ? "Side line · ply " : "Ply ") + node.ply +
+            (side ? "" : " / " + this.moves.length);
+        const view = this.view;
+        view.game = node.game;
+        view.renderBoard();
+        // He can play any move on the board; it starts or follows a side line. A tap plays it at once here (no
+        // Confirm button in analysis), since Back undoes it.
+        view.moveHandler = move => this.play(move);
+        if (node.game.winner === null) {
+            const hover = view.isHoverPossible;
+            view.isHoverPossible = true;
+            view._renderValidNextPawnPositions();
+            view._renderValidNextWalls();
+            view.isHoverPossible = hover;
+        }
         if (this.canAnalyze) {
+            this.updateSide();
             this.updateLive();
             this.updateLead();
             this.renderCurrent();
         }
     }
 
-    // Infinite analysis follows the position on the board, in the game or in a line, and starts over when it changes.
+    // A side-line position gets one deep search of its own, kept on the node, so it has a chance and best moves
+    // without Infinite.
+    updateSide() {
+        const node = this.node;
+        if (node.main || node.result || node.game.winner !== null || this.sideWork?.node === node) return;
+        if (this.sideWork) this.sideWork.terminate();
+        try {
+            const worker = this.sideWork = new Worker("js/analysis-worker.js");
+            worker.node = node;
+            worker.onmessage = ({data}) => {
+                node.result = data;
+                if (this.sideWork === worker) this.sideWork = null;
+                if (this.node === node) this.renderCurrent();
+            };
+            worker.onerror = () => { if (this.sideWork === worker) this.sideWork = null; };
+            const record = this.record;
+            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
+                headStart: record.headStart, moves: this.pathMoves(node), single: true});
+        } catch (e) {
+            this.sideWork = null;
+        }
+    }
+
+    // Infinite analysis follows the position on the board, in the game or in a side line, and starts over when it
+    // changes.
     liveKey() {
-        const line = this.variation;
-        return line ? this.ply + "/" + line.index + "/" + line.step : String(this.ply);
+        return String(this.node.id);
     }
 
     updateLive() {
-        const shown = this.variation ? this.variation.positions[this.variation.step] : this.positions?.[this.ply];
+        const node = this.node, shown = node?.game;
         if (!this.infinite.checked || !this.canAnalyze || !shown || shown.winner !== null) return this.stopLive();
         const key = this.liveKey();
         if (this.live?.key === key) return;
         this.stopLive();
-        const line = this.variation;
-        const moves = this.moves.slice(0, this.ply);
-        if (line) moves.push(...line.lines[line.index].moves.slice(0, line.step).map(move => ({move})));
+        const moves = this.pathMoves(node);
         // A phone has less memory for the search tree: about 140 MB here, 300 MB where the browser reports 8 GB.
         const nodeLimit = (navigator.deviceMemory || 4) >= 8 ? 8e6 : 3.5e6;
         const live = this.live = {key, result: null, done: false, worker: null};
@@ -270,12 +370,7 @@ class AnalysisBoard {
                 if (this.live !== live) return;
                 if (data.done) live.done = true;
                 else live.result = data;
-                // On the game line, infinite analysis is the deepest look at this ply, so the graph uses it too
-                // (his words, 2026-12-04: "they should always match").
-                if (!data.done && !line) {
-                    this.liveResults[this.ply] = data;
-                    this.resettle();
-                } else this.renderCurrent();
+                this.renderCurrent();
             };
             worker.onerror = () => {
                 if (this.live !== live) return;
@@ -294,15 +389,13 @@ class AnalysisBoard {
     // The lead in moves takes about a second (a few quick searches with free moves), so each position gets its own
     // worker and the answer is kept for when he steps back to it.
     updateLead() {
-        const shown = this.variation ? this.variation.positions[this.variation.step] : this.positions?.[this.ply];
+        const node = this.node, shown = node?.game;
         if (!this.canAnalyze || !shown || shown.winner !== null) return;
         const key = this.liveKey();
         this.leads = this.leads || new Map();
         if (this.leads.has(key) || this.leadWork?.key === key) return;
         if (this.leadWork) this.leadWork.worker.terminate();
-        const line = this.variation;
-        const moves = this.moves.slice(0, this.ply);
-        if (line) moves.push(...line.lines[line.index].moves.slice(0, line.step).map(move => ({move})));
+        const moves = this.pathMoves(node);
         try {
             const worker = new Worker("js/analysis-worker.js"), work = this.leadWork = {key, worker};
             worker.onmessage = ({data}) => {
@@ -337,7 +430,7 @@ class AnalysisBoard {
         this.liveStatus.hidden = !live;
         if (!live) return;
         const searches = live.result ? (live.result.depth ? "depth " + live.result.depth + " · " : "") +
-            Math.round(live.result.searches / 1000) + "k searches" : "";
+            Math.round(live.result.searches / 1000) + "k searches · you " + Math.round(live.result.humanChance * 100) + "%" : "";
         this.liveStatus.textContent = live.failed ? "Infinite analysis stopped"
             : live.result?.solved ? "Infinite · solved"
             : live.done ? "Infinite · stopped at " + searches + (live.result?.searches < QAnalysis.LIVE_SEARCHES.at(-1) ? " (memory limit)" : "")
@@ -360,14 +453,15 @@ class AnalysisBoard {
 
     // A new result can change the plies before it (QAnalysis.settle), so the marks are redone each time.
     resettle(ply = this.ply) {
-        this.chances = QAnalysis.settle(Array.from(this.positions, (_, i) =>
-            this.liveResults[i] || this.deep[i] || this.quick[i]), this.moves);
-        this.moveButtons.forEach((button, i) => {
-            const before = this.chances[i], after = this.chances[i + 1];
-            const symbol = before === undefined || after === undefined ? "" : QAnalysis.mistakeMark(before, after, this.moves[i].by);
-            const mark = button.lastElementChild;
-            mark.textContent = symbol;
-            mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[symbol] || "";
+        const results = Array.from(this.positions, (_, i) => this.deep[i] || this.quick[i]);
+        this.chances = QAnalysis.settle(results, this.moves);
+        this.losses = QAnalysis.losses(results, this.moves);
+        this.marks = this.losses.map(QAnalysis.lossMark);
+        this.moves.forEach((move, i) => {
+            const mark = this.moveButtons.get(this.main[i + 1])?.lastElementChild;
+            if (!mark) return;
+            mark.textContent = this.marks[i];
+            mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[this.marks[i]] || "";
         });
         this.renderReport();
         document.getElementById("analysis_curve").setAttribute("points", this.chances.flatMap((chance, i) =>
@@ -375,10 +469,10 @@ class AnalysisBoard {
         if (ply === this.ply) this.renderCurrent();
     }
 
-    // Accuracy and mistakes for each side, from the same settled chances as the graph and the marks.
+    // Accuracy and mistakes for each side, from each move's loss against the best move at the same ply.
     renderReport() {
         const el = document.getElementById("analysis_report");
-        const sides = QAnalysis.report(this.chances, this.moves);
+        const sides = QAnalysis.report(this.chances, this.moves, this.losses);
         const part = (name, side) => {
             if (!side.moves) return null;
             const marks = Object.entries(side.marks).filter(([, n]) => n).map(([mark, n]) => n + mark).join(" ");
@@ -404,21 +498,22 @@ class AnalysisBoard {
     graphY(chance) { return 78 - 68 * chance; }
 
     renderCurrent() {
-        const pass = this.deep[this.ply] || this.quick[this.ply];
+        const node = this.node;
+        const pass = node.main ? this.deep[node.ply] || this.quick[node.ply] : node.result;
         // Infinite analysis, once it has a result, speaks for the position on the board.
         const live = this.live?.key === this.liveKey() ? this.live.result : null;
         const result = live || pass;
         const move = result && result.bestMove;
-        const lines = this.showBest.checked ? this.variation?.lines || result?.lines : null;
+        const lines = this.showBest.checked ? result?.lines : null;
         this.renderLines(lines);
-        this.renderHints(!this.showBest.checked ? null : live ? live.lines : this.variation ? null : lines);
+        this.renderHints(!this.showBest.checked ? null : lines);
         this.renderLive();
         this.view.renderBestMove(this.showBest.checked ? null : move);
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
-        document.getElementById("analysis_best").textContent = this.positions[this.ply].winner !== null
+        document.getElementById("analysis_best").textContent = node.game.winner !== null
             ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
         // The summary and the graph show the same settled chance; only a side line off the game uses its own number.
-        const chance = this.variation ? live?.humanChance ?? pass?.humanChance : this.chances[this.ply];
+        const chance = node.main ? this.chances[node.ply] : (live || pass)?.humanChance;
         document.getElementById("analysis_chance").textContent = chance !== undefined
             ? (this.leadText() ? this.leadText() + " · win chance " : "Your win chance ") +
                 Math.round(chance * 100) + "%" : "Your win chance …";
@@ -447,19 +542,27 @@ class AnalysisBoard {
                 const looked = document.createElement("small");
                 looked.textContent = share ? Math.round(share * 100) + "% of search" : "";
                 const line = document.createElement("span");
-                line.textContent = moves.map(move => QAnalysis.notation(move, this.view.game.size)).join(" · ");
+                const text = moves.map(move => QAnalysis.notation(move, this.view.game.size));
+                // Each move is its own target, so a click plays the line up to that move (like lichess).
+                text.forEach((label, i) => {
+                    if (i) line.append(" · ");
+                    const step = document.createElement("span");
+                    step.className = "analysis_step";
+                    step.dataset.step = i;
+                    step.textContent = label;
+                    line.appendChild(step);
+                });
                 button.title = "Your win chance " + chance.textContent + (share ? " · " + looked.textContent : "") +
-                    " · " + line.textContent;
+                    " · " + text.join(" · ");
                 button.append(chance, looked, line);
-                button.onclick = () => this.playLine(lines, index);
+                button.onclick = e => {
+                    const step = e.target.closest(".analysis_step");
+                    this.playLine(moves, step ? Number(step.dataset.step) : null);
+                };
                 return button;
             });
             list.replaceChildren(...rows);
             this.renderedLines = lines;
-        }
-        for (const [index, button] of Array.from(list.children).entries()) {
-            if (this.variation?.index === index) button.setAttribute("aria-current", "true");
-            else button.removeAttribute("aria-current");
         }
     }
 

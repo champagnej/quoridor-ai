@@ -11,6 +11,14 @@ onmessage = function(event) {
         close();
         return;
     }
+    // One deep search of a side-line position he played (analysis-board.js updateSide).
+    if (event.data.single) {
+        QAnalysis.analyze([positions[positions.length - 1]], QAnalysis.DEEP_SEARCHES, self.QNetWeights, result => {
+            postMessage(result);
+        });
+        close();
+        return;
+    }
     if (event.data.live) {
         QAnalysis.deepen(positions[positions.length - 1], self.QNetWeights, event.data.nodeLimit, result => {
             postMessage({live: true, ...result});
