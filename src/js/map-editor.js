@@ -47,10 +47,10 @@ class MapEditor {
         const [smaller, larger] = this.sizeStepper.querySelectorAll("button");
         smaller.onclick = () => this.stepSize(-1);
         larger.onclick = () => this.stepSize(1);
-        document.getElementById("map_default_goals").onclick = () => {
-            this.draft.goals = QMaps.defaultGoals(this.draft.size);
-            this.renderDraft();
-        };
+        this.undoButton = document.getElementById("map_undo");
+        this.redoButton = document.getElementById("map_redo");
+        this.undoButton.onclick = () => this.undo(this.undone, this.done);
+        this.redoButton.onclick = () => this.undo(this.done, this.undone);
 
         this.steppers = {
             bottom: document.getElementById("map_fences_bottom"),
@@ -58,6 +58,7 @@ class MapEditor {
         };
         for (const [side, box] of Object.entries(this.steppers)) {
             View.wireFenceSlider(box, n => this.setFences(side, n));
+            box.querySelector("input").addEventListener("change", () => { this.sliding = null; });
         }
     }
 
@@ -141,6 +142,8 @@ class MapEditor {
     edit(id = null, map = {}) {
         this.editing = id;
         this.draft = QMaps.clean(map);
+        this.done = [];    // drafts before each change, for Undo (his ask, 2026-12-03)
+        this.undone = [];  // drafts Undo stepped back from, for Redo
         this.name.value = map.name || "";
         this.editor.querySelector(".map_status").textContent = "";
         this.selectTool("fence");
@@ -159,9 +162,24 @@ class MapEditor {
         }
     }
 
+    // Call before each change to the draft. A new change clears Redo.
+    remember() {
+        this.done.push(structuredClone(this.draft));
+        this.undone = [];
+    }
+
+    // Undo moves a draft from done to undone; Redo is the same move the other way.
+    undo(to, from) {
+        if (!from.length) return;
+        to.push(structuredClone(this.draft));
+        this.draft = from.pop();
+        this.renderDraft();
+    }
+
     editBoard(e) {
         const cell = e.target.closest("td");
         if (!cell) return;
+        const before = structuredClone(this.draft);
         const row = cell.parentElement.rowIndex, col = cell.cellIndex, tool = this.board.dataset.tool;
         if (row % 2 === 0 && col % 2 === 0) {
             const square = [row / 2, col / 2];
@@ -186,17 +204,25 @@ class MapEditor {
             if (i >= 0) this.draft.fences.splice(i, 1);
             else if (tool === "fence") this.draft.fences.push([t, r, c]);
         }
+        if (JSON.stringify(before) === JSON.stringify(this.draft)) return;
+        this.done.push(before);
+        this.undone = [];
         this.renderDraft();
     }
 
     stepSize(dir) {
         const size = this.draft.size + dir;
         if (size < QMaps.MIN_SIZE || size > QMaps.MAX_SIZE) return;
+        this.remember();
         this.draft = QMaps.resize(this.draft, size);
         this.renderDraft();
     }
 
     setFences(side, count) {
+        if (this.draft.walls[side] === count) return;
+        // One Undo step per slider drag, not one per notch it passed.
+        if (this.sliding !== side) this.remember();
+        this.sliding = side;
         this.draft.walls[side] = count;
         View.renderFenceStepper(this.steppers[side], this.draft.walls[side]);
     }
@@ -219,6 +245,9 @@ class MapEditor {
             this.board.rows[r * 2].cells[c * 2].appendChild(pawn);
             View.renderFenceStepper(this.steppers[side], this.draft.walls[side]);
         }
+        this.undoButton.disabled = !this.done.length;
+        this.redoButton.disabled = !this.undone.length;
+        this.sliding = null;
         const reason = QMaps.problem(this.draft);
         this.check.textContent = reason ? reason[0].toUpperCase() + reason.slice(1) : "Ready to play";
         this.check.classList.toggle("warning", !!reason);

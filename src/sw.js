@@ -9,7 +9,7 @@
 * https://developers.google.com/web/fundamentals/primers/service-workers/
 */
 
-const CACHE_NAME = 'quoridor-ai-cache-v0.15.2';
+const CACHE_NAME = 'quoridor-ai-cache-v0.15.3';
 const urlsToCache = [
     './',
     './style.css',

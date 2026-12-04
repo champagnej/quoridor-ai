@@ -187,7 +187,8 @@
         <input type="text" id="map_name" placeholder="My map" maxlength="40">
         <div class="map_editor_options">
             <div class="stepper" id="map_size"><span class="stepper_label">Size</span><button type="button" aria-label="Smaller board">&minus;</button><output aria-live="polite">9×9</output><button type="button" aria-label="Larger board">+</button></div>
-            <button type="button" class="secondary_button" id="map_default_goals">Default goals</button>
+            <button type="button" class="secondary_button" id="map_undo" aria-label="Undo">Undo</button>
+            <button type="button" class="secondary_button" id="map_redo" aria-label="Redo">Redo</button>
         </div>
         <div class="segmented" id="map_tools" role="group" aria-label="Editor tools">
             <button type="button" data-tool="fence" autofocus>Fence</button>
