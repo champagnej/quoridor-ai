@@ -12,7 +12,8 @@ class MapEditor {
                 for (const item of stored.saved) {
                     let ok = false;
                     try { ok = !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
-                    if (ok) this.saved.push({id: item.id, map: QMaps.clean(item.map)});
+                    if (ok) this.saved.push(item.private ? {id: item.id, map: QMaps.clean(item.map), private: true}
+                        : {id: item.id, map: QMaps.clean(item.map)});
                     else this.unreadable.push(item);
                 }
             }
@@ -90,6 +91,7 @@ class MapEditor {
             larger.onclick = () => this.stepSize(axis, 1);
         }
         // His ask (2026-12-03): on by default, switchable per map "so i can test it both ways".
+        this.publicBox = document.getElementById("map_public");
         this.barrierFences = document.getElementById("map_barrier_fences");
         this.barrierFences.onchange = () => {
             this.remember();
@@ -129,9 +131,60 @@ class MapEditor {
         try {
             localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice}));
         } catch (e) { /* storage blocked */ }
+        this.publish();
         if (!this.saved.length) return;
         navigator.storage?.persist?.().catch(() => {});
         this.view.controller?.recorder?.backupMaps();
+    }
+
+    // Maps are public unless switched to private in the editor (his ask, 2026-12-04: "make my maps public for now",
+    // "then have an option to make them private", "i wanna play the maps from my pc on my phone"). Every change
+    // sends this browser's whole public set to the game server (recorder.js REMOTE_GAMES), which replaces the last.
+    publish() {
+        if (location.protocol === "file:" || typeof REMOTE_GAMES === "undefined") return;
+        const maps = this.saved.filter(item => !item.private).map(({id, map}) => ({id, map}));
+        const body = JSON.stringify({guest: GameRecorder.guest(), maps});
+        let sent = null;
+        try { sent = localStorage.getItem("quoridorMapsPublished"); } catch (e) { /* storage blocked */ }
+        if (body === sent || body === this.publishing) return;
+        this.publishing = body;
+        fetch(REMOTE_GAMES + "maps", {method: "POST", headers: {"Content-Type": "application/json"}, body})
+            .then(r => { if (r.ok) localStorage.setItem("quoridorMapsPublished", body); })
+            .catch(() => {})
+            .finally(() => { if (this.publishing === body) this.publishing = null; });
+    }
+
+    // Everyone's public maps, newest first, minus ones you already have.
+    async showPublic(rows) {
+        const status = this.list.querySelector(".map_status");
+        status.textContent = "Loading public maps…";
+        let maps = [];
+        try {
+            const r = await fetch(REMOTE_GAMES + "maps", {cache: "no-store"});
+            maps = (await r.json()).maps || [];
+        } catch (e) {
+            if (this.tab === "public") status.textContent = "Couldn't load public maps. Check your connection.";
+            return;
+        }
+        if (this.tab !== "public") return;
+        status.textContent = "";
+        const shown = [];
+        for (const {map} of maps) {
+            let clean;
+            try { clean = QMaps.clean(map); if (QMaps.problem(clean)) continue; } catch (e) { continue; }
+            if (QMaps.findIdentical(this.saved.map(item => item.map), clean) >= 0) continue;
+            if (QMaps.findIdentical(shown, clean) >= 0) continue;
+            shown.push(clean);
+        }
+        if (!shown.length) status.textContent = "No new public maps yet. Maps you already have aren't listed.";
+        // Playing one keeps a private copy in My maps, so it plays offline and isn't published twice.
+        for (const map of shown) rows.appendChild(this.row(map, () => {
+            const id = this.keep(map);
+            const item = this.saved.find(entry => entry.id === id);
+            if (item.map === map) item.private = true;
+            this.select(id);
+            this.closeList();
+        }));
     }
 
     // You always play a map's bottom end, as drawn, and Light or Dark only picks who moves first. A side 1/2 picker
@@ -173,42 +226,49 @@ class MapEditor {
             note.textContent = "Maps you save show up here. Tap New map to make one.";
             rows.appendChild(note);
         }
-        for (const {id, map} of tab === "mine" ? this.saved : [{id: null, map: {name: "Standard"}}, ...starters]) {
-            const row = document.createElement("div"), name = document.createElement("div");
-            row.className = "map_list_row";
-            row.appendChild(MapEditor.thumbnail(id === null ? {} : map));
-            name.className = "map_list_name";
-            name.textContent = map.name;
-            row.appendChild(name);
-            const actions = document.createElement("div");
-            actions.className = "map_list_actions";
-            const add = (to, label, action) => {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "secondary_button";
-                button.textContent = label;
-                button.setAttribute("aria-label", label + " " + map.name);
-                button.onclick = action;
-                to.appendChild(button);
-                return button;
-            };
-            add(actions, "Play", () => {
+        if (tab === "public") this.showPublic(rows);
+        else for (const {id, map} of tab === "mine" ? this.saved : [{id: null, map: {name: "Standard"}}, ...starters]) {
+            const play = () => {
                 this.select(id);
                 this.closeList();
-            });
-            row.appendChild(actions);
+            };
             // Play is the usual tap. ⋯ opens the editor, which holds Share and Delete too (his ask, 2026-12-03).
-            if (this.saved.some(item => item.id === id)) {
-                add(actions, "⋯", () => this.edit(id, map)).setAttribute("aria-label", "Edit " + map.name);
-                actions.classList.add("with_more");
-            }
-            rows.appendChild(row);
+            const edit = this.saved.some(item => item.id === id) ? () => this.edit(id, map) : null;
+            rows.appendChild(this.row(map, play, edit, id === null ? {} : map));
         }
         if (this.list.hidden) {
             this.main.hidden = true;
             this.list.hidden = false;
             this.list.closest(".card").scrollTop = 0;
         }
+    }
+
+    row(map, play, edit = null, picture = map) {
+        const row = document.createElement("div"), name = document.createElement("div");
+        row.className = "map_list_row";
+        row.appendChild(MapEditor.thumbnail(picture));
+        name.className = "map_list_name";
+        name.textContent = map.name;
+        row.appendChild(name);
+        const actions = document.createElement("div");
+        actions.className = "map_list_actions";
+        const add = (label, action) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "secondary_button";
+            button.textContent = label;
+            button.setAttribute("aria-label", label + " " + map.name);
+            button.onclick = action;
+            actions.appendChild(button);
+            return button;
+        };
+        add("Play", play);
+        if (edit) {
+            add("⋯", edit).setAttribute("aria-label", "Edit " + map.name);
+            actions.classList.add("with_more");
+        }
+        row.appendChild(actions);
+        return row;
     }
 
     closeList() {
@@ -270,6 +330,7 @@ class MapEditor {
         this.renderDraft();
         this.disarmDelete();
         this.deleteButton.hidden = !this.saved.some(m => m.id === id);
+        this.publicBox.checked = !this.saved.find(m => m.id === id)?.private;
         this.returnToList = true;
         this.editor.showModal();
     }
@@ -405,7 +466,10 @@ class MapEditor {
         const map = this.editedMap();
         const item = this.saved.find(entry => entry.id === this.editing);
         if (item) item.map = map;
-        this.select(item ? item.id : this.keep(map));
+        const id = item ? item.id : this.keep(map), kept = this.saved.find(entry => entry.id === id);
+        if (this.publicBox.checked) delete kept.private;
+        else kept.private = true;
+        this.select(id);
         this.tab = "mine";  // the list next opens where the new map is
         this.returnToList = false;
         this.closeList();

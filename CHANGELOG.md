@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.4 (2026-12-04)
+
+- **Public maps.** The map list has a new Public tab with maps other players made public, so a map you
+  made on your computer can be played on your phone. Maps are public unless you turn off the Public switch
+  in the map editor. Playing a public map keeps a private copy in My maps.
+
 ## 0.17.3 (2026-12-03)
 
 - **The bot moves faster once it knows it has no chance**, on every level including Expert. In a lost game it

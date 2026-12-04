@@ -12,3 +12,13 @@ CREATE TABLE IF NOT EXISTS games (
     PRIMARY KEY (guest, id)
 );
 CREATE INDEX IF NOT EXISTS games_received ON games (received);
+
+-- Public maps (2026-12-04): each guest's maps marked Public in the map editor, replaced as a set on every change.
+CREATE TABLE IF NOT EXISTS maps (
+    guest   TEXT NOT NULL,
+    id      TEXT NOT NULL,  -- the map's id in that browser
+    body    TEXT NOT NULL,  -- the map as JSON (maps.js format)
+    updated TEXT NOT NULL,  -- server time the map last changed (ISO)
+    PRIMARY KEY (guest, id)
+);
+CREATE INDEX IF NOT EXISTS maps_updated ON maps (updated);

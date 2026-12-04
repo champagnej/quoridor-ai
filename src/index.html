@@ -91,7 +91,8 @@
                         <h2 id="map_list_title">Maps</h2>
                         <div class="segmented" id="map_tabs" role="group" aria-label="Which maps">
                             <button type="button" data-tab="mine">My maps</button>
-                            <button type="button" data-tab="default">Default maps</button>
+                            <button type="button" data-tab="default">Default</button>
+                            <button type="button" data-tab="public">Public</button>
                         </div>
                         <div id="map_rows"></div>
                         <p class="map_status" role="status"></p>
@@ -215,6 +216,7 @@
             <button type="button" data-tool="erase">Erase</button>
         </div>
         <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
+        <label class="map_switch"><input type="checkbox" id="map_public" checked> Public: anyone can find and play it</label>
         <div class="map_board_box"><table id="map_editor_board" class="human_light" aria-label="Map board"></table></div>
         <div class="map_editor_status">
             <p id="map_check" role="status">Ready to play</p>
