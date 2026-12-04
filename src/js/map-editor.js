@@ -6,6 +6,10 @@ class MapEditor {
         this.saved = [];
         this.unreadable = [];  // saved maps this version can't open: kept as they are, never dropped
         this.choice = null;
+        // Game modes (his ask, 2026-12-04: "instead of default it could be gamemodes, so standard, control the center,
+        // etc.. and then you can change the width/height of each"). Each mode keeps its own size; nothing is saved
+        // as a map. Standard at 9x9 is the classic board on the classic engine.
+        this.modes = {standard: {w: 9, h: 9}, center: {w: 9, h: 9}};
         try {
             const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
             if (Array.isArray(stored.saved)) {
@@ -18,6 +22,10 @@ class MapEditor {
                 }
             }
             this.choice = stored.choice || null;
+            for (const key of Object.keys(this.modes)) {
+                const size = stored.modes?.[key];
+                if (QMaps.SIZES.includes(size?.w) && QMaps.SIZES.includes(size?.h)) this.modes[key] = {w: size.w, h: size.h};
+            }
         } catch (e) { /* storage blocked */ }
 
         this.list = document.getElementById("map_list");
@@ -114,9 +122,22 @@ class MapEditor {
         }
     }
 
+    // A map saved in My maps, if that is what's picked.
+    get savedMap() {
+        return this.saved.find(item => item.id === this.choice)?.map || null;
+    }
+
+    // The board a game mode makes at its current size, or null for the classic 9x9 Standard.
+    modeMap(key) {
+        const {w, h} = this.modes[key], size = w + "×" + h;
+        if (key === "standard") return w === 9 && h === 9 ? null : QMaps.clean({name: "Standard " + size, size: h, width: w});
+        const center = [(h - 1) / 2, (w - 1) / 2];
+        return QMaps.clean({name: "Control the center " + size, size: h, width: w, goals: {bottom: [center], top: [center]}});
+    }
+
+    // The map a new game is played on: a saved map, or the picked game mode at its size (null = classic 9x9).
     get map() {
-        const sample = QMaps.SAMPLES.find((m, i) => this.choice === "sample-" + i);
-        return sample || this.saved.find(item => item.id === this.choice)?.map || null;
+        return this.savedMap || this.modeMap(this.choice === "mode-center" ? "center" : "standard");
     }
 
     load() {
@@ -129,7 +150,8 @@ class MapEditor {
     // when space runs low, and send a backup copy with the games (recorder.js backupMaps).
     persist() {
         try {
-            localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice}));
+            localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice,
+                modes: this.modes}));
         } catch (e) { /* storage blocked */ }
         this.publish();
         if (!this.saved.length) return;
@@ -159,17 +181,17 @@ class MapEditor {
     async showPublic(rows) {
         const status = this.list.querySelector(".map_status");
         status.textContent = "Loading public maps…";
-        let maps = [];
+        let maps = [], failed = false;
         try {
             const r = await fetch(REMOTE_GAMES + "maps", {cache: "no-store"});
             maps = (await r.json()).maps || [];
         } catch (e) {
-            if (this.tab === "public") status.textContent = "Couldn't load public maps. Check your connection.";
-            return;
+            failed = true;
         }
         if (this.tab !== "public") return;
-        status.textContent = "";
-        const shown = [];
+        status.textContent = failed ? "Couldn't load other players' maps. Check your connection." : "";
+        // The built-in maps lead the list (Corner run, his pick, 2026-12-04).
+        const shown = QMaps.SAMPLES.map(map => QMaps.clean(map));
         for (const {map} of maps) {
             let clean;
             try { clean = QMaps.clean(map); if (QMaps.problem(clean)) continue; } catch (e) { continue; }
@@ -203,15 +225,19 @@ class MapEditor {
     // was cut on 12/03 as one control too many (his call). Old games played from side 2 still replay.
     select(id) {
         this.choice = id;
-        const map = this.map;
-        if (!map) this.choice = null;
-        this.pick.textContent = map ? map.name : "Maps…";
-        this.pick.classList.toggle("selected", !!map);
-        this.pick.setAttribute("aria-pressed", !!map);
-        this.standard.classList.toggle("selected", !map);
-        this.standard.setAttribute("aria-pressed", !map);
-        if (map) {
-            const {walls} = map;
+        const saved = this.savedMap;
+        if (!saved && id !== "mode-center") this.choice = null;
+        const other = saved || (this.choice === "mode-center" ? this.modeMap("center") : null);
+        const standard = this.modeMap("standard");
+        this.pick.textContent = other ? other.name : "Maps…";
+        this.pick.classList.toggle("selected", !!other);
+        this.pick.setAttribute("aria-pressed", !!other);
+        this.standard.textContent = standard ? standard.name : "Standard";
+        this.standard.classList.toggle("selected", !other);
+        this.standard.setAttribute("aria-pressed", !other);
+        // A saved map brings its own fence counts; game modes use his usual starting fences.
+        if (saved) {
+            const {walls} = saved;
             this.view.fences = {human: walls.bottom, bot: walls.top};
         } else {
             this.view.fences = this.view.standardFences;
@@ -221,7 +247,7 @@ class MapEditor {
     }
 
     // Opens on the page last shown, or My maps once there are any.
-    showList(tab = this.tab ?? (this.saved.length ? "mine" : "default")) {
+    showList(tab = this.tab ?? (this.saved.length ? "mine" : "modes")) {
         this.tab = tab;
         for (const button of this.tabs) {
             const selected = button.dataset.tab === tab;
@@ -231,7 +257,6 @@ class MapEditor {
         const rows = document.getElementById("map_rows");
         rows.replaceChildren();
         this.list.querySelector(".map_status").textContent = "";
-        const starters = QMaps.SAMPLES.map((map, i) => ({id: "sample-" + i, map}));
         if (tab === "mine" && !this.saved.length) {
             const note = document.createElement("p");
             note.className = "map_list_empty";
@@ -239,7 +264,8 @@ class MapEditor {
             rows.appendChild(note);
         }
         if (tab === "public") this.showPublic(rows);
-        else for (const {id, map} of tab === "mine" ? this.saved : [{id: null, map: {name: "Standard"}}, ...starters]) {
+        else if (tab === "modes") for (const mode of MapEditor.MODES) rows.appendChild(this.modeRow(mode));
+        else for (const {id, map} of this.saved) {
             const play = () => {
                 this.select(id);
                 this.closeList();
@@ -280,6 +306,43 @@ class MapEditor {
             actions.classList.add("with_more");
         }
         row.appendChild(actions);
+        return row;
+    }
+
+    static MODES = [
+        {id: null, key: "standard", name: "Standard", rule: "First to the far side wins"},
+        {id: "mode-center", key: "center", name: "Control the center", rule: "First to the center square wins"},
+    ];
+
+    // A game mode's row: its picture at the chosen size, width and height, and Play.
+    modeRow(mode) {
+        const picture = this.modeMap(mode.key) || QMaps.clean({size: 9});
+        const row = this.row({name: mode.name}, () => {
+            this.select(mode.id);
+            this.closeList();
+        }, null, picture);
+        row.classList.add("mode_row");
+        const rule = document.createElement("small");
+        rule.textContent = " " + mode.rule;
+        row.querySelector(".map_list_name").append(document.createElement("br"), rule);
+        const sizes = document.createElement("div");
+        sizes.className = "map_mode_size";
+        for (const [dim, label] of [["w", "Width"], ["h", "Height"]]) {
+            const field = document.createElement("label"), select = document.createElement("select");
+            for (const n of QMaps.SIZES) select.add(new Option(String(n), String(n), false, n === this.modes[mode.key][dim]));
+            select.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
+            select.onchange = () => {
+                this.modes[mode.key] = {...this.modes[mode.key], [dim]: Number(select.value)};
+                if (this.choice === mode.id) this.select(mode.id);
+                else this.persist();
+                const fresh = this.modeRow(mode);
+                row.replaceWith(fresh);
+                fresh.querySelector(`select[aria-label$="${label.toLowerCase()}"]`).focus();
+            };
+            field.append(label, select);
+            sizes.appendChild(field);
+        }
+        row.insertBefore(sizes, row.querySelector(".map_list_actions"));
         return row;
     }
 

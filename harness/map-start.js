@@ -4,8 +4,8 @@ const path = require("path");
 const vm = require("vm");
 
 function loadMap(dir, name) {
-    const { SAMPLES } = require(path.join(dir, "maps.js"));
-    const map = SAMPLES.find(m => m.name === name) || JSON.parse(fs.readFileSync(name, "utf8"));
+    const { SAMPLES, RETIRED = [] } = require(path.join(dir, "maps.js"));
+    const map = [...SAMPLES, ...RETIRED].find(m => m.name === name) || JSON.parse(fs.readFileSync(name, "utf8"));
     if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error(`Invalid map: ${name}`);
     return map;
 }

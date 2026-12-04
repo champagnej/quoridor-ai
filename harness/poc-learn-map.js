@@ -5,7 +5,7 @@ const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 const { parseArgs } = require("util");
-const { SAMPLES } = require("../src/js/maps.js");
+const Maps = require("../src/js/maps.js"), SAMPLES = [...(Maps.RETIRED || []), ...Maps.SAMPLES];
 const { summarize } = require("./learn-map-summary.js");
 
 const REPO = path.resolve(__dirname, "..");

@@ -63,7 +63,7 @@ function build(remote) {
         const rows = Object.entries(map).map(([k, v]) => "  " + JSON.stringify(k) + ": " + JSON.stringify(v));
         fs.writeFileSync(file, "{\n" + rows.join(",\n") + "\n}\n", {flag: "wx"});
     }
-    Maps.SAMPLES.forEach(map => save("starter", map));
+    [...Maps.SAMPLES, ...(Maps.RETIRED || [])].forEach(map => save("starter", map));
     for (const file of fs.readdirSync(remote).filter(f => f.endsWith(".json")).sort()) {
         const {map} = JSON.parse(fs.readFileSync(path.join(remote, file), "utf8"));
         if (map?.map) save("uploaded", map.map);

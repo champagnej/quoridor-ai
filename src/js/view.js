@@ -399,7 +399,7 @@ class View {
 
     setFences(who, count) {
         this.fences[who] = count;
-        if (!this.mapEditor.map) {
+        if (!this.mapEditor.savedMap) {
             try { localStorage.setItem("quoridorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
         }
         this.renderFencePicker();

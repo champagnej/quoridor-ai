@@ -12,6 +12,7 @@
 (function (root) {
 
 const VERSION = 2, RECT_LINK_VERSION = 3, MIN_SIZE = 5, MAX_SIZE = 19;
+const SIZES = [5, 7, 9, 11, 13, 15, 17, 19];  // game mode sizes: odd, so pawns start and the center sits on a square
 
 function defaultGoals(size, width = size) {
     return {
@@ -195,8 +196,10 @@ function findIdentical(maps, map) {
     return maps.findIndex(m => key(m) === wanted);
 }
 
-// Starter maps. Each passes problem(); the PoC (harness) measures the bot on these too.
-const SAMPLES = [
+// Starter maps. Each passes problem(); the PoC (harness) measures the bot on these too. Only Corner run is still
+// offered in the app, first in the Public list (his call, 2026-12-04: "not the biggest fan of... 2 lanes, center box,
+// zigzag... i do like corner run"). The other three stay in RETIRED so harness runs and old game records still work.
+const STARTERS = [
     // Two lanes, after his 12/01 win: a wall between columns 4 and 5, open only at the top row.
     {v: 1, name: "Two lanes", bottom: [8, 2], top: [0, 6], walls: {bottom: 10, top: 10},
         fences: [["v", 1, 4], ["v", 3, 4], ["v", 5, 4], ["v", 7, 4]]},
@@ -209,8 +212,10 @@ const SAMPLES = [
     {v: 2, name: "Corner run", size: 7, bottom: [6, 3], top: [0, 3],
         barriers: [[2, 2], [3, 3], [4, 4]], goals: {bottom: [[0, 0], [0, 6]], top: [[6, 0], [6, 6]]}},
 ].map(clean);
+const SAMPLES = STARTERS.filter(m => m.name === "Corner run");
+const RETIRED = STARTERS.filter(m => m.name !== "Corner run");
 
-const api = {VERSION, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES};
+const api = {VERSION, SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES};
 root.QMaps = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 

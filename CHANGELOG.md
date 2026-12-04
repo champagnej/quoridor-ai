@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.25 (2026-12-04)
+
+- **Game modes.** In Maps, the Default tab is now Game modes: Standard (first to the far side) and Control the
+  center (first to the center square). Each has its own width and height, from 5 to 19, and nothing gets saved as a
+  map. Standard at 9 by 9 is the classic board.
+- **Corner run moved to Public,** at the top of the list. Two lanes, Center box and Zigzag are gone from the app.
+
 ## 0.17.24 (2026-12-04)
 
 - **Beat the bot always plays Expert,** whatever level is picked in New game, so every win there counts against
