@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.7 (2026-12-03)
+
+- The win chance shows again on maps the classic bot plays. It is what that bot believes, and it can be far off.
+
 ## 0.15.6 (2026-12-03)
 
 - **Fences can run along barriers.** Before, a fence couldn't touch a barrier square, so a gap between two

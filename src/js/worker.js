@@ -129,9 +129,10 @@ onmessage = function(event) {
     if (game.winner === null) {
         const [count, timeMs] = CLASSIC_LEVELS[simulations] ?? [simulations, Infinity];
         const ai = new AI(count, uctConst, aiDevelopMode, true);
-        // No win chance from this bot: its random playouts gave him 94% in an even position (12/03), and a wrong
-        // number is worse than none. Expert's engine gives one once it plays maps.
-        const move = ai.chooseNextMove(game, timeMs);
-        postMessage(move ?? {move: null});
+        // Its win chance is rough (random playouts gave him 94% in an even game), but he wants to see what the bot
+        // thinks (2026-12-03), so it shows. Expert's engine gives a better one once it plays maps.
+        const move = ai.chooseNextMove(game, timeMs), st = ai.lastStats;
+        postMessage(!move ? {move: null} : !st ? move
+            : {move, stats: {winRate: +st.winRate.toFixed(3), iters: st.iters, ms: st.ms}});
     }
 };
