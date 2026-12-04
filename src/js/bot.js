@@ -207,9 +207,11 @@ function hashWalls32(hLo, hHi, vLo, vHi, g0) {
     return (h ^ (h >>> 13)) | 0;
 }
 
-function extraFenceValue(walls) {
-    // Keep normal budgets (up to 20 on big boards) on the old scale.
-    return walls > 20 ? 0.75 * Math.log2(1 + (walls - 20) / 9) : 0;
+function fenceOdds(s) {
+    if (!s.generic) return 1;
+    // Very large reserves matter to the odds, but changing every leaf's value can throw away wins.
+    const reserve = side => 1 + Math.max(0, s.wallsLeft[side] - 20) / 30;
+    return reserve(s.toMove) / reserve(s.toMove ^ 1);
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -469,7 +471,9 @@ class Bot {
         if (o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
         const minIters = o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
         const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
-        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline, true);
+        const odds = fenceOdds(rootState);
+        const delayBelow = o.delayBelow / (o.delayBelow + (1 - o.delayBelow) * odds);
+        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline, delayBelow);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
 
         // Most visits wins; ties go to the higher mean value.
@@ -492,10 +496,12 @@ class Bot {
         const best = delaying ? rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst]
             : this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
         const bestMove = best.move;
+        const rawWinRate = best.n ? best.w / best.n : 0.5;
         this.lastStats = {
             iters,
             ms: now() - t0,
-            winRate: best.n ? best.w / best.n : 0.5,
+            winRate: rawWinRate * odds / (1 - rawWinRate + rawWinRate * odds),
+            rawWinRate,
             reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
             pondered: this.ponderIters,
             timeMs,
@@ -518,8 +524,9 @@ class Bot {
     // below 3% won 97/199 and in 5-vs-unlimited-fences games kept fewer fences (1.7 vs 2.3) and lost by 16.5 vs 17.4.
     _pickScoreWallWeight() {
         const o = this.o, last = this.lastStats;
+        const chance = last?.rawWinRate ?? last?.winRate;
         this.scoreWallW = o.scoreWallWeight !== null ? o.scoreWallWeight
-            : last && typeof last.winRate === "number" && last.winRate < o.scoreLostBelow ? 0 : o.wallWeight;
+            : typeof chance === "number" && chance < o.scoreLostBelow ? 0 : o.wallWeight;
     }
 
     _centerScore(score, s, delaySide = -1) {
@@ -548,7 +555,7 @@ class Bot {
         return elapsed + s.dist(winner);
     }
 
-    _clearlyLost(pool, root) {
+    _clearlyLost(pool, root, delayBelow) {
         const first = pool.nFirst[root], end = first + pool.nLen[root];
         let visits = 0;
         for (let i = first; i < end; i++) visits = Math.max(visits, pool.nN[i]);
@@ -556,7 +563,7 @@ class Bot {
         const enough = Math.max(16, visits / 8);
         for (let i = first; i < end; i++) {
             const n = pool.nN[i];
-            if (n >= enough && pool.nW[i] >= n * this.o.delayBelow) return false;
+            if (n >= enough && pool.nW[i] >= n * delayBelow) return false;
         }
         return true;
     }
@@ -584,7 +591,7 @@ class Bot {
 
     // The search loop: grows the tree under rootId from rootState until the deadline or maxIters.
     // Returns the number of searches done. Used by chooseMove and by pondering.
-    _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline, ourTurn = false) {
+    _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline, delayBelow = 0) {
         const o = this.o;
         const s = this.s;
         const rand = this.rand;
@@ -611,7 +618,7 @@ class Bot {
         let epoch = score ? score.epoch : 0;
         let center = score ? (rootSide === 0 ? score.center : -score.center) : 0;
         let delaying = score?.delaySide === rootSide;
-        const canDelay = score && ourTurn && o.delayBelow > 0 && rootState.wallsLeft[rootSide] > 0;
+        const canDelay = score && delayBelow > 0 && rootState.wallsLeft[rootSide] > 0;
         const neutral = weight * 0.5;
         let iters = 0;
         const tStart = now();
@@ -624,7 +631,7 @@ class Bot {
                 const t = now();
                 if (t >= deadline && (iters >= minIters || t >= hardDeadline)) break;
                 if (canDelay && !delaying && iters >= 128 && (iters === 128 || (iters & 255) === 0) &&
-                    this._clearlyLost(pool, rootId)) {
+                    this._clearlyLost(pool, rootId, delayBelow)) {
                     this._centerScore(score, rootState, rootSide);
                     epoch = score.epoch;
                     center = rootSide === 0 ? score.center : -score.center;
@@ -1546,11 +1553,10 @@ class Bot {
                 ? this.raceLut[diff + 80]
                 : 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo)));
         } else {
-            const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);
-            const extra = extraFenceValue(s.wallsLeft[t]) - extraFenceValue(s.wallsLeft[t ^ 1]);
-            v = (diff >= -80 && diff <= 80 && extra === 0)
+            const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);  // odds games can go past 10
+            v = (diff >= -80 && diff <= 80 && dw >= -10 && dw <= 10)
                 ? this.evalLut[(diff + 80) * 21 + dw + 10]
-                : 1 / (1 + Math.exp(-o.evalScale * (diff + o.tempo + o.wallWeight * (dw + extra))));
+                : 1 / (1 + Math.exp(-o.evalScale * (diff + o.tempo + o.wallWeight * dw)));
         }
         return t === mover ? v : 1 - v;
     }

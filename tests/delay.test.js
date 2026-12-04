@@ -56,17 +56,18 @@ test("Expert spends a fence in a losing 9x9 race when it adds a step", () => {
     assertDelayFence(seededBot(state), state, 1);
 });
 
-test("the generic race evaluator gives extra fences diminishing credit", () => {
+test("large fence reserves adjust the reported odds without changing the search values", () => {
     const state = Any.State.fromOriginal(replay(record, Game)[1]);
-    const bot = seededBot(state);
-    const chance = count => {
+    const credit = count => {
         state.wallsLeft[state.toMove ^ 1] = count;
-        const p = bot.evaluateRace(state, false, state.toMove, state.dist(0), state.dist(1));
-        return Math.log(p / (1 - p));
+        const bot = seededBot(state, { delayBelow: 0 });
+        bot.chooseMove(state);
+        const { winRate, rawWinRate } = bot.lastStats;
+        return Math.log(rawWinRate / (1 - rawWinRate)) - Math.log(winRate / (1 - winRate));
     };
-    assert.equal(chance(10), chance(20));
-    const twenty = chance(20), sixty = chance(60), hundred = chance(100);
-    assert.ok(twenty - sixty > sixty - hundred && sixty > hundred);
+    const twenty = credit(20), sixty = credit(60), hundred = credit(100);
+    assert.ok(Math.abs(twenty) < 1e-12);
+    assert.ok(sixty > hundred - sixty && hundred > sixty);
 });
 
 test("Expert keeps its seeded choices and win estimates in close games", () => {
