@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.2 (2026-12-03)
+
+- **The bot moves faster once it's out of fences.** With only a few pawn steps to choose from, it now takes about
+  a third of a second instead of up to 3 seconds on big boards, and picks the same moves.
+
 ## 0.17.1 (2026-12-03)
 
 - Turn on **Best moves** in the analysis board to see the bot's top pawn moves and fences. Tap a line

@@ -458,8 +458,14 @@ class Bot {
         // Little known about this position (a surprise reply, or no tree after an undo): think longer.
         const known = reusedId >= 0 ? pool.nN[rootId] : 0;
         let timeMs = o.timeMs;
-        if (o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
-        const minIters = o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
+        // Out of fences, the bot picks among a few pawn steps, so the long-think rules meant for choosing among
+        // hundreds of fences only cost time: 3 s a move on his 19x19 game (his catch, 2026-12-03: "at most... 1 in 4
+        // moves, and it shouldn't be that hard to find the move that loses by least amount").
+        // A third of the usual time picked the same step in 19/19 of his no-fence positions and 29/30 random 9x9 ones.
+        const pawnOnly = rootState.wallsLeft[rootState.turn & 1] === 0;
+        if (pawnOnly) timeMs = o.timeMs / 3;
+        if (!pawnOnly && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
+        const minIters = !pawnOnly && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
         const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
         const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
