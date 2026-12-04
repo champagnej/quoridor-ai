@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.24 (2026-12-04)
+
+- **Beat the bot always plays Expert,** whatever level is picked in New game, so every win there counts against
+  the strongest bot.
+
 ## 0.17.23 (2026-12-04)
 
 - **A Beat the bot link.** champagnej.github.io/quoridor-ai/#beat opens the map editor on a blank map. Save the map

@@ -284,7 +284,10 @@ class View {
         this.htmlNewGameBox.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
-        this.gameLevel = this.aiLevel;
+        // Beat the bot always plays Expert, whatever level is picked (his call, 2026-12-04: "yeah it should always play
+        // expert"), so every win there is a real result against the strongest bot.
+        if (botPick) [this.gameLevel, numOfMCTSSimulations] = this.levelOptions.expert_level;
+        else this.gameLevel = this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side, this.headStart);
         // The bot's pick shows in the status line for the first moves, so it isn't lost under "Your turn".
@@ -310,7 +313,7 @@ class View {
         const next = () => {
             if (results.length === options.length) {
                 button.disabled = false;
-                label.textContent = "it picks the side it thinks wins";
+                label.textContent = "Expert picks the side it thinks wins";
                 const best = results.reduce((a, b) => (b.humanChance < a.humanChance ? b : a));
                 this.startNewGame(best.humanFirst, this.numOfMCTSSimulations, best.side,
                     {botChance: 1 - best.humanChance, options: results});
