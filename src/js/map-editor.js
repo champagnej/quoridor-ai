@@ -30,7 +30,26 @@ class MapEditor {
         this.shareButton = document.getElementById("map_share");
 
         this.board = document.getElementById("map_editor_board");
-        this.board.onclick = e => this.editBoard(e);
+        // Press and drag to paint several squares or fences in one stroke (his ask, 2026-12-03). One stroke is one undo step.
+        this.board.onpointerdown = e => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            this.stroke = {before: structuredClone(this.draft), adding: null, last: null};
+            this.editBoard(e);
+        };
+        window.addEventListener("pointermove", e => { if (this.stroke) this.editBoard(e); });
+        const endStroke = () => {
+            if (!this.stroke) return;
+            const {before} = this.stroke;
+            this.stroke = null;
+            if (JSON.stringify(before) === JSON.stringify(this.draft)) return;
+            this.done.push(before);
+            this.undone = [];
+            this.undoButton.disabled = false;
+            this.redoButton.disabled = true;
+        };
+        window.addEventListener("pointerup", endStroke);
+        window.addEventListener("pointercancel", endStroke);
 
         this.pick.onclick = () => this.showList();
         this.standard = document.getElementById("map_standard");
@@ -278,18 +297,25 @@ class MapEditor {
         this.renderDraft();
     }
 
+    // The board is rebuilt after each change, so the cell is found from the pointer's spot, not the event target.
     editBoard(e) {
-        const cell = e.target.closest("td");
-        if (!cell) return;
-        const before = structuredClone(this.draft);
+        const stroke = this.stroke;
+        const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest("td");
+        if (!cell || !this.board.contains(cell)) return;
         const row = cell.parentElement.rowIndex, col = cell.cellIndex, tool = this.board.dataset.tool;
+        if (stroke.last === row + "," + col) return;
+        const first = stroke.last === null;
+        stroke.last = row + "," + col;
+        const before = structuredClone(this.draft);
         if (row % 2 === 0 && col % 2 === 0) {
             const square = [row / 2, col / 2];
             const atSquare = ([r, c]) => r === square[0] && c === square[1];
+            // The first square of a stroke decides whether the stroke adds or removes, so a drag never flickers.
             const toggle = list => {
                 const i = list.findIndex(atSquare);
-                if (i >= 0) list.splice(i, 1);
-                else list.push(square);
+                stroke.adding ??= i < 0;
+                if (i >= 0 && !stroke.adding) list.splice(i, 1);
+                else if (i < 0 && stroke.adding) list.push(square);
             };
             if (tool === "bottom" || tool === "top") this.draft[tool] = square;
             else if (tool === "barriers") toggle(this.draft.barriers);
@@ -303,12 +329,14 @@ class MapEditor {
             if (!cell.classList.contains("wall_slot") || (tool !== "fence" && tool !== "erase")) return;
             const t = row % 2 ? "h" : "v", r = row >> 1, c = col >> 1;
             const i = this.draft.fences.findIndex(f => f[0] === t && f[1] === r && f[2] === c);
-            if (i >= 0) this.draft.fences.splice(i, 1);
-            else if (tool === "fence") this.draft.fences.push([t, r, c]);
+            stroke.adding ??= i < 0 && tool === "fence";
+            if (i >= 0 && !stroke.adding) this.draft.fences.splice(i, 1);
+            // While dragging, skip a slot that would overlap or cross a fence, so a drag lays a clean line of fences.
+            else if (i < 0 && stroke.adding && (first || !this.draft.fences.some(([ft, fr, fc]) =>
+                (ft === t && (t === "h" ? fr === r && Math.abs(fc - c) <= 1 : fc === c && Math.abs(fr - r) <= 1)) ||
+                (ft !== t && fr === r && fc === c)))) this.draft.fences.push([t, r, c]);
         }
         if (JSON.stringify(before) === JSON.stringify(this.draft)) return;
-        this.done.push(before);
-        this.undone = [];
         this.renderDraft();
     }
 

@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.4 (2026-12-03)
+
+- **Map editor: press and drag to paint.** One drag places a row of barriers, goal squares or fences, or erases
+  them, and Undo takes back the whole drag.
+- **The map editor's board no longer runs under the scrollbar** on big maps.
+
 ## 0.16.3 (2026-12-03)
 
 - **Standard is one tap away.** The Map row on the New game card is now Standard | Maps…, so you can switch

@@ -525,10 +525,14 @@ button.button.hidden, input.hidden { display: none; }
 #map_size output { min-width: 3.2em; }
 #map_tools { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 #map_tools button { min-height: 44px; }
+/* The board takes its box's width, which leaves room for the dialog's scrollbar, so the board can't run off the edge
+   (his catch, 2026-12-03). */
+.map_board_box { container-type: inline-size; }
 #map_editor_board {
-    --board-table-side-length: min(calc(100vw - 48px), 420px);
+    --board-table-side-length: min(100cqw, 420px);
     margin: 0 auto;
-    touch-action: manipulation;
+    /* A drag paints squares and fences, so it must not scroll the page. */
+    touch-action: none;
 }
 #map_editor_board :is(.col, .map_fence) { user-select: none; }
 #map_editor_board:not([data-tool="fence"], [data-tool="erase"]) .map_fence { pointer-events: none; }
