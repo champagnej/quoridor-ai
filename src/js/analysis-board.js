@@ -53,7 +53,19 @@ class AnalysisBoard {
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
             button.onclick = () => this.open(record, this.aboutButton);
-            list.appendChild(button);
+            if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
+            const resume = document.createElement("button");
+            resume.type = "button";
+            resume.className = "continue";
+            resume.textContent = "Continue";
+            resume.setAttribute("aria-label", "Continue " + button.textContent);
+            resume.onclick = () => {
+                try { this.view.resumeGame(record); } catch (e) { alert("This saved game could not be continued."); }
+            };
+            const row = document.createElement("div");
+            row.className = "saved_game_row";
+            row.append(button, resume);
+            list.appendChild(row);
         }
     }
 

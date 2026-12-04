@@ -96,10 +96,13 @@ class View {
         this.mapEditor.load();
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
-        document.getElementById("new_game_back").onclick = () => {
+        // The card's × or a tap outside it returns to the game (12/03: on a phone the old bottom button was off screen).
+        const backToGame = () => {
             this.htmlNewGameBox.classList.add("hidden");
             this.enableUndoRedoButtonIfNecessary();
         };
+        document.getElementById("new_game_back").onclick = backToGame;
+        this.htmlNewGameBox.onclick = (e) => { if (e.target === this.htmlNewGameBox && this.game !== null) backToGame(); };
         document.getElementById("restart_button").onclick = () => this.showNewGameBox();
 
         this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
@@ -239,6 +242,16 @@ class View {
         this.gameLevel = this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, this.mapEditor.side);
+    }
+
+    // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
+    resumeGame(record) {
+        for (const box of [this.htmlAboutBox, this.htmlNewGameBox, this.htmlResultBox]) box.classList.add("hidden");
+        View.removePreviousFadeInoutBox();
+        this.resultShownAt = null;
+        this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
+        this.humanFirst = record.humanFirst;
+        this.controller.resumeGame(record);
     }
 
     static fenceLabel(n) { return n > 20 ? "∞" : String(n); }

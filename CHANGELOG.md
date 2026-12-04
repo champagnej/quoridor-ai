@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.14.1 (2026-12-03)
+
+- **Get back to your game from the new-game card.** It has a close button at the top, and a tap outside the card
+  also returns to the game. Before, the only way back was a button at the bottom that a phone screen could hide.
+- **Continue an unfinished game.** About lists it with a Continue button, and undo still goes back through the
+  whole game.
+
 ## 0.14.0 (2026-12-03)
 
 - **Make and share custom maps.** Place permanent fences, choose each start square and fence count, or pick one

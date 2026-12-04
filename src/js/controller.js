@@ -68,6 +68,26 @@ class Controller {
         else this.aiDo();
     }
 
+    // An unfinished saved game, rebuilt move by move, so undo goes back through the whole game.
+    resumeGame(record) {
+        const positions = QAnalysis.replay(record);
+        this.numOfMCTSSimulations = record.level === "expert" ? "expert" : Number(record.level);
+        this.resigned = false;
+        this.setNewWorker();
+        const m = record.map;
+        this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : m.map) : null;
+        this.gameHistory = positions;
+        this.gameHistoryTrashCan = [];
+        this.chances = [];
+        this.game = Game.clone(positions[positions.length - 1]);
+        if (this.recorder) this.recorder.resume(record);
+        this.view.game = this.game;
+        this.view.render();
+        if (this.game.winner !== null) return;
+        if (this.game.pawnOfTurn.isHumanPlayer) this.ponder();
+        else this.aiDo();
+    }
+
     // fences: {human, bot} starting fences for an odds game, or null for 10 each.
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1) {
         this.numOfMCTSSimulations = numOfMCTSSimulations;

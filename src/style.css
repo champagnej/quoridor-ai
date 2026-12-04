@@ -357,7 +357,7 @@ button.button.hidden, input.hidden { display: none; }
 .warning { color: #c2410c; font-size: 14px; }
 .card p.device_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: left; line-height: 1.4; }
 .device_note.hidden { display: none; }
-.warning.hidden, .text_button.hidden { display: none; }
+.warning.hidden, .text_button.hidden, button.close.hidden { display: none; }
 
 .segmented, .rating {
     display: grid;
@@ -442,11 +442,14 @@ button.button.hidden, input.hidden { display: none; }
 /* ---------- map picker and editor ---------- */
 .map_setup { display: flex; gap: 8px; }
 /* The new-game card holds level, map, fences and side on a 375 px phone without scrolling (0.14.0). */
-#new_game_box h2 { margin-bottom: 6px; }
-#new_game_box .field_label { margin: 8px 0 4px; }
-#new_game_box #map_pick { height: 36px; }
-#new_game_box .side_button { height: 44px; }
-#new_game_box .stepper { height: 36px; }
+#new_game_box h2 { margin-bottom: 2px; }
+#new_game_box .field_label { margin: 6px 0 4px; }
+#new_game_box .card { padding-top: 12px; padding-bottom: 10px; }
+/* With a game in progress the warning line must fit too, so the pawn buttons stay on screen (0.14.1). */
+#new_game_box .warning { margin: -4px 0 0; font-size: 14px; }
+#new_game_box #map_pick { height: 34px; }
+#new_game_box .side_button { height: 40px; }
+#new_game_box .stepper { height: 34px; }
 .map_choice { flex: 1; min-width: 0; }
 #map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
 #map_side .segmented { grid-template-columns: repeat(2, 36px); }
@@ -611,6 +614,8 @@ button.button.hidden, input.hidden { display: none; }
     overflow: auto;
 }
 #saved_games_list:empty { display: none; }
+.saved_game_row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+#saved_games_list button.continue { text-align: center; font-weight: 600; color: var(--accent); }
 #versions_list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 #versions_list a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; text-decoration: none; }
 #versions_list a.current { color: var(--muted); pointer-events: none; }
