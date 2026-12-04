@@ -129,7 +129,8 @@ onmessage = function(event) {
     if (game.winner === null) {
         const [count, timeMs] = CLASSIC_LEVELS[simulations] ?? [simulations, Infinity];
         const ai = new AI(count, uctConst, aiDevelopMode, true);
-        const move = ai.chooseNextMove(game, timeMs);
-        postMessage(move ?? {move: null});
+        const move = ai.chooseNextMove(game, timeMs), st = ai.lastStats;
+        postMessage(!move ? {move: null} : !st ? move
+            : {move, stats: {winRate: +st.winRate.toFixed(3), iters: st.iters, ms: st.ms}});
     }
 };

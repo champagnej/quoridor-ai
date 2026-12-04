@@ -564,6 +564,8 @@ class AI {
         }
         let bestMove = best.move;
         const winRate = best.winRate;
+        // The app shows this as the bot's chance to win (12/03: maps the classic bot plays showed none).
+        this.lastStats = {winRate, iters: mcts.totalNumOfSimulations, ms: Date.now() - d0.getTime()};
         
         // heuristic:
         // For initial phase of a game, AI get difficulty, so help AI.
