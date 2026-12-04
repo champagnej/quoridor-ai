@@ -96,6 +96,17 @@ class View {
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
         }
+        this.headStart = 0;
+        try {
+            const saved = Number(localStorage.getItem("quoridorHeadStart"));
+            if (Number.isInteger(saved) && Math.abs(saved) <= 4) this.headStart = saved;
+        } catch (e) { /* storage blocked */ }
+        this.headStartInput = document.getElementById("head_start_value");
+        this.headStartInput.oninput = () => {
+            this.headStart = Number(this.headStartInput.value);
+            try { localStorage.setItem("quoridorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
+            this.renderFencePicker();
+        };
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
@@ -254,7 +265,7 @@ class View {
         this.resultShownAt = null;
         this.gameLevel = this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map);
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, 1, this.headStart);
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
@@ -265,6 +276,10 @@ class View {
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
         this.humanFirst = record.humanFirst;
         this.controller.resumeGame(record);
+    }
+
+    static headStartLabel(n) {
+        return n > 0 ? "You +" + n : n < 0 ? "Bot +" + -n : "Even";
     }
 
     static fenceLabel(n) { return n > 20 ? "∞" : String(n); }
@@ -294,11 +309,16 @@ class View {
         for (const who of ["human", "bot"]) {
             View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
         }
+        const label = View.headStartLabel(this.headStart);
+        document.querySelector("#head_start output").textContent = label;
+        this.headStartInput.value = this.headStart;
+        this.headStartInput.setAttribute("aria-valuetext", label);
         const note = document.getElementById("odds_note"), map = this.mapEditor.map;
         // A map Expert's engine can't play yet says so in this one short hint, which keeps the card on a phone screen.
-        note.textContent = !map ? "odds game, not rated" : Game.supportsMap(map) ? "map game, not rated" : "classic bot, not rated";
+        note.textContent = this.headStart || !map ? "odds game, not rated"
+            : Game.supportsMap(map) ? "map game, not rated" : "classic bot, not rated";
         note.title = map && !Game.supportsMap(map) ? "The classic bot plays this map at every level, including Expert." : "";
-        note.classList.toggle("hidden", !map && this.fences.human === 10 && this.fences.bot === 10);
+        note.classList.toggle("hidden", !map && !this.headStart && this.fences.human === 10 && this.fences.bot === 10);
     }
 
     selectLevel(id) {
@@ -348,18 +368,18 @@ class View {
 
     showResult(humanWon) {
         const level = this.gameLevel;
-        const m = this.controller.resigned || this.controller.map ? null : View.winMargin(this.game);
+        const rec = this.controller.recorder && this.controller.recorder.rec;
+        const m = this.controller.resigned || this.controller.map || rec?.headStart ? null : View.winMargin(this.game);
         const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
         document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
-        const rec = this.controller.recorder && this.controller.recorder.rec;
         const canAnalyze = this.game.engineCompatible;
         document.getElementById("result_analyze").hidden = !rec || !canAnalyze;
         const note = document.getElementById("result_analysis_note");
         note.hidden = canAnalyze;
         note.textContent = canAnalyze ? "" : View.ANALYSIS_MAP_NOTE;
-        this.htmlResultBox.classList.toggle("unrated", !!(rec && (rec.fences || rec.map)));
+        this.htmlResultBox.classList.toggle("unrated", !!rec && GameRecorder.isOdds(rec));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
     }

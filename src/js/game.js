@@ -189,7 +189,7 @@ class Board {
 class Game {
     // map (2026-12-03): {fences: [["h"|"v", row, col], ...], bottom: [row, col], top: [row, col]} or null for the
     // standard board. Its fences are permanent and belong to nobody. You always play from the bottom.
-    constructor(isHumanPlayerFirst, forClone = false, fences = null, map = null) {
+    constructor(isHumanPlayerFirst, forClone = false, fences = null, map = null, headStart = 0) {
         const size = map?.size ?? 9;
         if (!Number.isInteger(size) || size < 5 || size > 19) throw new Error("map: size must be 5 to 19");
         this.size = size;
@@ -229,6 +229,7 @@ class Game {
             this._validNextPositions = create2DArrayInitializedTo(this.size, this.size, false);
             this._validNextPositionsUpdated = false;
             if (map) this._applyMap(map);
+            if (Number.isInteger(headStart) && headStart !== 0 && Math.abs(headStart) <= 4) this._applyHeadStart(headStart);
         }
     }
 
@@ -798,6 +799,47 @@ class Game {
         this.board.pawns.forEach((p, i) => { p.numberOfLeftWalls = left[i]; });
         this.turn = 0;
         if (!this._existPathsToGoalLines()) throw new Error("map: a pawn has no path to its goal");
+    }
+
+    // Positive gives the human a start, negative gives it to the bot.
+    _applyHeadStart(headStart) {
+        const [pawn, other] = this.pawn0.isHumanSide === (headStart > 0) ?
+            [this.pawn0, this.pawn1] : [this.pawn1, this.pawn0];
+        const distance = this.distancesToGoal(pawn);
+        const forward = pawn.isHumanSide ? MOVE_UP : MOVE_DOWN;
+        const center = (this.size - 1) / 2;
+        for (let i = 0; i < Math.abs(headStart); i++) {
+            const {row, col} = pawn.position;
+            const next = [forward, MOVE_LEFT, MOVE_RIGHT, pawn.isHumanSide ? MOVE_DOWN : MOVE_UP]
+                .filter(way => this.isOpenWay(row, col, way) &&
+                    distance[row + way[0]][col + way[1]] === distance[row][col] - 1)
+                .sort((a, b) => Number(b === forward) - Number(a === forward) ||
+                    Math.abs(col + a[1] - center) - Math.abs(col + b[1] - center))[0];
+            if (!next) break;
+            const position = pawn.position.newAddMove(next);
+            if (pawn.isGoal(position.row, position.col) || position.equals(other.position)) break;
+            pawn.position = position;
+        }
+    }
+
+    // Search from all goals to find the shortest distance from any open square.
+    distancesToGoal(pawn) {
+        const goals = pawn.goals ?? Array.from({length: this.size}, (_, c) => [pawn.goalRow, c]);
+        const dist = create2DArrayInitializedTo(this.size, this.size, Infinity);
+        const steps = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
+        const queue = [...goals];
+        for (const [r, c] of goals) dist[r][c] = 0;
+        for (let i = 0; i < queue.length; i++) {
+            const [r, c] = queue[i];
+            for (const step of steps) {
+                const nr = r + step[0], nc = c + step[1];
+                if (this.isOpenWay(r, c, step) && dist[nr][nc] === Infinity) {
+                    dist[nr][nc] = dist[r][c] + 1;
+                    queue.push([nr, nc]);
+                }
+            }
+        }
+        return dist;
     }
 
     // only one argument must be provided by 2-element array.

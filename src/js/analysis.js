@@ -25,7 +25,7 @@ function replay(record, Referee = Game) {
     const map = recordMap(record);
     // A map game whose record has no fences used the map's fence counts.
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
-    const game = new Referee(record.humanFirst, false, fences, map);
+    const game = new Referee(record.humanFirst, false, fences, map, record.headStart);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
         if (game.winner !== null || !game.doMove(move, true)) {

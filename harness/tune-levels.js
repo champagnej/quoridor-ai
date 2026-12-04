@@ -51,7 +51,7 @@ function loadGames(paths) {
     }
     // Skip test games: headless runs and the Claude app's browser pane.
     // Leave odds games and maps out of level tuning.
-    return [...byId.values()].filter(g => !/HeadlessChrome| Claude\//.test(g.ua || "") && !g.fences && !g.map);
+    return [...byId.values()].filter(g => !/HeadlessChrome| Claude\//.test(g.ua || "") && !g.fences && !g.map && !g.headStart);
 }
 
 // Caps only apply to the version that is live now; older games get stats but no advice.

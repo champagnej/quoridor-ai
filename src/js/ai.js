@@ -650,22 +650,7 @@ class AI {
     // One search from the goals gives the distance of all legal destinations, including jumps.
     static rankNextPawnPositions(game, bestIndices) {
         const valids = game.getArrOfValidNextPositionTuples();
-        const pawn = game.pawnOfTurn;
-        const goals = AI.goalPositions(pawn, game.size);
-        const dist = create2DArrayInitializedTo(game.size, game.size, Infinity);
-        const steps = [MOVE_UP, MOVE_RIGHT, MOVE_DOWN, MOVE_LEFT];
-        const queue = [...goals];
-        for (const [r, c] of goals) dist[r][c] = 0;
-        for (let i = 0; i < queue.length; i++) {
-            const [r, c] = queue[i];
-            for (const step of steps) {
-                const nr = r + step[0], nc = c + step[1];
-                if (game.isOpenWay(r, c, step) && dist[nr][nc] === Infinity) {
-                    dist[nr][nc] = dist[r][c] + 1;
-                    queue.push([nr, nc]);
-                }
-            }
-        }
+        const dist = game.distancesToGoal(game.pawnOfTurn);
         return bestIndices(valids.map(([r, c]) => dist[r][c]))
             .map(i => new PawnPosition(...valids[i]));
     }
