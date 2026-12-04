@@ -13,16 +13,27 @@ function shape(rows, cols) {
     const open = new Uint8Array(cells);
     const anchors = new Int16Array(2 * slots);
     const conflicts = new Int16Array(2 * slots * 3).fill(-1);
+    const edgeFences = new Int16Array(4 * cells).fill(-1);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        open[r * cols + c] = (r > 0 ? UP : 0) | (r < rows - 1 ? DOWN : 0) |
+        const cell = r * cols + c;
+        open[cell] = (r > 0 ? UP : 0) | (r < rows - 1 ? DOWN : 0) |
             (c > 0 ? LEFT : 0) | (c < cols - 1 ? RIGHT : 0);
+        const edge = cell * 4, slot = r * stride + c;
+        if (r < rows - 1) {
+            if (c < cols - 1) edgeFences[edge] = slot;
+            if (c > 0) edgeFences[edge + 1] = slot - 1;
+        }
+        if (c < cols - 1) {
+            if (r < rows - 1) edgeFences[edge + 2] = slots + slot;
+            if (r > 0) edgeFences[edge + 3] = slots + slot - stride;
+        }
         if (r === rows - 1 || c === cols - 1) continue;
         const h = r * stride + c, v = slots + h;
         anchors[h] = anchors[v] = r * cols + c;
         conflicts.set([v, c > 0 ? h - 1 : -1, c < stride - 1 ? h + 1 : -1], h * 3);
         conflicts.set([h, r > 0 ? v - stride : -1, r < rows - 2 ? v + stride : -1], v * 3);
     }
-    const info = {rows, cols, cells, stride, slots, open, anchors, conflicts, delta: [-cols, cols, -1, 1]};
+    const info = {rows, cols, cells, stride, slots, open, anchors, conflicts, edgeFences, delta: [-cols, cols, -1, 1]};
     shapes.set(key, info);
     return info;
 }
@@ -64,15 +75,17 @@ class State {
         const s = new State(), rows = game.size, cols = game.width ?? rows;
         s.setShape(shape(rows, cols));
         const {cells, slots, stride} = s.shape;
-        const goals = [], wins = new Uint8Array(cells);
+        const goals = [], detour = [], wins = new Uint8Array(cells);
+        const color = cell => (cell % cols + Math.floor(cell / cols)) & 1;
         for (const [i, pawn] of game.board.pawns.entries()) {
             s.pos[i] = pawn.position.row * cols + pawn.position.col;
             s.wallsLeft[i] = pawn.numberOfLeftWalls;
             goals[i] = pawn.goals ? pawn.goals.map(([r, c]) => r * cols + c).sort((a, b) => a - b)
                 : Array.from({length: cols}, (_, c) => pawn.goalRow * cols + c);
+            detour[i] = goals[i].every(cell => color(cell) === color(goals[i][0])) ? 2 : 1;
             for (const cell of goals[i]) wins[cell] |= 1 << i;
         }
-        s.rules = {goals, wins, key: `${rows}x${cols}:${goals[0]}:${goals[1]}`};
+        s.rules = {goals, detour, wins, hasBarriers: game.barriers?.length > 0, key: `${rows}x${cols}:${goals[0]}:${goals[1]}`};
         s.turn = game.turn ?? game._turn;
         s.winner = game.winner?.index ?? -1;
         s.extra.set(game.extraMoves ?? [0, 0]);
@@ -109,6 +122,9 @@ class State {
         this.queue = new Int16Array(info.cells);
         this.seen = new Uint16Array(info.cells);
         this.stamp = 0;
+        this.pathQueue = new Int16Array(info.cells);
+        this.pathSeen = new Uint8Array(info.cells);
+        this.attackFences = new Uint8Array(this.fences.length);
         this.cut = new Uint8Array(this.fences.length);
         this.nearPath = new Uint8Array(this.shape.cells);
         this.candidates = [];
@@ -223,7 +239,7 @@ class State {
             // Verify the edges too, since barriers and fences can share an edge.
             if (!layout || layout.hash !== this.hash || layout.rules !== this.rules.key ||
                 !this.open.every((bits, j) => bits === layout.open[j])) {
-                layout = {hash: this.hash, rules: this.rules.key, open: this.open.slice(), maps: [null, null]};
+                layout = {hash: this.hash, rules: this.rules.key, open: this.open.slice(), maps: [null, null], attack: null};
                 layouts[i] = layout;
             }
             this.layout = layout;
@@ -255,12 +271,12 @@ class State {
     dist(p) { return this.distanceMap(p)[this.pos[p]]; }
 
     // If the old shortest path was cut, look for another before searching the whole board.
-    distanceWithClosedFence(p, map) {
+    distanceWithClosedFence(p, map, alreadyCut = false) {
         const {open, queue, seen} = this, {delta} = this.shape;
         const start = this.pos[p], wanted = map[start], goalBit = 1 << p;
         const {wins} = this.rules;
         if (wanted === 0) return 0;
-        for (let shortest of [true, false]) {
+        for (let shortest = !alreadyCut; ; shortest = false) {
             if (++this.stamp === 65536) { seen.fill(0); this.stamp = 1; }
             const stamp = this.stamp;
             seen[start] = stamp;
@@ -277,8 +293,138 @@ class State {
                 }
                 if (head + 1 === end) { end = tail; steps++; }
             }
+            if (!shortest) return UNREACHED;
         }
-        return UNREACHED;
+    }
+
+    // If both edges can go around the end of the fence, neither pawn can be cut off.
+    hasLocalDetour(id) {
+        const {cols, slots, anchors} = this.shape, {open} = this;
+        const vertical = id >= slots, a = anchors[id];
+        const along = vertical ? cols : 1, across = vertical ? 1 : cols;
+        const back = vertical ? UP : LEFT, forward = vertical ? DOWN : RIGHT;
+        const crossing = vertical ? RIGHT : DOWN, b = a + along, c = a + across, d = b + across;
+        const before = (open[a] & open[c] & back) && (open[a - along] & crossing);
+        const after = (open[b] & open[d] & forward) && (open[b + along] & crossing);
+        const between = open[a] & open[c] & forward;
+        return (!(open[a] & crossing) || before || (between && after)) &&
+            (!(open[b] & crossing) || after || (between && before));
+    }
+
+    attackGain(p, id, map, otherMap, minimum) {
+        if (minimum && this.hasLocalDetour(id)) return minimum;
+        const before = this.closeFence(id);
+        const dist = this.distanceWithClosedFence(p, map, minimum > 0);
+        const other = p ^ 1;
+        const gain = dist - map[this.pos[p]];
+        const legal = gain > 0 && dist !== UNREACHED &&
+            (!(this.cut[id] & (1 << other)) || this.distanceWithClosedFence(other, otherMap) !== UNREACHED);
+        this.restoreFence(id, before);
+        return legal ? gain : 0;
+    }
+
+    // A fence that cuts every shortest route must hit both witnesses. Try the untested
+    // fences where they overlap before deciding that no legal fence can add a step.
+    missedAttack(p, map, otherMap) {
+        const {delta, edgeFences} = this.shape, {open, fences, cut, attackFences: tried} = this;
+        let a = this.pos[p];
+        while (map[a] > 0) {
+            const bits = open[a];
+            for (let d = 3; d >= 0; d--) {
+                const b = a + delta[d];
+                if (!(bits & (1 << d)) || map[b] !== map[a] - 1) continue;
+                const edge = Math.min(a, b) * 4 + (d & 2);
+                for (let i = edge; i < edge + 2; i++) {
+                    const id = edgeFences[i];
+                    if (id < 0 || fences[id] || tried[id] || !(cut[id] & (1 << p))) continue;
+                    tried[id] = 1;
+                    const gain = this.attackGain(p, id, map, otherMap, 0);
+                    if (gain > 0) return gain;
+                }
+                a = b;
+                break;
+            }
+        }
+        return 0;
+    }
+
+    // Every shortest path crosses each distance band. One fence can cut the band only
+    // if it covers all its edges. Count each legal fence once and keep the best gain per band.
+    // Cuts across bands can be missed. If none were found, check before calling the path sealed.
+    pathAttack(p, map, otherMap, withSetups) {
+        const {delta, edgeFences} = this.shape, {open, fences, pathQueue: queue, pathSeen: seen, attackFences: tried} = this;
+        const start = this.pos[p];
+        if (map[start] === 0 || map[start] === UNREACHED) return {count: 0, steps: 0};
+        const minimum = this.rules.detour[p];
+        seen.fill(0);
+        tried.fill(0);
+        seen[start] = 1;
+        queue[0] = start;
+        let head = 0, tail = 1, count = 0, steps = 0, setups = 0, openBands = 0;
+        for (let level = map[start] - 1; level >= 0; level--) {
+            let edges = 0, first = -1, second = -1, canSetUp = withSetups;
+            const end = tail;
+            while (head < end) {
+                const a = queue[head++], bits = open[a];
+                for (let d = 0; d < 4; d++) {
+                    const b = a + delta[d];
+                    if (!(bits & (1 << d)) || map[b] !== level) continue;
+                    if (++edges <= 2 || canSetUp) {
+                        const edge = Math.min(a, b) * 4 + (d & 2);
+                        if (edges === 1) first = edge;
+                        else if (edges === 2) second = edge;
+                        if (canSetUp) {
+                            const left = edgeFences[edge], right = edgeFences[edge + 1];
+                            canSetUp = (left >= 0 && !fences[left] && this.hasLocalDetour(left)) ||
+                                (right >= 0 && !fences[right] && this.hasLocalDetour(right));
+                        }
+                    }
+                    if (!seen[b]) { seen[b] = 1; queue[tail++] = b; }
+                }
+            }
+            // Quiet fences can work together across an open band. Give them less credit
+            // the more edges there are to cover, and only count bands with room to go around.
+            if (canSetUp) openBands++;
+            if (canSetUp && edges > 2) setups += 2 / edges;
+            if (edges > 2) continue;
+            let best = 0;
+            for (let i = first; i < first + 2; i++) {
+                const id = edgeFences[i];
+                if (id < 0 || fences[id] || tried[id]) continue;
+                if (second >= 0 && id !== edgeFences[second] && id !== edgeFences[second + 1]) continue;
+                tried[id] = 1;
+                const gain = this.attackGain(p, id, map, otherMap, minimum);
+                if (gain > 0) count++;
+                best = Math.max(best, gain);
+            }
+            steps += best;
+            if (canSetUp && edges === 2 && best === 0) setups++;
+        }
+        if (!count) {
+            const gain = this.missedAttack(p, map, otherMap);
+            if (gain > 0) { count = 1; steps = gain; }
+        }
+        return withSetups ? {count, steps, setups, openness: openBands / map[start]} : {count, steps};
+    }
+
+    attackability(withSetups = false) {
+        const map0 = this.distanceMap(0), map1 = this.distanceMap(1);
+        const layout = this.layout;
+        // Same edges can have different fence slots on maps that allow fences beside barriers.
+        const hasBarriers = this.rules.hasBarriers;
+        if (!layout.attack || !!layout.attack.fences !== hasBarriers ||
+            (hasBarriers && !this.fences.every((fence, i) => fence === layout.attack.fences[i]))) {
+            layout.attack = {fences: hasBarriers ? this.fences.slice() : null, positions: new Array(8)};
+        }
+        const key = this.pos[0] * this.shape.cells + this.pos[1];
+        const slot = ((this.pos[0] + this.pos[1] * 3) & 3) + (withSetups ? 4 : 0);
+        const positions = layout.attack.positions;
+        if (positions[slot]?.key !== key) {
+            this.markPaths();
+            positions[slot] = {key, paths: [
+                this.pathAttack(0, map0, map1, withSetups), this.pathAttack(1, map1, map0, withSetups)]};
+        }
+        return positions[slot].paths;
     }
 
     // Each shortest path is a witness. A fence missing it leaves that distance unchanged.

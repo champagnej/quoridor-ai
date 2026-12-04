@@ -39,7 +39,8 @@ test("Expert fences off the 19x19 center goal with one step left, even after pon
     assertDelayFence(seededBot(state), state, 2);
 
     const bot = seededBot(state, { ponderMaxIters: 512 });
-    assert.equal(bot.chooseMove(positions.at(-4)), Any.fromOriginalMove(record.moves.at(-3).move, 19));
+    // Replay the recorded reply even if the revised evaluation prefers a different previous move.
+    bot.chooseMove(positions.at(-4));
     assert.ok(bot.ponderStart(positions.at(-3)));
     assert.ok(bot.ponderStep(Infinity) > 0);
     assertDelayFence(bot, state, 2);
@@ -56,18 +57,29 @@ test("Expert spends a fence in a losing 9x9 race when it adds a step", () => {
     assertDelayFence(seededBot(state), state, 1);
 });
 
-test("large fence reserves adjust the reported odds without changing the search values", () => {
-    const state = Any.State.fromOriginal(replay(record, Game)[1]);
-    const credit = count => {
-        state.wallsLeft[state.toMove ^ 1] = count;
-        const bot = seededBot(state, { delayBelow: 0 });
+test("a big reserve does not make a nearly sealed route look like a winning race", () => {
+    const cornerRun = require("../harness/map-set/positions/7-corner-run-one-sided.json");
+    const state = Any.State.fromOriginal(replay(cornerRun, Game)[36]);
+    assert.deepEqual([...state.wallsLeft], [94, 3]);
+    assert.equal(state.toMove, 0);
+    const bot = seededBot(state);
+    bot.chooseMove(state);
+    assert.ok(bot.lastStats.winRate < 0.5, "win chance: " + bot.lastStats.winRate);
+});
+
+test("a big reserve still helps on an open board where fences can work together", () => {
+    const map = {size: 9, bottom: [8, 4], top: [0, 4],
+        goals: {bottom: [[0, 0], [0, 8]], top: [[8, 0], [8, 8]]}};
+    const state = Any.State.fromOriginal(startingGame(dir, map, 1, Game));
+    const route = state.attackability(true)[1];
+    assert.equal(route.count, 0);
+    assert.ok(route.setups > 0);
+    for (const [rich, poor] of [[20, 3], [100, 3]]) {
+        state.wallsLeft.set([rich, poor]);
+        const bot = seededBot(state);
         bot.chooseMove(state);
-        const { winRate, rawWinRate } = bot.lastStats;
-        return Math.log(rawWinRate / (1 - rawWinRate)) - Math.log(winRate / (1 - winRate));
-    };
-    const twenty = credit(20), sixty = credit(60), hundred = credit(100);
-    assert.ok(Math.abs(twenty) < 1e-12);
-    assert.ok(sixty > hundred - sixty && hundred > sixty);
+        assert.ok(bot.lastStats.winRate > 0.55, "win chance with " + rich + " fences: " + bot.lastStats.winRate);
+    }
 });
 
 test("Expert keeps its seeded choices and win estimates in close games", () => {

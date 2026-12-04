@@ -208,11 +208,28 @@ function hashWalls32(hLo, hHi, vLo, vHi, g0) {
     return (h ^ (h >>> 13)) | 0;
 }
 
-function fenceOdds(s) {
-    if (!s.generic) return 1;
-    // Very large reserves matter to the odds, but changing every leaf's value can throw away wins.
-    const reserve = side => 1 + Math.max(0, s.wallsLeft[side] - 20) / 30;
-    return reserve(s.toMove) / reserve(s.toMove ^ 1);
+// Normal maps have at most 20 fences. Ease into a longer view as either side has more to spend.
+const MAP_FENCES = 20;
+
+function attackWeight(walls) {
+    return Math.min(1, Math.max(0, walls - MAP_FENCES) / 10);
+}
+
+function availableFenceSteps(path, walls, wallWeight) {
+    const setups = (path.setups || 0) * Math.max(0, walls - 1) / (walls + 3);
+    const reserve = wallWeight * Math.min(walls, 10);
+    // Open stretches leave room to make new detours after the first fence.
+    const openness = (path.openness || 0) ** 2;
+    const surplus = Math.max(0, walls - 10);
+    const openReserve = reserve + wallWeight * 14 * surplus / (surplus + MAP_FENCES);
+    return Math.max(Math.min(reserve, path.steps + setups), openness * openReserve);
+}
+
+function attackPressure(path, walls, severalGoals) {
+    const reserve = walls - MAP_FENCES;
+    // A pawn with several goals can switch routes, so the detours add up less.
+    const perStep = severalGoals ? 0.25 : 1.25;
+    return (perStep * path.steps + 24 * path.steps / (path.steps + 5)) * reserve / (reserve + MAP_FENCES);
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -483,9 +500,7 @@ class Bot {
         if (!pawnOnly && !hopeless && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
         const minIters = !pawnOnly && !hopeless && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
         const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
-        const odds = fenceOdds(rootState);
-        const delayBelow = o.delayBelow / (o.delayBelow + (1 - o.delayBelow) * odds);
-        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline, delayBelow);
+        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline, o.delayBelow);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
 
         // Most visits wins; ties go to the higher mean value.
@@ -508,12 +523,11 @@ class Bot {
         const best = delaying ? rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst]
             : this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
         const bestMove = best.move;
-        const rawWinRate = best.n ? best.w / best.n : 0.5;
+        const winRate = best.n ? best.w / best.n : 0.5;
         this.lastStats = {
             iters,
             ms: now() - t0,
-            winRate: rawWinRate * odds / (1 - rawWinRate + rawWinRate * odds),
-            rawWinRate,
+            winRate,
             reusedVisits: reusedId >= 0 ? nN[rootId] - iters : 0,
             pondered: this.ponderIters,
             timeMs,
@@ -568,7 +582,7 @@ class Bot {
     // below 3% won 97/199 and in 5-vs-unlimited-fences games kept fewer fences (1.7 vs 2.3) and lost by 16.5 vs 17.4.
     _pickScoreWallWeight() {
         const o = this.o, last = this.lastStats;
-        const chance = last?.rawWinRate ?? last?.winRate;
+        const chance = last?.winRate;
         this.scoreWallW = o.scoreWallWeight !== null ? o.scoreWallWeight
             : typeof chance === "number" && chance < o.scoreLostBelow ? 0 : o.wallWeight;
     }
@@ -1284,9 +1298,13 @@ class Bot {
         const t = s.toMove, op = t ^ 1, moves = this.childBuf, priors = this.anyPriors;
         const map = s.distanceMap(t), here = map[s.pos[t]], there = s.dist(op);
         let count = np, sum = 0;
+        // On single-goal routes, a quiet fence can shore up the only way through.
+        const weight = attackWeight(Math.min(s.wallsLeft[0], s.wallsLeft[1]));
+        const narrow = weight > 0 && (s.rules.goals[0].length === 1 || s.rules.goals[1].length === 1);
+        const priorSlope = narrow ? 1.6 - 0.65 * weight : 1.6;
         for (let i = 0; i < np; i++) {
             moves[i] = this.pawnBuf[i];
-            priors[i] = this.movePrior(here - map[moves[i]], 0);
+            priors[i] = this.movePrior(here - map[moves[i]], 0, priorSlope);
             sum += priors[i];
         }
         if (s.wallsLeft[t] > 0) {
@@ -1297,7 +1315,7 @@ class Bot {
                 if (!s.fenceDistances(id, distances)) continue;
                 const delta = distances[op] - there - (distances[t] - here);
                 moves[count] = s.H0 + id;
-                priors[count] = this.movePrior(delta, cost);
+                priors[count] = this.movePrior(delta, cost, priorSlope);
                 sum += priors[count++];
             }
         }
@@ -1309,8 +1327,8 @@ class Bot {
         }
     }
 
-    movePrior(delta, cost) {
-        return Math.exp(Math.max(-5, Math.min(5, 1.6 * (delta - cost))));
+    movePrior(delta, cost, slope = 1.6) {
+        return Math.exp(Math.max(-5, Math.min(5, slope * (delta - cost))));
     }
 
     // A one-step gain is a pawn tempo. A wall must earn its tempo and use up
@@ -1564,6 +1582,7 @@ class Bot {
     }
 
     evaluateAny(s, wantMargin, mover) {
+        const attack = this.reserveBalance(s);
         // Look ahead through close encounters so jumps and immediate goal moves count.
         const pb = this.pawnBuf;
         for (let ply = 0; ply < this.o.rolloutPlies; ply++) {
@@ -1582,10 +1601,25 @@ class Bot {
                 return s.winner === mover ? 1 : 0;
             }
         }
-        return this.evaluateRace(s, wantMargin, mover, s.dist(0), s.dist(1));
+        return this.evaluateRace(s, wantMargin, mover, s.dist(0), s.dist(1), attack);
     }
 
-    evaluateRace(s, wantMargin, mover, d0, d1) {
+    reserveBalance(s) {
+        const w0 = s.wallsLeft[0], w1 = s.wallsLeft[1], max = Math.max(w0, w1);
+        if (max <= MAP_FENCES) return null;
+        const high = attackWeight(max);
+        const both = attackWeight(Math.min(w0, w1)), one = high - both;
+        const [a0, a1] = s.attackability(one > 0);
+        // "It formed a barrier around myself and the goal." Even our own fences can shield his route.
+        const goals = s.rules.goals, perFence = this.o.wallWeight;
+        const direct = both > 0 ? both * (attackPressure(a1, w0, goals[1].length > 1) -
+            attackPressure(a0, w1, goals[0].length > 1)) : 0;
+        const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
+            availableFenceSteps(a0, w1, perFence)) : 0;
+        return direct + available + (1 - high) * perFence * (Math.min(w0, 10) - Math.min(w1, 10));
+    }
+
+    evaluateRace(s, wantMargin, mover, d0, d1, attack = null) {
         const o = this.o, t = s.turn & 1;
         const diff = (t === 0 ? d1 - d0 : d0 - d1) + (s.generic ? s.extra[t] - s.extra[t ^ 1] : 0);
         if (wantMargin) {
@@ -1597,6 +1631,8 @@ class Bot {
             v = (diff >= -80 && diff <= 80)
                 ? this.raceLut[diff + 80]
                 : 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo)));
+        } else if (attack !== null) {
+            v = 1 / (1 + Math.exp(-o.evalScale * (diff + o.tempo + (t === 0 ? attack : -attack))));
         } else {
             const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);  // odds games can go past 10
             v = (diff >= -80 && diff <= 80 && dw >= -10 && dw <= 10)

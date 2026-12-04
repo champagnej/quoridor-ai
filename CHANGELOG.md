@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.10 (2026-12-04)
+
+- **The bot understands when a path can't be blocked any more.** On bigger maps with lots of fences on both sides,
+  it stops building your tunnel for you. When one player has a big pile of fences, the win chance now
+  depends on how much the fences can still slow the other pawn down.
+
 ## 0.17.9 (2026-12-04)
 
 - **The analysis board works backward from the end of the game**, so each win chance and mark is final when it
