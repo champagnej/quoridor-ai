@@ -118,7 +118,8 @@ test("the classic bot and referee agree through complete games on both rectangul
         for (const [size, width] of [[11, 19], [19, 11], [9, 5], [5, 9], [9, 9]]) {
             const map = M.clean({size, width, barriers: [[2, width - 1]],
                 fences: [["h", size - 2, width - 2], ["v", size - 3, 0]], walls: {bottom: 2, top: 2}});
-            assert.equal(Referee.supportsMap(map), size === 9 && width === 9);
+            // Since 0.17.0 the strong bot plays every board size, rectangles included.
+            assert.equal(Referee.supportsMap(map), true);
             for (const side of [1, 2]) {
                 Math.random = rng(size * width + side);
                 const played = side === 1 ? map : M.rotate(map);
@@ -247,7 +248,7 @@ test("compact v2 links preserve custom maps, and goal and barrier placement orde
         goals: {...map.goals, bottom: [...map.goals.bottom].reverse()}}), 0);
 });
 
-test("resizing keeps in-bounds edits, restores missing starts and goals, and scales default fence counts", () => {
+test("resizing keeps in-bounds edits, restores missing starts, never adds goals, and scales default fence counts", () => {
     const map = M.clean({size: 15, bottom: [14, 14], top: [1, 1],
         fences: [["h", 2, 0], ["v", 1, 4]], barriers: [[3, 2], [2, 5]],
         goals: {bottom: [[0, 4], [1, 7]], top: [[14, 4]]}, walls: {top: 3}});
@@ -256,7 +257,12 @@ test("resizing keeps in-bounds edits, restores missing starts and goals, and sca
     assert.deepEqual(next.barriers, [[3, 2]]);
     assert.deepEqual(next.bottom, [4, 2]);
     assert.deepEqual(next.top, [1, 1]);
-    assert.deepEqual(next.goals, {bottom: [[0, 4]], top: M.defaultGoals(5).top});
+    // Goals that no longer fit are dropped, not replaced; the editor then asks for a goal square.
+    assert.deepEqual(next.goals, {bottom: [[0, 4]], top: []});
+    const erased = M.resize({...M.clean({size: 9}), goals: {bottom: [], top: []}}, 9, 11);
+    assert.deepEqual(erased.goals, {bottom: [], top: []});
+    // Full default goal rows still follow the board's new width and height.
+    assert.deepEqual(M.resize(M.clean({size: 9}), 11, 7).goals, M.defaultGoals(11, 7));
     assert.deepEqual(next.walls, {bottom: 5, top: 3});
     assert.equal(M.clean({size: 19}).walls.bottom, 20);
     assert.match(M.problem({...map, size: 20}), /size/);
@@ -273,7 +279,7 @@ test("barriers block steps and straight jumps, opening both diagonals", () => {
     const clone = Game.clone(g);
     assert.equal(clone.pawnOfTurn.isHumanSide, true);
     assert.equal(clone.size, 5);
-    assert.equal(clone.engineCompatible, false);
+    assert.equal(clone.engineCompatible, true);
     assert.equal(clone.movePawn(2, 3, true), true);
     assert.equal(g.turn, 0);
 });
@@ -364,7 +370,7 @@ test("seeded legal games finish on 5, 9 and 15 square custom boards", () => {
     }
 });
 
-test("non-9x9 records replay for Continue and stay out of engine analysis", () => {
+test("non-9x9 records replay for Continue and engine analysis", () => {
     const A = require("../src/js/analysis.js");
     const map = M.SAMPLES[3], rotated = M.rotate(map);
     const g = new Game(false, false, null, rotated);
@@ -374,7 +380,13 @@ test("non-9x9 records replay for Continue and stay out of engine analysis", () =
     const positions = A.replay(record, Game);
     assert.equal(positions[1].size, rotated.size);
     assert.deepEqual(positions[1].board.pawns, g.board.pawns);
-    assert.throws(() => A.analyze(positions, 1, null, () => {}), /9\u00d79 board/);
+    const analysis = [];
+    A.analyze(positions, 4, null, result => analysis.push(result));
+    assert.equal(analysis.length, 2);
+    for (const result of analysis) {
+        assert.ok(positions[result.ply].isPossibleNextMove(result.bestMove));
+        assert.ok(result.humanChance >= 0 && result.humanChance <= 1);
+    }
 });
 
 test("analysis scores a 9x9 map with a barrier jump onto a custom goal", () => {
@@ -422,17 +434,24 @@ test("a pawn-only map can leave both pawns stuck with no winner", () => {
     assert.ok(s.canPlay(bot.chooseMove(s)));
 });
 
-// His rule (2026-12-03): the win chance always shows, even a rough one, so he can catch a bot that is way off.
-// The worker sends the classic bot's lastStats as the move's stats; this keeps them coming.
-test("the classic bot reports its win chance on a map it plays", () => {
-    const AI = vm.runInContext("AI", ctx);
-    const map = M.clean({size: 7, barriers: [[3, 3]]});
-    const g = new Game(true, false, null, map);
-    // Past the first move of each pawn, which can be a straight step with no search.
-    for (const move of [[[5, 3], null, null], [[1, 3], null, null], [[5, 2], null, null]]) assert.equal(g.doMove(move, true), true);
-    const ai = new AI(300, 0.2, false, false);
-    assert.ok(ai.chooseNextMove(g, 2000));
-    assert.equal(typeof ai.lastStats?.winRate, "number");
-    assert.ok(ai.lastStats.iters > 0);
-    assert.match(fs.readFileSync(path.join(src, "worker.js"), "utf8"), /stats: \{winRate: \+st\.winRate/);
+test("every worker level reports a win chance on every generic board size", () => {
+    const replies = [], worker = vm.createContext({atob, performance, onmessage: null,
+        postMessage: message => replies.push(message), setTimeout: fn => fn()});
+    worker.self = worker;
+    worker.importScripts = file => vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), worker);
+    worker.importScripts("worker.js");
+    for (let size = 5; size <= 19; size++) {
+        if (size === 9) continue;
+        const last = size - 1;
+        const map = M.clean({size, bottom: [last - 1, last], top: [0, 2],
+            goals: {bottom: [[last, last]], top: [[last, 2]]}});
+        const game = new Game(true, false, null, map);
+        for (const simulations of [2500, 7500, 20000, 60000, "expert"]) {
+            worker.onmessage({data: {game: structuredClone(game), numOfMCTSSimulations: simulations}});
+            const reply = structuredClone(replies.at(-1));
+            assert.deepEqual(reply.move, [[last, last], null, null]);
+            assert.equal(reply.stats.winRate, 1);
+            assert.equal(reply.stats.solved, 0);
+        }
+    }
 });

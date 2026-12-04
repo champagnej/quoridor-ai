@@ -717,8 +717,9 @@ class Game {
     }
 
     static supportsMap(map) {
-        const size = map?.size ?? 9;
-        return size === 9 && (map?.width ?? size) === 9;
+        const rows = map?.size ?? 9, cols = map?.width ?? rows;
+        return Number.isInteger(rows) && rows >= 5 && rows <= 19 &&
+            Number.isInteger(cols) && cols >= 5 && cols <= 19;
     }
 
     // Barriers close every edge into their square, including the landing edge of a straight jump.

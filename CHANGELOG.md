@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.0 (2026-12-03)
+
+- **The stronger bot now plays every map size.** See your chance to win during play and open the analysis
+  board after any game.
+- **Map editor: changing the width or height no longer adds goal squares.** Goals you placed stay where they fit,
+  and goals you erased stay erased. Full goal rows still stretch with the board.
+
 ## 0.16.8 (2026-12-03)
 
 - **Resign is press twice, no popup.** The first press turns the button red, and a second press within 3 seconds

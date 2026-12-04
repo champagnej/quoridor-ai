@@ -17,11 +17,12 @@ const source = name => fs.readFileSync(path.join(__dirname, "../src/js", name), 
 const Game = vm.runInNewContext(source("game.js") + "\n" + source("ai.js") + "\nGame;", {});
 vm.runInNewContext(source("net-weights.js"), {self});
 const record = JSON.parse(fs.readFileSync(file, "utf8"));
+const positions = analysis.replay(record, Game);
 let before;
-analysis.analyze(analysis.replay(record, Game), searches, self.QNetWeights, ({ply, humanChance}) => {
+analysis.analyze(positions, searches, self.QNetWeights, ({ply, humanChance}) => {
     const played = record.moves[ply - 1];
     const by = played ? played.by : "-";
-    const move = played ? analysis.notation(played.move) : "-";
+    const move = played ? analysis.notation(played.move, positions[0].size) : "-";
     const mark = played ? analysis.mistakeMark(before, humanChance, by) : "";
     console.log(`${String(ply).padStart(2)}  ${by.padEnd(5)}  ${move.padEnd(3)}  ${(humanChance * 100).toFixed(1).padStart(5)}%  ${mark}`.trimEnd());
     before = humanChance;

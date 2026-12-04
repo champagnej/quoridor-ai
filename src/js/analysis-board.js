@@ -41,11 +41,6 @@ class AnalysisBoard {
         return record.levelName || (level ? level[0] : "Unknown level");
     }
 
-    canReplay(record) {
-        const map = record.map?.map, size = map?.size ?? 9;
-        return Game.supportsMap(map) || (map?.width ?? size) !== size;
-    }
-
     showSavedGames() {
         const list = document.getElementById("saved_games_list");
         list.replaceChildren();
@@ -58,15 +53,7 @@ class AnalysisBoard {
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
             if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);
-            if (this.canReplay(record)) {
-                button.onclick = () => this.open(record, this.aboutButton);
-            } else {
-                button.disabled = true;
-                const note = document.createElement("small");
-                note.className = "small";
-                note.textContent = View.ANALYSIS_MAP_NOTE;
-                button.appendChild(note);
-            }
+            button.onclick = () => this.open(record, this.aboutButton);
             if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
             const resume = document.createElement("button");
             resume.type = "button";
@@ -84,7 +71,6 @@ class AnalysisBoard {
     }
 
     open(record, returnFocus) {
-        if (!this.canReplay(record)) return;
         try {
             this.positions = QAnalysis.replay(record);
         } catch (e) {
@@ -110,7 +96,7 @@ class AnalysisBoard {
         view.gameLevel = this.levelName(record);
         this.renderMoveList();
         document.getElementById("analysis_curve").removeAttribute("points");
-        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : View.ANALYSIS_MAP_NOTE;
+        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "This game can be replayed but not scored.";
         this.jump(0);
         this.exit.focus();
 
@@ -220,7 +206,7 @@ class AnalysisBoard {
         const move = result && result.bestMove;
         this.view.renderBestMove(move);
         document.getElementById("analysis_best").textContent = this.view.game.winner !== null
-            ? "Game over" : move ? "Best move " + QAnalysis.notation(move) : "Best move …";
+            ? "Game over" : move ? "Best move " + QAnalysis.notation(move, this.view.game.size) : "Best move …";
         document.getElementById("analysis_chance").textContent = result
             ? "Your win chance " + Math.round(result.humanChance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);

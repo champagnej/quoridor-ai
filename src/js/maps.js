@@ -80,8 +80,9 @@ function resize(map, size, width = size) {
     if (width === size) delete next.width;
     for (const side of ["bottom", "top"]) {
         const oldGoalRow = side === "bottom" ? 0 : map.size - 1;
-        const kept = map.goals[side].filter(inside);
-        if (kept.length && !Game.isGoalRow(map.goals[side], oldWidth, oldGoalRow)) goals[side] = kept;
+        // Full default goal rows grow or shrink with the board. Any other goals are kept where they still fit, and
+        // none are added, so goals you erased stay erased (his ask, 2026-12-03).
+        if (!Game.isGoalRow(map.goals[side], oldWidth, oldGoalRow)) goals[side] = map.goals[side].filter(inside);
         // A start still on the old board's default square moves to the new one, so a bigger board doesn't start mid-board.
         const atDefault = String(map[side]) === String(defaultStart(side, map.size, oldWidth));
         next[side] = inside(map[side]) && !atDefault ? map[side] : defaultStart(side, size, width);
