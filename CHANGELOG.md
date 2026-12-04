@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.14.2 (2026-12-03)
+
+- **Expert no longer gives up.** When a game looked lost, every move scored about the same, so Expert played
+  almost at random, often walls that did nothing. Now it also counts how many steps it wins or loses by. Behind, it
+  keeps walling your best path and loses by less. Ahead, it plays for a bigger win. Against the previous Expert at
+  phone speed it won 114 of 200 games, with the same think time.
+
 ## 0.14.1 (2026-12-03)
 
 - **Get back to your game from the new-game card.** It has a close button at the top, and a tap outside the card

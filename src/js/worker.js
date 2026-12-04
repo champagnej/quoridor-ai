@@ -45,12 +45,19 @@ importScripts('net-weights.js');
 // and an 8 s ceiling was no stronger than 5 s.
 // openingMoves 3 (2026-12-01, his ask: the opening should be quick): step straight forward at once for the first
 // three moves until a wall is down. A 40,000-search bot made the same move in 238 of 240 such positions.
+// Expert also weighs the finish margin, not only the win chance (2026-12-03, his report: "the bot seems to kinda give
+// up when lost, like it'll place random fences"). Once every move looked lost (or won), the win chances were all
+// alike and the pick was near random. scoreWeight 0.2 gives a fifth of each position's value to how many steps it
+// wins or loses by, centered on the margin it expects now (KataGo's score utility). At his phone speed it won
+// 114/200 against plain Expert at the same think time. In those games its losses were shorter than plain Expert's
+// (5.6 vs 7.2 steps), and it placed fewer walls that did nothing (264 vs 332). Weight 0.1 won 227/399. The lower
+// levels keep plain win chances so their calibration holds.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100, openingMoves: 3},
     7500: {maxIters: 320, timeMs: 100, openingMoves: 3},
     20000: {maxIters: 7000, timeMs: 250, openingMoves: 3},
     60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, openingMoves: 3},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1, openingMoves: 3},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch
