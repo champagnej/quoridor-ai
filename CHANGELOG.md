@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.6 (2026-12-04)
+
+- **The bot understands when a path can't be blocked any more.** On bigger maps with lots of fences on both sides,
+  it tries to avoid building your tunnel for you, and its win chance takes your protected route into account.
+
 ## 0.17.5 (2026-12-04)
 
 - **Expert fights to delay you when it knows it is losing.** It will use fences to make you take the long way

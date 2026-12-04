@@ -208,11 +208,27 @@ function hashWalls32(hLo, hHi, vLo, vHi, g0) {
     return (h ^ (h >>> 13)) | 0;
 }
 
+// Normal maps have at most 20 fences. Ease into a longer view as both sides have more to spend.
+const MAP_FENCES = 20;
+
+function attackWeight(s) {
+    const extra = Math.min(s.wallsLeft[0], s.wallsLeft[1]) - MAP_FENCES;
+    return Math.min(1, Math.max(0, extra) / 10);
+}
+
 function fenceOdds(s) {
     if (!s.generic) return 1;
-    // Very large reserves matter to the odds, but changing every leaf's value can throw away wins.
-    const reserve = side => 1 + Math.max(0, s.wallsLeft[side] - 20) / 30;
-    return reserve(s.toMove) / reserve(s.toMove ^ 1);
+    const weight = attackWeight(s);
+    if (weight === 1) return 1;
+    // Keep reserve odds in one-sided games. Fade them out as the leaf starts counting attackability.
+    const reserve = side => 1 + Math.max(0, s.wallsLeft[side] - MAP_FENCES) / 30;
+    return (reserve(s.toMove) / reserve(s.toMove ^ 1)) ** (1 - weight);
+}
+
+function attackPressure(path, walls) {
+    const reserve = walls - MAP_FENCES;
+    // The first few ways to extend a tunnel matter more than the tenth.
+    return (1.25 * path.steps + 24 * path.steps / (path.steps + 5)) * reserve / (reserve + MAP_FENCES);
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -1284,9 +1300,11 @@ class Bot {
         const t = s.toMove, op = t ^ 1, moves = this.childBuf, priors = this.anyPriors;
         const map = s.distanceMap(t), here = map[s.pos[t]], there = s.dist(op);
         let count = np, sum = 0;
+        // A fence can shore up a route before it changes either distance.
+        const priorSlope = 1.6 - 0.65 * attackWeight(s);
         for (let i = 0; i < np; i++) {
             moves[i] = this.pawnBuf[i];
-            priors[i] = this.movePrior(here - map[moves[i]], 0);
+            priors[i] = this.movePrior(here - map[moves[i]], 0, priorSlope);
             sum += priors[i];
         }
         if (s.wallsLeft[t] > 0) {
@@ -1297,7 +1315,7 @@ class Bot {
                 if (!s.fenceDistances(id, distances)) continue;
                 const delta = distances[op] - there - (distances[t] - here);
                 moves[count] = s.H0 + id;
-                priors[count] = this.movePrior(delta, cost);
+                priors[count] = this.movePrior(delta, cost, priorSlope);
                 sum += priors[count++];
             }
         }
@@ -1309,8 +1327,8 @@ class Bot {
         }
     }
 
-    movePrior(delta, cost) {
-        return Math.exp(Math.max(-5, Math.min(5, 1.6 * (delta - cost))));
+    movePrior(delta, cost, slope = 1.6) {
+        return Math.exp(Math.max(-5, Math.min(5, slope * (delta - cost))));
     }
 
     // A one-step gain is a pawn tempo. A wall must earn its tempo and use up
@@ -1564,6 +1582,8 @@ class Bot {
     }
 
     evaluateAny(s, wantMargin, mover) {
+        const weight = attackWeight(s);
+        const attack = weight > 0 ? weight * this.attackBalance(s) : 0;
         // Look ahead through close encounters so jumps and immediate goal moves count.
         const pb = this.pawnBuf;
         for (let ply = 0; ply < this.o.rolloutPlies; ply++) {
@@ -1582,10 +1602,16 @@ class Bot {
                 return s.winner === mover ? 1 : 0;
             }
         }
-        return this.evaluateRace(s, wantMargin, mover, s.dist(0), s.dist(1));
+        return this.evaluateRace(s, wantMargin, mover, s.dist(0), s.dist(1), attack);
     }
 
-    evaluateRace(s, wantMargin, mover, d0, d1) {
+    attackBalance(s) {
+        // "It formed a barrier around myself and the goal." Even our own fences can shield his route.
+        const [a0, a1] = s.attackability(), [w0, w1] = s.wallsLeft;
+        return attackPressure(a1, w0) - attackPressure(a0, w1);
+    }
+
+    evaluateRace(s, wantMargin, mover, d0, d1, attack = 0) {
         const o = this.o, t = s.turn & 1;
         const diff = (t === 0 ? d1 - d0 : d0 - d1) + (s.generic ? s.extra[t] - s.extra[t ^ 1] : 0);
         if (wantMargin) {
@@ -1597,6 +1623,8 @@ class Bot {
             v = (diff >= -80 && diff <= 80)
                 ? this.raceLut[diff + 80]
                 : 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo)));
+        } else if (attack !== 0) {
+            v = 1 / (1 + Math.exp(-o.evalScale * (diff + o.tempo + (t === 0 ? attack : -attack))));
         } else {
             const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);  // odds games can go past 10
             v = (diff >= -80 && diff <= 80 && dw >= -10 && dw <= 10)

@@ -16,10 +16,10 @@ function loadReferee(dir, quiet = true) {
     return load(quiet ? {log() {}} : console);
 }
 
-function startingGame(dir, map, side = 1, Game = loadReferee(dir).Game) {
+function startingGame(dir, map, side = 1, Game = loadReferee(dir).Game, headStart = 0) {
     if (side !== 1 && side !== 2) throw new Error("Map side must be 1 or 2");
     if (map && side === 2) map = require(path.join(dir, "maps.js")).rotate(map);
-    return new Game(true, false, null, map);
+    return new Game(true, false, null, map, headStart);
 }
 
 function startingState(dir, map, side = 1) {

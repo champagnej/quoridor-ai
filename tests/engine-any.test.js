@@ -92,3 +92,90 @@ test("unpruned search keeps move codes and child counts above 255", () => {
     assert.equal(bot.prevRoot.children.length, 651);
     assert.equal(bot.prevRoot.children.at(-1).move, state.numMoves - 1);
 });
+
+function fenceGains(game) {
+    const before = game.board.pawns.map(pawn => game.distancesToGoal(pawn)[pawn.position.row][pawn.position.col]);
+    const gains = [[], []];
+    const size = game.size, width = game.width;
+    for (const kind of [1, 2]) for (let r = 0; r < size - 1; r++) for (let c = 0; c < width - 1; c++) {
+        const move = [null, null, null];
+        move[kind] = [r, c];
+        const trial = Game.clone(game);
+        if (!trial.doMove(move, true)) continue;
+        for (const [i, pawn] of trial.board.pawns.entries()) {
+            const gain = trial.distancesToGoal(pawn)[pawn.position.row][pawn.position.col] - before[i];
+            if (gain > 0) gains[i].push(gain);
+        }
+    }
+    return gains;
+}
+
+test("a sealed corridor beats an exposed route of equal length when fences are plentiful", () => {
+    const map = {size: 5, bottom: [4, 0], top: [0, 3], goals: {bottom: [[0, 0]], top: [[4, 3]]},
+        barriers: Array.from({length: 5}, (_, r) => [r, 1])};
+    const game = new Game(true, false, {human: 100, bot: 100}, map);
+    const state = Any.State.fromOriginal(game);
+    assert.equal(state.dist(0), state.dist(1));
+    assert.equal(game.isPossibleNextMove([null, [2, 0], null]), false);
+    const gains = fenceGains(game);
+    assert.equal(gains[0].length, 0);
+    assert.deepEqual(state.attackability()[0], {count: 0, steps: 0});
+    assert.equal(state.attackability()[1].count, gains[1].length);
+
+    const bot = new Bot({rolloutPlies: 0});
+    const high = bot.evaluate(state, false, 0);
+    assert.ok(high > 0.95);
+    state.wallsLeft.set([40, 40]);
+    assert.ok(bot.evaluate(state, false, 0) < high);
+    state.wallsLeft.set([2, 2]);
+    assert.ok(bot.evaluate(state, false, 0) < 0.6);
+});
+
+test("the fence that finishes his tunnel costs more than it gains", () => {
+    const record = require("../harness/map-set/positions/2026-12-04T05-28-25-263Z-nf06--21ce7ce2.json");
+    const {replay} = require("../src/js/analysis.js");
+    const ply = 25, game = replay(record, Game)[ply], before = Any.State.fromOriginal(game);
+    const fenced = before.clone(), stepped = before.clone();
+    fenced.play(Any.fromOriginalMove(record.moves[ply].move, 19));
+    stepped.play(Any.fromOriginalMove([[0, 8], null, null], 19));
+    assert.equal(fenced.dist(0), before.dist(0) + 2);
+    assert.equal(fenced.attackability()[0].count, 0);
+    const bot = new Bot({rolloutPlies: 0});
+    assert.ok(bot.evaluate(fenced, false, 1) < bot.evaluate(stepped, false, 1));
+});
+
+test("an exposed path can have two shortest detours cut at different distances", () => {
+    const map = {size: 5, bottom: [4, 2], top: [0, 0], goals: {bottom: [[0, 3]], top: [[4, 0]]}};
+    const game = new Game(true, false, {human: 100, bot: 100}, map);
+    const expected = fenceGains(game)[0];
+    assert.ok(expected.length > 0);
+    assert.ok(Any.State.fromOriginal(game).attackability()[0].count > 0);
+});
+
+test("attack counts and summed detours are bounded by brute-force single-fence gains", () => {
+    for (const [rows, cols] of [[5, 5], [5, 7], [7, 5]]) {
+        for (let seed = 1; seed <= 12; seed++) {
+            const game = randomGame(rows, cols, 419 + seed, seed % 2 === 0);
+            const rand = rng(256 + seed);
+            for (let ply = 0; ply < 12 && game.winner === null; ply++) {
+                const state = Any.State.fromOriginal(game);
+                if (ply % 3 === 0) {
+                    const gains = fenceGains(game);
+                    for (const [p, {count, steps}] of state.attackability().entries()) {
+                        const context = `${rows}x${cols}, seed ${seed}, ply ${ply}, pawn ${p}`;
+                        assert.ok(count >= 0 && count <= gains[p].length, context);
+                        assert.ok(steps >= 0 && steps <= gains[p].reduce((a, b) => a + b, 0), context);
+                        assert.equal(count === 0, gains[p].length === 0, context);
+                        assert.equal(count === 0, steps === 0, context);
+                    }
+                }
+                const pawns = [...game.getArrOfValidNextPositionTuples()].map(pawn => [pawn, null, null]);
+                const walls = state.wallCandidates(false).map(id => Any.toOriginalMove(state.H0 + id, rows, cols))
+                    .filter(move => game.isPossibleNextMove(move));
+                const choices = walls.length && (rand(3) !== 0 || !pawns.length) ? walls : pawns;
+                if (!choices.length) break;
+                assert.ok(game.doMove(choices[rand(choices.length)], true));
+            }
+        }
+    }
+});
