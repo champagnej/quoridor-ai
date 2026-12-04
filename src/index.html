@@ -38,8 +38,13 @@
 <body>
     <div class="app">
         <header class="topbar">
+            <!-- One bar on every screen: the way back sits top left, New game and About top right (TODO 14). -->
+            <button type="button" class="back_button" id="analysis_exit">Back to play</button>
             <div class="brand">Quoridor</div>
-            <button type="button" id="about_button" class="icon_button" aria-label="About and your games">?</button>
+            <div class="topbar_actions">
+                <button type="button" id="restart_button" class="nav_button">New game</button>
+                <button type="button" id="about_button" class="icon_button" aria-label="About and your games">?</button>
+            </div>
         </header>
 
         <div class="player_panel top">
@@ -49,7 +54,42 @@
         </div>
 
         <div id="board_table_container">
-            <div class="fade_box in overlay" id="new_game_box">
+            <div class="fade_box in overlay hidden" id="result_box">
+                <div class="card">
+                    <h2 id="result_title">You win!</h2>
+                    <p class="rating_question">How did <span id="rate_level">this level</span> feel for its level?</p>
+                    <div class="rating" id="rating_buttons">
+                        <button type="button" data-value="1" aria-label="1, too easy">1</button>
+                        <button type="button" data-value="2" aria-label="2, a bit easy">2</button>
+                        <button type="button" data-value="3" aria-label="3, about right">3</button>
+                        <button type="button" data-value="4" aria-label="4, a bit hard">4</button>
+                        <button type="button" data-value="5" aria-label="5, too hard">5</button>
+                    </div>
+                    <div class="rating_scale"><span>too easy</span><span>about right</span><span>too hard</span></div>
+                    <p class="rating_saved" id="rating_saved">&nbsp;</p>
+                    <div class="card_actions">
+                        <button type="button" class="secondary_button" id="result_close">See the board</button>
+                        <button type="button" class="primary_button" id="result_new_game">New game</button>
+                        <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fade_box in overlay hidden" id="update_notification_message_box">
+                <div class="card">
+                    <h2>A new version is ready</h2>
+                    <p>Updating now ends the game in progress. Otherwise it updates the next time you open the app.</p>
+                    <div class="card_actions">
+                        <button type="button" class="secondary_button update" id="later">Later</button>
+                        <button type="button" class="primary_button update" id="update_now">Update now</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Toasts made by view.js: .fade_box.inout #note_message_box -->
+            <table id="board_table" aria-label="Game board"></table>
+            <svg id="analysis_hints" aria-hidden="true" hidden></svg>
+        </div>
+            <div class="fade_box in setup_box" id="new_game_box">
                 <div class="card">
                     <button type="button" class="close hidden" id="new_game_back" aria-label="Back to the game">&times;</button>
                     <div id="new_game_main">
@@ -105,41 +145,6 @@
                 </div>
             </div>
 
-            <div class="fade_box in overlay hidden" id="result_box">
-                <div class="card">
-                    <h2 id="result_title">You win!</h2>
-                    <p class="rating_question">How did <span id="rate_level">this level</span> feel for its level?</p>
-                    <div class="rating" id="rating_buttons">
-                        <button type="button" data-value="1" aria-label="1, too easy">1</button>
-                        <button type="button" data-value="2" aria-label="2, a bit easy">2</button>
-                        <button type="button" data-value="3" aria-label="3, about right">3</button>
-                        <button type="button" data-value="4" aria-label="4, a bit hard">4</button>
-                        <button type="button" data-value="5" aria-label="5, too hard">5</button>
-                    </div>
-                    <div class="rating_scale"><span>too easy</span><span>about right</span><span>too hard</span></div>
-                    <p class="rating_saved" id="rating_saved">&nbsp;</p>
-                    <div class="card_actions">
-                        <button type="button" class="secondary_button" id="result_close">See the board</button>
-                        <button type="button" class="primary_button" id="result_new_game">New game</button>
-                        <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="fade_box in overlay hidden" id="update_notification_message_box">
-                <div class="card">
-                    <h2>A new version is ready</h2>
-                    <p>Updating now ends the game in progress. Otherwise it updates the next time you open the app.</p>
-                    <div class="card_actions">
-                        <button type="button" class="secondary_button update" id="later">Later</button>
-                        <button type="button" class="primary_button update" id="update_now">Update now</button>
-                    </div>
-                </div>
-            </div>
-            <!-- Toasts made by view.js: .fade_box.inout #note_message_box -->
-            <table id="board_table" aria-label="Game board"></table>
-            <svg id="analysis_hints" aria-hidden="true" hidden></svg>
-        </div>
         <div id="analysis_lines" aria-label="Best move variations" role="group" hidden></div>
 
         <div class="player_panel bottom">
@@ -160,7 +165,6 @@
                 <button type="button" id="undo_button" class="button undo">Undo</button>
                 <button type="button" id="redo_button" class="button redo">Redo</button>
                 <button type="button" id="resign_button" class="button resign">Resign</button>
-                <button type="button" id="restart_button" class="button restart">New game</button>
                 <button type="button" id="aido_button" class="button aido hidden">AI do</button>
                 <input class="hidden" type="number" id="uctConst">
                 <input class="hidden" type="number" id="rollout_num">
@@ -172,9 +176,8 @@
                 <strong id="analysis_ply"></strong>
                 <label id="analysis_best_toggle"><input type="checkbox" id="analysis_show_best"> Best moves</label>
                 <label id="analysis_infinite_toggle" title="Keep thinking deeper about the position on the board"><input type="checkbox" id="analysis_infinite"> Infinite</label>
-                <button type="button" class="secondary_button" id="analysis_exit">Back to play</button>
             </div>
-            <button type="button" class="secondary_button" id="analysis_return" hidden>Back to game</button>
+            <button type="button" class="secondary_button" id="analysis_return" hidden>Back to the game's moves</button>
             <div class="analysis_nav" aria-label="Replay controls">
                 <button type="button" class="secondary_button">Start</button>
                 <button type="button" class="secondary_button">Back</button>

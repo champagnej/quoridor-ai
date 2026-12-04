@@ -115,6 +115,9 @@ class View {
         // The card's × or a tap outside it returns to the game (12/03: on a phone the old bottom button was off screen).
         const backToGame = () => {
             this.htmlNewGameBox.classList.add("hidden");
+            // The board was showing the chosen map; put the game back on it.
+            this.game = this.controller.game;
+            if (this.game) this.render();
             this.enableUndoRedoButtonIfNecessary();
         };
         document.getElementById("new_game_back").onclick = backToGame;
@@ -413,6 +416,50 @@ class View {
         const note = document.getElementById("odds_note"), map = this.mapEditor.map;
         note.textContent = this.headStart || !map ? "odds game, not rated" : "map game, not rated";
         note.classList.toggle("hidden", !map && !this.headStart && this.fences.human === 10 && this.fences.bot === 10);
+        this.previewMap();
+    }
+
+    // While the New game card is open (or before the first game), the board shows the map it will start on, with its
+    // fences, goals and starting fence counts (TODO 14: it used to be a blank 9x9 whatever was picked).
+    previewMap() {
+        if (!this.htmlNewGameBox || !this.mapEditor || this.analysis?.positions) return;
+        // A game still being played keeps its board (the bot may move while the card is open).
+        const game = this._game;
+        if (game && (game.winner === null && !this.controller.resigned || this.htmlNewGameBox.classList.contains("hidden"))) return;
+        const map = this.mapEditor.map ? QMaps.clean(this.mapEditor.map) : null;
+        const size = map?.size ?? 9, width = map?.width ?? size, table = this.htmlBoardTable;
+        View.buildBoard(table, size, width);
+        this._removePreviousRender();
+        for (const el of table.querySelectorAll(".horizontal_wall, .vertical_wall")) el.remove();
+        table.classList.add("human_light");
+        table.classList.remove("human_dark");
+        View.markSquares(table, map?.barriers ?? [], map?.goals ?? QMaps.defaultGoals(size, width));
+        for (const [t, r, c] of map?.fences ?? []) View.addWall(table, t, r, c, true);
+        const mid = Math.floor(width / 2), starts = [map?.bottom ?? [size - 1, mid], map?.top ?? [0, mid]];
+        starts.forEach(([r, c], i) => {
+            table.rows[r * 2].cells[c * 2].appendChild(this.htmlPawns[i]);
+            this.htmlPawns[i].classList.remove("hidden");
+        });
+        const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
+        strips.forEach((strip, i) => {
+            for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
+                el.classList.remove("pawn0", "pawn1");
+                el.classList.add("pawn" + (1 - i));
+            }
+            strip.classList.remove("active");
+            View.renderFenceCount(strip.querySelector(".wall_num"), i ? this.fences.human : this.fences.bot);
+        });
+        strips[0].querySelector(".player_name").textContent = this.aiLevel ? this.aiLevel + " AI" : "AI";
+        document.getElementById("win_chance").classList.add("hidden");
+    }
+
+    // One fence count per player: the number, and pips for up to 20 fences left (each version shows one of them).
+    static renderFenceCount(num, left) {
+        num.textContent = View.fenceLabel(left);
+        const box = num.parentElement;
+        box.dataset.left = left > 20 ? "unlimited" : left;
+        box.setAttribute("aria-label", (left > 20 ? "Unlimited" : left) + (left === 1 ? " fence left" : " fences left"));
+        box.querySelector(".wall_pips").innerHTML = left > 20 ? "" : "<i></i>".repeat(left);
     }
 
     selectLevel(id) {
@@ -421,6 +468,7 @@ class View {
             document.getElementById(levelId).classList.toggle("selected", levelId === id);
         }
         try { localStorage.setItem("quoridorLevel", id); } catch (e) { /* storage blocked */ }
+        this.previewMap();
     }
 
     gameInProgress() {
@@ -439,6 +487,7 @@ class View {
         View.removePreviousFadeInoutBox();
         this.htmlResultBox.classList.add("hidden");
         this.htmlNewGameBox.classList.remove("hidden");
+        this.previewMap();
     }
 
     showAbout() {
@@ -699,11 +748,7 @@ class View {
     _renderNumberOfLeftWalls() {
         for (const i of [0, 1]) {
             const left = this.game ? this.game.board.pawns[i].numberOfLeftWalls : 10;
-            const num = this.htmlWallNum["pawn" + i];
-            num.textContent = View.fenceLabel(left);  // odds games can have up to 20, or unlimited
-            let pips = "";
-            for (let k = 0; k < 10; k++) pips += k < left ? "<i></i>" : '<i class="used"></i>';
-            num.parentElement.querySelector(".wall_pips").innerHTML = pips;
+            View.renderFenceCount(this.htmlWallNum["pawn" + i], left);  // odds games can have up to 20, or unlimited
         }
     }
 
@@ -950,8 +995,11 @@ class View {
         board.dataset.size = size;
         board.dataset.width = width;
         const frame = board.id === "board_table" ? board.parentElement : board;
-        frame.style.setProperty("--board-rows", size);
-        frame.style.setProperty("--board-cols", width);
+        // The page gets the board's shape too, so the engine lines under the board can match its width.
+        for (const el of board.id === "board_table" ? [frame, frame.closest(".app")] : [frame]) {
+            el.style.setProperty("--board-rows", size);
+            el.style.setProperty("--board-cols", width);
+        }
         frame.classList.toggle("rectangular", size !== width);
         const grid = document.createElement("tbody");
         const lastRow = (size - 1) * 2, lastCol = (width - 1) * 2;
