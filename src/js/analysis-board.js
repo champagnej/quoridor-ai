@@ -10,6 +10,8 @@ class AnalysisBoard {
         this.progress = document.getElementById("analysis_progress");
         this.exit = document.getElementById("analysis_exit");
         this.showBest = document.getElementById("analysis_show_best");
+        this.infinite = document.getElementById("analysis_infinite");
+        this.liveStatus = document.getElementById("analysis_live");
         this.linesList = document.getElementById("analysis_lines");
         this.hints = document.getElementById("analysis_hints");
         this.returnToGame = document.getElementById("analysis_return");
@@ -18,6 +20,7 @@ class AnalysisBoard {
         this.positions = null;
         this.worker = null;
         this.variation = null;
+        this.live = null;
 
         this.exit.onclick = () => this.close();
         try { this.showBest.checked = localStorage.getItem("quoridorBestMoves") === "on"; } catch (e) {}
@@ -25,6 +28,12 @@ class AnalysisBoard {
             try { localStorage.setItem("quoridorBestMoves", this.showBest.checked ? "on" : "off"); } catch (e) {}
             if (this.variation) this.jump(this.ply);
             else this.renderCurrent();
+        };
+        try { this.infinite.checked = localStorage.getItem("quoridorInfinite") === "on"; } catch (e) {}
+        this.infinite.onchange = () => {
+            try { localStorage.setItem("quoridorInfinite", this.infinite.checked ? "on" : "off"); } catch (e) {}
+            this.updateLive();
+            if (this.positions && this.canAnalyze) this.renderCurrent();
         };
         this.returnToGame.onclick = () => {
             const index = this.variation.index;
@@ -94,6 +103,7 @@ class AnalysisBoard {
             return;
         }
         this.moves = record.moves;
+        this.record = record;
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
         this.deep = [];
@@ -135,6 +145,7 @@ class AnalysisBoard {
     }
 
     close() {
+        this.stopLive();
         if (this.worker) this.worker.terminate();
         this.worker = null;
         this.positions = null;
@@ -223,7 +234,66 @@ class AnalysisBoard {
         document.getElementById("analysis_ply").textContent = (line ? "Line " + (line.index + 1) + " · " : "Ply ") + step + " / " + last;
         this.view.game = positions[step];
         this.view.renderBoard();
-        if (this.canAnalyze) this.renderCurrent();
+        if (this.canAnalyze) {
+            this.updateLive();
+            this.renderCurrent();
+        }
+    }
+
+    // Infinite analysis follows the position on the board, in the game or in a line, and starts over when it changes.
+    liveKey() {
+        const line = this.variation;
+        return line ? this.ply + "/" + line.index + "/" + line.step : String(this.ply);
+    }
+
+    updateLive() {
+        const shown = this.variation ? this.variation.positions[this.variation.step] : this.positions?.[this.ply];
+        if (!this.infinite.checked || !this.canAnalyze || !shown || shown.winner !== null) return this.stopLive();
+        const key = this.liveKey();
+        if (this.live?.key === key) return;
+        this.stopLive();
+        const line = this.variation;
+        const moves = this.moves.slice(0, this.ply);
+        if (line) moves.push(...line.lines[line.index].moves.slice(0, line.step).map(move => ({move})));
+        // A phone has less memory for the search tree: about 140 MB here, 300 MB where the browser reports 8 GB.
+        const nodeLimit = (navigator.deviceMemory || 4) >= 8 ? 8e6 : 3.5e6;
+        const live = this.live = {key, result: null, done: false, worker: null};
+        try {
+            const worker = live.worker = new Worker("js/analysis-worker.js");
+            worker.onmessage = ({data}) => {
+                if (this.live !== live) return;
+                if (data.done) live.done = true;
+                else live.result = data;
+                this.renderCurrent();
+            };
+            worker.onerror = () => {
+                if (this.live !== live) return;
+                live.done = true;
+                live.failed = true;
+                this.renderCurrent();
+            };
+            const record = this.record;
+            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
+                headStart: record.headStart, moves, live: true, nodeLimit});
+        } catch (e) {
+            live.done = live.failed = true;
+        }
+    }
+
+    stopLive() {
+        if (this.live?.worker) this.live.worker.terminate();
+        this.live = null;
+    }
+
+    renderLive() {
+        const live = this.live;
+        this.liveStatus.hidden = !live;
+        if (!live) return;
+        const searches = live.result ? Math.round(live.result.searches / 1000) + "k searches" : "";
+        this.liveStatus.textContent = live.failed ? "Infinite analysis stopped"
+            : live.result?.solved ? "Infinite · solved"
+            : live.done ? "Infinite · stopped at " + searches + (live.result?.searches < QAnalysis.LIVE_SEARCHES.at(-1) ? " (memory limit)" : "")
+            : "Infinite · " + (searches ? searches + " · " : "") + "thinking deeper…";
     }
 
     receive(data) {
@@ -251,11 +321,15 @@ class AnalysisBoard {
     graphY(result) { return 78 - 68 * result.humanChance; }
 
     renderCurrent() {
-        const result = this.deep[this.ply] || this.quick[this.ply];
+        const pass = this.deep[this.ply] || this.quick[this.ply];
+        // Infinite analysis, once it has a result, speaks for the position on the board.
+        const live = this.live?.key === this.liveKey() ? this.live.result : null;
+        const result = live || pass;
         const move = result && result.bestMove;
         const lines = this.showBest.checked ? this.variation?.lines || result?.lines : null;
         this.renderLines(lines);
-        this.renderHints(this.variation ? null : lines);
+        this.renderHints(!this.showBest.checked ? null : live ? live.lines : this.variation ? null : lines);
+        this.renderLive();
         this.view.renderBestMove(this.showBest.checked ? null : move);
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
         document.getElementById("analysis_best").textContent = this.positions[this.ply].winner !== null
@@ -266,10 +340,10 @@ class AnalysisBoard {
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 10V78");
         const point = document.getElementById("analysis_point");
-        point.classList.toggle("pending", !result);
-        if (result) {
+        point.classList.toggle("pending", !pass);
+        if (pass) {
             point.setAttribute("cx", x);
-            point.setAttribute("cy", this.graphY(result));
+            point.setAttribute("cy", this.graphY(pass));
         }
     }
 

@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.6 (2026-12-04)
+
+- **Infinite analysis.** Turn on Infinite on the analysis board and the bot keeps thinking about the position on
+  the board, deeper and deeper, and updates the win chance, best move and lines as it goes. It follows you as
+  you step through the game or a line, and stops when it reaches what your device's memory allows.
+
 ## 0.17.5 (2026-12-04)
 
 - **Expert fights to delay you when it knows it is losing.** It will use fences to make you take the long way

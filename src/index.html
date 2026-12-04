@@ -170,6 +170,7 @@
             <div class="analysis_header">
                 <strong id="analysis_ply"></strong>
                 <label id="analysis_best_toggle"><input type="checkbox" id="analysis_show_best"> Best moves</label>
+                <label id="analysis_infinite_toggle" title="Keep thinking deeper about the position on the board"><input type="checkbox" id="analysis_infinite"> Infinite</label>
                 <button type="button" class="secondary_button" id="analysis_exit">Back to play</button>
             </div>
             <button type="button" class="secondary_button" id="analysis_return" hidden>Back to game</button>
@@ -192,6 +193,7 @@
                 <polyline id="analysis_curve"/>
                 <circle id="analysis_point" r="3.5"/>
             </svg>
+            <div id="analysis_live" role="status" hidden></div>
             <div id="analysis_progress"></div>
             <div id="analysis_moves" aria-label="Moves"></div>
         </section>

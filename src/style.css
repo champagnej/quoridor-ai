@@ -606,7 +606,7 @@ button.button.hidden, input.hidden { display: none; }
 .analyzing .controls, .analyzing #message_box, .analyzing #about_button, .analyzing #win_chance {
     display: none;
 }
-.replay_only :is(.analysis_summary, #analysis_graph, #analysis_best_toggle) { display: none; }
+.replay_only :is(.analysis_summary, #analysis_graph, #analysis_best_toggle, #analysis_infinite_toggle, #analysis_live) { display: none; }
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
     .app.analyzing {
         align-content: center;
@@ -641,8 +641,8 @@ button.button.hidden, input.hidden { display: none; }
 }
 .analysis_nav button { padding: 0 2px; font-size: 14px; }
 .analysis_nav button:disabled { opacity: 0.5; }
-#analysis_best_toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; }
-#analysis_best_toggle input { accent-color: var(--accent); }
+:is(#analysis_best_toggle, #analysis_infinite_toggle) { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; }
+:is(#analysis_best_toggle, #analysis_infinite_toggle) input { accent-color: var(--accent); }
 #analysis_return { margin-top: 4px; min-height: 30px; padding: 0 8px; font-size: 14px; }
 #analysis_lines {
     grid-area: variations;
@@ -692,6 +692,7 @@ button.button.hidden, input.hidden { display: none; }
 #analysis_hints[hidden], #analysis_lines[hidden] { display: none; }
 .analysis_summary, #analysis_progress { font-size: 13px; }
 #analysis_progress { color: var(--muted); margin-bottom: 6px; }
+#analysis_live { font-size: 13px; color: var(--accent); }
 #analysis_graph {
     display: block;
     width: 100%;
