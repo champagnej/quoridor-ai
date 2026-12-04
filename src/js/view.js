@@ -150,6 +150,16 @@ class View {
         const share = document.getElementById("share_games");
         share.checked = GameRecorder.sharing();
         share.onchange = () => GameRecorder.setSharing(share.checked);
+        // Dark mode (his call, 2026-12-04): the dark Tabletop look by default, the light Paper look when it is off. The
+        // theme is first set by a script in index.html's head, before the page paints.
+        const dark = document.getElementById("dark_mode");
+        dark.checked = document.documentElement.dataset.theme !== "light";
+        dark.onchange = () => {
+            const theme = dark.checked ? "dark" : "light";
+            document.documentElement.dataset.theme = theme;
+            document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5f0" : "#151617";
+            try { localStorage.setItem("quoridorTheme", theme); } catch (e) { /* storage blocked */ }
+        };
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
                 this._removePreviousRender();
@@ -421,12 +431,15 @@ class View {
 
     // While the New game card is open (or before the first game), the board shows the map it will start on, with its
     // fences, goals and starting fence counts (TODO 14: it used to be a blank 9x9 whatever was picked).
-    previewMap() {
+    // Draws the chosen map, or (hover = a map, or null for Standard) the one under the pointer in the map list.
+    previewMap(hover) {
         if (!this.htmlNewGameBox || !this.mapEditor || this.analysis?.positions) return;
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
         if (game && (game.winner === null && !this.controller.resigned || this.htmlNewGameBox.classList.contains("hidden"))) return;
-        const map = this.mapEditor.map ? QMaps.clean(this.mapEditor.map) : null;
+        const shown = hover === undefined ? this.mapEditor.map : hover;
+        const map = shown ? QMaps.clean(shown) : null;
+        const fences = hover === undefined ? this.fences : map ? {human: map.walls.bottom, bot: map.walls.top} : this.standardFences;
         const size = map?.size ?? 9, width = map?.width ?? size, table = this.htmlBoardTable;
         View.buildBoard(table, size, width);
         this._removePreviousRender();
@@ -447,7 +460,7 @@ class View {
                 el.classList.add("pawn" + (1 - i));
             }
             strip.classList.remove("active");
-            View.renderFenceCount(strip.querySelector(".wall_num"), i ? this.fences.human : this.fences.bot);
+            View.renderFenceCount(strip.querySelector(".wall_num"), i ? fences.human : fences.bot);
         });
         strips[0].querySelector(".player_name").textContent = this.aiLevel ? this.aiLevel + " AI" : "AI";
         document.getElementById("win_chance").classList.add("hidden");

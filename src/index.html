@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="color-scheme" content="light dark">
+    <meta name="color-scheme" content="dark light">
 
     <title>Play Quoridor against AI</title>
 
@@ -13,8 +13,17 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#151617">
+    <!-- Dark mode (Tabletop) is the default for everyone; About > Settings can switch to the light Paper look. Set before
+         the stylesheet loads, so the page never flashes the other theme. -->
+    <script>
+        (function () {
+            let theme = "dark";
+            try { if (localStorage.getItem("quoridorTheme") === "light") theme = "light"; } catch (e) { /* storage blocked */ }
+            document.documentElement.dataset.theme = theme;
+            document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5f0" : "#151617";
+        })();
+    </script>
 
     <meta name="apple-mobile-web-app-title" content="Quoridor AI">
     <link rel="apple-touch-icon" href="meta/icons_square.png">
@@ -54,27 +63,6 @@
         </div>
 
         <div id="board_table_container">
-            <div class="fade_box in overlay hidden" id="result_box">
-                <div class="card">
-                    <h2 id="result_title">You win!</h2>
-                    <p class="rating_question">How did <span id="rate_level">this level</span> feel for its level?</p>
-                    <div class="rating" id="rating_buttons">
-                        <button type="button" data-value="1" aria-label="1, too easy">1</button>
-                        <button type="button" data-value="2" aria-label="2, a bit easy">2</button>
-                        <button type="button" data-value="3" aria-label="3, about right">3</button>
-                        <button type="button" data-value="4" aria-label="4, a bit hard">4</button>
-                        <button type="button" data-value="5" aria-label="5, too hard">5</button>
-                    </div>
-                    <div class="rating_scale"><span>too easy</span><span>about right</span><span>too hard</span></div>
-                    <p class="rating_saved" id="rating_saved">&nbsp;</p>
-                    <div class="card_actions">
-                        <button type="button" class="secondary_button" id="result_close">See the board</button>
-                        <button type="button" class="primary_button" id="result_new_game">New game</button>
-                        <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
-                    </div>
-                </div>
-            </div>
-
             <div class="fade_box in overlay hidden" id="update_notification_message_box">
                 <div class="card">
                     <h2>A new version is ready</h2>
@@ -144,6 +132,28 @@
                     </div>
                 </div>
             </div>
+
+        <!-- The result is part of the page under the board, like New game, not a box over it (his ask, 2026-12-04). -->
+        <div class="fade_box in result_panel hidden" id="result_box" role="region" aria-labelledby="result_title">
+            <div class="card">
+                <h2 id="result_title">You win!</h2>
+                <p class="rating_question">How did <span id="rate_level">this level</span> feel for its level?</p>
+                <div class="rating" id="rating_buttons">
+                    <button type="button" data-value="1" aria-label="1, too easy">1</button>
+                    <button type="button" data-value="2" aria-label="2, a bit easy">2</button>
+                    <button type="button" data-value="3" aria-label="3, about right">3</button>
+                    <button type="button" data-value="4" aria-label="4, a bit hard">4</button>
+                    <button type="button" data-value="5" aria-label="5, too hard">5</button>
+                </div>
+                <div class="rating_scale"><span>too easy</span><span>about right</span><span>too hard</span></div>
+                <p class="rating_saved" id="rating_saved">&nbsp;</p>
+                <div class="card_actions">
+                    <button type="button" class="secondary_button" id="result_close">Close</button>
+                    <button type="button" class="primary_button" id="result_new_game">New game</button>
+                    <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
+                </div>
+            </div>
+        </div>
 
         <div id="analysis_lines" aria-label="Best move variations" role="group" hidden></div>
 
@@ -274,6 +284,7 @@
             <h2>Settings</h2>
             <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
             <p class="setting_note">No name or account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
+            <label class="setting"><input type="checkbox" id="dark_mode" checked> Dark mode</label>
             <div id="versions_section" hidden>
                 <h2>Versions</h2>
                 <p class="small">Every published version stays playable, each with its own bot, so you can compare them.</p>

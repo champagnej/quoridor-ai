@@ -61,6 +61,9 @@ class MapEditor {
         for (const button of this.tabs) button.onclick = () => this.showList(button.dataset.tab);
         this.main = document.getElementById("new_game_main");
         document.getElementById("map_list_close").onclick = () => this.closeList();
+        const rows = document.getElementById("map_rows"), restore = () => { if (MapEditor.canHover()) this.view.previewMap(); };
+        rows.addEventListener("mouseleave", restore);
+        rows.addEventListener("focusout", event => { if (!rows.contains(event.relatedTarget)) restore(); });
         for (const button of this.tools) button.onclick = () => this.selectTool(button.dataset.tool);
         this.saveButton.onclick = () => this.save();
         this.playButton.onclick = () => {
@@ -258,6 +261,11 @@ class MapEditor {
     row(map, play, edit = null, picture = map) {
         const row = document.createElement("div"), name = document.createElement("div");
         row.className = "map_list_row";
+        // Pointing at a row (or tabbing to it) shows that map on the big board; leaving the list puts the picked
+        // map back (his ask, 2026-12-04). Only where there is a pointer that hovers: a tap still just picks.
+        const preview = () => { if (MapEditor.canHover()) this.view.previewMap(Object.keys(picture).length ? picture : null); };
+        row.addEventListener("mouseenter", preview);
+        row.addEventListener("focusin", preview);
         row.appendChild(MapEditor.thumbnail(picture));
         name.className = "map_list_name";
         name.textContent = map.name;
@@ -281,6 +289,10 @@ class MapEditor {
         }
         row.appendChild(actions);
         return row;
+    }
+
+    static canHover() {
+        return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     }
 
     closeList() {
