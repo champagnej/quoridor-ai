@@ -147,7 +147,52 @@ function deepen(game, weights, nodeLimit, report) {
     }
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, settle, analyze, deepen};
+// Your lead in moves, fences counted (his idea, 2026-12-04: "assume it gives me x moves, what would it take for it to
+// be losing, and binary search type thing and see how many till it's about equilibrium"). Give the side that is
+// behind k free moves and search again; the k where its chance crosses 50% is how far behind it was. Same idea as a
+// Go bot's score lead. It uses the any-size engine on every board, since the 9x9 net can't take free moves.
+const LEAD_SEARCHES = 2000;
+function lead(game, searches = LEAD_SEARCHES) {
+    const Any = node ? require("./engine-any.js") : root.QEngineAny;
+    const {Bot} = node ? require("./bot.js") : root.QBot;
+    const you = game.board.pawns.findIndex(pawn => pawn.isHumanPlayer);
+    if (you < 0 || game.winner !== null) return null;
+    let seed = 1;
+    const rand = () => {
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+        return (seed >>> 0) / 4294967296;
+    };
+    const bot = new Bot({maxIters: searches, timeMs: Infinity, openingMoves: 0, reuse: 0, rand});
+    const youChance = (k, side) => {
+        const state = Any.State.fromOriginal(game);
+        // The free moves start now: if the other side is to move, the trailing side takes this turn as its first one
+        // (else a pawn one step from its goal wins first, and no number of free moves after that counts).
+        if (k > 0 && (state.turn & 1) !== side) {
+            state.turn++;
+            state.extra[side] += k - 1;
+        } else state.extra[side] += k;
+        seed = 7;
+        bot.chooseMove(state);
+        const w = bot.lastStats.winRate;
+        return (state.turn & 1) === you ? w : 1 - w;
+    };
+    const chance = youChance(0, 0), behind = chance < 0.5, side = behind ? you : 1 - you;
+    const trailing = k => behind ? youChance(k, side) : 1 - youChance(k, side);
+    let lo = 0, plo = behind ? chance : 1 - chance, hi = 1, phi = trailing(1);
+    while (phi < 0.5 && hi < 64) { lo = hi; plo = phi; hi *= 2; phi = trailing(hi); }
+    while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1, p = trailing(mid);
+        if (p < 0.5) { lo = mid; plo = p; } else { hi = mid; phi = p; }
+    }
+    // Where the chance crosses 50% between lo and hi, plus half a move: a sharp jump from 0% at 2 free moves to 100%
+    // at 3 means 3 behind (his 9x9 game, ply 44: 4 steps to go against 1, he moves first, lost by 3).
+    const crossing = lo + Math.min(1, Math.max(0, (0.5 - plo) / Math.max(1e-6, phi - plo)));
+    // Nearly 50% already (the start of a game): call it even rather than let search noise pick a side.
+    if (crossing < 0.25) return {lead: 0, chance};
+    return {lead: (behind ? -1 : 1) * Math.min(64, crossing + 0.5), chance};
+}
+
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, settle, analyze, deepen, lead};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

@@ -147,6 +147,9 @@ class AnalysisBoard {
 
     close() {
         this.stopLive();
+        if (this.leadWork) this.leadWork.worker.terminate();
+        this.leadWork = null;
+        this.leads = null;
         if (this.worker) this.worker.terminate();
         this.worker = null;
         this.positions = null;
@@ -237,6 +240,7 @@ class AnalysisBoard {
         this.view.renderBoard();
         if (this.canAnalyze) {
             this.updateLive();
+            this.updateLead();
             this.renderCurrent();
         }
     }
@@ -279,6 +283,42 @@ class AnalysisBoard {
         } catch (e) {
             live.done = live.failed = true;
         }
+    }
+
+    // The lead in moves takes about a second (a few quick searches with free moves), so each position gets its own
+    // worker and the answer is kept for when he steps back to it.
+    updateLead() {
+        const shown = this.variation ? this.variation.positions[this.variation.step] : this.positions?.[this.ply];
+        if (!this.canAnalyze || !shown || shown.winner !== null) return;
+        const key = this.liveKey();
+        this.leads = this.leads || new Map();
+        if (this.leads.has(key) || this.leadWork?.key === key) return;
+        if (this.leadWork) this.leadWork.worker.terminate();
+        const line = this.variation;
+        const moves = this.moves.slice(0, this.ply);
+        if (line) moves.push(...line.lines[line.index].moves.slice(0, line.step).map(move => ({move})));
+        try {
+            const worker = new Worker("js/analysis-worker.js"), work = this.leadWork = {key, worker};
+            worker.onmessage = ({data}) => {
+                if (this.leadWork !== work) return;
+                this.leads.set(key, data.result);
+                this.leadWork = null;
+                this.renderCurrent();
+            };
+            worker.onerror = () => { if (this.leadWork === work) this.leadWork = null; };
+            const record = this.record;
+            worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
+                headStart: record.headStart, moves, lead: true});
+        } catch (e) {
+            this.leadWork = null;
+        }
+    }
+
+    leadText() {
+        const result = this.leads?.get(this.liveKey());
+        if (!result) return View.raceLabel(this.view.game);
+        const n = Math.round(Math.abs(result.lead));
+        return n === 0 ? "You're even" : "You're " + n + (n === 1 ? " move " : " moves ") + (result.lead > 0 ? "ahead" : "behind");
     }
 
     stopLive() {
@@ -342,8 +382,8 @@ class AnalysisBoard {
         // The summary and graph use the settled chance; infinite analysis shows its own fresh number.
         const chance = live ? live.humanChance : this.chances[this.ply];
         document.getElementById("analysis_chance").textContent = chance !== undefined
-            ? (View.raceLabel(this.view.game) ? View.raceLabel(this.view.game) + " · win chance "
-                : "Your win chance ") + Math.round(chance * 100) + "%" : "Your win chance …";
+            ? (this.leadText() ? this.leadText() + " · win chance " : "Your win chance ") +
+                Math.round(chance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 10V78");

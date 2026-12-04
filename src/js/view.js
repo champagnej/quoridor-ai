@@ -589,9 +589,47 @@ class View {
             if (typeof chances[k] === "number") chance = chances[k];
         }
         el.classList.remove("hidden");
-        const race = View.raceLabel(this.game);
-        el.textContent = (race ? race + " · " : "") +
-            (chance === null ? "win chance pending" : Math.round(chance * 100) + "% to win");
+        // Short enough for one line beside his name (his screenshot, 2026-12-04: it wrapped to three); the title says it
+        // in full.
+        const lead = this._lead(), race = View.raceLead(this.game);
+        const short = lead || (race === null ? "" : Math.abs(race) + (race > 0 ? " ahead" : " behind"));
+        const percent = chance === null ? "…" : Math.round(chance * 100) + "%";
+        el.textContent = chance === null ? short : short ? short + " · " + percent : percent + " to win";
+        el.title = (lead ? "Lead with fences counted: " + lead : race === null ? ""
+            : "Race if both just walk: " + View.raceLabel(this.game).replace("Race: ", "")) +
+            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent);
+    }
+
+    // The lead in moves with fences counted (QAnalysis.lead), worked out while it is his turn so it never slows the
+    // bot. Until it arrives, or on the bot's turn, the line shows the plain race count.
+    _lead() {
+        const rec = this.controller.recorder?.rec, history = this.controller.gameHistory;
+        if (!rec || this.game.winner !== null || typeof Worker === "undefined") return "";
+        const moves = rec.moves.slice(0, history.length - 1);
+        const key = moves.length + ":" + JSON.stringify(moves.at(-1)?.move ?? null);
+        const done = this.leadCache?.key === key ? this.leadCache.result : null;
+        if (done) {
+            const n = Math.round(Math.abs(done.lead));
+            return n === 0 ? "even" : n + (done.lead > 0 ? " ahead" : " behind");
+        }
+        if (this.game.pawnOfTurn.isHumanPlayer && this.leadWork?.key !== key) {
+            if (this.leadWork) this.leadWork.worker.terminate();
+            try {
+                const worker = new Worker("js/analysis-worker.js"), work = this.leadWork = {key, worker};
+                worker.onmessage = ({data}) => {
+                    if (this.leadWork !== work) return;
+                    this.leadWork = null;
+                    if (data.result) this.leadCache = {key, result: data.result};
+                    this._renderWinChance();
+                };
+                worker.onerror = () => { if (this.leadWork === work) this.leadWork = null; };
+                worker.postMessage({humanFirst: rec.humanFirst, fences: rec.fences, map: rec.map,
+                    headStart: rec.headStart, moves, lead: true});
+            } catch (e) {
+                this.leadWork = null;
+            }
+        }
+        return "";
     }
 
     _renderNumberOfLeftWalls() {

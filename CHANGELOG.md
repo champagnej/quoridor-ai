@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.14 (2026-12-04)
+
+- **Your lead in moves now counts fences.** The bot gives whoever is behind a few free moves and checks again,
+  until the game is about even, like "3 moves behind". It's worked out while it's your turn, so it never slows
+  the bot, and the race count shows until it's ready. On the analysis board each position gets its own.
+- **The line under your name is shorter**, like "3 behind · 12%", so it stays on one line. Hold or hover for
+  the full wording.
+
 ## 0.17.13 (2026-12-04)
 
 - **The race count plays the walk out with real pawn moves**, so jumps count. Before, a jump near the end

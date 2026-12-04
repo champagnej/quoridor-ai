@@ -5,6 +5,12 @@ importScripts("game.js", "maps.js", "ai.js", "engine.js", "engine-any.js", "endg
 onmessage = function(event) {
     const positions = QAnalysis.replay(event.data);
     // Infinite analysis of the last position only (analysis-board.js startLive); the board ends it with terminate().
+    // The lead in moves for one position (analysis-board.js updateLead).
+    if (event.data.lead) {
+        postMessage({lead: true, result: QAnalysis.lead(positions[positions.length - 1])});
+        close();
+        return;
+    }
     if (event.data.live) {
         QAnalysis.deepen(positions[positions.length - 1], self.QNetWeights, event.data.nodeLimit, result => {
             postMessage({live: true, ...result});
