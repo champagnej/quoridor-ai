@@ -50,6 +50,14 @@ class MapEditor {
         const [smaller, larger] = this.sizeStepper.querySelectorAll("button");
         smaller.onclick = () => this.stepSize(-1);
         larger.onclick = () => this.stepSize(1);
+        // His ask (2026-12-03): on by default, switchable per map "so i can test it both ways".
+        this.barrierFences = document.getElementById("map_barrier_fences");
+        this.barrierFences.onchange = () => {
+            this.remember();
+            if (this.barrierFences.checked) delete this.draft.barrierFences;
+            else this.draft.barrierFences = false;
+            this.renderDraft();
+        };
         this.undoButton = document.getElementById("map_undo");
         this.redoButton = document.getElementById("map_redo");
         this.undoButton.onclick = () => this.undo(this.undone, this.done);
@@ -267,6 +275,7 @@ class MapEditor {
             this.board.rows[r * 2].cells[c * 2].appendChild(pawn);
             View.renderFenceStepper(this.steppers[side], this.draft.walls[side]);
         }
+        this.barrierFences.checked = this.draft.barrierFences !== false;
         this.undoButton.disabled = !this.done.length;
         this.redoButton.disabled = !this.undone.length;
         this.sliding = null;

@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.6 (2026-12-03)
+
+- **Fences can run along barriers.** Before, a fence couldn't touch a barrier square, so a gap between two
+  barriers could never be closed. A switch in the map editor turns the old rule back on for a map.
+
 ## 0.15.5 (2026-12-03)
 
 - **Give yourself or the bot a head start.** Use the new-game slider to start up to four steps closer

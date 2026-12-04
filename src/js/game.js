@@ -548,11 +548,11 @@ class Game {
         if (!this.barriers.length && !this.testIfConnectedOnTwoPointsForHorizontalWall(row, col)) {
             return true;
         }
-        this.openWays.upDown[row][col] = false;
-        this.openWays.upDown[row][col + 1] = false;
+        // Put back what was there: a barrier beside the fence already closes one of these edges.
+        const ways = this.openWays.upDown[row], was = [ways[col], ways[col + 1]];
+        ways[col] = ways[col + 1] = false;
         const result = this._existPathsToGoalLines();
-        this.openWays.upDown[row][col] = true;
-        this.openWays.upDown[row][col + 1] = true;
+        [ways[col], ways[col + 1]] = was;
         return result
     }
 
@@ -562,11 +562,10 @@ class Game {
         if (!this.barriers.length && !this.testIfConnectedOnTwoPointsForVerticalWall(row, col)) {
             return true;
         }
-        this.openWays.leftRight[row][col] = false;
-        this.openWays.leftRight[row+1][col] = false;
+        const ways = this.openWays.leftRight, was = [ways[row][col], ways[row + 1][col]];
+        ways[row][col] = ways[row + 1][col] = false;
         const result = this._existPathsToGoalLines();
-        this.openWays.leftRight[row][col] = true;
-        this.openWays.leftRight[row+1][col] = true;
+        [ways[row][col], ways[row + 1][col]] = was;
         return result
     }
 
@@ -722,8 +721,9 @@ class Game {
     }
 
     // Barriers close every edge into their square, including the landing edge of a straight jump.
-    // Fences need four open squares, cannot cross or overlap, and must leave each pawn a path to
-    // any of its goals. Each side needs a goal. Its start must be open, distinct and outside its own goals.
+    // Fences may run along barriers (his call, 2026-12-03: "it feels more intuitive"), unless the map sets
+    // barrierFences: false, then a fence needs four open squares. Fences cannot cross or overlap, and must leave
+    // each pawn a path to any of its goals. Each side needs a goal. Its start must be open, distinct and outside its own goals.
     _applyMap(map) {
         const size = this.size, last = size - 1;
         const inside = pos => Array.isArray(pos) && pos.length === 2 &&
@@ -740,6 +740,7 @@ class Game {
             if (r < last) this.openWays.upDown[r][c] = false;
             if (c > 0) this.openWays.leftRight[r][c - 1] = false;
             if (c < last) this.openWays.leftRight[r][c] = false;
+            if (map.barrierFences !== false) continue;
             for (let i = Math.max(0, r - 1); i <= Math.min(r, last - 1); i++) {
                 for (let j = Math.max(0, c - 1); j <= Math.min(c, last - 1); j++) {
                     this.validNextWalls.horizontal[i][j] = false;
@@ -789,7 +790,8 @@ class Game {
             if (!free || !inside([r, c]) || r === last || c === last) {
                 throw new Error("map: a fence is off the board");
             }
-            if (blocked[r][c] || blocked[r + 1][c] || blocked[r][c + 1] || blocked[r + 1][c + 1]) {
+            if (map.barrierFences === false &&
+                (blocked[r][c] || blocked[r + 1][c] || blocked[r][c + 1] || blocked[r + 1][c + 1])) {
                 throw new Error("map: a fence touches a barrier");
             }
             if (!free[r][c]) throw new Error("map: a fence overlaps or crosses another");

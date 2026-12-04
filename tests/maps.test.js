@@ -189,8 +189,24 @@ test("barriers block steps and straight jumps, opening both diagonals", () => {
     assert.equal(g.turn, 0);
 });
 
-test("fences need four open squares, including at the board edges", () => {
+test("fences run along barriers by default, and the barrier's own edges stay closed", () => {
     const map = M.clean({size: 5, barriers: [[1, 2]]});
+    assert.equal(map.barrierFences, undefined);
+    const g = new Game(true, false, null, map);
+    // Path test then placement: the fence's other half closes (0,1)-(1,1), the barrier keeps (0,2)-(1,2) closed.
+    assert.equal(g.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(0, 1), true);
+    assert.equal(g.openWays.upDown[0][2], false);
+    assert.equal(g.placeHorizontalWall(0, 1, true), true);
+    assert.equal(g.openWays.upDown[0][1], false);
+    assert.equal(g.openWays.upDown[0][2], false);
+    assert.equal(M.problem({...map, fences: [["h", 0, 2]]}), null);
+    const off = M.decode(M.encode({...map, barrierFences: false}));
+    assert.equal(off.barrierFences, false);
+    assert.equal(M.decode(M.encode(map)).barrierFences, undefined);
+});
+
+test("with barrierFences off, fences need four open squares, including at the board edges", () => {
+    const map = M.clean({size: 5, barriers: [[1, 2]], barrierFences: false});
     const g = new Game(true, false, null, map);
     for (const [r, c] of [[0, 1], [1, 2], [4, 2], [0, 4], [-1, 1]]) {
         assert.equal(g.placeHorizontalWall(r, c, true), false);

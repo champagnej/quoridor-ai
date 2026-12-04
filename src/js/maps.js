@@ -43,6 +43,8 @@ function clean(map) {
         bottom: [...(map.bottom ?? defaultStart("bottom", size))],
         top: [...(map.top ?? defaultStart("top", size))],
         walls: {bottom: walls(map.walls?.bottom), top: walls(map.walls?.top)},
+        // Stored only when off: fences can run along barriers unless the map says no (2026-12-03).
+        ...(map.barrierFences === false ? {barrierFences: false} : {}),
     };
 }
 
@@ -122,7 +124,7 @@ function encode(map) {
     });
     const json = JSON.stringify([VERSION, m.name, n, pack(fences), pack(m.barriers.map(square)),
         pack(m.goals.bottom.map(square)), pack(m.goals.top.map(square)), square(m.bottom), square(m.top),
-        m.walls.bottom, m.walls.top]);
+        m.walls.bottom, m.walls.top, ...(m.barrierFences === false ? [0] : [])]);
     const b64 = typeof btoa === "function"
         ? btoa(unescape(encodeURIComponent(json)))
         : Buffer.from(json, "utf8").toString("base64");
@@ -135,8 +137,8 @@ function decode(text) {
         ? decodeURIComponent(escape(atob(b64)))
         : Buffer.from(b64, "base64").toString("utf8");
     const map = JSON.parse(json);
-    if (Array.isArray(map) && map.length === 11 && map[0] === VERSION) {
-        const [, name, size, fences, barriers, bottomGoals, topGoals, bottom, top, bottomWalls, topWalls] = map;
+    if (Array.isArray(map) && (map.length === 11 || map.length === 12) && map[0] === VERSION) {
+        const [, name, size, fences, barriers, bottomGoals, topGoals, bottom, top, bottomWalls, topWalls, barrierFences] = map;
         if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) throw new Error("Invalid map link");
         const area = size * size, slots = size - 1, anchors = slots * slots;
         const square = n => {
@@ -153,6 +155,7 @@ function decode(text) {
             goals: {bottom: unpack(bottomGoals, area).map(square), top: unpack(topGoals, area).map(square)},
             bottom: square(bottom), top: square(top),
             walls: {bottom: bottomWalls, top: topWalls},
+            barrierFences: barrierFences === 0 ? false : undefined,
         });
     }
     if (!map || map.v !== 1 || !Array.isArray(map.fences) || !Array.isArray(map.bottom) ||
