@@ -131,7 +131,7 @@ class MapEditor {
             rows.appendChild(note);
         }
         for (const [i, {id, map}] of [...this.saved, {id: null, map: {name: "Standard"}}, ...starters].entries()) {
-            if (i === this.saved.length) heading("Built in");
+            if (i === this.saved.length) heading("Default maps");
             const row = document.createElement("div"), name = document.createElement("div");
             row.className = "map_list_row";
             name.className = "map_list_name";
