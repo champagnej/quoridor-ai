@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.12 (2026-12-04)
+
+- **The lead in moves is now the real race count**: how many moves ahead or behind you'd finish if both pawns
+  just walked from here, like "Race: 3 moves behind · 0% to win". It leaves fences out, and the win chance next
+  to it still counts them. 0.17.11 read the lead off the win chance and could say "10+ moves behind" when you
+  were 3 behind.
+
 ## 0.17.11 (2026-12-04)
 
 - **Win chances also show as a lead in moves**, like "4 moves behind · 10% to win", in play and on the

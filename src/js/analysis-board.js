@@ -342,8 +342,8 @@ class AnalysisBoard {
         // The summary and graph use the settled chance; infinite analysis shows its own fresh number.
         const chance = live ? live.humanChance : this.chances[this.ply];
         document.getElementById("analysis_chance").textContent = chance !== undefined
-            ? (this.positions[this.ply].winner !== null ? "" : "You're " + View.leadLabel(chance) + " · ") +
-                "win chance " + Math.round(chance * 100) + "%" : "Your win chance …";
+            ? (View.raceLabel(this.view.game) ? View.raceLabel(this.view.game) + " · win chance "
+                : "Your win chance ") + Math.round(chance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 10V78");
@@ -365,13 +365,12 @@ class AnalysisBoard {
                 button.type = "button";
                 button.dataset.rank = index + 1;
                 const chance = document.createElement("strong");
-                chance.textContent = View.leadShort(humanChance) + " · " + Math.round(humanChance * 100) + "%";
+                chance.textContent = Math.round(humanChance * 100) + "%";
                 const looked = document.createElement("small");
                 looked.textContent = share ? Math.round(share * 100) + "% of search" : "";
                 const line = document.createElement("span");
                 line.textContent = moves.map(move => QAnalysis.notation(move, this.view.game.size)).join(" · ");
-                button.title = "You're " + View.leadLabel(humanChance) + " · win chance " +
-                    Math.round(humanChance * 100) + "%" + (share ? " · " + looked.textContent : "") +
+                button.title = "Your win chance " + chance.textContent + (share ? " · " + looked.textContent : "") +
                     " · " + line.textContent;
                 button.append(chance, looked, line);
                 button.onclick = () => this.playLine(lines, index);
