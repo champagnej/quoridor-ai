@@ -154,7 +154,8 @@ class MapEditor {
             .finally(() => { if (this.publishing === body) this.publishing = null; });
     }
 
-    // Everyone's public maps, newest first, minus ones you already have.
+    // Everyone's public maps, newest first. Ones you already have are listed too, marked "in My maps" (his question,
+    // 2026-12-04: "why don't my maps show up under public?"), and Play uses your copy.
     async showPublic(rows) {
         const status = this.list.querySelector(".map_status");
         status.textContent = "Loading public maps…";
@@ -172,19 +173,30 @@ class MapEditor {
         for (const {map} of maps) {
             let clean;
             try { clean = QMaps.clean(map); if (QMaps.problem(clean)) continue; } catch (e) { continue; }
-            if (QMaps.findIdentical(this.saved.map(item => item.map), clean) >= 0) continue;
             if (QMaps.findIdentical(shown, clean) >= 0) continue;
             shown.push(clean);
         }
-        if (!shown.length) status.textContent = "No new public maps yet. Maps you already have aren't listed.";
+        if (!shown.length) status.textContent = "No public maps yet.";
         // Playing one keeps a private copy in My maps, so it plays offline and isn't published twice.
-        for (const map of shown) rows.appendChild(this.row(map, () => {
-            const id = this.keep(map);
-            const item = this.saved.find(entry => entry.id === id);
-            if (item.map === map) item.private = true;
-            this.select(id);
-            this.closeList();
-        }));
+        for (const map of shown) {
+            const mine = this.saved[QMaps.findIdentical(this.saved.map(item => item.map), map)];
+            const row = this.row(map, () => {
+                if (mine) this.select(mine.id);
+                else {
+                    const id = this.keep(map);
+                    const item = this.saved.find(entry => entry.id === id);
+                    if (item.map === map) item.private = true;
+                    this.select(id);
+                }
+                this.closeList();
+            });
+            if (mine) {
+                const note = document.createElement("small");
+                note.textContent = mine.private ? " · in My maps (private)" : " · in My maps";
+                row.querySelector(".map_list_name").appendChild(note);
+            }
+            rows.appendChild(row);
+        }
     }
 
     // You always play a map's bottom end, as drawn, and Light or Dark only picks who moves first. A side 1/2 picker

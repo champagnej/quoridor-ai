@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.15 (2026-12-04)
+
+- **Accuracy on the analysis board**: a line under the graph shows how well you and the bot played, like
+  "You 97% · 1?!  Bot 91% · 3?! 1? 1??". A move costs nothing if it was as good as the best one, and more the more
+  win chance it gave away. Tap a side to jump to its worst move.
+- **Your own maps show in the Public tab**, marked "in My maps". Before, maps you already had were hidden there.
+- **Each game saves which bot version played it**, so games can be grouped by bot when it gets tuned.
+
 ## 0.17.14 (2026-12-04)
 
 - **Your lead in moves now counts fences.** The bot gives whoever is behind a few free moves and checks again,

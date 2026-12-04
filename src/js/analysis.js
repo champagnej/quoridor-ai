@@ -192,7 +192,30 @@ function lead(game, searches = LEAD_SEARCHES) {
     return {lead: (behind ? -1 : 1) * Math.min(64, crossing + 0.5), chance};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, settle, analyze, deepen, lead};
+// How well each side played (his ask, 2026-12-04: "if it's win % decreases after it plays a move, then it may have not
+// been the best move, and therefore resulting in a loss"). Each move's loss is the drop in the mover's own win chance
+// across it, from the settled chances, so a best move loses nothing. Accuracy per move uses lichess's curve,
+// 103.17 e^(-0.0435 d) - 3.17 for a drop of d points (0 points = 100%, 10 = 61%, 35 = 19%), averaged over the game.
+function report(chances, moves) {
+    const sides = {};
+    for (const by of ["human", "bot"]) sides[by] = {moves: 0, lost: 0, accuracy: 0, marks: {"?!": 0, "?": 0, "??": 0}, worst: null};
+    moves.forEach(({by}, i) => {
+        const before = chances[i], after = chances[i + 1];
+        if (before === undefined || after === undefined || !sides[by]) return;
+        const drop = Math.max(0, (by === "human" ? before - after : after - before) * 100);
+        const side = sides[by];
+        side.moves++;
+        side.lost += drop;
+        side.accuracy += Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+        const mark = mistakeMark(before, after, by);
+        if (mark) side.marks[mark]++;
+        if (drop > (side.worst?.drop ?? 0.5)) side.worst = {ply: i + 1, drop};
+    });
+    for (const side of Object.values(sides)) if (side.moves) side.accuracy /= side.moves;
+    return sides;
+}
+
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, settle, report, analyze, deepen, lead};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

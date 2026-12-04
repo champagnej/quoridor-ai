@@ -357,9 +357,35 @@ class AnalysisBoard {
         this.progress.textContent = deepDone === total ? "Analysis complete"
             : quickDone < total ? "Quick pass · " + quickDone + "/" + total + " positions"
             : "Deep pass · " + deepDone + "/" + total + " positions";
+        this.renderReport();
         document.getElementById("analysis_curve").setAttribute("points", this.chances.flatMap((chance, i) =>
             chance === undefined ? [] : [this.graphX(i) + "," + this.graphY(chance)]).join(" "));
         if (ply === this.ply) this.renderCurrent();
+    }
+
+    // Accuracy and mistakes for each side, from the same settled chances as the graph and the marks.
+    renderReport() {
+        const el = document.getElementById("analysis_report");
+        const sides = QAnalysis.report(this.chances, this.moves);
+        const part = (name, side) => {
+            if (!side.moves) return null;
+            const marks = Object.entries(side.marks).filter(([, n]) => n).map(([mark, n]) => n + mark).join(" ");
+            const span = document.createElement("span");
+            span.textContent = name + " " + Math.round(side.accuracy) + "%" + (marks ? " · " + marks : "");
+            span.title = name + ": accuracy " + Math.round(side.accuracy) + "% over " + side.moves + " moves, " +
+                Math.round(side.lost) + " points of win chance lost in all" + (side.worst ? ", most at move " +
+                side.worst.ply + " (" + Math.round(side.worst.drop) + " points)" : "");
+            if (side.worst) {
+                span.classList.add("link");
+                span.onclick = () => this.jump(side.worst.ply);
+            }
+            return span;
+        };
+        const parts = [part("You", sides.human), part("Bot", sides.bot)].filter(Boolean);
+        el.hidden = !parts.length;
+        const label = document.createElement("span");
+        label.textContent = "Accuracy";
+        el.replaceChildren(label, ...parts);
     }
 
     graphX(ply) { return 36 + 276 * ply / Math.max(1, this.moves.length); }

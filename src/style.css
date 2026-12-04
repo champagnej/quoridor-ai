@@ -525,6 +525,7 @@ button.button.hidden, input.hidden { display: none; }
 .map_dialog .map_delete[hidden] { display: none; }
 .map_list_row .map_list_actions button { height: 34px; min-height: 34px; }
 .map_list_name { margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
+.map_list_name small { font-weight: 400; color: var(--muted); }
 .map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; text-align: left; cursor: pointer; }
 #map_editor .map_switch input { flex: none; width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--accent); }
 #map_tabs { grid-template-columns: 1fr 1fr 1fr; margin: 8px 0 4px; }
@@ -693,6 +694,9 @@ button.button.hidden, input.hidden { display: none; }
 #analysis_hints[hidden], #analysis_lines[hidden] { display: none; }
 .analysis_summary, #analysis_progress { font-size: 13px; }
 #analysis_progress { color: var(--muted); margin-bottom: 6px; }
+#analysis_report { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
+#analysis_report > span:first-child { color: var(--muted); }
+#analysis_report .link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 #analysis_live { font-size: 13px; color: var(--accent); }
 #analysis_graph {
     display: block;
