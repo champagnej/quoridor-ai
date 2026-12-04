@@ -131,6 +131,25 @@ test("a pondered reply reuses visits and refreshes score samples at the new cent
     assert.strictEqual(p.score.count[root], iters);
 });
 
+test("spare fences stop counting toward the score margin once the bot is clearly behind", () => {
+    const s = Q.State.initial();
+    s.pos.set([49, 31]); s.turn = 40;
+    s.wallsLeft[0] = 5; s.wallsLeft[1] = 10;
+    const bot = new Bot({ scoreWeight: 0.2, scoreScale: 4, maxIters: 64, timeMs: Infinity, rand: mulberry32(2) });
+    const credit = bot.o.wallWeight;
+    assert.strictEqual(bot.scoreWallW, credit);
+    bot.lastStats = { winRate: 0.4 };
+    bot.chooseMove(s.clone());
+    assert.strictEqual(bot.scoreWallW, credit);
+    const keptCenter = bot.pool.score.center;
+    bot.lastStats = { winRate: 0.02 };
+    bot.chooseMove(s.clone());
+    assert.strictEqual(bot.scoreWallW, 0);
+    // Pawn 0 (to move) has 5 fewer fences, so the center rises by 5 * credit once fences count for nothing.
+    assert.ok(Math.abs(bot.pool.score.center - keptCenter - 5 * credit) < 1e-9);
+    assert.strictEqual(new Bot({ scoreWallWeight: 1 }).scoreWallW, 1);
+});
+
 // Plain minimax on the pawn-only game, independent of the retrograde sweeps.
 function minimax(s, depth) {
     // value for the player to move: 1 win, -1 loss, 0 unknown within depth

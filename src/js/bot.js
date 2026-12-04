@@ -32,6 +32,9 @@ const DEFAULTS = {
     netMix: 1,            // weight of the net when blended with the race evaluation
     scoreWeight: 0,       // weight of the finish margin in search
     scoreScale: 4,        // steps per unit of the centered score sigmoid
+    scoreWallWeight: null, // steps a spare fence adds to the score margin: null = wallWeight, or 0 once clearly behind
+    scoreLostBelow: 0.03, // ...clearly behind = the bot's own win chance on its last move was below this
+    noEmptyWallsBelow: 0, // below this win chance, a fence that adds nothing to the opponent's path gives way (0: off)
     c: 0.2,               // UCT constant inside the sqrt, as in the original
     rolloutPlies: 2,      // play out near-term jumps before estimating the race
     evalScale: 0.55,      // logistic slope on the race margin (in steps)
@@ -249,6 +252,7 @@ class Bot {
         }
 
         this.lastStats = null;
+        this._pickScoreWallWeight();
         this.prevRoot = null;
         this.prevRootId = -1;
         this.prevState = null;
@@ -467,13 +471,27 @@ class Bot {
         return bestMove;
     }
 
+    // Spare fences count toward the score margin like they do in a close game, except once the bot is clearly behind:
+    // there fences left over at the end are worth nothing, so it should spend them. With them at 1.8 steps each, a lost
+    // Expert kept all 5 fences rather than spend one to slow his last steps (2026-12-03, his "it doesn't even try").
+    // Matches at phone speed against the shipped Expert: dropping them everywhere won 9/25, below 15% won 182/398,
+    // below 3% won 97/199 and in 5-vs-unlimited-fences games kept fewer fences (1.7 vs 2.3) and lost by 16.5 vs 17.4.
+    _pickScoreWallWeight() {
+        const o = this.o, last = this.lastStats;
+        this.scoreWallW = o.scoreWallWeight !== null ? o.scoreWallWeight
+            : last && typeof last.winRate === "number" && last.winRate < o.scoreLostBelow ? 0 : o.wallWeight;
+    }
+
     _centerScore(score, s) {
+        this._pickScoreWallWeight();
         const t = s.turn & 1;
         const margin = this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1));
         // Keep the center in pawn 0's view so a turn change alone does not discard score samples.
         const center = t === 0 ? margin : -margin;
-        if (center !== score.center) {
+        // A new fence credit also changes every stored margin, so those samples go too.
+        if (center !== score.center || this.scoreWallW !== score.wallW) {
             score.center = center;
+            score.wallW = this.scoreWallW;
             score.epoch++;
         }
     }
@@ -820,9 +838,6 @@ class Bot {
         const losing = bestMean < 0.1; // original heuristic: when lost, keep racing
         // Short of a near-sure win, the search's wall stands: overriding its wall timing in close games leaned
         // toward winning by less and losing by more (2026-12-01, against the same Strong: 7.7 vs 9.6 steps won).
-        if (best.move >= H0 && bestMean < this.o.marginFrom) return best;
-        const floor = losing ? -Infinity : bestMean - this.o.progressMargin;
-        const wallsMayReplace = !losing && bestMean >= this.o.marginFrom;
         const opDist = rootState.dist(op);
         const tmp = (this.gainState = this.gainState || new State());
         const gain = ch => {
@@ -831,6 +846,24 @@ class Bot {
             tmp.play(ch.move);
             return tmp.dist(op) - opDist;
         };
+        // His rule (2026-12-03): a lost bot never places a fence that does nothing. "at that point at least moving
+        // gets you one step closer, but if you're dead lost, then at least try to do the fences". So an empty fence
+        // gives way to the fence that lengthens his path most, or else to the best step toward the goal. Off by
+        // default: at 3% in 5-vs-unlimited games it cut empty fences (6 vs 10) but lost by more (18.8 vs 16.5 steps).
+        if (best.move >= H0 && bestMean < this.o.noEmptyWallsBelow && gain(best) <= 0) {
+            let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
+            for (const ch of root.children) {
+                if (ch.n === 0) continue;
+                const g = gain(ch);
+                if (ch.move >= H0) {
+                    if (g > wallGain || (g === wallGain && wall && ch.n > wall.n)) { wall = ch; wallGain = g; }
+                } else if (g > stepGain || (g === stepGain && ch.n > step.n)) { step = ch; stepGain = g; }
+            }
+            if (wall || step) return wall || step;
+        }
+        if (best.move >= H0 && bestMean < this.o.marginFrom) return best;
+        const floor = losing ? -Infinity : bestMean - this.o.progressMargin;
+        const wallsMayReplace = !losing && bestMean >= this.o.marginFrom;
         let pick = best, pickGain = gain(best);
         for (const ch of root.children) {
             if (ch === best || ch.n === 0 || mean(ch) < floor) continue;
@@ -892,7 +925,7 @@ class Bot {
     estimatedMargin(s, dm, dop) {
         const t = s.turn & 1;
         const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);
-        return dop - dm + this.o.tempo + this.o.wallWeight * dw;
+        return dop - dm + this.o.tempo + this.scoreWallW * dw;
     }
 
     // Win chance of a freshly reached node. Exact nodes stop expanding, but still have a score.
