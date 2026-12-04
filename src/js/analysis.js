@@ -77,6 +77,8 @@ function analyze(positions, searches, weights, report) {
             winRate = Number(state.winner === (state.turn & 1));  // after a win, the side to move is the loser
         }
         const humanChance = game.pawnOfTurn.isHumanPlayer ? winRate : 1 - winRate;
+        // Lines show your chance too, like the summary above them, whoever is to move.
+        for (const line of lines) line.humanChance = game.pawnOfTurn.isHumanPlayer ? line.winRate : 1 - line.winRate;
         report({ply, bestMove, winRate, humanChance, lines});
     });
 }

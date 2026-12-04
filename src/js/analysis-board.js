@@ -277,15 +277,15 @@ class AnalysisBoard {
         const list = this.linesList;
         list.hidden = !lines?.length;
         if (this.renderedLines !== lines) {
-            const rows = (lines || []).map(({moves, winRate}, index) => {
+            const rows = (lines || []).map(({moves, humanChance}, index) => {
                 const button = document.createElement("button");
                 button.type = "button";
                 button.dataset.rank = index + 1;
                 const chance = document.createElement("strong");
-                chance.textContent = Math.round(winRate * 100) + "%";
+                chance.textContent = Math.round(humanChance * 100) + "%";
                 const line = document.createElement("span");
                 line.textContent = moves.map(move => QAnalysis.notation(move, this.view.game.size)).join(" · ");
-                button.title = chance.textContent + " for the side to move · " + line.textContent;
+                button.title = "Your win chance " + chance.textContent + " · " + line.textContent;
                 button.append(chance, line);
                 button.onclick = () => this.playLine(lines, index);
                 return button;
