@@ -489,6 +489,8 @@ button.button.hidden, input.hidden { display: none; }
 .map_dialog button:disabled { opacity: 0.45; }
 .map_list_row { padding: 8px 0; border-top: 1px solid var(--line); }
 .map_list_name { margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
+.map_list_heading { margin: 12px 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.map_list_empty { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 .map_list_actions, #map_editor .card_actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .map_name_label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
 .map_dialog input {

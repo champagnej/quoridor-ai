@@ -4,14 +4,17 @@ class MapEditor {
     constructor(view) {
         this.view = view;
         this.saved = [];
+        this.unreadable = [];  // saved maps this version can't open: kept as they are, never dropped
         this.choice = null;
         try {
             const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
             if (Array.isArray(stored.saved)) {
-                this.saved = stored.saved.flatMap(item => {
-                    try { return QMaps.problem(item.map) ? [] : [{id: item.id, map: QMaps.clean(item.map)}]; }
-                    catch (e) { return []; }
-                });
+                for (const item of stored.saved) {
+                    let ok = false;
+                    try { ok = !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
+                    if (ok) this.saved.push({id: item.id, map: QMaps.clean(item.map)});
+                    else this.unreadable.push(item);
+                }
             }
             this.choice = stored.choice || null;
         } catch (e) { /* storage blocked */ }
@@ -73,10 +76,15 @@ class MapEditor {
         window.addEventListener("hashchange", () => this.importLink());
     }
 
+    // His maps must not get lost (2026-12-03). They live in this browser, so ask it to keep this site's storage
+    // when space runs low, and send a backup copy with the games (recorder.js backupMaps).
     persist() {
         try {
-            localStorage.setItem("quoridorMaps", JSON.stringify({saved: this.saved, choice: this.choice}));
+            localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice}));
         } catch (e) { /* storage blocked */ }
+        if (!this.saved.length) return;
+        navigator.storage?.persist?.().catch(() => {});
+        this.view.controller?.recorder?.backupMaps();
     }
 
     // You always play a map's bottom end, as drawn, and Light or Dark only picks who moves first. A side 1/2 picker
@@ -101,7 +109,21 @@ class MapEditor {
         rows.replaceChildren();
         this.list.querySelector(".map_status").textContent = "";
         const starters = QMaps.SAMPLES.map((map, i) => ({id: "sample-" + i, map}));
-        for (const {id, map} of [{id: null, map: {name: "Standard"}}, ...starters, ...this.saved]) {
+        const heading = text => {
+            const h = document.createElement("h3");
+            h.className = "map_list_heading";
+            h.textContent = text;
+            rows.appendChild(h);
+        };
+        heading("My maps");
+        if (!this.saved.length) {
+            const note = document.createElement("p");
+            note.className = "map_list_empty";
+            note.textContent = "Maps you save show up here.";
+            rows.appendChild(note);
+        }
+        for (const [i, {id, map}] of [...this.saved, {id: null, map: {name: "Standard"}}, ...starters].entries()) {
+            if (i === this.saved.length) heading("Built in");
             const row = document.createElement("div"), name = document.createElement("div");
             row.className = "map_list_row";
             name.className = "map_list_name";

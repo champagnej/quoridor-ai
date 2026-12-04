@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.15.3";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.15.4";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -160,8 +160,21 @@ class GameRecorder {
         } catch (e) { /* ignore */ }
     }
 
+    // A backup copy of the saved maps, stored like a game under the fixed id "maps-backup" so the newest copy wins
+    // (his ask, 2026-12-03: "make sure my maps don't get deleted"). harness/pull-games.js writes it to games/maps/.
+    backupMaps() {
+        if (!this.upload || (this.base !== "api/" && !GameRecorder.sharing())) return;
+        let maps;
+        try { maps = JSON.parse(localStorage.getItem("quoridorMaps") || "{}").saved; } catch (e) { return; }
+        if (!Array.isArray(maps) || !maps.length) return;
+        const body = JSON.stringify({id: "maps-backup", kind: "maps", seq: Date.now(), app: APP_VERSION, moves: [],
+            guest: GameRecorder.guest(), maps});
+        fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body}).catch(() => {});
+    }
+
     // Games played while the server was unreachable get sent once it is back.
     flushAll() {
+        this.backupMaps();
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
             for (const id of Object.keys(all)) if (!all[id].sent && all[id].moves.length) this.send(all[id]);

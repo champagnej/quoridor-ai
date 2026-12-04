@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.4 (2026-12-03)
+
+- **Your maps are safer.** The map list has a My maps section at the top. A saved map is never dropped, even one a
+  later version can't open, and a backup copy is sent with your games. The browser is asked to keep this site's data.
+- Maps played by the classic bot show no win chance again. Its numbers were far off.
+
 ## 0.15.3 (2026-12-03)
 
 - **Undo and Redo in the map editor.** They cover squares, fences, size and the starting-fence sliders.

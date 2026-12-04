@@ -34,6 +34,12 @@ for (;;) {  // pages of 200, so one answer stays small
         const g = JSON.parse(r.body);
         g.received = r.received;
         if (r.received > newest) newest = r.received;
+        // A player's saved maps come as one record (recorder.js backupMaps): games/maps/<guest>.json, not a game.
+        if (g.kind === "maps") {
+            fs.mkdirSync(path.join(ROOT, "games", "maps"), {recursive: true});
+            fs.writeFileSync(path.join(ROOT, "games", "maps", `${r.guest.slice(0, 8)}.json`), JSON.stringify(g, null, 1));
+            continue;
+        }
         fs.writeFileSync(path.join(OUT, `${r.id}--${r.guest.slice(0, 8)}.json`), JSON.stringify(g));
         n++;
     }
