@@ -515,7 +515,7 @@ button.button.hidden, input.hidden { display: none; }
 }
 .map_dialog::backdrop { background: var(--scrim); }
 .map_dialog button:disabled { opacity: 0.45; }
-.map_list_row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.map_list_row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .map_thumb { grid-row: span 2; border-radius: 6px; }
 /* Beside the picture there is room for two buttons a row on a phone. */
 .map_list_row .map_list_actions { grid-template-columns: 1fr; }
@@ -528,10 +528,19 @@ button.button.hidden, input.hidden { display: none; }
 .map_list_name { margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
 .map_list_name small { font-weight: 400; color: var(--muted); }
 .map_list_row.mode_row .map_thumb { grid-row: span 3; }
-.map_mode_size { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
-.map_mode_size label { display: flex; align-items: center; gap: 6px; }
-.map_mode_size select { height: 30px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px;
-    background: var(--surface); color: inherit; font: inherit; }
+.map_mode_size { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
+.map_mode_size .fence_slider { grid-column: 1; height: 32px; }
+.map_mode_size .fence_slider { padding-left: 8px; }
+.map_mode_size .fence_slider .stepper_label { flex-basis: auto; flex-grow: 0; }
+.map_mode_size output { min-width: 40px; }
+.map_mode_square { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; font-size: 13px;
+    color: var(--muted); cursor: pointer; }
+.map_mode_square input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+/* On a phone the slider gets the full width, so each of the 8 sizes is easy to land on. */
+@media (max-width: 600px) {
+    .map_mode_size { grid-template-columns: minmax(0, 1fr); }
+    .map_mode_square { grid-column: 1; grid-row: auto; }
+}
 .map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; text-align: left; cursor: pointer; }
 #map_editor .map_switch input { flex: none; width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--accent); }
 #map_tabs { grid-template-columns: 1fr 1fr 1fr; margin: 8px 0 4px; }

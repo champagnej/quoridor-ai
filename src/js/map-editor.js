@@ -24,7 +24,8 @@ class MapEditor {
             this.choice = stored.choice || null;
             for (const key of Object.keys(this.modes)) {
                 const size = stored.modes?.[key];
-                if (QMaps.SIZES.includes(size?.w) && QMaps.SIZES.includes(size?.h)) this.modes[key] = {w: size.w, h: size.h};
+                if (QMaps.SIZES.includes(size?.w) && QMaps.SIZES.includes(size?.h))
+                    this.modes[key] = {w: size.w, h: size.h, split: !!size.split || size.w !== size.h};
             }
         } catch (e) { /* storage blocked */ }
 
@@ -327,21 +328,54 @@ class MapEditor {
         row.querySelector(".map_list_name").append(document.createElement("br"), rule);
         const sizes = document.createElement("div");
         sizes.className = "map_mode_size";
-        for (const [dim, label] of [["w", "Width"], ["h", "Height"]]) {
-            const field = document.createElement("label"), select = document.createElement("select");
-            for (const n of QMaps.SIZES) select.add(new Option(String(n), String(n), false, n === this.modes[mode.key][dim]));
-            select.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
-            select.onchange = () => {
-                this.modes[mode.key] = {...this.modes[mode.key], [dim]: Number(select.value)};
-                if (this.choice === mode.id) this.select(mode.id);
-                else this.persist();
-                const fresh = this.modeRow(mode);
-                row.replaceWith(fresh);
-                fresh.querySelector(`select[aria-label$="${label.toLowerCase()}"]`).focus();
+        // One size slider, 5x5 to 19x19 (his ask, 2026-12-04: "have a slider going from 5x5-19x19, then have an option
+        // to disconnect the 2 if you want"). Unticking Square gives width and height a slider each.
+        const size = this.modes[mode.key];
+        const save = () => {
+            if (this.choice === mode.id) this.select(mode.id);
+            else this.persist();
+        };
+        const redraw = () => row.querySelector(".map_thumb")
+            .replaceWith(MapEditor.thumbnail(this.modeMap(mode.key) || QMaps.clean({size: 9})));
+        const sliders = size.split ? [["w", "Width"], ["h", "Height"]] : [["wh", "Size"]];
+        for (const [dim, label] of sliders) {
+            const box = document.createElement("div"), name = document.createElement("span");
+            const input = document.createElement("input"), out = document.createElement("output");
+            box.className = "stepper fence_slider";
+            name.className = "stepper_label";
+            name.textContent = label;
+            Object.assign(input, {type: "range", min: QMaps.SIZES[0], max: QMaps.SIZES.at(-1), step: 2,
+                value: dim === "h" ? size.h : size.w});
+            input.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
+            const show = () => out.textContent = dim === "wh" ? size.w + "×" + size.h : String(size[dim]);
+            show();
+            input.oninput = () => {
+                const n = Number(input.value);
+                if (dim === "wh") size.w = size.h = n;
+                else size[dim] = n;
+                show();
+                redraw();
             };
-            field.append(label, select);
-            sizes.appendChild(field);
+            input.onchange = save;
+            box.append(name, input, out);
+            sizes.appendChild(box);
         }
+        const square = document.createElement("label"), tick = document.createElement("input");
+        square.className = "map_mode_square";
+        tick.type = "checkbox";
+        tick.checked = !size.split;
+        tick.onchange = () => {
+            size.split = !tick.checked;
+            if (!size.split) {
+                size.h = size.w;
+                save();
+            } else this.persist();
+            const fresh = this.modeRow(mode);
+            row.replaceWith(fresh);
+            fresh.querySelector(".map_mode_square input").focus();
+        };
+        square.append(tick, "Square");
+        sizes.appendChild(square);
         row.insertBefore(sizes, row.querySelector(".map_list_actions"));
         return row;
     }

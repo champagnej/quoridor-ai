@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.26 (2026-12-04)
+
+- **Size slider for game modes.** Each game mode has one Size slider from 5×5 to 19×19 instead of two dropdowns.
+  Untick Square to set width and height with a slider each. The picture updates as you drag.
+
 ## 0.17.25 (2026-12-04)
 
 - **Game modes.** In Maps, the Default tab is now Game modes: Standard (first to the far side) and Control the
