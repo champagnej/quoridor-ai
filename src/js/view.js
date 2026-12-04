@@ -309,12 +309,20 @@ class View {
     // exact once they can't change anything; the win chance next to it is the bot's guess that counts them.
     // An earlier version read the lead off the win chance, and it said "10+ moves behind" when he was 3 behind.
     static raceLead(game) {
-        const pawns = game.board.pawns, you = pawns.find(p => p.isHumanPlayer), bot = pawns.find(p => !p.isHumanPlayer);
+        const you = game.board.pawns.find(p => p.isHumanPlayer), bot = game.board.pawns.find(p => !p.isHumanPlayer);
         if (!you || !bot || game.winner !== null) return null;
-        const steps = pawn => game.distancesToGoal(pawn)[pawn.position.row][pawn.position.col];
-        const dy = steps(you), db = steps(bot);
-        if (game.pawnOfTurn.isHumanPlayer) return dy <= db ? db - dy + 1 : db - dy;
-        return db <= dy ? db - dy - 1 : db - dy;
+        // Walk it out with real pawn moves, so jumps count (his 5x5 game: a jump turned "1 ahead" into a loss).
+        const g = Game.clone(game);
+        for (let n = 0; n < 4 * g.size * g.width && g.winner === null; n++) {
+            const pawn = g.pawnOfTurn, dist = g.distancesToGoal(pawn);
+            const steps = g.getArrOfValidNextPositionTuples();
+            if (!steps.length) return null;
+            steps.sort((a, b) => dist[a[0]][a[1]] - dist[b[0]][b[1]]);
+            g.doMove([steps[0], null, null], true);
+        }
+        if (g.winner === null) return null;
+        const loser = g.board.pawns.find(p => p !== g.winner), left = g.distancesToGoal(loser)[loser.position.row][loser.position.col];
+        return g.winner.isHumanPlayer ? left : -left;
     }
 
     static raceLabel(game) {

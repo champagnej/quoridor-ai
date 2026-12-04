@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.13 (2026-12-04)
+
+- **The race count plays the walk out with real pawn moves**, so jumps count. Before, a jump near the end
+  could turn "1 move ahead" into a loss.
+
 ## 0.17.12 (2026-12-04)
 
 - **The lead in moves is now the real race count**: how many moves ahead or behind you'd finish if both pawns
