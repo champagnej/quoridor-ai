@@ -6,7 +6,8 @@ The version shows in the app's About box. Every version stays in git history, an
 ## 0.17.6 (2026-12-04)
 
 - **The bot understands when a path can't be blocked any more.** On bigger maps with lots of fences on both sides,
-  it tries to avoid building your tunnel for you, and its win chance takes your protected route into account.
+  it tries to avoid building your tunnel for you. When one player has a big pile of fences, the win chance now
+  depends on how much the fences can still slow the other pawn down.
 
 ## 0.17.5 (2026-12-04)
 

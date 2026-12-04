@@ -351,7 +351,7 @@ class State {
     // Every shortest path crosses each distance band. One fence can cut the band only
     // if it covers all its edges. Count each legal fence once and keep the best gain per band.
     // Cuts across bands can be missed. If none were found, check before calling the path sealed.
-    pathAttack(p, map, otherMap) {
+    pathAttack(p, map, otherMap, withSetups) {
         const {delta, edgeFences} = this.shape, {open, fences, pathQueue: queue, pathSeen: seen, attackFences: tried} = this;
         const start = this.pos[p];
         if (map[start] === 0 || map[start] === UNREACHED) return {count: 0, steps: 0};
@@ -360,23 +360,32 @@ class State {
         tried.fill(0);
         seen[start] = 1;
         queue[0] = start;
-        let head = 0, tail = 1, count = 0, steps = 0;
+        let head = 0, tail = 1, count = 0, steps = 0, setups = 0, openBands = 0;
         for (let level = map[start] - 1; level >= 0; level--) {
-            let edges = 0, first = -1, second = -1;
+            let edges = 0, first = -1, second = -1, canSetUp = withSetups;
             const end = tail;
             while (head < end) {
                 const a = queue[head++], bits = open[a];
                 for (let d = 0; d < 4; d++) {
                     const b = a + delta[d];
                     if (!(bits & (1 << d)) || map[b] !== level) continue;
-                    if (++edges <= 2) {
+                    if (++edges <= 2 || canSetUp) {
                         const edge = Math.min(a, b) * 4 + (d & 2);
                         if (edges === 1) first = edge;
-                        else second = edge;
+                        else if (edges === 2) second = edge;
+                        if (canSetUp) {
+                            const left = edgeFences[edge], right = edgeFences[edge + 1];
+                            canSetUp = (left >= 0 && !fences[left] && this.hasLocalDetour(left)) ||
+                                (right >= 0 && !fences[right] && this.hasLocalDetour(right));
+                        }
                     }
                     if (!seen[b]) { seen[b] = 1; queue[tail++] = b; }
                 }
             }
+            // Quiet fences can work together across an open band. Give them less credit
+            // the more edges there are to cover, and only count bands with room to go around.
+            if (canSetUp) openBands++;
+            if (canSetUp && edges > 2) setups += 2 / edges;
             if (edges > 2) continue;
             let best = 0;
             for (let i = first; i < first + 2; i++) {
@@ -389,28 +398,31 @@ class State {
                 best = Math.max(best, gain);
             }
             steps += best;
+            if (canSetUp && edges === 2 && best === 0) setups++;
         }
         if (!count) {
             const gain = this.missedAttack(p, map, otherMap);
-            if (gain > 0) return {count: 1, steps: gain};
+            if (gain > 0) { count = 1; steps = gain; }
         }
-        return {count, steps};
+        return withSetups ? {count, steps, setups, openness: openBands / map[start]} : {count, steps};
     }
 
-    attackability() {
+    attackability(withSetups = false) {
         const map0 = this.distanceMap(0), map1 = this.distanceMap(1);
         const layout = this.layout;
         // Same edges can have different fence slots on maps that allow fences beside barriers.
         const hasBarriers = this.rules.hasBarriers;
         if (!layout.attack || !!layout.attack.fences !== hasBarriers ||
             (hasBarriers && !this.fences.every((fence, i) => fence === layout.attack.fences[i]))) {
-            layout.attack = {fences: hasBarriers ? this.fences.slice() : null, positions: new Array(4)};
+            layout.attack = {fences: hasBarriers ? this.fences.slice() : null, positions: new Array(8)};
         }
         const key = this.pos[0] * this.shape.cells + this.pos[1];
-        const slot = (this.pos[0] + this.pos[1] * 3) & 3, positions = layout.attack.positions;
+        const slot = ((this.pos[0] + this.pos[1] * 3) & 3) + (withSetups ? 4 : 0);
+        const positions = layout.attack.positions;
         if (positions[slot]?.key !== key) {
             this.markPaths();
-            positions[slot] = {key, paths: [this.pathAttack(0, map0, map1), this.pathAttack(1, map1, map0)]};
+            positions[slot] = {key, paths: [
+                this.pathAttack(0, map0, map1, withSetups), this.pathAttack(1, map1, map0, withSetups)]};
         }
         return positions[slot].paths;
     }
