@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.1 (2026-12-03)
+
+- **Expert fights to delay you when it knows it is losing.** It will use fences to make you take the long way when it can still finish about as close.
+
 ## 0.17.0 (2026-12-03)
 
 - **The stronger bot now plays every map size.** See your chance to win during play and open the analysis
