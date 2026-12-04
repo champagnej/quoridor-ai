@@ -68,14 +68,14 @@ class MapEditor {
         this.shareButton.onclick = () => this.share(this.editedMap(), this.editor);
         document.getElementById("map_cancel").onclick = () => this.editor.close();
         this.deleteButton = document.getElementById("map_delete");
-        this.deleteButton.onclick = () => {
+        this.disarmDelete = View.pressTwice(this.deleteButton, "Tap again to delete for good", () => {
             const id = this.editing, item = this.saved.find(m => m.id === id);
-            if (!item || !confirm("Delete “" + item.map.name + "”? This can't be undone.")) return;
+            if (!item) return;
             this.saved = this.saved.filter(m => m.id !== id);
             if (this.choice === id) this.select(null);
             else this.persist();
             this.editor.close();
-        };
+        });
         this.editor.addEventListener("close", () => {
             if (this.returnToList) this.showList();
         });
@@ -268,6 +268,7 @@ class MapEditor {
         this.editor.querySelector(".map_status").textContent = "";
         this.selectTool("fence");
         this.renderDraft();
+        this.disarmDelete();
         this.deleteButton.hidden = !this.saved.some(m => m.id === id);
         this.returnToList = true;
         this.editor.showModal();

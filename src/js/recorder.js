@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.16.7";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.16.8";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -101,6 +101,25 @@ class GameRecorder {
             this.rec.margin = margin;  // steps the loser still needed when the game ended
         }
         this.save();
+    }
+
+    // Once: games left unfinished before New game counted as resigning are closed as resignations, marked
+    // autoResigned so the data stays honest (his ask, 2026-12-03: "i didn't realize i have a bunch of open games").
+    static closeOldUnfinished() {
+        try {
+            if (localStorage.getItem("quoridorClosedOpen1")) return 0;
+            const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
+            let n = 0;
+            for (const r of Object.values(all)) {
+                if (r.result || !r.moves || !r.moves.length) continue;
+                Object.assign(r, {result: "bot", resigned: true, autoResigned: true, sent: false,
+                    updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
+                n++;
+            }
+            localStorage.setItem("quoridorGames", JSON.stringify(all));
+            localStorage.setItem("quoridorClosedOpen1", String(n));
+            return n;
+        } catch (e) { return 0; }
     }
 
     // You resigned: the bot wins, with no margin since the race never finished.

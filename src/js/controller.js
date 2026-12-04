@@ -18,6 +18,7 @@ class Controller {
         this.resigned = false;    // you resigned this game
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
+        if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeOldUnfinished();
         this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
         if (!aiDevelopMode) this.view.measureDeviceSpeed();
     }

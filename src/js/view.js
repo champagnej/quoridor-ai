@@ -43,13 +43,13 @@ class View {
         this.button.resign.disabled = true;
         this.button.aiDo.disabled = true;
 
-        this.button.resign.onclick = () => {
-            if (!confirm("Resign this game?")) return;
+        // Press twice to resign: the first press turns the button red, no popup (his ask, 2026-12-03).
+        View.pressTwice(this.button.resign, "Tap again", () => {
             View.removePreviousFadeInoutBox();
             View.cancelPawnClick();
             View.cancelWallShadows();
             this.controller.resign();
-        };
+        });
         this.button.undo.onclick = () => {
             this.button.undo.disabled = true;
             this.button.redo.disabled = true;
@@ -259,7 +259,35 @@ class View {
         this.button.cancel.onclick = onclickCancelButton.bind(this);
     }
 
+    // A press-twice button: the first press arms it (red, new label), the second within 3 seconds acts.
+    // It replaces confirm() popups, which some installed apps never show (his report, 2026-12-03).
+    static pressTwice(button, armedLabel, action) {
+        let timer = null;
+        const label = button.textContent;
+        const disarm = () => {
+            clearTimeout(timer);
+            timer = null;
+            button.textContent = label;
+            button.classList.remove("armed");
+        };
+        button.addEventListener("click", () => {
+            if (timer === null) {
+                button.textContent = armedLabel;
+                button.classList.add("armed");
+                timer = setTimeout(disarm, 3000);
+                return;
+            }
+            disarm();
+            action();
+        });
+        button.addEventListener("blur", disarm);
+        return disarm;
+    }
+
+    // New game ends the game in progress as a resignation (his call, 2026-12-03: he thought it already did, and
+    // unfinished games piled up).
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations) {
+        if (this.gameInProgress()) this.controller.resign();
         this.htmlNewGameBox.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
@@ -329,8 +357,13 @@ class View {
         try { localStorage.setItem("quoridorLevel", id); } catch (e) { /* storage blocked */ }
     }
 
+    gameInProgress() {
+        return this.game !== null && this.game.winner === null && !this.controller.resigned
+            && this.controller.gameHistory.length > 1;
+    }
+
     showNewGameBox() {
-        const inProgress = this.game !== null && this.game.winner === null && this.controller.gameHistory.length > 1;
+        const inProgress = this.gameInProgress();
         document.getElementById("new_game_warning").classList.toggle("hidden", !inProgress);
         document.getElementById("new_game_back").classList.toggle("hidden", this.game === null);
         this.mapEditor?.closeList();

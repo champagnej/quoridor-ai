@@ -709,3 +709,6 @@ button.close {
     line-height: 1;
 }
 span.no_wrap { white-space: nowrap; }
+
+/* A press-twice button after its first press (Resign, Delete this map). */
+button.armed, button.armed:hover { background: #c2410c; border-color: #c2410c; color: #fff; text-decoration: none; }

@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.8 (2026-12-03)
+
+- **Resign is press twice, no popup.** The first press turns the button red, and a second press within 3 seconds
+  resigns. Delete in the map editor works the same way.
+- **New game resigns the game in progress**, so unfinished games no longer pile up. Games left open before this
+  version are closed as resignations once.
+
 ## 0.16.7 (2026-12-03)
 
 - **Make rectangular maps.** Set the width and height separately in the map editor, then save, share or play your map.
