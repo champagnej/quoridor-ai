@@ -494,8 +494,9 @@ button.button.hidden, input.hidden { display: none; }
     color: var(--text);
     font: inherit;
 }
-.map_editor_options { display: flex; gap: 24px; margin: 12px 0; }
-.map_editor_options .stepper { flex: 1; gap: 8px; }
+.map_editor_options { display: flex; gap: 16px; margin: 12px 0; }
+.map_editor_options .stepper { flex: 1; min-width: 0; gap: 4px; }
+.map_editor_options .stepper button { flex: none; width: 32px; height: 32px; }
 .map_editor_options .stepper output { min-width: 20px; text-align: center; }
 #map_tools { grid-template-columns: repeat(4, 1fr); margin: 0 0 12px; }
 #map_tools button { height: 36px; }
