@@ -206,7 +206,7 @@ class Net {
     // depend only on the fence layout and who is to move, not on where the pawns stand, so that part
     // of the first layer is cached per layout (the NNUE trick). A leaf then costs four row adds plus
     // the small layers, and a new layout only adds rows for the fences and the cells they detour.
-    value(s) {
+    value(s, distances) {
         const h1 = this.h1, W1 = this.W1, a1 = this.a1;
         if (!this.cache) {
             this.cacheAcc = new Float32Array(CACHE_SIZE * h1);
@@ -248,6 +248,7 @@ class Net {
         for (let j = 0; j < h1; j++) a1[j] = acc[off + j] + W1[r0 + j] + W1[r1 + j] + w0 * W1[r2 + j] + w1 * W1[r3 + j];
         const mapOff = h * 162;  // this layout's distance maps, stored on the miss
         const dm = this.maps[mapOff + s.pos[t]], dop = this.maps[mapOff + 81 + s.pos[o]];
+        if (distances) { distances[0] = dm; distances[1] = dop; }
         this.addRace(a1, dm, dop);
         if (this.feat) this.addExtra(a1, s, t, o, dm, dop);
         return this.head();

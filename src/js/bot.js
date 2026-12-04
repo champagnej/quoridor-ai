@@ -30,6 +30,8 @@ const DEFAULTS = {
     maxIters: Infinity,   // or a fixed iteration count (for deterministic tests)
     net: null,            // a QNet.Net (neteval.js) to score leaves with, or null for the race evaluation
     netMix: 1,            // weight of the net when blended with the race evaluation
+    scoreWeight: 0,       // weight of the finish margin in search
+    scoreScale: 4,        // steps per unit of the centered score sigmoid
     c: 0.2,               // UCT constant inside the sqrt, as in the original
     rolloutPlies: 2,      // play out near-term jumps before estimating the race
     evalScale: 0.55,      // logistic slope on the race margin (in steps)
@@ -119,7 +121,7 @@ function getEvalLuts(raceScale, evalScale, wallWeight, tempo) {
 
 // Flat struct-of-arrays MCTS node pool.
 // Note: node 0 is always the root, so nFirst[i] === 0 unambiguously means "unexpanded".
-function createPool(cap) {
+function createPool(cap, useScore) {
     return {
         cap,
         nodeCount: 0,
@@ -133,6 +135,13 @@ function createPool(cap) {
         nMean: new Float64Array(cap),
         nPrior: new Float32Array(cap),
         nFlags: new Uint8Array(cap),
+        score: useScore ? {
+            center: NaN, epoch: 0,
+            sum: new Float64Array(cap),
+            count: new Int32Array(cap),
+            stamp: new Uint32Array(cap),
+            exact: new Float32Array(cap),
+        } : null,
     };
 }
 
@@ -149,15 +158,24 @@ function growPool(pool, minCap) {
     pool.nMean = copyInto(Float64Array, pool.nMean);
     pool.nPrior = copyInto(Float32Array, pool.nPrior);
     pool.nFlags = copyInto(Uint8Array, pool.nFlags);
+    const score = pool.score;
+    if (score) {
+        score.sum = copyInto(Float64Array, score.sum);
+        score.count = copyInto(Int32Array, score.count);
+        score.stamp = copyInto(Uint32Array, score.stamp);
+        score.exact = copyInto(Float32Array, score.exact);
+    }
     pool.cap = newCap;
 }
 
 // Reusable scratch pool for bots with reuse=0 (avoids allocating/faulting MBs per Bot instance).
-let sharedScratchPool = null;
-function getScratchPool(minCap) {
-    if (!sharedScratchPool) sharedScratchPool = createPool(minCap);
-    else if (sharedScratchPool.cap < minCap) growPool(sharedScratchPool, minCap);
-    return sharedScratchPool;
+const sharedScratchPools = [null, null];
+function getScratchPool(minCap, useScore) {
+    const i = useScore ? 1 : 0;
+    let pool = sharedScratchPools[i];
+    if (!pool) pool = sharedScratchPools[i] = createPool(minCap, useScore);
+    else if (pool.cap < minCap) growPool(pool, minCap);
+    return pool;
 }
 
 function sameState(a, b) {
@@ -187,6 +205,10 @@ const now = (typeof performance !== "undefined" && performance.now) ? () => perf
 class Bot {
     constructor(opts = {}) {
         this.o = Object.assign({}, DEFAULTS, opts);
+        const { scoreWeight, scoreScale } = this.o;
+        if (!Number.isFinite(scoreWeight) || scoreWeight < 0 || scoreWeight > 1) throw new RangeError("scoreWeight must be in [0, 1]");
+        if (scoreWeight > 0 && (!Number.isFinite(scoreScale) || scoreScale <= 0)) throw new RangeError("scoreScale must be positive and finite");
+        this.netDists = scoreWeight > 0 && this.o.net ? new Float64Array(2) : null;
         this.rand = this.o.rand || Math.random;
         this.s = new State();
         this.after = new State();
@@ -223,7 +245,7 @@ class Bot {
             const initCap = this.o.maxIters < Infinity
                 ? Math.min(524288, Math.max(8192, this.o.maxIters * 20))
                 : 262144;
-            this.pool = createPool(initCap);
+            this.pool = createPool(initCap, scoreWeight > 0);
         }
 
         this.lastStats = null;
@@ -274,7 +296,19 @@ class Bot {
 
     // Compact live subtree rooted at oldRootId into fresh index 0..newCount-1 (keeps pool bounded under reuse=1).
     _compactSubtree(pool, oldRootId) {
-        const np = createPool(pool.cap);
+        const score = pool.score;
+        const np = createPool(pool.cap, score !== null);
+        const copyScore = score && ((from, to) => {
+            np.score.sum[to] = score.sum[from];
+            np.score.count[to] = score.count[from];
+            np.score.stamp[to] = score.stamp[from];
+            np.score.exact[to] = score.exact[from];
+        });
+        if (score) {
+            np.score.center = score.center;
+            np.score.epoch = score.epoch;
+            copyScore(oldRootId, 0);
+        }
         const oMove = pool.nMove, oFirst = pool.nFirst, oLen = pool.nLen;
         const oUnvisited = pool.nUnvisited, oN = pool.nN, oW = pool.nW, oMean = pool.nMean, oFlags = pool.nFlags;
 
@@ -305,6 +339,7 @@ class Bot {
                 np.nMean[nc] = oMean[oc];
                 np.nPrior[nc] = pool.nPrior[oc];
                 np.nFlags[nc] = oFlags[oc];
+                if (copyScore) copyScore(oc, nc);
                 if (oFirst[oc] > 0) { qOld[tail] = oc; qNew[tail] = nc; tail++; }
             }
         }
@@ -384,12 +419,13 @@ class Bot {
             const want = o.maxIters < Infinity
                 ? Math.min(524288, Math.max(8192, o.maxIters * 20))
                 : 262144;
-            pool = getScratchPool(want);
+            pool = getScratchPool(want, o.scoreWeight > 0);
         }
 
         const reusedId = o.reuse ? this.reuseRoot(rootState) : -1;
         pool = this.pool || pool; // reuseRoot may have compacted this.pool
         const rootId = reusedId >= 0 ? reusedId : this._resetPoolToRoot(pool);
+        if (pool.score) this._centerScore(pool.score, rootState);
 
         // Little known about this position (a surprise reply, or no tree after an undo): think longer.
         const known = reusedId >= 0 ? pool.nN[rootId] : 0;
@@ -409,7 +445,7 @@ class Bot {
             const ni = nN[i], wi = ni ? nW[i] : 0, mi = nMove[i];
             rootChildren[k] = { move: mi, n: ni, w: wi };
             const bn = nN[bestIdx];
-            if (ni > bn || (ni === bn && ni > 0 && wi / ni > nW[bestIdx] / bn)) bestIdx = i;
+            if (ni > bn || (ni === bn && ni > 0 && this._nodeMean(pool, i) > this._nodeMean(pool, bestIdx))) bestIdx = i;
         }
         const best = this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
         const bestMove = best.move;
@@ -431,6 +467,24 @@ class Bot {
         return bestMove;
     }
 
+    _centerScore(score, s) {
+        const t = s.turn & 1;
+        const margin = this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1));
+        // Keep the center in pawn 0's view so a turn change alone does not discard score samples.
+        const center = t === 0 ? margin : -margin;
+        if (center !== score.center) {
+            score.center = center;
+            score.epoch++;
+        }
+    }
+
+    _nodeMean(pool, i) {
+        const score = pool.score;
+        return score && score.stamp[i] !== score.epoch
+            ? (1 - this.o.scoreWeight) * pool.nW[i] / pool.nN[i] + this.o.scoreWeight * 0.5
+            : pool.nMean[i];
+    }
+
     // The search loop: grows the tree under rootId from rootState until the deadline or maxIters.
     // Returns the number of searches done. Used by chooseMove and by pondering.
     _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline) {
@@ -440,6 +494,11 @@ class Bot {
         const cConst = o.c;
         const cLogTab = this.cLogTab;
         const path = this.path;
+        const score = pool.score;
+        const weight = o.scoreWeight, winWeight = 1 - weight;
+        const epoch = score ? score.epoch : 0;
+        const center = score ? ((rootState.turn & 1) === 0 ? score.center : -score.center) : 0;
+        const neutral = weight * 0.5;
         let iters = 0;
         const tStart = now();
 
@@ -472,6 +531,13 @@ class Bot {
             let first;
             while ((first = nFirst[node]) > 0) {
                 const end = first + nLen[node];
+                if (score && score.stamp[node] !== epoch) {
+                    // A reused branch starts with a neutral score until it gets samples at this center.
+                    nMean[node] = winWeight * (nW[node] / nN[node]) + neutral;
+                    for (let i = first; i < end; i++) {
+                        if (nN[i] > 0 && score.stamp[i] !== epoch) nMean[i] = winWeight * (nW[i] / nN[i]) + neutral;
+                    }
+                }
                 let best;
                 if (o.policy > 0) {
                     const scale = o.policy * Math.sqrt(nN[node] + 1);
@@ -534,14 +600,14 @@ class Bot {
                 s.play(nMove[node]);
             }
 
-            let value;
+            let win;
             const flag = nFlags[node];
             if (flag === FLAG_TERMINAL) {
-                value = 1; // only the player who just moved can have won
+                win = 1; // only the player who just moved can have won
             } else if (flag >= 2) {
-                value = (flag - 2) * 0.5;
+                win = (flag - 2) * 0.5;
             } else if (nN[node] === 0 && node !== rootId) {
-                value = this.leafValue(pool, node, s);
+                win = this.leafValue(pool, node, s);
             } else {
                 // Expansion
                 this.expand(pool, node, s);
@@ -557,7 +623,14 @@ class Bot {
                 s.play(nMove[child]);
                 node = child;
                 path[++depth] = node;
-                value = this.leafValue(pool, node, s);
+                win = this.leafValue(pool, node, s);
+            }
+
+            let stepScore;
+            if (score) {
+                const margin = nFlags[node] === FLAG_NORMAL ? this.leafMargin : score.exact[node];
+                const moverCenter = (depth & 1) ? center : -center;
+                stepScore = 1 / (1 + Math.exp((moverCenter - margin) / o.scoreScale));
             }
 
             // Backpropagation along the recorded selection path.
@@ -566,11 +639,24 @@ class Bot {
                 const prevN = nN[cur];
                 const newN = prevN + 1;
                 nN[cur] = newN;
-                const newW = prevN === 0 ? value : nW[cur] + value;
+                const newW = prevN === 0 ? win : nW[cur] + win;
                 nW[cur] = newW;
-                nMean[cur] = newW / newN;
+                const winMean = newW / newN;
+                if (score) {
+                    // Old visits still inform win rate. Only scores around this center can be averaged.
+                    const fresh = prevN > 0 && score.stamp[cur] === epoch;
+                    const count = fresh ? score.count[cur] + 1 : 1;
+                    const sum = fresh ? score.sum[cur] + stepScore : stepScore;
+                    score.count[cur] = count;
+                    score.sum[cur] = sum;
+                    score.stamp[cur] = epoch;
+                    nMean[cur] = winWeight * winMean + weight * (sum / count);
+                    stepScore = 1 - stepScore;
+                } else {
+                    nMean[cur] = winMean;
+                }
                 if (prevN === 0 && d > 0) nUnvisited[path[d - 1]]--;
-                value = 1 - value;
+                win = 1 - win;
             }
             if (nFirst[rootId] > 0 && nLen[rootId] === 1) break;
         }
@@ -682,6 +768,7 @@ class Bot {
         this.ponderState = state.clone();
         this.ponderIters = 0;
         this._warmRoot(state);
+        if (this.pool.score) this._centerScore(this.pool.score, state);
         return true;
     }
 
@@ -801,14 +888,30 @@ class Bot {
         return g;
     }
 
-    // First value of a freshly reached node: a win, an exact endgame value, or the evaluation.
+    // Estimated finish margin from the side to move, in steps.
+    estimatedMargin(s, dm, dop) {
+        const t = s.turn & 1;
+        const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);
+        return dop - dm + this.o.tempo + this.o.wallWeight * dw;
+    }
+
+    // Win chance of a freshly reached node. Exact nodes stop expanding, but still have a score.
     leafValue(pool, nodeId, s) {
-        if (s.winner !== -1) { pool.nFlags[nodeId] = FLAG_TERMINAL; return 1; }
+        const score = pool.score;
+        if (s.winner !== -1) {
+            pool.nFlags[nodeId] = FLAG_TERMINAL;
+            if (score) score.exact[nodeId] = s.dist(s.winner ^ 1);
+            return 1;
+        }
         if (s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
             const tab = this.raceTable(s);
             if (tab) {
                 const ex = 1 - tab.valueToMove(s);
                 pool.nFlags[nodeId] = 2 + Math.round(ex * 2);
+                if (score) {
+                    const t = s.turn & 1;
+                    score.exact[nodeId] = -this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1));
+                }
                 return ex;
             }
         }
@@ -816,11 +919,22 @@ class Bot {
         // netMix blends it with the hand-made race evaluation (1 = net only). Net first: evaluate() plays on s.
         const net = this.o.net;
         if (net) {
-            const vn = 1 - net.value(s);
+            let vn;
+            if (score) {
+                const d = this.netDists, t = s.turn & 1;
+                d[0] = NaN;
+                vn = 1 - net.value(s, d);
+                // Custom nets can supply just a win chance.
+                this.leafMargin = Number.isNaN(d[0])
+                    ? -this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1))
+                    : -this.estimatedMargin(s, d[0], d[1]);
+            } else {
+                vn = 1 - net.value(s);
+            }
             const mix = this.o.netMix;
             return mix >= 1 ? vn : mix * vn + (1 - mix) * this.evaluate(s);
         }
-        return this.evaluate(s);
+        return this.evaluate(s, score !== null);
     }
 
     firstMove(st) {
@@ -1051,7 +1165,7 @@ class Bot {
 
     // Value in [0, 1] for the player who just moved (the one not to move in s).
     // s is scratch and gets changed.
-    evaluate(s) {
+    evaluate(s, wantMargin = false) {
         const o = this.o;
         const rand = this.rand;
         const mover = (s.turn & 1) ^ 1;
@@ -1164,7 +1278,10 @@ class Bot {
                 }
                 s.movePawn(pick);
             }
-            if (s.winner !== -1) return s.winner === mover ? 1 : 0;
+            if (s.winner !== -1) {
+                if (wantMargin) this.leafMargin = (s.winner === mover ? 1 : -1) * s.dist(s.winner ^ 1);
+                return s.winner === mover ? 1 : 0;
+            }
         }
 
         const t = s.turn & 1;
@@ -1179,6 +1296,10 @@ class Bot {
             d1 = knownD1 >= 0 ? knownD1 : s.dist(1);
         }
         const diff = (t === 0 ? d1 - d0 : d0 - d1);
+        if (wantMargin) {
+            const margin = this.estimatedMargin(s, t === 0 ? d0 : d1, t === 0 ? d1 : d0);
+            this.leafMargin = t === mover ? margin : -margin;
+        }
         let v;
         if (s.wallsLeft[0] === 0 && s.wallsLeft[1] === 0) {
             v = (diff >= -80 && diff <= 80)

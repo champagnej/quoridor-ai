@@ -35,6 +35,102 @@ test("no-walls endgame: the bot finds the forced win the original pruning misses
     assert.strictEqual(bot.lastStats.solved, true);
 });
 
+test("scoreWeight 0 keeps the pre-score seeded move choices", () => {
+    const raceNet = { value(s) {
+        const t = s.turn & 1;
+        return 1 / (1 + Math.exp(0.35 * (s.dist(t) - s.dist(t ^ 1))));
+    } };
+    for (const useNet of [false, true]) {
+        const expected = useNet ? [67, 58, 49, 141, 31, 22] : [67, 58, 49, 40, 31, 132];
+        for (const opts of [{}, { scoreWeight: 0 }]) {
+            const net = useNet ? raceNet : null;
+            const bot = new Bot({ net, maxIters: 512, timeMs: Infinity, rand: mulberry32(129), ...opts });
+            const s = Q.State.initial(), buf = new Int16Array(8);
+            const moves = [];
+            for (let ply = 0; ply < 12; ply++) {
+                if (ply % 2 === 0) {
+                    moves.push(bot.chooseMove(s));
+                    s.play(moves.at(-1));
+                } else {
+                    const n = s.pawnMoves(buf), map = s.distMap(1, new Int8Array(81));
+                    let best = buf[0];
+                    for (let i = 1; i < n; i++) if (map[buf[i]] < map[best]) best = buf[i];
+                    s.play(best);
+                }
+            }
+            assert.deepStrictEqual(moves, expected);
+            assert.ok(bot.lastStats.reusedVisits > 0);
+        }
+    }
+});
+
+test("score utility makes search race forward in clearly won and lost positions", () => {
+    for (const won of [false, true]) {
+        const s = Q.State.initial();
+        s.pos.set(won ? [22, 2] : [76, 65]);
+        s.wallsLeft.set([0, 1]);
+        s.turn = 40;
+        assert.ok((won ? 1 : -1) * (s.dist(1) - s.dist(0)) >= 6);
+        const winner = won ? 0 : 1;
+        const net = { value: state => Number((state.turn & 1) === winner) };
+        const bot = new Bot({ net, scoreWeight: 0.1, maxIters: 4096, timeMs: Infinity, rand: mulberry32(1), policy: 0 });
+        const forward = s.pos[0] - 9;
+        assert.strictEqual(bot.chooseMove(s), forward);
+        assert.strictEqual(bot.lastStats.winRate, Number(won));
+        // The search itself prefers the step before preferProgress can choose it.
+        const children = bot.prevRoot.children;
+        const visits = children.find(c => c.move === forward).n;
+        assert.ok(children.every(c => c.move === forward || c.n < visits));
+    }
+});
+
+test("score utility backs up margins from terminal and solved race nodes", () => {
+    const s = Q.State.initial();
+    s.pos.set([13, 11]); s.wallsLeft.set([0, 1]); s.turn = 40;
+    const opts = { scoreWeight: 0.1, maxIters: 512, timeMs: Infinity, rand: mulberry32(1), policy: 0 };
+    const terminal = new Bot(opts);
+    terminal.chooseMove(s);
+    const p = terminal.pool, idx = p.nFirst[0];
+    assert.strictEqual(p.nFlags[idx], 1);
+    assert.strictEqual(p.score.exact[idx], s.dist(1));
+    assert.strictEqual(terminal.lastStats.winRate, 1);
+    const utility = (win, margin, center) => 0.9 * win + 0.1 / (1 + Math.exp((center - margin) / 4));
+    assert.ok(Math.abs(p.nMean[idx] - utility(1, s.dist(1), 7 - 1 + 0.5 - 1.8)) < 1e-12);
+
+    s.pos[0] = 22; s.wallsLeft.set([1, 0]);
+    const racing = new Bot(opts);
+    racing.chooseMove(s);
+    const r = racing.pool;
+    const solved = racing.prevRoot.children.findIndex((c, i) => c.n > 1 && r.nFlags[r.nFirst[0] + i] >= 2);
+    assert.ok(solved >= 0, "no solved race node was revisited");
+    const i = r.nFirst[0] + solved, child = s.clone();
+    child.play(r.nMove[i]);
+    const win = 1 - new E.RaceTable(child).valueToMove(child);
+    const margin = child.dist(1) - child.dist(0) - 0.5;
+    assert.strictEqual(r.nW[i] / r.nN[i], win);
+    assert.strictEqual(r.nFirst[i], 0);
+    assert.ok(Math.abs(r.nMean[i] - utility(win, margin, 7 - 2 + 0.5 + 1.8)) < 1e-12);
+});
+
+test("a pondered reply reuses visits and refreshes score samples at the new center", () => {
+    const s = Q.State.initial();
+    s.pos.set([49, 31]); s.turn = 40;
+    const bot = new Bot({ scoreWeight: 0.1, maxIters: 256, timeMs: Infinity, ponderMaxIters: 512, rand: () => 0.3 });
+    s.play(bot.chooseMove(s));
+    assert.ok(bot.ponderStart(s));
+    assert.ok(bot.ponderStep(Infinity) > 0);
+    const center = bot.pool.score.center;
+    assert.ok(s.canPlay(49));
+    s.play(49);
+    assert.ok(s.canPlay(bot.chooseMove(s)));
+    const { iters, reusedVisits } = bot.lastStats;
+    const p = bot.pool, root = bot.prevRootId;
+    assert.ok(reusedVisits > 0);
+    assert.notStrictEqual(p.score.center, center);
+    assert.strictEqual(p.nN[root], reusedVisits + iters);
+    assert.strictEqual(p.score.count[root], iters);
+});
+
 // Plain minimax on the pawn-only game, independent of the retrograde sweeps.
 function minimax(s, depth) {
     // value for the player to move: 1 win, -1 loss, 0 unknown within depth
