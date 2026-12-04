@@ -715,3 +715,11 @@ span.no_wrap { white-space: nowrap; }
 
 /* A press-twice button after its first press (Resign, Delete this map). */
 button.armed, button.armed:hover { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; }
+
+/* On a phone the bar stays at the top and the buttons sit at the bottom like a toolbar, in thumb reach. The status
+   stays under your name, so nothing floats in the space between. */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app { grid-template-rows: auto auto auto auto auto 1fr; align-content: stretch; }
+    .app:is(.analyzing, :has(> #new_game_box:not(.hidden))) { grid-template-rows: none; align-content: start; }
+    .controls { align-self: end; }
+}
