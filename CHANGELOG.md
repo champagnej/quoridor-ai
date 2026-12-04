@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.16.0 (2026-12-03)
+
+- **Expert now plays every 9×9 map.** All levels use the stronger bot on these maps, including ones with
+  barriers and custom goals. You can see its win chance as you play and use the analysis board after the game.
+
 ## 0.15.11 (2026-12-03)
 
 - **A head start is now extra moves.** You +2 means you move three times in a row at the start, steps or fences,

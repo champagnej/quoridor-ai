@@ -155,6 +155,7 @@ function minimax(s, depth) {
     // value for the player to move: 1 win, -1 loss, 0 unknown within depth
     if (depth === 0) return 0;
     const buf = new Int16Array(8), n = s.pawnMoves(buf), t = s.turn & 1;
+    if (n === 0 && s.rules.custom) return 0;
     let best = -1;
     for (let k = 0; k < n; k++) {
         const c = s.clone();
@@ -166,31 +167,40 @@ function minimax(s, depth) {
     return best;
 }
 
-test("race table agrees with plain minimax on random wall layouts", () => {
+test("race table agrees with plain minimax on random boards and maps", () => {
+    const path = require("node:path");
+    const {loadReferee} = require("../harness/map-start.js");
+    const {generateMaps} = require("../harness/make-map-set.js");
+    const {Game} = loadReferee(path.join(__dirname, "..", "src", "js"));
+    const maps = generateMaps(Game, 54542, 4);
     const rand = mulberry32(99);
-    let checked = 0;
-    for (let layout = 0; layout < 6; layout++) {
+    let checked = 0, customChecked = 0;
+    for (let layout = 0; layout < 6 + maps.length; layout++) {
         // Random legal layout: 20 walls, pawns parked.
-        const s = Q.State.initial();
+        const map = maps[layout - 6];
+        const s = map ? Q.State.fromOriginal(new Game(true, false, null, map)) : Q.State.initial();
         let placed = 0;
-        while (placed < 20) {
+        while (!map && placed < 20) {
             const m = Q.H0 + Math.floor(rand() * 128);
             if (s.canPlay(m)) { s.play(m); placed++; }
         }
         const tab = new E.RaceTable(s);
         for (let trial = 0; trial < 40; trial++) {
             const p0 = Math.floor(rand() * 81), p1 = Math.floor(rand() * 81);
-            if (p0 === p1 || ((p0 / 9) | 0) === s.goal[0] || ((p1 / 9) | 0) === s.goal[1]) continue;
+            if (p0 === p1 || s.isBarrier(p0) || s.isBarrier(p1) || s.isGoal(0, p0) || s.isGoal(1, p1)) continue;
             const c = s.clone();
             c.pos[0] = p0; c.pos[1] = p1; c.turn = trial & 1; c.winner = -1;
+            if (map && (!c.canReach(0) || !c.canReach(1))) continue;
             const i = E.stateIndex(p0, p1, c.turn);
             const d = tab.depth[i], v = tab.val[i];
             if (v === 0 || d > 9) continue; // keep minimax affordable
             assert.strictEqual(minimax(c, d), v, `layout ${layout} p0 ${p0} p1 ${p1} turn ${c.turn}`);
             if (d > 1) assert.notStrictEqual(minimax(c, d - 1), v, "the solver's depth is not the shortest");
-            checked++;
+            if (map) customChecked++;
+            else checked++;
         }
     }
+    assert.ok(customChecked > 15, `only ${customChecked} custom positions checked`);
     assert.ok(checked > 50, `only ${checked} positions checked`);
 });
 

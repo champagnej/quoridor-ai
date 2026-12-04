@@ -110,7 +110,11 @@ class RaceTable {
         const val = new Int8Array(NS);       // +1 win, -1 loss for the player to move, 0 unknown/draw
         const depth = new Int16Array(NS);    // plies to the end with best play
         const open = base.open;
-        const g0 = base.goal[0] * 9, g1 = base.goal[1] * 9;
+        const blocked = new Uint8Array(81), done0 = new Uint8Array(81), done1 = new Uint8Array(81);
+        for (let c = 0; c < 81; c++) {
+            blocked[c] = base.isBarrier(c);
+            done0[c] = base.isGoal(0, c); done1[c] = base.isGoal(1, c);
+        }
 
         // 1. Initialize outDeg for all states using the fast non-adjacent degree POP4[open[cell]],
         //    and push terminal states (p0Done || p1Done) onto the wave-0 queue.
@@ -118,19 +122,19 @@ class RaceTable {
         let curLen = 0, nextLen = 0;
 
         for (let p0 = 0; p0 < 81; p0++) {
-            const p0Done = p0 >= g0 && p0 < g0 + 9;
+            if (blocked[p0]) continue;
             const d0 = POP4[open[p0]];
             let idx = p0 * 162;
-            if (p0Done) {
+            if (done0[p0]) {
                 for (let p1 = 0; p1 < 81; p1++, idx += 2) {
-                    if (p1 === p0) continue;
+                    if (p1 === p0 || blocked[p1]) continue;
                     val[idx] = -1; curQ[curLen++] = idx;
                     val[idx + 1] = -1; curQ[curLen++] = idx + 1;
                 }
             } else {
                 for (let p1 = 0; p1 < 81; p1++, idx += 2) {
-                    if (p1 === p0) continue;
-                    if (p1 >= g1 && p1 < g1 + 9) {
+                    if (p1 === p0 || blocked[p1]) continue;
+                    if (done1[p1]) {
                         val[idx] = -1; curQ[curLen++] = idx;
                         val[idx + 1] = -1; curQ[curLen++] = idx + 1;
                     } else {
@@ -143,11 +147,11 @@ class RaceTable {
 
         // 2. Patch exact outDeg for the ~250 open-adjacent pairs (p0, p1) where jumps apply.
         for (let p0 = 0; p0 < 81; p0++) {
-            if (p0 >= g0 && p0 < g0 + 9) continue;
+            if (done0[p0]) continue;
             const o0 = open[p0];
             if (o0 & UP) {
                 const p1 = p0 - 9;
-                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                if (!done1[p1]) {
                     const idx = (p0 * 81 + p1) * 2;
                     outDeg[idx] = countAdjMoves(open, p0, p1);
                     outDeg[idx + 1] = countAdjMoves(open, p1, p0);
@@ -155,7 +159,7 @@ class RaceTable {
             }
             if (o0 & DOWN) {
                 const p1 = p0 + 9;
-                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                if (!done1[p1]) {
                     const idx = (p0 * 81 + p1) * 2;
                     outDeg[idx] = countAdjMoves(open, p0, p1);
                     outDeg[idx + 1] = countAdjMoves(open, p1, p0);
@@ -163,7 +167,7 @@ class RaceTable {
             }
             if (o0 & LEFT) {
                 const p1 = p0 - 1;
-                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                if (!done1[p1]) {
                     const idx = (p0 * 81 + p1) * 2;
                     outDeg[idx] = countAdjMoves(open, p0, p1);
                     outDeg[idx + 1] = countAdjMoves(open, p1, p0);
@@ -171,7 +175,7 @@ class RaceTable {
             }
             if (o0 & RIGHT) {
                 const p1 = p0 + 1;
-                if (!(p1 >= g1 && p1 < g1 + 9)) {
+                if (!done1[p1]) {
                     const idx = (p0 * 81 + p1) * 2;
                     outDeg[idx] = countAdjMoves(open, p0, p1);
                     outDeg[idx + 1] = countAdjMoves(open, p1, p0);
@@ -179,19 +183,24 @@ class RaceTable {
             }
         }
 
-        // Any unreachable non-terminal state with 0 legal moves (e.g. boxed-in pocket) resolves as loss at depth 1.
-        for (let i = 0; i < NS; i++) {
-            if (val[i] === 0 && outDeg[i] === 0) {
-                const pair = i >> 1;
-                const p0 = (pair / 81) | 0;
-                if (p0 !== pair - p0 * 81) {
-                    val[i] = -1; depth[i] = 1; nextQ[nextLen++] = i;
+        // A custom map can leave a player stuck with neither pawn on a goal.
+        // Leave that position unresolved, as the referee does.
+        if (!base.rules.custom) {
+            // A boxed-in pocket on a row-goal board is unreachable in play.
+            for (let i = 0; i < NS; i++) {
+                if (val[i] === 0 && outDeg[i] === 0) {
+                    const pair = i >> 1;
+                    const p0 = (pair / 81) | 0;
+                    if (p0 !== pair - p0 * 81) {
+                        val[i] = -1; depth[i] = 1; nextQ[nextLen++] = i;
+                    }
                 }
             }
         }
 
         // 3. Synchronous layer-by-layer retrograde BFS: wave `sweep` resolves all states at exact depth `sweep`.
-        for (let sweep = 1; sweep < 400 && curLen > 0; sweep++) {
+        const maxSweep = base.rules.custom ? NS : 400;
+        for (let sweep = 1; sweep < maxSweep && curLen > 0; sweep++) {
             for (let q = 0; q < curLen; q++) {
                 const c = curQ[q];
                 const nt = c & 1;
@@ -251,7 +260,7 @@ class RaceTable {
         const t = s.turn & 1;
         const distMap = s.distMap(t, new Int8Array(81));
         const n = s.pawnMoves(moveBuf);
-        let best = moveBuf[0], bestKey = -Infinity;
+        let best = -1, bestKey = -Infinity;
         for (let k = 0; k < n; k++) {
             const q0 = t === 0 ? moveBuf[k] : s.pos[0], q1 = t === 1 ? moveBuf[k] : s.pos[1];
             const c = stateIndex(q0, q1, t ^ 1);
@@ -259,16 +268,16 @@ class RaceTable {
             // Child value is for the opponent: their loss is our win. Fastest win first.
             // When every move loses against perfect play, race forward (a human may slip)
             // rather than drag the game out by shuffling: rank lost moves by our distance.
-            const key = v === -1 ? 1000 - d : v === 0 ? 0 : -1000 - (distMap ? distMap[moveBuf[k]] * 10 : 0) + d / 1000;
+            const key = v === -1 ? NS - d : v === 0 ? 0 : -1000 - (distMap ? distMap[moveBuf[k]] * 10 : 0) + d / 1000;
             if (key > bestKey) { bestKey = key; best = moveBuf[k]; }
         }
         return best;
     }
 }
 
-// Key for a wall layout (which slots hold walls).
+// Key for the goals, barriers and placed fences.
 function layoutKey(s) {
-    return `${s.hWallLo},${s.hWallHi},${s.vWallLo},${s.vWallHi}`;
+    return `${s.hWallLo},${s.hWallHi},${s.vWallLo},${s.vWallHi},${s.rules.key}`;
 }
 
 const api = { RaceTable, layoutKey, stateIndex };

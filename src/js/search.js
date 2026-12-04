@@ -10,9 +10,8 @@ const WIN = 1000000, INF = 2000000, ABORT = {};
 const now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
 
 function key(s) {
-    return `${s.hWallLo},${s.hWallHi},${s.vWallLo},${s.vWallHi},${s.pos[0]},${s.pos[1]},${s.wallsLeft[0]},${s.wallsLeft[1]},${s.turn & 1},${s.goal[0]},${s.goal[1]}`;
+    return `${E.layoutKey(s)},${s.pos[0]},${s.pos[1]},${s.wallsLeft[0]},${s.wallsLeft[1]},${s.turn & 1}`;
 }
-function layout(s) { return E.layoutKey(s) + "," + s.goal[0] + "," + s.goal[1]; }
 function mateStep(v) { return Math.abs(v) > WIN / 2 ? v - Math.sign(v) : v; }
 
 class Search {
@@ -32,7 +31,7 @@ class Search {
         const n = s.pawnMoves(this.buf);
         let move = -1;
         for (let i = 0; i < n; i++) {
-            if (((this.buf[i] / 9) | 0) === s.goal[p]) { move = this.buf[i]; break; }
+            if (s.isGoal(p, this.buf[i])) { move = this.buf[i]; break; }
         }
         s.turn = old;
         return move;
@@ -43,7 +42,7 @@ class Search {
     }
 
     race(s, required = false) {
-        const k = layout(s);
+        const k = E.layoutKey(s);
         let table = this.races.get(k);
         if (!table) {
             if (!required && this.solvesLeft <= 0) return null;
@@ -168,6 +167,7 @@ class Search {
         this.ply = ply;
         // Reuse ordering and expensive wall screening across completed iterations.
         const moves = entry && entry.moves ? entry.moves.slice() : this.generate(s, depth, entry ? entry.move : -1);
+        if (moves.length === 0) return 0;
         if (entry && entry.move >= 0) {
             const idx = moves.indexOf(entry.move);
             if (idx > 0) { moves.splice(idx, 1); moves.unshift(entry.move); }
@@ -219,7 +219,7 @@ class Search {
                 this.deadline = Infinity; this.nodeLimit = Infinity; this.ply = 0;
                 const rootMoves = this.generate(s, 1);
                 this.deadline = savedDeadline; this.nodeLimit = savedLimit;
-                move = rootMoves[0];
+                move = rootMoves[0] ?? -1;
                 this.tt.set(key(s), { depth: -1, extension: 0, move, moves: rootMoves });
                 for (let depth = 1; depth <= 32; depth++) {
                     try {

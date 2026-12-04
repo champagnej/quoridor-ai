@@ -27,7 +27,7 @@ const NET_IN = 81 + 81 + 128 + 81 + 81 + 2 + 3 + 17;  // 474
 const RACE = 454;
 const OFF_H = 4, OFF_V = 68, OFF_D0 = 132, OFF_D1 = 213;
 
-// Flip map for the side whose goal is row 8: cell (r, c) -> (8 - r, c); wall slot (r, c) -> (7 - r, c).
+// Flip map for the side that starts at the top: cell (r, c) -> (8 - r, c); wall slot (r, c) -> (7 - r, c).
 const FLIP_CELL = new Uint8Array(81), FLIP_SLOT = new Uint8Array(64);
 for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) FLIP_CELL[r * 9 + c] = (8 - r) * 9 + c;
 for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) FLIP_SLOT[r * 8 + c] = (7 - r) * 8 + c;
@@ -37,7 +37,7 @@ const mapA = new Int8Array(81), mapB = new Int8Array(81);
 function encode(s, out) {
     out = out || new Uint8Array(RAW_LEN);
     const t = s.turn & 1, o = t ^ 1;
-    const flip = s.goal[t] !== 0;
+    const flip = t === s.rules.topPawn;
     const cell = flip ? (x => FLIP_CELL[x]) : (x => x);
     const slot = flip ? (x => FLIP_SLOT[x]) : (x => x);
     out[0] = cell(s.pos[t]); out[1] = cell(s.pos[o]);
@@ -73,10 +73,10 @@ function expand(raw, out) {
 // 12 steps to Expert's path): what each side's fences in hand could still add to the other's path. Greedy, with
 // the pawns standing still, so it is a cheap estimate. Only fences that cut one shortest path of the target can
 // lengthen it, so only those are tried. harness/fence-potential.js writes the same numbers for training.
-const fpWork = Q ? new Q.State() : null, fpTmp = Q ? new Q.State() : null;
+const fpWork = Q ? new Q.State() : null;
 const fpMap = new Int8Array(81), fpCand = new Int16Array(256);
 // flip: walk and list fences as if the board were flipped top to bottom, so ties break the same way in the
-// side-to-move view the training data uses (encode flips the board for the side heading to row 8).
+// side-to-move view the training data uses (encode flips the board for the top side).
 function fpCutters(s, p, flip) {
     s.distMap(p, fpMap);
     let n = 0, c = s.pos[p];
@@ -107,19 +107,19 @@ function fpCutters(s, p, flip) {
 
 // out2[0]: steps `who`'s best single fence adds to the other pawn's path; out2[1]: greedy total with up to maxF fences.
 function fencePotential(s, who, maxF, out2, flip) {
-    const op = 1 - who, w = fpWork, t = fpTmp;
+    const op = 1 - who, w = fpWork;
     w.copyFrom(s); w.winner = -1;
     out2[0] = 0; out2[1] = 0;
     const n = Math.min(maxF, w.wallsLeft[who]);
     for (let i = 0; i < n; i++) {
         w.turn = who;
-        const d0 = w.dist(op), nc = fpCutters(w, op, flip);
+        const nc = fpCutters(w, op, flip);
+        const d0 = fpMap[w.pos[op]];
         let best = 0, bm = -1;
         for (let k = 0; k < nc; k++) {
             const m = fpCand[k];
             if (!w.canPlay(m)) continue;
-            t.copyFrom(w); t.play(m);
-            const g = t.dist(op) - d0;
+            const g = w.distAfterFence(op, m) - d0;
             if (g > best) { best = g; bm = m; }
         }
         if (bm < 0) break;
@@ -202,7 +202,7 @@ class Net {
         return 1 / (1 + Math.exp(-z));
     }
 
-    // Fast path for search (same result as valueRaw(encode(s))). The fences and both distance maps
+    // Fast path for search. The fences and both distance maps
     // depend only on the fence layout and who is to move, not on where the pawns stand, so that part
     // of the first layer is cached per layout (the NNUE trick). A leaf then costs four row adds plus
     // the small layers, and a new layout only adds rows for the fences and the cells they detour.
@@ -215,7 +215,12 @@ class Net {
             this.maps = new Int8Array(CACHE_SIZE * 162);
             this.cache = true;
         }
-        const t = s.turn & 1, o = t ^ 1;
+        const rules = s.rules;
+        if (this.rules !== rules) {
+            if (this.rules?.key !== rules.key) this.cacheUsed.fill(0);
+            this.rules = rules;
+        }
+        const t = s.turn & 1, o = t ^ 1, flip = t === rules.topPawn;
         const hl = s.hWallLo | 0, hh = s.hWallHi | 0, vl = s.vWallLo | 0, vh = s.vWallHi | 0;
         let h = Math.imul(hl ^ 0x27d4eb2d, 0x9e3779b1) ^ Math.imul(hh ^ (vl << 7 | vl >>> 25), 0x85ebca6b) ^ Math.imul(vh + t, 0xc2b2ae35);
         h = (h ^ (h >>> 15)) & (CACHE_SIZE - 1);
@@ -225,7 +230,6 @@ class Net {
             this.cacheUsed[h] = 1; ck[k5] = hl; ck[k5 + 1] = hh; ck[k5 + 2] = vl; ck[k5 + 3] = vh; ck[k5 + 4] = t;
             const acc = this.cacheAcc;
             for (let j = 0; j < h1; j++) acc[off + j] = this.b1base[j];
-            const flip = s.goal[t] !== 0;
             const addRow = (i, x) => { const base = i * h1; for (let j = 0; j < h1; j++) acc[off + j] += x * W1[base + j]; };
             const bits = (x, base, first) => {
                 while (x !== 0) { const b = 31 - Math.clz32(x & -x); const k = first + b; addRow(base + (flip ? FLIP_SLOT[k] : k), 1); x &= x - 1; }
@@ -241,7 +245,6 @@ class Net {
                 if (db) addRow(371 + y, db);
             }
         }
-        const flip = s.goal[t] !== 0;
         const p0 = 0 + (flip ? FLIP_CELL[s.pos[t]] : s.pos[t]), p1 = 81 + (flip ? FLIP_CELL[s.pos[o]] : s.pos[o]);
         const r0 = p0 * h1, r1 = p1 * h1, r2 = 452 * h1, r3 = 453 * h1, w0 = Math.min(s.wallsLeft[t], 10), w1 = Math.min(s.wallsLeft[o], 10);
         const acc = this.cacheAcc;
@@ -264,7 +267,7 @@ class Net {
         const h1 = this.h1, W1 = this.W1, b = EXTRA0;
         const add = (i, x) => { const base = i * h1; for (let j = 0; j < h1; j++) a1[j] += x * W1[base + j]; };
         add(b + Math.min(s.wallsLeft[t], 10), 1); add(b + 11 + Math.min(s.wallsLeft[o], 10), 1);
-        const flip = s.goal[t] !== 0;
+        const flip = t === s.rules.topPawn;
         fencePotential(s, t, 3, fpA, flip); fencePotential(s, o, 3, fpB, flip);
         add(b + 22, fpA[0] / 8); add(b + 23, fpA[1] / 16); add(b + 24, fpB[0] / 8); add(b + 25, fpB[1] / 16);
         const race = (dop + fpA[1]) - (dm + fpB[1]);

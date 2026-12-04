@@ -112,6 +112,11 @@ onmessage = function(event) {
         if (state.winner === -1) {
             postMessage(0);
             const move = getBot(level).chooseMove(state);
+            if (move < 0) {
+                postMessage(1);
+                postMessage({move: null});
+                return;
+            }
             const st = bot.lastStats || {};
             const reply = {move: QEngine.toOriginalMove(move), stats: {winRate: +(st.winRate || 0).toFixed(3), iters: st.iters | 0,
                 ms: Math.round(st.ms || 0), reused: st.reusedVisits | 0, pondered: st.pondered | 0, solved: st.solved ? 1 : 0}};
@@ -130,7 +135,7 @@ onmessage = function(event) {
         const [count, timeMs] = CLASSIC_LEVELS[simulations] ?? [simulations, Infinity];
         const ai = new AI(count, uctConst, aiDevelopMode, true);
         // Its win chance is rough (random playouts gave him 94% in an even game), but he wants to see what the bot
-        // thinks (2026-12-03), so it shows. Expert's engine gives a better one once it plays maps.
+        // thinks (2026-12-03), so it shows. Sizes other than 9x9 use this bot.
         const move = ai.chooseNextMove(game, timeMs), st = ai.lastStats;
         postMessage(!move ? {move: null} : !st ? move
             : {move, stats: {winRate: +st.winRate.toFixed(3), iters: st.iters, ms: st.ms}});

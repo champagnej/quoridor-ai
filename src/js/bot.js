@@ -184,7 +184,7 @@ function getScratchPool(minCap, useScore) {
 function sameState(a, b) {
     return a.turn === b.turn
         && a.pos[0] === b.pos[0] && a.pos[1] === b.pos[1]
-        && a.goal[0] === b.goal[0] && a.goal[1] === b.goal[1]
+        && a.rules.key === b.rules.key
         && a.wallsLeft[0] === b.wallsLeft[0] && a.wallsLeft[1] === b.wallsLeft[1]
         && a.hWallLo === b.hWallLo && a.hWallHi === b.hWallHi
         && a.vWallLo === b.vWallLo && a.vWallHi === b.vWallHi;
@@ -241,6 +241,7 @@ class Bot {
         nextDmGen++;
         if (nextDmGen === 0xffffffff) { dmGen.fill(0); nextDmGen = 1; }
         this.dmGen = nextDmGen;
+        this.dmRulesKey = null;
 
         // Private pool for persistent bots (reuse != 0); lazy/shared scratch pool when reuse == 0.
         this.pool = null;
@@ -356,10 +357,10 @@ class Bot {
     // Exact table for a no-walls position, or null if the solve budget for this move is spent.
     raceTable(s) {
         const hl = s.hWallLo, hh = s.hWallHi, vl = s.vWallLo, vh = s.vWallHi;
-        const list = this._raceList;
+        const rules = s.rules.key, list = this._raceList;
         for (let i = 0; i < list.length; i++) {
             const e = list[i];
-            if (e.hl === hl && e.hh === hh && e.vl === vl && e.vh === vh) return e.tab;
+            if (e.hl === hl && e.hh === hh && e.vl === vl && e.vh === vh && e.rules === rules) return e.tab;
         }
         if (this.newSolvesLeft <= 0) return null;
         this.newSolvesLeft--;
@@ -369,7 +370,7 @@ class Bot {
             const old = list.shift();
             this.raceCache.delete(old.key);
         }
-        list.push({ hl, hh, vl, vh, key, tab });
+        list.push({ hl, hh, vl, vh, rules, key, tab });
         this.raceCache.set(key, tab);
         return tab;
     }
@@ -383,7 +384,7 @@ class Bot {
         // Original heuristic: first move of each pawn goes straight forward if that is a shortest step.
         // openingMoves stretches it over the first few moves (his idea, 2026-12-01: the opening should be quick)
         // until anyone places a wall; a blocked step (the pawns meet) falls through to the search.
-        if (rootState.turn < 2 * o.openingMoves && (rootState.turn < 2 ||
+        if (!rootState.rules.custom && rootState.turn < 2 * o.openingMoves && (rootState.turn < 2 ||
             (rootState.hWallLo | rootState.hWallHi | rootState.vWallLo | rootState.vWallHi) === 0)) {
             const m = this.firstMove(rootState);
             if (m >= 0) {
@@ -442,6 +443,11 @@ class Bot {
 
         // Most visits wins; ties go to the higher mean value.
         const rFirst = nFirst[rootId], rLen = nLen[rootId];
+        if (rLen === 0) {
+            this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
+            this.lastStats = { iters, ms: now() - t0, winRate: 0.5 };
+            return -1;
+        }
         let bestIdx = rFirst;
         const rootChildren = new Array(rLen);
         for (let k = 0; k < rLen; k++) {
@@ -632,16 +638,22 @@ class Bot {
                 // Re-read pool refs in case growPool reallocated.
                 nFirst = pool.nFirst; nLen = pool.nLen; nFlags = pool.nFlags;
                 nUnvisited = pool.nUnvisited; nN = pool.nN; nW = pool.nW; nMean = pool.nMean; nMove = pool.nMove;
-                let child = nFirst[node];
-                if (o.policy > 0) {
-                    for (let i = child + 1, end = child + nLen[node]; i < end; i++) {
-                        if (pool.nPrior[i] > pool.nPrior[child]) child = i;
-                    }
-                } else child += (rand() * nLen[node]) | 0;
-                s.play(nMove[child]);
-                node = child;
-                path[++depth] = node;
-                win = this.leafValue(pool, node, s);
+                if (nLen[node] === 0) {
+                    nFlags[node] = 3; // No legal move and neither pawn has won.
+                    if (score) score.exact[node] = 0;
+                    win = 0.5;
+                } else {
+                    let child = nFirst[node];
+                    if (o.policy > 0) {
+                        for (let i = child + 1, end = child + nLen[node]; i < end; i++) {
+                            if (pool.nPrior[i] > pool.nPrior[child]) child = i;
+                        }
+                    } else child += (rand() * nLen[node]) | 0;
+                    s.play(nMove[child]);
+                    node = child;
+                    path[++depth] = node;
+                    win = this.leafValue(pool, node, s);
+                }
             }
 
             let stepScore;
@@ -676,13 +688,22 @@ class Bot {
                 if (prevN === 0 && d > 0) nUnvisited[path[d - 1]]--;
                 win = 1 - win;
             }
-            if (nFirst[rootId] > 0 && nLen[rootId] === 1) break;
+            if (nFlags[rootId] !== FLAG_NORMAL || (nFirst[rootId] > 0 && nLen[rootId] === 1)) break;
         }
         return iters;
     }
 
     // Puts rootState's wall layout into the distMap cache so hot root rollouts hit from iter 1.
     _warmRoot(rootState) {
+        const key = rootState.rules.key;
+        if (this.dmRulesKey !== key) {
+            if (this.dmRulesKey !== null) {
+                nextDmGen++;
+                if (nextDmGen === 0xffffffff) { dmGen.fill(0); nextDmGen = 1; }
+                this.dmGen = nextDmGen;
+            }
+            this.dmRulesKey = key;
+        }
         {
             const hl = rootState.hWallLo, hh = rootState.hWallHi, vl = rootState.vWallLo, vh = rootState.vWallHi;
             const g0 = rootState.goal[0], gen = this.dmGen;
@@ -702,6 +723,8 @@ class Bot {
     // It deepens one wall at a time and keeps the deepest answer it finished within marginMaxMs: on a phone
     // without a JIT the full 4-wall search could take 12 s.
     marginSolve(root) {
+        // A custom goal or barrier can make a longer step the only way around the other pawn.
+        if (root.rules.custom) return null;
         const me = root.turn & 1, op = me ^ 1;
         if (root.wallsLeft[op] !== 0 || root.wallsLeft[me] === 0) return null;
         let nodes = 0;
@@ -973,7 +996,7 @@ class Bot {
     firstMove(st) {
         const t = st.turn & 1;
         const n = st.pawnMoves(this.pawnBuf);
-        const fwd = st.pos[t] + (st.goal[t] === 0 ? -9 : 9);
+        const fwd = st.pos[t] + (t === st.rules.topPawn ? 9 : -9);
         const bestD = st.cellDists(t, this.pawnBuf, n, this.distBuf, 1);
         for (let i = 0; i < n; i++) if (this.pawnBuf[i] === fwd && this.distBuf[i] === bestD) return fwd;
         return -1;
@@ -983,12 +1006,12 @@ class Bot {
         const t = s.turn & 1, op = t ^ 1;
         const pb = this.pawnBuf;
         const np = s.pawnMoves(pb);
-        const goalLo = s.goal[t] * 9, goalHi = goalLo + 8;
 
         // A pawn move that wins now is the only move worth considering.
+        const wins = s.rules.wins, pawnBit = 1 << t;
         for (let i = 0; i < np; i++) {
             const c = pb[i];
-            if (c >= goalLo && c <= goalHi) {
+            if (wins[c] & pawnBit) {
                 const first = this._allocChildren(pool, nodeId, 1);
                 pool.nMove[first] = c;
                 pool.nPrior[first] = 1;
@@ -998,7 +1021,7 @@ class Bot {
 
         const cb = this.childBuf;
         let nc = 0;
-        if (this.o.policy > 0 || s.wallsLeft[op] > 0 || s.wallsLeft[t] === 0) {
+        if (this.o.policy > 0 || s.rules.custom || s.wallsLeft[op] > 0 || s.wallsLeft[t] === 0) {
             // All pawn moves. (With no walls on either side, pruning to shortest steps can
             // throw away the only winning move, so keep them all; the solver usually decides first.)
             for (let i = 0; i < np; i++) cb[nc++] = pb[i];
@@ -1018,6 +1041,11 @@ class Bot {
             if (s.wallsLeft[op] === 0 || this.o.wallSet === "union") {
                 this.markPathBlockingWallMasks(s, op, m4);
                 mhLo |= m4[0]; mhHi |= m4[1]; mvLo |= m4[2]; mvHi |= m4[3];
+            }
+
+            if (np === 0) {
+                // A pawn blocked by the other pawn may still have a legal fence elsewhere.
+                mhLo = s.hOkLo; mhHi = s.hOkHi; mvLo = s.vOkLo; mvHi = s.vOkHi;
             }
 
             // Compute all 128 two-point contact bits in parallel (~30 bitwise ops total).
@@ -1076,6 +1104,7 @@ class Bot {
             }
         }
 
+        if (nc === 0) return;
         const first = this._allocChildren(pool, nodeId, nc);
         const nMove = pool.nMove;
         for (let i = 0; i < nc; i++) nMove[first + i] = cb[i];
@@ -1240,6 +1269,7 @@ class Bot {
             if (r < 0.7 || (o.policy > 0 && s.wallsLeft[t] === 0)) {
                 flag = false;
                 const np = s.pawnMoves(pb);
+                if (np === 0) break;
                 let pick;
                 if (cachedSlot >= 0) {
                     let map;
@@ -1281,6 +1311,7 @@ class Bot {
             } else {
                 flag = false;
                 const np = s.pawnMoves(pb);
+                if (np === 0) break;
                 let pick;
                 if (cachedSlot >= 0) {
                     let map;

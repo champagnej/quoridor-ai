@@ -45,7 +45,7 @@ function mistakeMark(before, after, by) {
 }
 
 function analyze(positions, searches, weights, report) {
-    if (positions.some(game => game.engineCompatible === false)) throw new Error("Analysis requires a standard board");
+    if (positions.some(game => game.engineCompatible === false)) throw new Error("Analysis requires a 9×9 board");
     const Q = node ? require("./engine.js") : root.QEngine;
     const {Bot} = node ? require("./bot.js") : root.QBot;
     const {Net} = node ? require("./neteval.js") : root.QNet;
@@ -65,7 +65,8 @@ function analyze(positions, searches, weights, report) {
         let bestMove = null, winRate;
         if (state.winner === -1) {
             seed = ply + 1;
-            bestMove = Q.toOriginalMove(bot.chooseMove(state));
+            const move = bot.chooseMove(state);
+            if (move >= 0) bestMove = Q.toOriginalMove(move);
             winRate = bot.lastStats.winRate;
         } else {
             winRate = Number(state.winner === (state.turn & 1));  // after a win, the side to move is the loser

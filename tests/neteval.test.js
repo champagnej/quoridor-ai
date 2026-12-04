@@ -42,3 +42,25 @@ test("cached fast path equals the plain path on self-play positions", { skip: !w
         }
     }
 });
+
+test("custom net inputs keep the starting side, unreachable cells and separate caches", { skip: !weights }, () => {
+    const {loadReferee} = require("../harness/map-start.js");
+    const {Game} = loadReferee(path.join(__dirname, "..", "src", "js"));
+    const base = {bottom: [8, 2], top: [0, 6], barriers: [[2, 6]],
+        goals: {bottom: [[3, 3], [8, 8]], top: [[0, 0], [1, 6]]}};
+    const a = Q.State.fromOriginal(new Game(false, false, null, base));
+    const b = Q.State.fromOriginal(new Game(false, false, null, {...base, barriers: [[2, 7]]}));
+    const c = Q.State.fromOriginal(new Game(true, false, null, base));
+    const raw = N.encode(a);
+    assert.equal(raw[0], 78); // The top pawn is flipped even when a goal is at row 0.
+    assert.equal(raw[132 + 60], 99);
+    assert.equal(raw[213 + 60], 99);
+    const w = loadWeights();
+    const net = new N.Net(w);
+    // Raw training rows don't carry the map for reconstructing fence potential.
+    const rawNet = new N.Net({...w, feat: null});
+    for (const state of [a, b, c, a]) {
+        assert.equal(net.value(state), new N.Net(w).value(state));
+        assert.ok(Math.abs(rawNet.value(state) - rawNet.valueRaw(N.encode(state))) < 1e-5);
+    }
+});

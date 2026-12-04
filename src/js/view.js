@@ -836,5 +836,5 @@ class View {
 }
 
 // Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞).
-View.ANALYSIS_MAP_NOTE = "Analysis needs a 9×9 board with standard goals and no barriers.";
+View.ANALYSIS_MAP_NOTE = "Analysis needs a 9×9 board.";
 View.FENCE_STEPS = [...Array(21).keys(), 100];
