@@ -277,3 +277,17 @@ test("custom records replay for Continue and stay out of engine analysis", () =>
     assert.deepEqual(positions[1].board.pawns, g.board.pawns);
     assert.throws(() => A.analyze(positions, 1, null, () => {}), /standard board/);
 });
+
+// His rule (2026-12-03): the win chance always shows, even a rough one, so he can catch a bot that is way off.
+// The worker sends the classic bot's lastStats as the move's stats; this keeps them coming.
+test("the classic bot reports its win chance on a map it plays", () => {
+    const AI = vm.runInContext("AI", ctx);
+    const map = M.clean({size: 7, barriers: [[3, 3]]});
+    const g = new Game(true, false, null, map);
+    g.doMove([[5, 3], null, null], true);
+    const ai = new AI(300, 0.2, false, false);
+    assert.ok(ai.chooseNextMove(g, 2000));
+    assert.equal(typeof ai.lastStats?.winRate, "number");
+    assert.ok(ai.lastStats.iters > 0);
+    assert.match(fs.readFileSync(path.join(src, "worker.js"), "utf8"), /stats: \{winRate: \+st\.winRate/);
+});
