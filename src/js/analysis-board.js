@@ -80,6 +80,7 @@ class AnalysisBoard {
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
             if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);
+            if (record.botPick) button.textContent += " · Beat the bot";
             button.onclick = () => this.open(record, this.aboutButton);
             if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
             const resume = document.createElement("button");

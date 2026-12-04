@@ -492,6 +492,17 @@ class MapEditor {
 
     importLink() {
         const status = document.getElementById("map_import_status");
+        // A Beat the bot link (#beat, for his video, 2026-12-04: "you click on the link and then it takes you to the
+        // page where you design a map to beat the bot") opens the map editor on a blank map. Saving it comes back to
+        // New game with the map picked, and the note says what to tap next. The note stays until a game starts.
+        if (location.hash === "#beat") {
+            history.replaceState(history.state, "", location.pathname + location.search);
+            this.view.showNewGameBox();
+            status.textContent = "Beat the bot: design a map, save it, then tap Beat the bot below.";
+            clearTimeout(this.importNotice);
+            this.edit();
+            return;
+        }
         try {
             const map = QMaps.fromHash(location.hash);
             if (!map) return;

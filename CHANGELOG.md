@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.23 (2026-12-04)
+
+- **A Beat the bot link.** champagnej.github.io/quoridor-ai/#beat opens the map editor on a blank map. Save the map
+  and New game says to tap Beat the bot.
+- **Your Beat the bot record.** Saved games mark Beat the bot games, and the About sheet shows how many you won.
+  `node harness/beat-the-bot-wins.js` lists every player's Beat the bot wins from the pulled games.
+
 ## 0.17.22 (2026-12-04)
 
 - **Bot picks is now called Beat the bot.** Same mode: you design the map and set any head start, the bot picks

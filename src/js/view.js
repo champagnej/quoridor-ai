@@ -305,6 +305,7 @@ class View {
         const button = document.getElementById("play_bot_picks"), label = button.querySelector("small");
         const options = [[true, 1], [false, 1], [true, 2], [false, 2]], results = [];
         const map = this.mapEditor.map;
+        document.getElementById("map_import_status").textContent = "";
         button.disabled = true;
         const next = () => {
             if (results.length === options.length) {
@@ -441,7 +442,11 @@ class View {
     }
 
     showAbout() {
-        document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved();
+        // Beat the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
+        const beat = Object.values(GameRecorder.savedGames()).filter(r => r.botPick && r.result);
+        const won = beat.filter(r => r.result === "human" && !r.resigned).length;
+        document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved()
+            + (beat.length ? " Beat the bot: you won " + won + " of " + beat.length + "." : "");
         document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8);
         if (this.analysis) this.analysis.showSavedGames();
         this.showVersions();
