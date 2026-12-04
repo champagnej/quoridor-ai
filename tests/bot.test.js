@@ -33,6 +33,44 @@ test("no-walls endgame: the bot finds the forced win the original pruning misses
     const bot = new Bot({ timeMs: 200 });
     assert.strictEqual(bot.chooseMove(s), 38);
     assert.strictEqual(bot.lastStats.solved, true);
+    assert.deepStrictEqual(bot.topLines(), []);
+});
+
+test("top lines follow the most visited legal moves on square and rectangular boards", () => {
+    const path = require("node:path");
+    const Any = require("../src/js/engine-any.js");
+    const {loadReferee} = require("../harness/map-start.js");
+    const {Game} = loadReferee(path.resolve(__dirname, "../src/js"));
+    for (const [rows, cols] of [[9, 9], [5, 5], [7, 5]]) {
+        const engine = rows === 9 ? Q : Any;
+        const map = rows === 9 ? null : {size: rows, width: cols, bottom: [rows - 1, 2], top: [0, 2],
+            walls: {bottom: 10, top: 10}, fences: [], barriers: []};
+        const game = new Game(true, false, null, map);
+        const state = engine.State.fromOriginal(game);
+        const bot = new Bot({maxIters: 1000, openingMoves: 0, reuse: 0, rand: mulberry32(1)});
+        const chosen = bot.chooseMove(state);
+        const lines = bot.topLines(3, 6);
+        assert.strictEqual(lines.length, 3);
+        assert.strictEqual(new Set(lines.map(line => line.moves[0])).size, 3);
+        const visits = bot.prevRoot.children.map(child => child.n).sort((a, b) => b - a);
+        assert.deepStrictEqual(lines.map(line => line.visits), visits.slice(0, 3));
+        assert.ok(lines.some(line => line.moves.length > 1));
+        assert.deepStrictEqual(bot.topLines(1, 1)[0].moves, lines[0].moves.slice(0, 1));
+        for (const {moves, winRate, visits} of lines) {
+            const first = bot.prevRoot.children.find(child => child.move === moves[0]);
+            assert.strictEqual(winRate, first.w / visits);
+            const replay = Game.clone(game);
+            assert.ok(moves.length <= 6);
+            for (const code of moves) {
+                assert.strictEqual(replay.winner, null);
+                assert.ok(replay.doMove(engine.toOriginalMove(code, rows, cols), true));
+            }
+        }
+        assert.strictEqual(bot.lastMove, chosen);
+        assert.deepStrictEqual(bot.topLines(), lines);
+        new Bot({maxIters: 3, openingMoves: 0, reuse: 0}).chooseMove(state);
+        assert.deepStrictEqual(bot.topLines(), []);
+    }
 });
 
 test("scoreWeight 0 keeps the pre-score seeded move choices", () => {

@@ -9,24 +9,40 @@ class AnalysisBoard {
         this.graph = document.getElementById("analysis_graph");
         this.progress = document.getElementById("analysis_progress");
         this.exit = document.getElementById("analysis_exit");
+        this.showBest = document.getElementById("analysis_show_best");
+        this.linesList = document.getElementById("analysis_lines");
+        this.hints = document.getElementById("analysis_hints");
+        this.returnToGame = document.getElementById("analysis_return");
         this.resultButton = document.getElementById("result_analyze");
         this.aboutButton = document.getElementById("about_button");
         this.positions = null;
         this.worker = null;
+        this.variation = null;
 
         this.exit.onclick = () => this.close();
+        try { this.showBest.checked = localStorage.getItem("quoridorBestMoves") === "on"; } catch (e) {}
+        this.showBest.onchange = () => {
+            try { localStorage.setItem("quoridorBestMoves", this.showBest.checked ? "on" : "off"); } catch (e) {}
+            if (this.variation) this.jump(this.ply);
+            else this.renderCurrent();
+        };
+        this.returnToGame.onclick = () => {
+            const index = this.variation.index;
+            this.jump(this.ply);
+            (this.linesList.children[index] || this.showBest).focus();
+        };
         this.resultButton.onclick = () => this.open(view.controller.recorder.rec, this.resultButton);
         this.buttons = Array.from(this.panel.querySelectorAll(".analysis_nav button"));
         const [start, back, forward, end] = this.buttons;
-        start.onclick = () => this.jump(0);
-        back.onclick = () => this.jump(this.ply - 1);
-        forward.onclick = () => this.jump(this.ply + 1);
-        end.onclick = () => this.jump(this.moves.length);
+        start.onclick = () => this.navigate(0);
+        back.onclick = () => this.navigate((this.variation?.step ?? this.ply) - 1);
+        forward.onclick = () => this.navigate((this.variation?.step ?? this.ply) + 1);
+        end.onclick = () => this.navigate((this.variation?.positions || this.positions).length - 1);
         document.addEventListener("keydown", e => {
             if (!this.positions || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
             e.preventDefault();
-            this.jump(this.ply + (e.key === "ArrowLeft" ? -1 : 1));
+            this.navigate((this.variation?.step ?? this.ply) + (e.key === "ArrowLeft" ? -1 : 1));
         });
         this.graph.onclick = e => {
             if (!this.quick.length) return;
@@ -82,6 +98,7 @@ class AnalysisBoard {
         this.quick = [];
         this.deep = [];
         this.ply = null;
+        this.variation = null;
         this.returnFocus = returnFocus;
         const view = this.view;
         this.playLevel = view.gameLevel;
@@ -121,7 +138,10 @@ class AnalysisBoard {
         if (this.worker) this.worker.terminate();
         this.worker = null;
         this.positions = null;
+        this.variation = null;
         this.panel.hidden = true;
+        this.renderLines(null);
+        this.hints.setAttribute("hidden", "");
         this.app.classList.remove("analyzing");
 
         const view = this.view;
@@ -154,7 +174,8 @@ class AnalysisBoard {
 
     jump(ply) {
         ply = Math.max(0, Math.min(this.moves.length, ply));
-        if (ply === this.ply) return;
+        if (ply === this.ply && !this.variation) return;
+        this.variation = null;
         this.moveButtons[this.ply - 1]?.removeAttribute("aria-current");
         this.ply = ply;
         const button = this.moveButtons[ply - 1];
@@ -168,11 +189,39 @@ class AnalysisBoard {
         } else {
             this.movesList.scrollTop = 0;
         }
+        this.renderPosition();
+    }
+
+    navigate(step) {
+        if (!this.variation) return this.jump(step);
+        this.variation.step = Math.max(0, Math.min(this.variation.positions.length - 1, step));
+        this.renderPosition();
+    }
+
+    playLine(lines, index) {
+        const positions = [this.positions[this.ply]];
+        const game = Game.clone(positions[0]);
+        for (const move of lines[index].moves) {
+            if (game.winner !== null || !game.doMove(move, true)) break;
+            positions.push(Game.clone(game));
+        }
+        if (positions.length === 1) return;
+        this.variation = {lines, index, positions, step: 1};
+        this.renderPosition();
+        this.returnToGame.focus();
+    }
+
+    renderPosition() {
+        const line = this.variation;
+        const step = line ? line.step : this.ply;
+        const positions = line ? line.positions : this.positions;
+        const last = positions.length - 1;
         const [start, back, forward, end] = this.buttons;
-        start.disabled = back.disabled = ply === 0;
-        forward.disabled = end.disabled = ply === this.moves.length;
-        document.getElementById("analysis_ply").textContent = "Ply " + ply + " / " + this.moves.length;
-        this.view.game = this.positions[ply];
+        start.disabled = back.disabled = step === 0;
+        forward.disabled = end.disabled = step === last;
+        this.returnToGame.hidden = !line;
+        document.getElementById("analysis_ply").textContent = (line ? "Line " + (line.index + 1) + " · " : "Ply ") + step + " / " + last;
+        this.view.game = positions[step];
         this.view.renderBoard();
         if (this.canAnalyze) this.renderCurrent();
     }
@@ -204,9 +253,13 @@ class AnalysisBoard {
     renderCurrent() {
         const result = this.deep[this.ply] || this.quick[this.ply];
         const move = result && result.bestMove;
-        this.view.renderBestMove(move);
-        document.getElementById("analysis_best").textContent = this.view.game.winner !== null
-            ? "Game over" : move ? "Best move " + QAnalysis.notation(move, this.view.game.size) : "Best move …";
+        const lines = this.showBest.checked ? this.variation?.lines || result?.lines : null;
+        this.renderLines(lines);
+        this.renderHints(this.variation ? null : lines);
+        this.view.renderBestMove(this.showBest.checked ? null : move);
+        const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
+        document.getElementById("analysis_best").textContent = this.positions[this.ply].winner !== null
+            ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
         document.getElementById("analysis_chance").textContent = result
             ? "Your win chance " + Math.round(result.humanChance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);
@@ -217,6 +270,71 @@ class AnalysisBoard {
         if (result) {
             point.setAttribute("cx", x);
             point.setAttribute("cy", this.graphY(result));
+        }
+    }
+
+    renderLines(lines) {
+        const list = this.linesList;
+        list.hidden = !lines?.length;
+        if (this.renderedLines !== lines) {
+            const rows = (lines || []).map(({moves, humanChance}, index) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.dataset.rank = index + 1;
+                const chance = document.createElement("strong");
+                chance.textContent = Math.round(humanChance * 100) + "%";
+                const line = document.createElement("span");
+                line.textContent = moves.map(move => QAnalysis.notation(move, this.view.game.size)).join(" · ");
+                button.title = "Your win chance " + chance.textContent + " · " + line.textContent;
+                button.append(chance, line);
+                button.onclick = () => this.playLine(lines, index);
+                return button;
+            });
+            list.replaceChildren(...rows);
+            this.renderedLines = lines;
+        }
+        for (const [index, button] of Array.from(list.children).entries()) {
+            if (this.variation?.index === index) button.setAttribute("aria-current", "true");
+            else button.removeAttribute("aria-current");
+        }
+    }
+
+    renderHints(lines) {
+        const svg = this.hints;
+        svg.replaceChildren();
+        svg.toggleAttribute("hidden", !lines?.length);
+        if (!lines?.length) return;
+        const game = this.view.game;
+        const square = Number(getComputedStyle(svg).getPropertyValue("--long-short-ratio"));
+        const pitch = square + 1;
+        const center = n => n * pitch + square / 2;
+        const from = game.pawnOfTurn.position;
+        svg.setAttribute("viewBox", `0 0 ${game.width * pitch - 1} ${game.size * pitch - 1}`);
+        // Draw the strongest hint last so it stays clear when shapes overlap.
+        for (let index = lines.length - 1; index >= 0; index--) {
+            const [pawn, horizontal, vertical] = lines[index].moves[0];
+            const [row, col] = pawn || horizontal || vertical;
+            const scale = 1 - 0.15 * index;
+            const shape = document.createElementNS("http://www.w3.org/2000/svg", pawn ? "polygon" : "rect");
+            shape.dataset.rank = index + 1;
+            if (pawn) {
+                const x = center(from.col), y = center(from.row);
+                const dx = center(col) - x, dy = center(row) - y, length = Math.hypot(dx, dy);
+                const ux = dx / length, uy = dy / length;
+                const shaft = 0.25 * scale, head = 0.72 * scale, tip = length - 0.3;
+                const neck = tip - 1.05 * scale;
+                const point = (along, across) => `${x + ux * along - uy * across},${y + uy * along + ux * across}`;
+                shape.setAttribute("points", [point(0, -shaft), point(neck, -shaft), point(neck, -head),
+                    point(tip, 0), point(neck, head), point(neck, shaft), point(0, shaft)].join(" "));
+            } else {
+                const thin = 0.5 * scale, long = 2 * square + 0.5;
+                shape.setAttribute("x", col * pitch + (horizontal ? 0.25 : square + (1 - thin) / 2));
+                shape.setAttribute("y", row * pitch + (horizontal ? square + (1 - thin) / 2 : 0.25));
+                shape.setAttribute("width", horizontal ? long : thin);
+                shape.setAttribute("height", horizontal ? thin : long);
+                shape.setAttribute("rx", thin / 2);
+            }
+            svg.appendChild(shape);
         }
     }
 }
