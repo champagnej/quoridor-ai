@@ -10,15 +10,21 @@ function loadMap(dir, name) {
     return map;
 }
 
-function startingState(dir, map, side = 1) {
-    if (side !== 1 && side !== 2) throw new Error("Map side must be 1 or 2");
-    const Q = require(path.join(dir, "engine.js"));
-    if (!map) return Q.State.initial();
-    if (side === 2) map = require(path.join(dir, "maps.js")).rotate(map);
-    const src = fs.readFileSync(path.join(dir, "game.js"), "utf8");
-    const Game = vm.compileFunction(src + "\nreturn Game;", [], {filename: "game.js"})();
-    const fences = {human: map.walls?.bottom ?? 10, bot: map.walls?.top ?? 10};
-    return Q.State.fromOriginal(new Game(true, false, fences, map));
+function loadReferee(dir, quiet = true) {
+    const src = ["game.js", "ai.js"].map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
+    const load = vm.compileFunction(src + "\nreturn {Game, AI};", ["console"], {filename: "referee.js"});
+    return load(quiet ? {log() {}} : console);
 }
 
-module.exports = { loadMap, startingState };
+function startingGame(dir, map, side = 1, Game = loadReferee(dir).Game) {
+    if (side !== 1 && side !== 2) throw new Error("Map side must be 1 or 2");
+    if (map && side === 2) map = require(path.join(dir, "maps.js")).rotate(map);
+    return new Game(true, false, null, map);
+}
+
+function startingState(dir, map, side = 1) {
+    const Q = require(path.join(dir, "engine.js"));
+    return Q.State.fromOriginal(startingGame(dir, map, side));
+}
+
+module.exports = { loadMap, loadReferee, startingGame, startingState };

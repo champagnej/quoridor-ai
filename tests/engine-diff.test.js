@@ -4,6 +4,9 @@
 // distances and the winner, position by position over many random games.
 const test = require("node:test");
 const assert = require("node:assert");
+const path = require("node:path");
+const {loadReferee} = require("../harness/map-start.js");
+const {generateMaps} = require("../harness/make-map-set.js");
 const { loadOriginal } = require("../harness/load-original.js");
 const Q = require("../src/js/engine.js");
 
@@ -67,15 +70,38 @@ function engProbable(s) {
     return Array.from(buf.slice(0, n)).sort((a, b) => a - b);
 }
 
-function compare(game, s, where) {
+function refereeDistances(game, pawn) {
+    const dist = new Int8Array(81).fill(99), queue = [];
+    for (let c = 0; c < 81; c++) if (pawn.isGoal((c / 9) | 0, c % 9)) {
+        dist[c] = 0; queue.push(c);
+    }
+    const ways = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (let i = 0; i < queue.length; i++) {
+        const cell = queue[i], row = (cell / 9) | 0, col = cell % 9;
+        for (const way of ways) if (game.isOpenWay(row, col, way)) {
+            const next = cell + way[0] * 9 + way[1];
+            if (dist[next] === 99) { dist[next] = dist[cell] + 1; queue.push(next); }
+        }
+    }
+    return dist;
+}
+
+function compare(game, s, where, RefAI = AI) {
     assert.deepStrictEqual(engPawnCells(s), origPawnCells(game), `pawn moves differ ${where}`);
     assert.deepStrictEqual(engLegalWalls(s), origLegalWalls(game), `legal walls differ ${where}`);
     assert.deepStrictEqual(engProbable(s), origProbable(game), `probable walls differ ${where}`);
     for (let i = 0; i < 2; i++) {
-        const od = AI.getShortestDistanceToGoalFor(game.board.pawns[i], game);
+        const od = RefAI.getShortestDistanceToGoalFor(game.board.pawns[i], game);
         assert.strictEqual(s.dist(i), od === Infinity ? 99 : od, `dist(${i}) differs ${where}`);
         const map = s.distMap(i, new Int8Array(81));
         assert.strictEqual(map[s.pos[i]], s.dist(i), `distMap(${i}) disagrees with dist ${where}`);
+        if (s.rules.custom) {
+            assert.deepStrictEqual(map, refereeDistances(game, game.board.pawns[i]), `distMap(${i}) ${where}`);
+            assert.strictEqual(s.canReach(i), map[s.pos[i]] !== 99, where);
+            const cells = engPawnCells(s), dists = new Int8Array(cells.length);
+            s.cellDists(i, cells, cells.length, dists, 0);
+            assert.deepStrictEqual([...dists], cells.map(c => map[c]), `cellDists(${i}) ${where}`);
+        }
     }
     assert.strictEqual(s.winner, game.winner === null ? -1 : game.winner.index, `winner differs ${where}`);
     // Converting the original position must give the same state as playing the moves.
@@ -84,6 +110,13 @@ function compare(game, s, where) {
         assert.deepStrictEqual(Array.from(conv[key]), Array.from(s[key]), `fromOriginal ${key} differs ${where}`);
     }
     assert.strictEqual(conv.turn, s.turn);
+    assert.strictEqual(conv.rules.key, s.rules.key);
+}
+
+function compareFenceDistance(s, m, where) {
+    const after = s.clone();
+    after.play(m);
+    for (let p = 0; p < 2; p++) assert.strictEqual(s.distAfterFence(p, m), after.dist(p), where);
 }
 
 test("engine matches game.js over random games (wall-heavy policy)", () => {
@@ -103,6 +136,7 @@ test("engine matches game.js over random games (wall-heavy policy)", () => {
             const list = useWall ? walls : pawn;
             const m = list[Math.floor(rand() * list.length)];
             assert.ok(s.canPlay(m), `engine refuses a move game.js allows ${where}`);
+            if (m >= Q.H0) compareFenceDistance(s, m, where);
             game.doMove(Q.toOriginalMove(m), true);
             s.play(m);
             assert.strictEqual(Q.fromOriginalMove(Q.toOriginalMove(m)), m);
@@ -127,4 +161,36 @@ test("engine matches game.js when pawns meet a lot (pawn-heavy policy)", () => {
             s.play(m);
         }
     }
+});
+
+test("engine matches the current referee on seeded maps at every ply", () => {
+    const {Game: Referee, AI: RefAI} = loadReferee(path.join(__dirname, "..", "src", "js"));
+    const rand = mulberry32(84167);
+    const maps = generateMaps(Referee, 64219, FULL ? 36 : 12);
+    let positions = 0, winners = 0;
+    for (const map of maps) for (const humanFirst of [true, false]) {
+        const game = new Referee(humanFirst, false, null, map);
+        const s = Q.State.fromOriginal(game).clone();
+        for (let ply = 0; ply < 100 && game.winner === null; ply++) {
+            const where = `(${map.name}, first: ${humanFirst}, ply ${ply})`;
+            compare(game, s, where, RefAI);
+            positions++;
+            const walls = game.pawnOfTurn.numberOfLeftWalls > 0 ? origLegalWalls(game) : [];
+            const pawns = origPawnCells(game);
+            const toward = refereeDistances(game, game.pawnOfTurn);
+            const shortest = Math.min(...pawns.map(c => toward[c]));
+            const choices = walls.length && (pawns.length === 0 || rand() < 0.4) ? walls
+                : rand() < 0.65 ? pawns.filter(c => toward[c] === shortest) : pawns;
+            if (choices.length === 0) break;
+            const move = choices[(rand() * choices.length) | 0];
+            assert.ok(s.canPlay(move), where);
+            if (move >= Q.H0) compareFenceDistance(s, move, where);
+            assert.ok(game.doMove(Q.toOriginalMove(move), true), where);
+            s.play(move);
+        }
+        compare(game, s, `(${map.name}, first: ${humanFirst}, end)`, RefAI);
+        if (game.winner) winners++;
+    }
+    assert.ok(positions > maps.length * 20);
+    assert.ok(winners >= maps.length);
 });

@@ -21,7 +21,7 @@
 * A horizontal wall at (r, c) blocks r<->r+1 for columns c and c+1.
 * A vertical wall at (r, c) blocks c<->c+1 for rows r and r+1.
 * Pawn 0 moves first. The rules match game.js, including the diagonal jump only
-* when a wall or the board edge is behind the other pawn, and the original's
+* when a wall, barrier or the board edge is behind the other pawn, and the original's
 * "a wall must touch two points to be able to block a path" shortcut.
 */
 (function (root) {
@@ -84,7 +84,7 @@ for (let c = 0; c < 81; c++) {
     else CELL_B2[c] = 1 << (c - 54);
 }
 
-// Per-row 27-bit masks (used for arbitrary goal rows).
+// Per-row 27-bit masks for the usual full-row goals.
 const ROW_M0 = new Int32Array(9);
 const ROW_M1 = new Int32Array(9);
 const ROW_M2 = new Int32Array(9);
@@ -93,6 +93,32 @@ for (let r = 0; r < 9; r++) {
     else if (r < 6) ROW_M1[r] = 0x1ff << ((r - 3) * 9);
     else ROW_M2[r] = 0x1ff << ((r - 6) * 9);
 }
+
+function rowGoal(row) { return [ROW_M0[row], ROW_M1[row], ROW_M2[row]]; }
+
+function squareMask(squares) {
+    const mask = [0, 0, 0];
+    for (const [r, c] of squares) {
+        const cell = r * 9 + c;
+        mask[0] |= CELL_B0[cell]; mask[1] |= CELL_B1[cell]; mask[2] |= CELL_B2[cell];
+    }
+    return mask;
+}
+
+function mapRules(topPawn, barriers, goals, custom) {
+    const wins = new Uint8Array(81);
+    for (let p = 0; p < 2; p++) for (let w = 0; w < 3; w++) {
+        let x = goals[p * 3 + w];
+        while (x !== 0) { wins[w * 27 + 31 - Math.clz32(x & -x)] |= 1 << p; x &= x - 1; }
+    }
+    const rows = topPawn === 0 ? [8, 0] : [0, 8];
+    return {topPawn, rows, barriers, goals, wins, custom, hasBarriers: Boolean(barriers[0] | barriers[1] | barriers[2]),
+        key: [topPawn, ...barriers, ...goals].join(',')};
+}
+
+const NO_BARRIERS = [0, 0, 0];
+const BOTTOM_FIRST = mapRules(1, NO_BARRIERS, [...rowGoal(0), ...rowGoal(8)], false);
+const TOP_FIRST = mapRules(0, NO_BARRIERS, [...rowGoal(8), ...rowGoal(0)], false);
 
 // Precomputed 64-bit wall masks (Lo = slots 0..31, Hi = slots 32..63).
 const BIT_LO = new Int32Array(64);
@@ -341,7 +367,7 @@ function nextStamp() {
 class State {
     constructor() {
         this.pos = new Int8Array(2);        // cell of each pawn
-        this.goal = new Int8Array(2);       // goal row of each pawn
+        this.rules = BOTTOM_FIRST;          // shared by positions on the same map
         this.wallsLeft = new Int8Array(2);
         this.open = new Uint8Array(81);     // UP/DOWN/LEFT/RIGHT bits per cell
         // 3x27-bit directional edge bitboards mirroring `open`.
@@ -368,12 +394,13 @@ class State {
     get vOk()   { return unpackMask64(this.vOkLo, this.vOkHi); }
     get probH() { return unpackMask64(this.probHLo, this.probHHi); }
     get probV() { return unpackMask64(this.probVLo, this.probVHi); }
+    get goal() { return this.rules.rows; }  // default row for each side
 
     // Same start as new Game(true): pawn 0 at (8,4) going to row 0.
     static initial() {
         const s = new State();
-        s.pos[0] = 8 * 9 + 4; s.goal[0] = 0;
-        s.pos[1] = 0 * 9 + 4; s.goal[1] = 8;
+        s.pos[0] = 8 * 9 + 4;
+        s.pos[1] = 0 * 9 + 4;
         s.wallsLeft[0] = 10; s.wallsLeft[1] = 10;
         s.open.set(OPEN0);
         s.u0 = U_INIT0; s.u1 = U_INIT1; s.u2 = U_INIT2;
@@ -387,7 +414,7 @@ class State {
 
     copyFrom(o) {
         this.pos[0] = o.pos[0]; this.pos[1] = o.pos[1];
-        this.goal[0] = o.goal[0]; this.goal[1] = o.goal[1];
+        this.rules = o.rules;
         this.wallsLeft[0] = o.wallsLeft[0]; this.wallsLeft[1] = o.wallsLeft[1];
         this.open.set(o.open);
         this.u0 = o.u0; this.u1 = o.u1; this.u2 = o.u2;
@@ -414,8 +441,16 @@ class State {
         for (let i = 0; i < 2; i++) {
             const p = game.board.pawns[i];
             s.pos[i] = p.position.row * 9 + p.position.col;
-            s.goal[i] = p.goalRow;
             s.wallsLeft[i] = p.numberOfLeftWalls;
+        }
+        // The referee already closed the edges into barriers, including jump landings.
+        const pawns = game.board.pawns;
+        const topPawn = pawns[0].isHumanSide ? 1 : 0;
+        if (game.barriers?.length || pawns[0].goals || pawns[1].goals) {
+            const goals = pawns.map(p => p.goals ? squareMask(p.goals) : rowGoal(p.goalRow));
+            s.rules = mapRules(topPawn, squareMask(game.barriers || []), goals.flat(), true);
+        } else if (topPawn === 0) {
+            s.rules = TOP_FIRST;
         }
         let u0 = 0, u1 = 0, u2 = 0, d0 = 0, d1 = 0, d2 = 0;
         let l0 = 0, l1 = 0, l2 = 0, r0 = 0, r1 = 0, r2 = 0;
@@ -459,6 +494,7 @@ class State {
                 const lo = BIT_LO[k], hi = BIT_HI[k];
                 if (game.board.walls.horizontal[r][c]) { s.hWallLo |= lo; s.hWallHi |= hi; s.numWalls++; }
                 if (game.board.walls.vertical[r][c]) { s.vWallLo |= lo; s.vWallHi |= hi; s.numWalls++; }
+                // These slots already exclude fences touching barriers, as well as overlaps and crosses.
                 if (game.validNextWalls.horizontal[r][c]) { s.hOkLo |= lo; s.hOkHi |= hi; }
                 if (game.validNextWalls.vertical[r][c]) { s.vOkLo |= lo; s.vOkHi |= hi; }
                 if (game._probableNextWalls.horizontal[r][c]) { s.probHLo |= lo; s.probHHi |= hi; }
@@ -471,6 +507,15 @@ class State {
     }
 
     get toMove() { return this.turn & 1; }
+
+    isGoal(p, cell) {
+        return (this.rules.wins[cell] & (1 << p)) !== 0;
+    }
+
+    isBarrier(cell) {
+        const b = this.rules.barriers;
+        return ((CELL_B0[cell] & b[0]) | (CELL_B1[cell] & b[1]) | (CELL_B2[cell] & b[2])) !== 0;
+    }
 
     // ---------- pawn moves ----------
 
@@ -504,10 +549,10 @@ class State {
 
     // ---------- paths (3x27-bit parallel bitboard BFS) ----------
 
-    // Does pawn p have any path to its goal row? (Pawns are ignored, as in game.js.)
+    // Does pawn p have a path to any of its goals? (Pawns are ignored, as in game.js.)
     canReach(p) {
-        const g = this.goal[p];
-        const gm0 = ROW_M0[g], gm1 = ROW_M1[g], gm2 = ROW_M2[g];
+        const g = p * 3, masks = this.rules.goals;
+        const gm0 = masks[g], gm1 = masks[g + 1], gm2 = masks[g + 2];
         const start = this.pos[p];
         let f0 = CELL_B0[start], f1 = CELL_B1[start], f2 = CELL_B2[start];
         if ((f0 & gm0) | (f1 & gm1) | (f2 & gm2)) return true;
@@ -528,15 +573,15 @@ class State {
         }
     }
 
-    // Shortest distance from pawn p to its goal row (99 if cut off). Pawns ignored.
+    // Shortest distance from pawn p to a goal (99 if cut off). Pawns ignored.
     dist(p) {
-        const g = this.goal[p];
         const start = this.pos[p];
-        if (this.numWalls === 0) {
-            const r = CELL_ROW[start];
+        if (this.numWalls === 0 && !this.rules.custom) {
+            const g = this.rules.rows[p], r = CELL_ROW[start];
             return r >= g ? r - g : g - r;
         }
-        const gm0 = ROW_M0[g], gm1 = ROW_M1[g], gm2 = ROW_M2[g];
+        const g = p * 3, masks = this.rules.goals;
+        const gm0 = masks[g], gm1 = masks[g + 1], gm2 = masks[g + 2];
         let f0 = CELL_B0[start], f1 = CELL_B1[start], f2 = CELL_B2[start];
         if ((f0 & gm0) | (f1 & gm1) | (f2 & gm2)) return 0;
         let v0 = f0 | HI5, v1 = f1 | HI5, v2 = f2 | HI5;
@@ -558,7 +603,7 @@ class State {
         }
     }
 
-    // Distance to pawn p's goal row from every cell, written into out (Int8Array(81)); 99 = cut off.
+    // Distance to the nearest goal of pawn p from every cell, written into out (Int8Array(81)); 99 = cut off.
     distMap(p, out) {
         return this.distMapAt(p, out, 0);
     }
@@ -566,10 +611,17 @@ class State {
     // Same as distMap, writing into out[offset .. offset + 80] (for flat cache buffers).
     distMapAt(p, out, offset) {
         out.fill(99, offset, offset + 81);
-        const g = this.goal[p];
-        const gStart = offset + g * 9;
-        for (let c = gStart; c < gStart + 9; c++) out[c] = 0;
-        let f0 = ROW_M0[g], f1 = ROW_M1[g], f2 = ROW_M2[g];
+        const g = p * 3, masks = this.rules.goals;
+        let f0 = masks[g], f1 = masks[g + 1], f2 = masks[g + 2];
+        if (this.rules.custom) {
+            for (let w = 0; w < 3; w++) {
+                let x = masks[g + w];
+                while (x !== 0) { out[offset + w * 27 + 31 - Math.clz32(x & -x)] = 0; x &= x - 1; }
+            }
+        } else {
+            const gStart = offset + this.rules.rows[p] * 9;
+            out.fill(0, gStart, gStart + 9);
+        }
         let v0 = f0 | HI5, v1 = f1 | HI5, v2 = f2 | HI5;
         const u0 = this.u0, u1 = this.u1, u2 = this.u2;
         const d0 = this.d0, d1 = this.d1, d2 = this.d2;
@@ -596,7 +648,7 @@ class State {
         return out;
     }
 
-    // Targeted bitboard BFS from pawn p's goal row to compute distances ONLY for the n cells in `cells`.
+    // Targeted bitboard BFS from pawn p's goals to compute distances ONLY for the n cells in `cells`.
     // mode:
     //   0 = exact distances for all n cells (for backward pickPawn)
     //   1 = stop at first layer hitting any cell (for expand / firstMove; no prefix ties matter)
@@ -604,8 +656,8 @@ class State {
     //       the earliest hit index <= 1 (since index 0 alone cannot tie with itself); otherwise
     //       restricts the remaining BFS to only cells 0..firstIdx-1 so RNG tie calls match exactly.
     cellDists(p, cells, n, outDist, mode) {
-        const g = this.goal[p];
-        if (this.numWalls === 0) {
+        if (this.numWalls === 0 && !this.rules.custom) {
+            const g = this.rules.rows[p];
             let minD = 99;
             for (let i = 0; i < n; i++) {
                 const r = CELL_ROW[cells[i]];
@@ -623,7 +675,8 @@ class State {
             else if (c < 54) t1 |= 1 << (c - 27);
             else t2 |= 1 << (c - 54);
         }
-        let f0 = ROW_M0[g], f1 = ROW_M1[g], f2 = ROW_M2[g];
+        const g = p * 3, masks = this.rules.goals;
+        let f0 = masks[g], f1 = masks[g + 1], f2 = masks[g + 2];
         let h0 = f0 & t0, h1 = f1 & t1, h2 = f2 & t2;
         let limit = n;
         let firstHitFound = false;
@@ -694,13 +747,12 @@ class State {
         }
     }
 
-    // Finds one valid path for pawn p to its goal row and writes 64-bit masks of walls
+    // Finds one valid path for pawn p to a goal and writes 64-bit masks of walls
     // that cut any edge of that path into out4: [cutHLo, cutHHi, cutVLo, cutVHi].
     // Any wall outside this mask cannot disconnect pawn p.
     pathCutMasks(p, out4) {
-        const goalLo = this.goal[p] * 9, goalHi = goalLo + 8;
-        const start = this.pos[p];
-        if (start >= goalLo && start <= goalHi) {
+        const start = this.pos[p], wins = this.rules.wins, pawnBit = 1 << p;
+        if (wins[start] & pawnBit) {
             out4[0] = 0; out4[1] = 0; out4[2] = 0; out4[3] = 0;
             return;
         }
@@ -709,19 +761,20 @@ class State {
         stack[sp++] = start;
         seen[start] = st;
         parentCell[start] = -1;
-        const towardDown = this.goal[p] === 8;
+        const towardDown = p === this.rules.topPawn;
         let goalCell = -1;
         while (sp > 0) {
             const c = stack[--sp];
+            if (wins[c] & pawnBit) { goalCell = c; break; }
             const o = open[c];
             if (o & LEFT) { const d = c - 1; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; stack[sp++] = d; } }
             if (o & RIGHT) { const d = c + 1; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; stack[sp++] = d; } }
             if (towardDown) {
                 if (o & UP) { const d = c - 9; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; stack[sp++] = d; } }
-                if (o & DOWN) { const d = c + 9; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; if (d >= goalLo) { goalCell = d; break; } stack[sp++] = d; } }
+                if (o & DOWN) { const d = c + 9; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; stack[sp++] = d; } }
             } else {
                 if (o & DOWN) { const d = c + 9; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; stack[sp++] = d; } }
-                if (o & UP) { const d = c - 9; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; if (d <= goalHi) { goalCell = d; break; } stack[sp++] = d; } }
+                if (o & UP) { const d = c - 9; if (seen[d] !== st) { seen[d] = st; parentCell[d] = c; stack[sp++] = d; } }
             }
         }
         let chLo = 0, chHi = 0, cvLo = 0, cvHi = 0;
@@ -742,6 +795,7 @@ class State {
 
     // Port of game.js testIfConnectedOnTwoPointsForHorizontalWall.
     hTouchesTwoSlot(s) {
+        if (this.rules.hasBarriers) return true;
         const hl = this.hWallLo, hh = this.hWallHi, vl = this.vWallLo, vh = this.vWallHi;
         const left = HL_EDGE[s] !== 0 || ((hl & HL_H_LO[s]) | (hh & HL_H_HI[s]) | (vl & HL_V_LO[s]) | (vh & HL_V_HI[s])) !== 0;
         const right = HR_EDGE[s] !== 0 || ((hl & HR_H_LO[s]) | (hh & HR_H_HI[s]) | (vl & HR_V_LO[s]) | (vh & HR_V_HI[s])) !== 0;
@@ -752,6 +806,7 @@ class State {
 
     // Port of game.js testIfConnectedOnTwoPointsForVerticalWall.
     vTouchesTwoSlot(s) {
+        if (this.rules.hasBarriers) return true;
         const hl = this.hWallLo, hh = this.hWallHi, vl = this.vWallLo, vh = this.vWallHi;
         const top = VT_EDGE[s] !== 0 || ((hl & VT_H_LO[s]) | (hh & VT_H_HI[s]) | (vl & VT_V_LO[s]) | (vh & VT_V_HI[s])) !== 0;
         const bottom = VB_EDGE[s] !== 0 || ((hl & VB_H_LO[s]) | (hh & VB_H_HI[s]) | (vl & VB_V_LO[s]) | (vh & VB_V_HI[s])) !== 0;
@@ -766,6 +821,8 @@ class State {
     // Computes 64-bit masks [hTwoLo, hTwoHi, vTwoLo, vTwoHi] of ALL wall slots touching >= 2 points
     // simultaneously using parallel bitwise shifts over the 8x8 wall grids.
     touchesTwoMasks(out4) {
+        // Barriers can close a path without the fence touching two fences or edges.
+        if (this.rules.hasBarriers) { out4.fill(-1); return; }
         if (this.numWalls === 0) {
             out4[0] = 0; out4[1] = 0; out4[2] = 0; out4[3] = 0;
             return;
@@ -849,6 +906,33 @@ class State {
         return ok;
     }
 
+    // Distance after a legal fence. Only the path bitboards are needed for this probe.
+    distAfterFence(p, move) {
+        this.numWalls++;
+        let d;
+        if (move < V0) {
+            const s = move - H0;
+            const od0 = this.d0, od1 = this.d1, od2 = this.d2;
+            const ou0 = this.u0, ou1 = this.u1, ou2 = this.u2;
+            this.d0 &= H_CLRD0[s]; this.d1 &= H_CLRD1[s]; this.d2 &= H_CLRD2[s];
+            this.u0 &= H_CLRU0[s]; this.u1 &= H_CLRU1[s]; this.u2 &= H_CLRU2[s];
+            d = this.dist(p);
+            this.d0 = od0; this.d1 = od1; this.d2 = od2;
+            this.u0 = ou0; this.u1 = ou1; this.u2 = ou2;
+        } else {
+            const s = move - V0;
+            const or0 = this.r0, or1 = this.r1, or2 = this.r2;
+            const ol0 = this.l0, ol1 = this.l1, ol2 = this.l2;
+            this.r0 &= V_CLRR0[s]; this.r1 &= V_CLRR1[s]; this.r2 &= V_CLRR2[s];
+            this.l0 &= V_CLRL0[s]; this.l1 &= V_CLRL1[s]; this.l2 &= V_CLRL2[s];
+            d = this.dist(p);
+            this.r0 = or0; this.r1 = or1; this.r2 = or2;
+            this.l0 = ol0; this.l1 = ol1; this.l2 = ol2;
+        }
+        this.numWalls--;
+        return d;
+    }
+
     canPlay(m) {
         if (m < H0) {
             const buf = State._buf;
@@ -871,7 +955,7 @@ class State {
     movePawn(cell) {
         const t = this.turn & 1;
         this.pos[t] = cell;
-        if (((cell / 9) | 0) === this.goal[t]) this.winner = t;
+        if (this.rules.wins[cell] & (1 << t)) this.winner = t;
         this.turn++;
     }
 

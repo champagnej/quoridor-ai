@@ -714,10 +714,7 @@ class Game {
     }
 
     static supportsMap(map) {
-        if (!map) return true;
-        const size = map.size ?? 9;
-        return size === 9 && !map.barriers?.length && (!map.goals ||
-            (Game.isGoalRow(map.goals.bottom, size, 0) && Game.isGoalRow(map.goals.top, size, size - 1)));
+        return (map?.size ?? 9) === 9;
     }
 
     // Barriers close every edge into their square, including the landing edge of a straight jump.
@@ -777,7 +774,6 @@ class Game {
             pawn.position = new PawnPosition(r, c);
         }
         if (this.pawn0.position.equals(this.pawn1.position)) throw new Error("map: both pawns start on the same square");
-        this.engineCompatible = size === 9 && !this.barriers.length && !this.pawn0.goals && !this.pawn1.goals;
 
         const left = this.board.pawns.map(p => p.numberOfLeftWalls);
         if (map.fences !== undefined && !Array.isArray(map.fences)) throw new Error("map: invalid fences");

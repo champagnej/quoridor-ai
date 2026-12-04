@@ -7,10 +7,11 @@
 *
 *   node bench/net-fingerprint.js            (or: node --jitless bench/net-fingerprint.js)
 *   node bench/net-fingerprint.js path/to/bot.js   compare another copy of bot.js
+*   Set QBOT_DIR to compare a snapshot of the whole engine.
 */
 const path = require("path");
 globalThis.self = globalThis;
-const dir = path.join(__dirname, "..", "src", "js");
+const dir = process.env.QBOT_DIR || path.join(__dirname, "..", "src", "js");
 const Q = require(path.join(dir, "engine.js"));
 require(path.join(dir, "endgame.js"));  // sets QEndgame, so a copy of bot.js elsewhere can find it
 const B = require(process.argv[2] ? path.resolve(process.argv[2]) : path.join(dir, "bot.js"));

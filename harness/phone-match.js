@@ -9,6 +9,7 @@
 *   K_NEW=39 K_OLD=39 HUMAN_MS=3400 OLD="$EXPERT" NEW="$EXPERT" NEW_NET=train/both-zw0.5.json \
 *     node harness/phone-match.js . 3100 8 log/net2/m0.jsonl      (repo, first opening, openings, out)
 * MAP="Two lanes" (or a JSON file) and MAP_SIDE=2 change the board before the random plies.
+* CLASSIC=<level> uses the classic app bot as OLD. A config with netMix:0 uses the hand evaluation.
 * NEW_FENCES and OLD_FENCES override each bot's starting fences (10 on the standard board, 100 for unlimited).
 *
 * Run several at once with different first openings, at below-normal priority. v0.11.12's net was picked this way:
@@ -16,7 +17,9 @@
 */
 // node phone-match.js <repo> <firstOpening> <count> <out.jsonl>
 const fs = require("fs"), path = require("path"), os = require("os");
-const { loadMap, startingState } = require("./map-start.js");
+const { loadMap, loadReferee, startingGame } = require("./map-start.js");
+const vm = require("vm");
+const {isLegal} = require("./match.js");
 const [repo, first, count, out] = process.argv.slice(2);
 const dir = path.resolve(repo, "src", "js");
 try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* ignore */ }
@@ -27,6 +30,13 @@ const NEW_W = process.env.NEW_NET ? JSON.parse(fs.readFileSync(process.env.NEW_N
 const K_NEW = +(process.env.K_NEW || 33), K_OLD = +(process.env.K_OLD || 39), HUMAN_MS = +(process.env.HUMAN_MS || 5000);
 const OLD = process.env.OLD ? JSON.parse(process.env.OLD) : {timeMs: 900, coldTimeMs: 1500, ponderMs: 2000, earlyStop: 1, minVisits: 32000, maxTimeMs: 3000, marginPlay: 1};
 const NEW = JSON.parse(process.env.NEW || "null");
+const classic = process.env.CLASSIC;
+let classicLevel;
+if (classic) {
+    const worker = fs.readFileSync(path.join(dir, "worker.js"), "utf8");
+    classicLevel = vm.compileFunction(worker + "\nreturn CLASSIC_LEVELS;", ["importScripts", "onmessage"])(() => {})[classic];
+    if (!classicLevel) throw new Error("Unknown classic level: " + classic);
+}
 function fenceCount(name) {
     if (process.env[name] === undefined) return null;
     const count = Number(process.env[name]);
@@ -35,7 +45,12 @@ function fenceCount(name) {
 }
 const NEW_FENCES = fenceCount("NEW_FENCES"), OLD_FENCES = fenceCount("OLD_FENCES");
 const map = process.env.MAP ? loadMap(dir, process.env.MAP) : null;
-const start = startingState(dir, map, Number(process.env.MAP_SIDE || 1));
+const mapSide = Number(process.env.MAP_SIDE || 1);
+const {Game, AI} = loadReferee(dir);
+const base = startingGame(dir, map, mapSide, Game);
+if (base.size !== 9) throw new Error("The phone match needs a 9x9 board");
+const start = Q.State.fromOriginal(base);
+if (classic && start.rules.custom) base.engineCompatible = false; // the classic app's map heuristics
 const openingStart = start.clone();
 for (const t of [0, 1]) {
     // The same seeded plies must fit both fence budgets when the bots swap sides.
@@ -56,42 +71,75 @@ function randomFence(s, r) {
 }
 function opening(i) {
     const r = rng(1000 + i), s = openingStart.clone(), buf = new Int32Array(8);
-    for (let k = 0; k < 6 && s.winner === -1; k++) {
-        const fence = r() < 0.6 ? null : randomFence(s, r);
-        s.play(fence ?? buf[(r() * s.pawnMoves(buf)) | 0]);
+    const moves = [];
+    for (let k = 0; k < 6; k++) {
+        let m = r() < 0.6 ? null : randomFence(s, r);
+        if (m === null) {
+            const n = s.pawnMoves(buf);
+            let choices = 0;
+            for (let j = 0; j < n; j++) if (!s.isGoal(s.toMove, buf[j])) buf[choices++] = buf[j];
+            if (choices === 0) break;
+            m = buf[(r() * choices) | 0];
+        }
+        moves.push(m); s.play(m);
     }
-    return s;
+    return {state: s, moves};
 }
+const noMove = new Int16Array(8);
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 for (let i = +first; i < +first + +count; i++) {
     const opened = opening(i);
     for (const newFirst of [0, 1]) {
-        const s = opened.clone();
+        const s = opened.state.clone(), game = Game.clone(base);
+        for (const t of [0, 1]) game.board.pawns[t].numberOfLeftWalls = openingStart.wallsLeft[t];
+        for (const m of opened.moves) {
+            if (!game.doMove(Q.toOriginalMove(m), true)) throw new Error("Illegal opening move " + m);
+        }
         const cfg = [], bots = [];
         const newSide = newFirst ? (start.turn & 1) : 1 - (start.turn & 1);
         const oldSide = newSide ^ 1;
         const newFences = NEW_FENCES ?? start.wallsLeft[newSide], oldFences = OLD_FENCES ?? start.wallsLeft[oldSide];
         s.wallsLeft[newSide] += newFences - openingStart.wallsLeft[newSide];
         s.wallsLeft[oldSide] += oldFences - openingStart.wallsLeft[oldSide];
-        cfg[newSide] = scale(NEW, K_NEW); cfg[1 - newSide] = scale(OLD, K_OLD); const KS = []; KS[newSide] = K_NEW; KS[1 - newSide] = K_OLD;
-        for (const t of [0, 1]) bots[t] = new (t === newSide ? B : BO).Bot(Object.assign({net: new N.Net(t === newSide ? NEW_W : self.QNetWeights)}, cfg[t]));
+        cfg[newSide] = scale(NEW, K_NEW); cfg[oldSide] = scale(OLD, K_OLD);
+        const KS = []; KS[newSide] = K_NEW; KS[oldSide] = K_OLD;
+        for (const t of [0, 1]) {
+            game.board.pawns[t].numberOfLeftWalls = s.wallsLeft[t];
+            if (classic && t === oldSide) continue;
+            const net = cfg[t].netMix === 0 ? null : new N.Net(t === newSide ? NEW_W : self.QNetWeights);
+            bots[t] = new (t === newSide ? B : BO).Bot(Object.assign({net}, cfg[t]));
+        }
+        if (classic) bots[oldSide] = new AI(classicLevel[0], 0.2);
         const ms = [[], []], fresh = [[], []];
         const trail = [], emptyWalls = [0, 0];
-        const gameInfo = () => ({i, newFirst, newFences, oldFences, newEmptyWalls: emptyWalls[newSide], oldEmptyWalls: emptyWalls[oldSide]});
+        const gameInfo = () => ({i, newFirst, map: map?.name, mapFile: map ? path.basename(process.env.MAP) : undefined, newFences, oldFences, newEmptyWalls: emptyWalls[newSide], oldEmptyWalls: emptyWalls[oldSide]});
         while (s.winner === -1) {
             if (s.turn > 250) {
                 fs.appendFileSync(out, JSON.stringify({...gameInfo(), stuck: true, newSide, pos: Array.from(s.pos), walls: Array.from(s.wallsLeft), trail: trail.slice(-30)}) + "\n");
                 break;
             }
             const t = s.turn & 1, t0 = now();
-            const m = bots[t].chooseMove(s);
-            const st = bots[t].lastStats;
-            if (st.iters > 0) { ms[t].push((now() - t0) * KS[t]); fresh[t].push(st.iters); }
+            const useClassic = classic && t === oldSide;
+            const ai = bots[t];
+            if (useClassic) ai.lastStats = null;
+            const reply = useClassic ? ai.chooseNextMove(game, classicLevel[1] / K_OLD) : null;
+            const m = useClassic ? (reply ? Q.fromOriginalMove(reply) : -1) : ai.chooseMove(s);
+            const elapsed = (now() - t0) * KS[t], st = ai.lastStats;
+            if (st?.iters > 0) { ms[t].push(elapsed); fresh[t].push(st.iters); }
+            if (m < 0 && !s.pawnMoves(noMove) && !Array.from({length: 128}, (_, i) => Q.H0 + i).some(w => s.canPlay(w))) {
+                fs.appendFileSync(out, JSON.stringify({...gameInfo(), stuck: true, newSide, plies: s.turn}) + "\n");
+                break;
+            }
+            if (m < 0 || !s.canPlay(m) || !isLegal(game, Q.toOriginalMove(m))) {
+                fs.appendFileSync(out, JSON.stringify({...gameInfo(), newWon: t !== newSide, illegal: {side: t, move: m, trail}, plies: s.turn}) + "\n");
+                break;
+            }
             const before = m >= Q.H0 ? s.dist(t ^ 1) : 0;
-            trail.push([t, m]); s.play(m);
+            trail.push([t, m]); s.play(m); game.doMove(Q.toOriginalMove(m));
+            if (s.winner !== (game.winner?.index ?? -1)) throw new Error("Engine and referee disagree on the winner");
             if (m >= Q.H0 && s.dist(t ^ 1) <= before) emptyWalls[t]++;
             const pm = Math.min(cfg[t].ponderMs || 0, HUMAN_MS / KS[t]);
-            if (pm > 0 && s.winner === -1 && bots[t].ponderStart(s)) {
+            if (!useClassic && pm > 0 && s.winner === -1 && bots[t].ponderStart(s)) {
                 const end = now() + pm;
                 while (now() < end && bots[t].ponderStep(Math.min(40 / KS[t], end - now())) > 0) {}
             }

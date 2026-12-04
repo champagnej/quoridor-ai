@@ -112,6 +112,11 @@ onmessage = function(event) {
         if (state.winner === -1) {
             postMessage(0);
             const move = getBot(level).chooseMove(state);
+            if (move < 0) {
+                postMessage(1);
+                postMessage({move: null});
+                return;
+            }
             const st = bot.lastStats || {};
             const reply = {move: QEngine.toOriginalMove(move), stats: {winRate: +(st.winRate || 0).toFixed(3), iters: st.iters | 0,
                 ms: Math.round(st.ms || 0), reused: st.reusedVisits | 0, pondered: st.pondered | 0, solved: st.solved ? 1 : 0}};
@@ -130,7 +135,7 @@ onmessage = function(event) {
         const [count, timeMs] = CLASSIC_LEVELS[simulations] ?? [simulations, Infinity];
         const ai = new AI(count, uctConst, aiDevelopMode, true);
         // No win chance from this bot: its random playouts gave him 94% in an even position (12/03), and a wrong
-        // number is worse than none. Expert's engine gives one once it plays maps.
+        // number is worse than none.
         const move = ai.chooseNextMove(game, timeMs);
         postMessage(move ?? {move: null});
     }

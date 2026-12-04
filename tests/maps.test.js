@@ -249,7 +249,7 @@ test("seeded legal games finish on 5, 9 and 15 square custom boards", () => {
     }
 });
 
-test("custom records replay for Continue and stay out of engine analysis", () => {
+test("non-9x9 records replay for Continue and stay out of engine analysis", () => {
     const A = require("../src/js/analysis.js");
     const map = M.SAMPLES[3], rotated = M.rotate(map);
     const g = new Game(false, false, null, rotated);
@@ -259,5 +259,50 @@ test("custom records replay for Continue and stay out of engine analysis", () =>
     const positions = A.replay(record, Game);
     assert.equal(positions[1].size, rotated.size);
     assert.deepEqual(positions[1].board.pawns, g.board.pawns);
-    assert.throws(() => A.analyze(positions, 1, null, () => {}), /standard board/);
+    assert.throws(() => A.analyze(positions, 1, null, () => {}), /9\u00d79 board/);
+});
+
+test("analysis scores a 9x9 map with a barrier jump onto a custom goal", () => {
+    const A = require("../src/js/analysis.js");
+    const weights = {self: {}};
+    vm.runInNewContext(fs.readFileSync(path.join(src, "net-weights.js"), "utf8"), weights);
+    const map = M.clean({bottom: [3, 2], top: [2, 2], barriers: [[1, 2]],
+        goals: {bottom: [[2, 1], [0, 7]], top: [[8, 1]]}});
+    const move = [[2, 1], null, null];
+    const positions = A.replay({humanFirst: true, map: {map}, moves: [{by: "human", move}]}, Game);
+    assert.equal(Game.supportsMap(map), true);
+    assert.equal(positions[0].engineCompatible, true);
+    assert.equal(positions[1].winner.index, 0);
+    const results = [];
+    A.analyze(positions, 10, weights.self.QNetWeights, result => results.push(result));
+    assert.deepEqual(results[0].bestMove, move);
+    assert.equal(results[0].humanChance, 1);
+    assert.equal(results[1].humanChance, 1);
+
+    const replies = [];
+    const worker = vm.createContext({atob, performance, onmessage: null,
+        postMessage: message => replies.push(message), setTimeout: fn => fn()});
+    worker.self = worker;
+    worker.importScripts = file => vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), worker);
+    worker.importScripts("worker.js");
+    for (const simulations of [2500, 7500, 20000, 60000, "expert"]) {
+        worker.onmessage({data: {game: structuredClone(positions[0]), numOfMCTSSimulations: simulations}});
+        const reply = structuredClone(replies.at(-1));
+        assert.deepEqual(reply.move, move);
+        assert.equal(reply.stats.winRate, 1);
+    }
+});
+
+test("a pawn-only map can leave both pawns stuck with no winner", () => {
+    const {Bot} = require("../src/js/bot.js");
+    const map = M.clean({bottom: [0, 0], top: [0, 1], walls: {bottom: 0, top: 0},
+        barriers: [[0, 2], [1, 0], [1, 1]], goals: {bottom: [[0, 1]], top: [[0, 0]]}});
+    const g = new Game(true, false, null, map);
+    assert.equal(g.getArrOfValidNextPositionTuples().length, 0);
+    const s = Q.State.fromOriginal(g), bot = new Bot({maxIters: 10, marginPlay: 1});
+    assert.equal(bot.chooseMove(s), -1);
+    assert.equal(bot.lastStats.winRate, 0.5);
+    assert.equal(s.winner, -1);
+    s.wallsLeft[0] = 1;
+    assert.ok(s.canPlay(bot.chooseMove(s)));
 });
