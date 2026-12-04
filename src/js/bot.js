@@ -227,11 +227,14 @@ function availableFenceSteps(path, walls, wallWeight) {
     return Math.max(Math.min(reserve, path.steps + setups), openness * openReserve);
 }
 
-function attackPressure(path, walls, severalGoals) {
+// What the biggest single fence on a route could still add, priced below a real step.
+// A threat still costs a move to use and can be answered, so a fence that cashes it in never scores lower
+// than holding it. Only the biggest cut counts, since a side places one fence a move.
+const THREAT_PRICE = 0.75;
+
+function attackPressure(path, walls) {
     const reserve = walls - MAP_FENCES;
-    // A pawn with several goals can switch routes, so the detours add up less.
-    const perStep = severalGoals ? 0.25 : 1.25;
-    return (perStep * path.steps + 24 * path.steps / (path.steps + 5)) * reserve / (reserve + MAP_FENCES);
+    return THREAT_PRICE * path.biggest * reserve / (reserve + MAP_FENCES);
 }
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
@@ -1625,9 +1628,8 @@ class Bot {
         const both = attackWeight(Math.min(w0, w1)), one = high - both;
         const [a0, a1] = s.attackability(one > 0);
         // "It formed a barrier around myself and the goal." Even our own fences can shield his route.
-        const goals = s.rules.goals, perFence = this.o.wallWeight;
-        const direct = both > 0 ? both * (attackPressure(a1, w0, goals[1].length > 1) -
-            attackPressure(a0, w1, goals[0].length > 1)) : 0;
+        const perFence = this.o.wallWeight;
+        const direct = both > 0 ? both * (attackPressure(a1, w0) - attackPressure(a0, w1)) : 0;
         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
             availableFenceSteps(a0, w1, perFence)) : 0;
         return direct + available + (1 - high) * perFence * (Math.min(w0, 10) - Math.min(w1, 10));

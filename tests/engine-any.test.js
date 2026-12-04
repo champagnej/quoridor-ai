@@ -119,12 +119,13 @@ test("a sealed corridor beats an exposed route of equal length when fences are p
     assert.equal(game.isPossibleNextMove([null, [2, 0], null]), false);
     const gains = fenceGains(game);
     assert.equal(gains[0].length, 0);
-    assert.deepEqual(state.attackability()[0], {count: 0, steps: 0});
+    assert.deepEqual(state.attackability()[0], {count: 0, steps: 0, biggest: 0});
     assert.equal(state.attackability()[1].count, gains[1].length);
 
     const bot = new Bot({rolloutPlies: 0});
     const high = bot.evaluate(state, false, 0);
-    assert.ok(high > 0.95);
+    // His biggest cut is worth less than a step in hand, so this leans to the sealed side without calling it won.
+    assert.ok(high > 0.7);
     state.wallsLeft.set([40, 40]);
     assert.ok(bot.evaluate(state, false, 0) < high);
     state.wallsLeft.set([2, 2]);
@@ -142,6 +143,16 @@ test("the fence that finishes his tunnel costs more than it gains", () => {
     assert.equal(fenced.attackability()[0].count, 0);
     const bot = new Bot({rolloutPlies: 0});
     assert.ok(bot.evaluate(fenced, false, 1) < bot.evaluate(stepped, false, 1));
+});
+
+test("8 steps behind is not a win just because his route can still be cut", () => {
+    // His 13x13 "Control the center" game, 100 fences each. By ply 6 the bot's route was 14 steps and his was 6,
+    // and the shipped Expert read 92%.
+    const record = require("../harness/map-set/positions/2026-12-04T22-51-59-820Z-omn2--b4ed7ad4.json");
+    const {replay} = require("../src/js/analysis.js");
+    const state = Any.State.fromOriginal(replay(record, Game)[6]);
+    assert.deepEqual([state.dist(0), state.dist(1), ...state.wallsLeft], [14, 6, 97, 97]);
+    assert.ok(new Bot({rolloutPlies: 0}).evaluate(state, false, 0) < 0.2);
 });
 
 test("an exposed path can have two shortest detours cut at different distances", () => {
