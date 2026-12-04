@@ -130,6 +130,7 @@ function createPool(cap, useScore, wide = false) {
     return {
         cap,
         nodeCount: 0,
+        finishedRoot: null,
         dirtyEnd: 0, // slots >= dirtyEnd are guaranteed zero-initialized in nFirst/nN/nFlags
         nMove: new Small(cap),
         nFirst: new Int32Array(cap),
@@ -493,10 +494,41 @@ class Bot {
         this.ponderState = null;
         this.ponderIters = 0;
         this.prevRoot = { children: rootChildren };
+        this.lastSearchPool = pool;
+        this.lastSearchRootId = rootId;
+        pool.finishedRoot = this.prevRoot;
         this.prevRootId = o.reuse ? rootId : -1;
         this.prevState = o.reuse ? rootState.clone() : null;
         this.lastMove = bestMove;
         return bestMove;
+    }
+
+    topLines(k = 3, depth = 6) {
+        const pool = this.lastSearchPool;
+        // Another bot can overwrite a shared pool on its next search.
+        if (!pool || !this.prevRoot || pool.finishedRoot !== this.prevRoot || k < 1 || depth < 1) return [];
+        const {nFirst, nLen, nN, nMove, nW} = pool;
+        const root = this.lastSearchRootId;
+        const rank = (a, b) => nN[b] - nN[a] || this._nodeMean(pool, b) - this._nodeMean(pool, a);
+        const children = [];
+        for (let i = nFirst[root], end = i + nLen[root]; i < end; i++) {
+            if (nN[i]) children.push(i);
+        }
+        return children.sort(rank).slice(0, k).map(first => {
+            const moves = [nMove[first]];
+            let node = first;
+            // A reply with fewer than five visits is too lightly explored to show.
+            while (moves.length < depth) {
+                let best = -1;
+                for (let i = nFirst[node], end = i + nLen[node]; i < end; i++) {
+                    if (nN[i] >= 5 && (best < 0 || rank(i, best) < 0)) best = i;
+                }
+                if (best < 0) break;
+                moves.push(nMove[best]);
+                node = best;
+            }
+            return {moves, visits: nN[first], winRate: nW[first] / nN[first]};
+        });
     }
 
     // Spare fences count toward the score margin like they do in a close game, except once the bot is clearly behind:
@@ -534,6 +566,7 @@ class Bot {
     // The search loop: grows the tree under rootId from rootState until the deadline or maxIters.
     // Returns the number of searches done. Used by chooseMove and by pondering.
     _search(pool, rootState, rootId, deadline, maxIters, earlyStop, minIters = 0, hardDeadline = deadline) {
+        pool.finishedRoot = null;
         const o = this.o;
         const s = this.s;
         const rand = this.rand;

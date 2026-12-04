@@ -31,6 +31,8 @@
     --line: #dedad2;
     --accent: #2f5bd3;
     --accent-text: #ffffff;
+    --analysis-hint: #1748c4;
+    --analysis-hint-edge: #f8faff;
     --scrim: rgba(244, 242, 238, 0.8);
     --shadow: 0 10px 30px rgba(20, 24, 31, 0.16), 0 2px 6px rgba(20, 24, 31, 0.08);
 
@@ -59,6 +61,8 @@
         --muted: #9aa3ae;
         --line: #2f3540;
         --accent: #5b82f0;
+        --analysis-hint: #67aaff;
+        --analysis-hint-edge: #132c60;
         --scrim: rgba(18, 20, 24, 0.78);
         --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     }
@@ -596,15 +600,25 @@ button.button.hidden, input.hidden { display: none; }
     align-content: start;
     grid-template-areas: "top" "opp" "board" "you" "controls";
 }
+.app.analyzing:has(#analysis_lines:not([hidden])) {
+    grid-template-areas: "top" "opp" "board" "variations" "you" "controls";
+}
 .analyzing .controls, .analyzing #message_box, .analyzing #about_button, .analyzing #win_chance {
     display: none;
 }
-.replay_only :is(.analysis_summary, #analysis_graph) { display: none; }
+.replay_only :is(.analysis_summary, #analysis_graph, #analysis_best_toggle) { display: none; }
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
     .app.analyzing {
         align-content: center;
         grid-template-rows: auto auto auto 1fr;
         grid-template-areas: "board top" "board opp" "board you" "board controls";
+    }
+    .app.analyzing:has(#analysis_show_best:checked):not(:has(.replay_only)) {
+        --board-table-side-length: min(calc(100svh - 145px), calc(100vw - 380px), 760px);
+    }
+    .app.analyzing:has(#analysis_lines:not([hidden])) {
+        grid-template-rows: auto auto auto 1fr auto;
+        grid-template-areas: "board top" "board opp" "board you" "board controls" "variations controls";
     }
 }
 #analysis_panel {
@@ -627,6 +641,55 @@ button.button.hidden, input.hidden { display: none; }
 }
 .analysis_nav button { padding: 0 2px; font-size: 14px; }
 .analysis_nav button:disabled { opacity: 0.5; }
+#analysis_best_toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; }
+#analysis_best_toggle input { accent-color: var(--accent); }
+#analysis_return { margin-top: 4px; min-height: 30px; padding: 0 8px; font-size: 14px; }
+#analysis_lines {
+    grid-area: variations;
+    justify-self: center;
+    align-self: start;
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    max-height: 96px;
+    overflow: auto;
+}
+#analysis_lines button {
+    display: grid;
+    grid-template-columns: 4ch minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: 6px;
+    background: var(--surface);
+    text-align: start;
+    font-size: 13px;
+}
+#analysis_lines button[aria-current], #analysis_lines button:hover { background: var(--surface-2); }
+#analysis_lines button[data-rank="2"] { border-inline-start-color: color-mix(in srgb, var(--accent) 74%, var(--surface)); }
+#analysis_lines button[data-rank="3"] { border-inline-start-color: color-mix(in srgb, var(--accent) 54%, var(--surface)); }
+#analysis_lines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#analysis_hints {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--board-width);
+    height: var(--board-height);
+    pointer-events: none;
+    fill: var(--analysis-hint);
+    stroke: var(--analysis-hint-edge);
+    stroke-width: 0.24;
+    stroke-linejoin: round;
+    paint-order: stroke;
+}
+#analysis_hints [data-rank="2"] { opacity: 0.74; }
+#analysis_hints [data-rank="3"] { opacity: 0.54; }
+#analysis_hints[hidden], #analysis_lines[hidden] { display: none; }
 .analysis_summary, #analysis_progress { font-size: 13px; }
 #analysis_progress { color: var(--muted); margin-bottom: 6px; }
 #analysis_graph {
