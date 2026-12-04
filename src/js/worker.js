@@ -16,8 +16,8 @@ importScripts('bot.js');
 importScripts('neteval.js');
 importScripts('net-weights.js');
 
-// Every level is the new bot. The page still sends the original levels' simulation counts
-// (2500 Novice, 7500 Average, 20000 Good, 60000 Strong) or "expert". Each level gets a search cap
+// On boards the fast engine supports, every level uses the new bot. The page still sends the original levels'
+// simulation counts (2500 Novice, 7500 Average, 20000 Good, 60000 Strong) or "expert". Each level gets a search cap
 // calibrated so it plays about as well as that original level (harness/match.js against orig:sims=N,
 // 2026-11-29: Novice 120 won 16/30, Average 250 won 5/23 and 400 won 16/23, Good 6000 won 4/9 and 8000 won 11/19),
 // and a time cap from his targets for the phone: Novice/Average 0.1 s, Good 0.25 s, Strong 0.5 s,
@@ -59,6 +59,14 @@ const LEVELS = {
     60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, openingMoves: 3},
     expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4},
 };
+// Keep the original rollout targets, with shorter turns on the lower levels and a ceiling for slow phones.
+const CLASSIC_LEVELS = {
+    2500: [2500, 180],
+    7500: [7500, 380],
+    20000: [20000, 720],
+    60000: [60000, 1150],
+    expert: [100000, 1600],
+};
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch
 // One bot per worker, so the search tree and endgame tables carry over between moves
@@ -91,15 +99,16 @@ function ponder(state, level) {
 
 onmessage = function(event) {
     ponderRun++;
-    const level = LEVELS[event.data.numOfMCTSSimulations];
+    const {game: position, numOfMCTSSimulations: simulations, uctConst, aiDevelopMode} = event.data;
+    const level = position.engineCompatible === false ? null : LEVELS[simulations];
     if (level && event.data.ponder) {
         // The position changed without a bot move (undo or redo): think about it on the human's turn.
-        ponder(QEngine.State.fromOriginal(event.data.game), level);
+        ponder(QEngine.State.fromOriginal(position), level);
         return;
     }
     if (level) {
         const t0 = performance.now();
-        const state = QEngine.State.fromOriginal(event.data.game);
+        const state = QEngine.State.fromOriginal(position);
         if (state.winner === -1) {
             postMessage(0);
             const move = getBot(level).chooseMove(state);
@@ -116,10 +125,11 @@ onmessage = function(event) {
         return;
     }
     if (event.data.ponder) return; // the original bot does not ponder
-    const game = Game.clone(event.data.game);
+    const game = Game.clone(position);
     if (game.winner === null) {
-        const ai = new AI(event.data.numOfMCTSSimulations, event.data.uctConst, event.data.aiDevelopMode, true);
-        const move = ai.chooseNextMove(game);
-        postMessage(move);
+        const [count, timeMs] = CLASSIC_LEVELS[simulations] ?? [simulations, Infinity];
+        const ai = new AI(count, uctConst, aiDevelopMode, true);
+        const move = ai.chooseNextMove(game, timeMs);
+        postMessage(move ?? {move: null});
     }
 };

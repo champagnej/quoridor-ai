@@ -9,7 +9,7 @@ const vm = require("vm");
 const Q = require("../src/js/engine.js");
 
 const src = path.join(__dirname, "..", "src", "js");
-const ctx = vm.createContext({console});
+const ctx = vm.createContext({console, performance});
 vm.runInContext(fs.readFileSync(path.join(src, "game.js"), "utf8") + "\n;globalThis.Game = Game;", ctx);
 vm.runInContext(fs.readFileSync(path.join(src, "ai.js"), "utf8"), ctx);  // Game.clone lives in ai.js
 const { Game } = ctx;
@@ -22,7 +22,7 @@ test("starter maps and their turned-around versions are playable", () => {
     for (const m of M.SAMPLES) {
         assert.equal(M.problem(m), null, m.name);
         assert.equal(M.problem(M.rotate(m)), null, m.name + " (side 2)");
-        assert.deepEqual(M.rotate(M.rotate(m)).fences, m.fences.map(f => [...f]));
+        assert.deepEqual(M.rotate(M.rotate(m)), m);
     }
 });
 
@@ -83,7 +83,9 @@ test("a shared map matches a saved copy regardless of fence placement order", ()
 test("the engine agrees with game.js on every map position (random games)", () => {
     const pbuf = new Int32Array(16);
     let positions = 0;
-    for (const base of M.SAMPLES) for (const m of [base, M.rotate(base)]) for (let gi = 0; gi < 6; gi++) {
+    const legacy = M.SAMPLES.filter(Game.supportsMap).map(({name, fences, bottom, top, walls}) =>
+        ({v: 1, name, fences, bottom, top, walls}));
+    for (const base of legacy) for (const m of [base, M.rotate(base)]) for (let gi = 0; gi < 6; gi++) {
         const r = rng(7 + gi * 31 + m.fences.length), g = new Game(gi % 2 === 0, false, null, m);
         for (let ply = 0; ply < 120 && g.winner === null; ply++) {
             const s = Q.State.fromOriginal(g);
@@ -128,4 +130,134 @@ test("analysis replays a map game on the side it was played, with its fences", (
     assert.equal(positions.length, moves.length + 1);
     assert.deepEqual(Q.State.fromOriginal(last).pos, Q.State.fromOriginal(g).pos);
     assert.deepEqual([...Q.State.fromOriginal(last).wallsLeft], [...Q.State.fromOriginal(g).wallsLeft]);
+});
+
+test("v1 objects and links upgrade with the original board, goals and fence counts", () => {
+    const {name, fences, bottom, top, walls} = M.SAMPLES[0];
+    const legacy = {v: 1, name, fences, bottom, top, walls};
+    const link = Buffer.from(JSON.stringify(legacy)).toString("base64url");
+    assert.deepEqual(M.fromHash("#map=" + link), M.SAMPLES[0]);
+    assert.deepEqual(M.clean(legacy), M.SAMPLES[0]);
+    const game = new Game(false, false, null, legacy);
+    assert.equal(game.engineCompatible, true);
+    assert.equal(game.pawn0.goalRow, 8);
+    assert.equal(game.pawn1.goalRow, 0);
+});
+
+test("compact v2 links preserve custom maps, and goal and barrier placement order doesn't matter", () => {
+    const map = {...M.SAMPLES[3], walls: {bottom: 5, top: 13}, fences: [["h", 0, 0], ["v", 4, 0]]};
+    const copy = M.fromHash("#map=" + M.encode(map));
+    assert.deepEqual(copy, map);
+    const turned = M.rotate(map);
+    assert.deepEqual(turned.barriers, [[4, 4], [3, 3], [2, 2]]);
+    assert.deepEqual(turned.fences, [["h", 5, 5], ["v", 1, 5]]);
+    assert.deepEqual(turned.goals.bottom, [[0, 6], [0, 0]]);
+    assert.deepEqual(turned.walls, {bottom: 13, top: 5});
+    assert.deepEqual(M.rotate(turned), map);
+    assert.equal(M.findIdentical([map], {...map, barriers: [...map.barriers].reverse(),
+        goals: {...map.goals, bottom: [...map.goals.bottom].reverse()}}), 0);
+});
+
+test("resizing keeps in-bounds edits, restores missing starts and goals, and scales default fence counts", () => {
+    const map = M.clean({size: 15, bottom: [14, 14], top: [1, 1],
+        fences: [["h", 2, 0], ["v", 1, 4]], barriers: [[3, 2], [2, 5]],
+        goals: {bottom: [[0, 4], [1, 7]], top: [[14, 4]]}, walls: {top: 3}});
+    const next = M.resize(map, 5);
+    assert.deepEqual(next.fences, [["h", 2, 0]]);
+    assert.deepEqual(next.barriers, [[3, 2]]);
+    assert.deepEqual(next.bottom, [4, 2]);
+    assert.deepEqual(next.top, [1, 1]);
+    assert.deepEqual(next.goals, {bottom: [[0, 4]], top: M.defaultGoals(5).top});
+    assert.deepEqual(next.walls, {bottom: 5, top: 3});
+    assert.equal(M.clean({size: 19}).walls.bottom, 20);
+    assert.match(M.problem({...map, size: 20}), /size/);
+});
+
+test("barriers block steps and straight jumps, opening both diagonals", () => {
+    const map = M.clean({size: 5, bottom: [3, 2], top: [2, 2], barriers: [[1, 2], [3, 3]]});
+    const g = new Game(true, false, null, map);
+    assert.equal(g.movePawn(3, 3, true), false);
+    assert.equal(g.movePawn(1, 2, true), false);
+    assert.equal(g.validNextPositions[2][1], true);
+    assert.equal(g.validNextPositions[2][3], true);
+    assert.equal(new Game(true, false, null, {...map, barriers: []}).validNextPositions[1][2], true);
+    const clone = Game.clone(g);
+    assert.equal(clone.pawnOfTurn.isHumanSide, true);
+    assert.equal(clone.size, 5);
+    assert.equal(clone.engineCompatible, false);
+    assert.equal(clone.movePawn(2, 3, true), true);
+    assert.equal(g.turn, 0);
+});
+
+test("fences need four open squares, including at the board edges", () => {
+    const map = M.clean({size: 5, barriers: [[1, 2]]});
+    const g = new Game(true, false, null, map);
+    for (const [r, c] of [[0, 1], [1, 2], [4, 2], [0, 4], [-1, 1]]) {
+        assert.equal(g.placeHorizontalWall(r, c, true), false);
+        assert.equal(g.placeVerticalWall(r, c, true), false);
+    }
+    assert.equal(g.placeHorizontalWall(3, 3, true), true);
+    assert.match(M.problem({...map, fences: [["h", 0, 2]]}), /touches a barrier/);
+    assert.match(M.problem({...map, fences: [["v", 0, 4]]}), /off the board/);
+    assert.match(M.problem({...map, bottom: [1, 2]}), /start square is on a barrier/);
+    assert.match(M.problem({...map, goals: {...map.goals, bottom: [[1, 2]]}}), /goal square is on a barrier/);
+});
+
+test("any goal square wins, and walls must preserve a path to at least one goal", () => {
+    const map = M.clean({size: 5, bottom: [3, 2], top: [0, 2],
+        goals: {bottom: [[2, 2], [3, 3]], top: [[4, 4]]}});
+    for (const goal of map.goals.bottom) {
+        const g = new Game(true, false, null, map);
+        assert.equal(g.doMove([goal, null, null], true), true);
+        assert.equal(g.winner, g.pawn0);
+    }
+    assert.match(M.problem({...map, goals: {...map.goals, bottom: []}}), /needs a goal/);
+    assert.match(M.problem({...map, bottom: [2, 2]}), /own goal square/);
+    const corridor = M.clean({size: 5, bottom: [4, 0], top: [0, 2], barriers: [[2, 2], [2, 3], [2, 4]],
+        goals: {bottom: [[0, 0], [0, 4]], top: [[0, 4]]}});
+    const g = new Game(true, false, null, corridor);
+    assert.equal(g.validNextWalls.horizontal[2][0], true);
+    assert.equal(g.placeHorizontalWall(2, 0, true), false);
+    assert.match(M.problem({...corridor, fences: [["h", 2, 0]]}), /no path/);
+    corridor.goals.bottom.push([4, 4]);
+    assert.equal(new Game(true, false, null, corridor).placeHorizontalWall(2, 0, true), true);
+});
+
+test("seeded legal games finish on 5, 9 and 15 square custom boards", () => {
+    const AI = vm.runInContext("AI", ctx);
+    for (const size of [5, 9, 15]) for (let i = 0; i < 6; i++) {
+        const m = size - 1, mid = Math.floor(m / 2), r = rng(size * 7 + i);
+        const map = M.clean({size, barriers: [[mid, 0], [mid, m]],
+            goals: {bottom: [[0, 0], [0, m]], top: [[m, 0], [m, m]]}});
+        const g = new Game(i % 2 === 0, false, null, i % 3 ? map : M.rotate(map));
+        for (let ply = 0; ply < 350 && g.winner === null; ply++) {
+            let moves = [];
+            if (g.pawnOfTurn.numberOfLeftWalls > 0 && r() < 0.2) {
+                moves = [...g.getArrOfValidNoBlockNextHorizontalWallPositions().map(at => [null, at, null]),
+                    ...g.getArrOfValidNoBlockNextVerticalWallPositions().map(at => [null, null, at])];
+            }
+            if (!moves.length) {
+                const positions = r() < 0.8 ? AI.chooseShortestPathNextPawnPositionsThoroughly(g).map(p => [p.row, p.col])
+                    : g.getArrOfValidNextPositionTuples();
+                moves = positions.map(pos => [pos, null, null]);
+            }
+            assert.ok(moves.length, "no legal moves at ply " + ply);
+            assert.equal(g.doMove(moves[Math.floor(r() * moves.length)], true), true);
+        }
+        assert.ok(g.winner, size + " square game did not finish");
+        assert.ok(g.winner.isGoal(g.winner.position.row, g.winner.position.col));
+    }
+});
+
+test("custom records replay for Continue and stay out of engine analysis", () => {
+    const A = require("../src/js/analysis.js");
+    const map = M.SAMPLES[3], rotated = M.rotate(map);
+    const g = new Game(false, false, null, rotated);
+    const move = [g.getArrOfValidNextPositionTuples()[0], null, null];
+    assert.equal(g.doMove(move, true), true);
+    const record = {humanFirst: false, map: {map, side: 2}, moves: [{by: "bot", move}]};
+    const positions = A.replay(record, Game);
+    assert.equal(positions[1].size, rotated.size);
+    assert.deepEqual(positions[1].board.pawns, g.board.pawns);
+    assert.throws(() => A.analyze(positions, 1, null, () => {}), /standard board/);
 });

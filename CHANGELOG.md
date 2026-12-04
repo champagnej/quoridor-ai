@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.0 (2026-12-03)
+
+- **Build maps from 5×5 to 19×19.** Add barrier squares that pawns can't enter and pick the squares
+  each side needs to reach. Try Corner run, a new 7×7 starter map.
+- Play and share the new maps at every level. Custom sizes, barriers and goal sets use the classic bot.
+  The analysis board is available on standard-size maps with the original goal rows and open squares.
+- **Starting fences are sliders**, from 0 to 20 with unlimited at the far right, on the new-game card and in the
+  map editor.
+
 ## 0.14.2 (2026-12-03)
 
 - **Expert no longer gives up.** When a game looked lost, every move scored about the same, so Expert played

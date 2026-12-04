@@ -38,9 +38,10 @@ class Controller {
                 this.aiThinking = false;
                 this.doMove(data);
             } else {
-                // New bot: {move, stats}
+                // Worker replies can carry a win estimate.
                 this.aiThinking = false;
-                this.doMove(data.move, data.stats);
+                if (data.move) this.doMove(data.move, data.stats);
+                else this.view.printMessage(this.view.gameLevel + " AI has no legal move");
             }
         }
         this.worker.onmessage = onMessageFunc.bind(this);
@@ -75,7 +76,7 @@ class Controller {
         this.resigned = false;
         this.setNewWorker();
         const m = record.map;
-        this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : m.map) : null;
+        this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : QMaps.clean(m.map)) : null;
         this.gameHistory = positions;
         this.gameHistoryTrashCan = [];
         this.chances = [];
@@ -93,7 +94,7 @@ class Controller {
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
         this.setNewWorker();
-        this.map = map && side === 2 ? QMaps.rotate(map) : map;
+        this.map = map ? (side === 2 ? QMaps.rotate(map) : QMaps.clean(map)) : null;
         if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
         this.game = new Game(isHumanPlayerFirst, false, fences, this.map);
         this.gameHistory = [];
@@ -198,7 +199,7 @@ class Controller {
 
     // Let the bot think about the position on your turn (the worker decides which levels do).
     ponder() {
-        if (this.aiDevelopMode || this.game.winner !== null || !this.game.pawnOfTurn.isHumanPlayer) return;
+        if (this.aiDevelopMode || !this.game.engineCompatible || this.game.winner !== null || !this.game.pawnOfTurn.isHumanPlayer) return;
         this.worker.postMessage({ponder: true, game: this.game, numOfMCTSSimulations: this.numOfMCTSSimulations});
     }
 

@@ -126,12 +126,14 @@ class PawnPosition {
 * Represents a pawn
 */
 class Pawn {
-    constructor(index, isHumanSide, isHumanPlayer, forClone = false, walls = 10) {
+    constructor(index, isHumanSide, isHumanPlayer, forClone = false, walls = 10, size = 9) {
         this.index = null;
         this.isHumanSide = null;
         this.isHumanPlayer = null;
         this.position = null;
         this.goalRow = null;
+        this.goals = null;
+        this.goalGrid = null;
         this.numberOfLeftWalls = null;
         if (!forClone) {
             // index === 0 represents a light-colored pawn (which moves first).
@@ -140,15 +142,19 @@ class Pawn {
             this.isHumanPlayer = isHumanPlayer;
             if (isHumanSide === true) {
                 this.isHumanSide = true;
-                this.position = new PawnPosition(8, 4);
+                this.position = new PawnPosition(size - 1, Math.floor(size / 2));
                 this.goalRow = 0;
             } else {
                 this.isHumanSide = false;
-                this.position = new PawnPosition(0, 4);
-                this.goalRow = 8;
+                this.position = new PawnPosition(0, Math.floor(size / 2));
+                this.goalRow = size - 1;
             }
             this.numberOfLeftWalls = walls;
         }
+    }
+
+    isGoal(row, col) {
+        return this.goalGrid ? this.goalGrid[row][col] : row === this.goalRow;
     }
 }
 
@@ -158,7 +164,7 @@ class Pawn {
 */
 class Board {
     // fences: starting fences {human, bot} for odds games (2026-12-03); 10 each when left out.
-    constructor(isHumanPlayerFirst, forClone = false, fences = null) {
+    constructor(isHumanPlayerFirst, forClone = false, fences = null, size = 9) {
         this.pawns = null;
         this.walls = null;
         if (!forClone) {
@@ -166,12 +172,12 @@ class Board {
             // this.pawns[1] represents a dark-colored pawn.
             const h = fences ? fences.human : 10, b = fences ? fences.bot : 10;
             if (isHumanPlayerFirst === true) {
-                this.pawns = [new Pawn(0, true, true, false, h), new Pawn(1, false, false, false, b)];
+                this.pawns = [new Pawn(0, true, true, false, h, size), new Pawn(1, false, false, false, b, size)];
             } else {
-                this.pawns = [new Pawn(0, false, false, false, b), new Pawn(1, true, true, false, h)];
+                this.pawns = [new Pawn(0, false, false, false, b, size), new Pawn(1, true, true, false, h, size)];
             }
-            // horizontal, vertical: each is a 8 by 8 2D array, true: there is a wall, false: there is not a wall.
-            this.walls = {horizontal: create2DArrayInitializedTo(8, 8, false), vertical: create2DArrayInitializedTo(8, 8, false)};
+            // Each orientation has (size - 1) rows and columns of fence slots.
+            this.walls = {horizontal: create2DArrayInitializedTo(size - 1, size - 1, false), vertical: create2DArrayInitializedTo(size - 1, size - 1, false)};
         }
     }
 }
@@ -184,6 +190,12 @@ class Game {
     // map (2026-12-03): {fences: [["h"|"v", row, col], ...], bottom: [row, col], top: [row, col]} or null for the
     // standard board. Its fences are permanent and belong to nobody. You always play from the bottom.
     constructor(isHumanPlayerFirst, forClone = false, fences = null, map = null) {
+        const size = map?.size ?? 9;
+        if (!Number.isInteger(size) || size < 5 || size > 19) throw new Error("map: size must be 5 to 19");
+        this.size = size;
+        this.barriers = [];
+        this.mapFences = [];
+        this.engineCompatible = size === 9;
         this.board = null;
         this.winner = null;
         this._turn = null;
@@ -195,24 +207,26 @@ class Game {
         this._validNextPositions = null;
         this._validNextPositionsUpdated = null;
         if (!forClone) {
-            this.board = new Board(isHumanPlayerFirst, false, fences);
+            const defaultWalls = Math.min(20, Math.round(10 * (size - 1) / 8));
+            const starting = fences || {human: map?.walls?.bottom ?? defaultWalls, bot: map?.walls?.top ?? defaultWalls};
+            this.board = new Board(isHumanPlayerFirst, false, starting, size);
             this.winner = null;
             this._turn = 0;
 
-            // horizontal, vertical: each is a 8 by 8 2D bool array; true indicates valid location, false indicates not valid wall location.
+            // horizontal, vertical: each is a (size - 1) by (size - 1) array; true indicates valid location, false indicates not valid wall location.
             // this should be only updated each time placing a wall 
-            this.validNextWalls = {horizontal: create2DArrayInitializedTo(8, 8, true), vertical: create2DArrayInitializedTo(8, 8, true)};
+            this.validNextWalls = {horizontal: create2DArrayInitializedTo(size - 1, size - 1, true), vertical: create2DArrayInitializedTo(size - 1, size - 1, true)};
 
             // probable next probable walls: it's for expansion phase of Monte Carlo Tree Search.
-            this._probableNextWalls = {horizontal: create2DArrayInitializedTo(8, 8, false), vertical: create2DArrayInitializedTo(8, 8, false)};
+            this._probableNextWalls = {horizontal: create2DArrayInitializedTo(size - 1, size - 1, false), vertical: create2DArrayInitializedTo(size - 1, size - 1, false)};
             this._probableValidNextWalls = null;
             this._probableValidNextWallsUpdated = false;
 
             // whether ways to adjacency is blocked (not open) or not blocked (open) by a wall
             // this should be only updated each time placing a wall
-            this.openWays = {upDown: create2DArrayInitializedTo(8, 9, true), leftRight: create2DArrayInitializedTo(9, 8, true)};
+            this.openWays = {upDown: create2DArrayInitializedTo(size - 1, size, true), leftRight: create2DArrayInitializedTo(size, size - 1, true)};
 
-            this._validNextPositions = create2DArrayInitializedTo(9, 9, false);
+            this._validNextPositions = create2DArrayInitializedTo(this.size, this.size, false);
             this._validNextPositionsUpdated = false;
             if (map) this._applyMap(map);
         }
@@ -277,9 +291,9 @@ class Game {
         // leftmost and rightmost horizontal walls
         // after several turns
         if (this.turn >= 6) {
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < this.size - 1; i++) {
                 _probableValidNextWalls.horizontal[i][0] = true;
-                _probableValidNextWalls.horizontal[i][7] = true;
+                _probableValidNextWalls.horizontal[i][this.size - 2] = true;
             }
         }
         
@@ -355,43 +369,30 @@ class Game {
     // this method checks if the pawnMoveTuple of the pawn of this turn is valid against walls on the board and the board size.
     // this method do not check the validity against the other pawn's position. 
     isValidNextMoveNotConsideringOtherPawn(currentPosition, pawnMoveTuple) {
-        if (pawnMoveTuple[0] === -1 && pawnMoveTuple[1] === 0) { // up
-            return (currentPosition.row > 0 && this.openWays.upDown[currentPosition.row - 1][currentPosition.col]);
-        }
-        if (pawnMoveTuple[0] === 1 && pawnMoveTuple[1] === 0) { // down
-            return (currentPosition.row < 8 && this.openWays.upDown[currentPosition.row][currentPosition.col]);
-        }
-        else if (pawnMoveTuple[0] === 0 && pawnMoveTuple[1] === -1) { // left
-            return (currentPosition.col > 0 && this.openWays.leftRight[currentPosition.row][currentPosition.col - 1]);
-        }
-        else if (pawnMoveTuple[0] === 0 && pawnMoveTuple[1] === 1) { // right
-            return (currentPosition.col < 8 && this.openWays.leftRight[currentPosition.row][currentPosition.col]);
-        } else {
-            throw "pawnMoveTuple should be one of [1, 0], [-1, 0], [0, 1], [0, -1]"
-        }
+        return this.isOpenWay(currentPosition.row, currentPosition.col, pawnMoveTuple);
     }
 
     isOpenWay(currentRow, currentCol, pawnMoveTuple) {
         if (pawnMoveTuple[0] === -1 && pawnMoveTuple[1] === 0)  {   // up
             return (currentRow > 0 && this.openWays.upDown[currentRow - 1][currentCol]);
         } else if (pawnMoveTuple[0] === 1 && pawnMoveTuple[1] === 0) {  //down
-            return (currentRow < 8 && this.openWays.upDown[currentRow][currentCol]);
+            return (currentRow < this.size - 1 && this.openWays.upDown[currentRow][currentCol]);
         } else if (pawnMoveTuple[0] === 0 && pawnMoveTuple[1] === -1) {  // left
             return (currentCol > 0 && this.openWays.leftRight[currentRow][currentCol - 1]);
         } else if (pawnMoveTuple[0] === 0 && pawnMoveTuple[1] === 1) {  // right
-            return (currentCol < 8 && this.openWays.leftRight[currentRow][currentCol]);
+            return (currentCol < this.size - 1 && this.openWays.leftRight[currentRow][currentCol]);
         } else {
             throw "pawnMoveTuple should be one of [1, 0], [-1, 0], [0, 1], [0, -1]"
         }
     }
 
     movePawn(row, col, needCheck = false) {
-        if (needCheck && this.validNextPositions[row][col] !== true) {
+        if (needCheck && this.validNextPositions[row]?.[col] !== true) {
             return false;
         }
         this.pawnOfTurn.position.row = row;
         this.pawnOfTurn.position.col = col;
-        if (this.pawnOfTurn.goalRow === this.pawnOfTurn.position.row) {
+        if (this.pawnOfTurn.isGoal(row, col)) {
             this.winner = this.pawnOfTurn;
         }
         this.turn++;
@@ -408,7 +409,7 @@ class Game {
                     return true;
                 }
             }
-            if (row <= 6) {
+            if (row <= this.size - 3) {
                 if (this.board.walls.vertical[row+1][col-1]) {
                     return true;
                 }
@@ -423,7 +424,7 @@ class Game {
     }
 
     testIfAdjecentToOtherWallForHorizontalWallRight(row, col) {
-        if (col <= 6) {
+        if (col <= this.size - 3) {
             if (this.board.walls.vertical[row][col+1]) {
                 return true;
             }
@@ -432,12 +433,12 @@ class Game {
                     return true;
                 }
             }
-            if (row <= 6) {
+            if (row <= this.size - 3) {
                 if (this.board.walls.vertical[row+1][col+1]) {
                     return true;
                 }
             }
-            if (col <= 5) {
+            if (col <= this.size - 4) {
                 if (this.board.walls.horizontal[row][col+2]) {
                     return true;
                 }
@@ -452,7 +453,7 @@ class Game {
                 return true;
             }
         }
-        if (row <= 6) {
+        if (row <= this.size - 3) {
             if (this.board.walls.vertical[row+1][col]) {
                 return true;
             }
@@ -464,7 +465,7 @@ class Game {
         // if left side is connected with border of board or other wall
         const left = (col === 0 || this.testIfAdjecentToOtherWallForHorizontalWallLeft(row, col));
         // if right side is connected with border of board or other wall
-        const right = (col === 7 || this.testIfAdjecentToOtherWallForHorizontalWallRight(row, col));
+        const right = (col === this.size - 2 || this.testIfAdjecentToOtherWallForHorizontalWallRight(row, col));
         const middle = this.testIfAdjecentToOtherWallForHorizontalWallMiddle(row, col);
         return (left && right) || (right && middle) || (middle && left);
     }
@@ -479,7 +480,7 @@ class Game {
                     return true;
                 }
             }
-            if (col <= 6) {
+            if (col <= this.size - 3) {
                 if (this.board.walls.horizontal[row-1][col+1]) {
                     return true;
                 }
@@ -494,7 +495,7 @@ class Game {
     }
 
     testIfAdjecentToOtherWallForVerticalWallBottom(row, col) {
-        if (row <= 6) {
+        if (row <= this.size - 3) {
             if (this.board.walls.horizontal[row+1][col]) {
                 return true;
             }
@@ -503,12 +504,12 @@ class Game {
                     return true;
                 }
             }
-            if (col <= 6) {
+            if (col <= this.size - 3) {
                 if (this.board.walls.horizontal[row+1][col+1]) {
                     return true;
                 }
             }
-            if (row <= 5) {
+            if (row <= this.size - 4) {
                 if (this.board.walls.vertical[row+2][col]) {
                     return true;
                 }
@@ -523,7 +524,7 @@ class Game {
                 return true;
             }
         }
-        if (col <= 6) {
+        if (col <= this.size - 3) {
             if (this.board.walls.horizontal[row][col+1]) {
                 return true;
             }
@@ -535,14 +536,15 @@ class Game {
         // if top side is connected with border of board or other wall
         const top = (row === 0) || this.testIfAdjecentToOtherWallForVerticalWallTop(row, col);
         // if bottom side is connected with border of board or other wall
-        const bottom = (row === 7) || this.testIfAdjecentToOtherWallForVerticalWallBottom(row, col);
+        const bottom = (row === this.size - 2) || this.testIfAdjecentToOtherWallForVerticalWallBottom(row, col);
         const middle = this.testIfAdjecentToOtherWallForVerticalWallMiddle(row, col);
         return (top && bottom) || (bottom && middle) || (middle && top);
     }
 
     testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(row, col) {
+        if (!this.validNextWalls.horizontal[row]?.[col]) return false;
         // wall which does not connected on two points do not block path.
-        if (!this.testIfConnectedOnTwoPointsForHorizontalWall(row, col)) {
+        if (!this.barriers.length && !this.testIfConnectedOnTwoPointsForHorizontalWall(row, col)) {
             return true;
         }
         this.openWays.upDown[row][col] = false;
@@ -554,8 +556,9 @@ class Game {
     }
 
     testIfExistPathsToGoalLinesAfterPlaceVerticalWall(row, col) {
+        if (!this.validNextWalls.vertical[row]?.[col]) return false;
         // wall which does not connected on two points do not block path.
-        if (!this.testIfConnectedOnTwoPointsForVerticalWall(row, col)) {
+        if (!this.barriers.length && !this.testIfConnectedOnTwoPointsForVerticalWall(row, col)) {
             return true;
         }
         this.openWays.leftRight[row][col] = false;
@@ -571,7 +574,7 @@ class Game {
         const placeHorizontalWallAt = move[1];
         const placeVerticalWallAt = move[2];
         if (movePawnTo) {
-            return this.validNextPositions[movePawnTo[0]][movePawnTo[1]];
+            return this.validNextPositions[movePawnTo[0]]?.[movePawnTo[1]] === true;
         } else if (placeHorizontalWallAt) {
             return this.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(placeHorizontalWallAt[0], placeHorizontalWallAt[1]);
         } else if (placeVerticalWallAt) {
@@ -583,7 +586,7 @@ class Game {
         if (row >= 1) {
             this._probableNextWalls.vertical[row-1][col] = true;
         }
-        if (row <= 6) {
+        if (row <= this.size - 3) {
             this._probableNextWalls.vertical[row+1][col] = true;
         }
         if (col >= 1) {
@@ -591,7 +594,7 @@ class Game {
             if (row >= 1) {
                 this._probableNextWalls.vertical[row-1][col-1] = true;
             }
-            if (row <= 6) {
+            if (row <= this.size - 3) {
                 this._probableNextWalls.vertical[row+1][col-1] = true;
             }
             if (col >= 2) {
@@ -602,18 +605,18 @@ class Game {
                 }
             }
         }
-        if (col <= 6) {
+        if (col <= this.size - 3) {
             this._probableNextWalls.vertical[row][col+1] = true;
             if (row >= 1) {
                 this._probableNextWalls.vertical[row-1][col+1] = true;
             }
-            if (row <= 6) {
+            if (row <= this.size - 3) {
                 this._probableNextWalls.vertical[row+1][col+1] = true;
             }
-            if (col <= 5) {
+            if (col <= this.size - 4) {
                 this._probableNextWalls.horizontal[row][col+2] = true;
                 this._probableNextWalls.vertical[row][col+2] = true;
-                if (col <= 4) {
+                if (col <= this.size - 5) {
                     this._probableNextWalls.horizontal[row][col+3] = true;
                 }
             }
@@ -624,7 +627,7 @@ class Game {
         if (col >= 1) {
             this._probableNextWalls.horizontal[row][col-1] = true;
         }
-        if (col <= 6) {
+        if (col <= this.size - 3) {
             this._probableNextWalls.horizontal[row][col+1] = true;
         }
         if (row >= 1) {
@@ -632,7 +635,7 @@ class Game {
             if (col >= 1) {
                 this._probableNextWalls.horizontal[row-1][col-1] = true;
             }
-            if (col <= 6) {
+            if (col <= this.size - 3) {
                 this._probableNextWalls.horizontal[row-1][col+1] = true;
             }
             if (row >= 2) {
@@ -643,18 +646,18 @@ class Game {
                 }
             }
         }
-        if (row <= 6) {
+        if (row <= this.size - 3) {
             this._probableNextWalls.horizontal[row+1][col] = true;
             if (col >= 1) {
                 this._probableNextWalls.horizontal[row+1][col-1] = true;
             }
-            if (col <= 6) {
+            if (col <= this.size - 3) {
                 this._probableNextWalls.horizontal[row+1][col+1] = true;
             }
-            if (row <= 5) {
+            if (row <= this.size - 4) {
                 this._probableNextWalls.vertical[row+2][col] = true;
                 this._probableNextWalls.horizontal[row+2][col] = true;
-                if (row <= 4) {
+                if (row <= this.size - 5) {
                     this._probableNextWalls.vertical[row+3][col] = true;
                 }
             }
@@ -662,7 +665,7 @@ class Game {
     }
 
     placeHorizontalWall(row, col, needCheck = false) {
-        if (needCheck && !this.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(row, col)) {
+        if (needCheck && (this.pawnOfTurn.numberOfLeftWalls <= 0 || !this.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(row, col))) {
             return false;
         }
         this.openWays.upDown[row][col] = false;
@@ -672,7 +675,7 @@ class Game {
         if (col > 0) {
             this.validNextWalls.horizontal[row][col - 1] = false;
         }
-        if (col < 7) {
+        if (col < this.size - 2) {
             this.validNextWalls.horizontal[row][col + 1] = false;
         }
         this.board.walls.horizontal[row][col] = true;
@@ -684,7 +687,7 @@ class Game {
     }
 
     placeVerticalWall(row, col, needCheck = false) {
-        if (needCheck && !this.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(row, col)) {
+        if (needCheck && (this.pawnOfTurn.numberOfLeftWalls <= 0 || !this.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(row, col))) {
             return false;
         }
         this.openWays.leftRight[row][col] = false;
@@ -694,7 +697,7 @@ class Game {
         if (row > 0) {
             this.validNextWalls.vertical[row-1][col] = false;
         }
-        if (row < 7) {
+        if (row < this.size - 2) {
             this.validNextWalls.vertical[row+1][col] = false;
         }
         this.board.walls.vertical[row][col] = true;
@@ -705,22 +708,91 @@ class Game {
         return true;
     }
 
-    // Puts a map's start squares and permanent fences on a new board. Throws if the map breaks a rule: fences that
-    // overlap or cross, a start square on that pawn's own goal row or shared, or a pawn walled off from its goal.
+    static isGoalRow(goals, size, row) {
+        return goals.length === size && new Set(goals.map(([, c]) => c)).size === size
+            && goals.every(([r, c]) => r === row && Number.isInteger(c) && c >= 0 && c < size);
+    }
+
+    static supportsMap(map) {
+        if (!map) return true;
+        const size = map.size ?? 9;
+        return size === 9 && !map.barriers?.length && (!map.goals ||
+            (Game.isGoalRow(map.goals.bottom, size, 0) && Game.isGoalRow(map.goals.top, size, size - 1)));
+    }
+
+    // Barriers close every edge into their square, including the landing edge of a straight jump.
+    // Fences need four open squares, cannot cross or overlap, and must leave each pawn a path to
+    // any of its goals. Each side needs a goal. Its start must be open, distinct and outside its own goals.
     _applyMap(map) {
-        const ok = ([r, c], goal) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 9 && c >= 0 && c < 9 && r !== goal;
-        if (!ok(map.bottom, 0) || !ok(map.top, 8)) throw new Error("map: a start square is off the board or on its own goal row");
-        if (map.bottom[0] === map.top[0] && map.bottom[1] === map.top[1]) throw new Error("map: both pawns start on the same square");
-        for (const p of this.board.pawns) {
-            const [r, c] = p.isHumanSide ? map.bottom : map.top;
-            p.position = new PawnPosition(r, c);
-        }
-        const left = this.board.pawns.map(p => p.numberOfLeftWalls);
-        for (const [t, r, c] of map.fences || []) {
-            const free = t === "h" ? this.validNextWalls.horizontal : t === "v" ? this.validNextWalls.vertical : null;
-            if (!free || !Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r > 7 || c < 0 || c > 7 || !free[r][c]) {
-                throw new Error("map: fence " + t + " " + r + "," + c + " is off the board or overlaps another");
+        const size = this.size, last = size - 1;
+        const inside = pos => Array.isArray(pos) && pos.length === 2 &&
+            pos.every(x => Number.isInteger(x) && x >= 0 && x < size);
+        const blocked = create2DArrayInitializedTo(size, size, false);
+        if (map.barriers !== undefined && !Array.isArray(map.barriers)) throw new Error("map: invalid barriers");
+        for (const pos of map.barriers || []) {
+            if (!inside(pos)) throw new Error("map: a barrier is off the board");
+            const [r, c] = pos;
+            if (blocked[r][c]) throw new Error("map: duplicate barrier");
+            blocked[r][c] = true;
+            this.barriers.push([r, c]);
+            if (r > 0) this.openWays.upDown[r - 1][c] = false;
+            if (r < last) this.openWays.upDown[r][c] = false;
+            if (c > 0) this.openWays.leftRight[r][c - 1] = false;
+            if (c < last) this.openWays.leftRight[r][c] = false;
+            for (let i = Math.max(0, r - 1); i <= Math.min(r, last - 1); i++) {
+                for (let j = Math.max(0, c - 1); j <= Math.min(c, last - 1); j++) {
+                    this.validNextWalls.horizontal[i][j] = false;
+                    this.validNextWalls.vertical[i][j] = false;
+                }
             }
+        }
+
+        for (const pawn of this.board.pawns) {
+            const side = pawn.isHumanSide ? "bottom" : "top";
+            if (map.goals !== undefined) {
+                const goals = map.goals?.[side];
+                if (!Array.isArray(goals) || !goals.length) throw new Error("map: each side needs a goal square");
+                const goalGrid = create2DArrayInitializedTo(size, size, false);
+                for (const goal of goals) {
+                    if (!inside(goal)) throw new Error("map: a goal square is off the board");
+                    const [r, c] = goal;
+                    if (blocked[r][c]) throw new Error("map: a goal square is on a barrier");
+                    if (goalGrid[r][c]) throw new Error("map: duplicate goal square");
+                    goalGrid[r][c] = true;
+                }
+                if (!Game.isGoalRow(goals, size, pawn.goalRow)) {
+                    pawn.goals = goals.map(pos => [...pos]);
+                    pawn.goalGrid = goalGrid;
+                }
+            } else if (blocked[pawn.goalRow].some(Boolean)) {
+                throw new Error("map: a goal square is on a barrier");
+            }
+            const start = map[side];
+            if (!inside(start)) throw new Error("map: a start square is off the board");
+            const [r, c] = start;
+            if (blocked[r][c]) throw new Error("map: a start square is on a barrier");
+            if (pawn.isGoal(r, c)) {
+                throw new Error("map: a start square is on its own " + (pawn.goals ? "goal square" : "goal row"));
+            }
+            pawn.position = new PawnPosition(r, c);
+        }
+        if (this.pawn0.position.equals(this.pawn1.position)) throw new Error("map: both pawns start on the same square");
+        this.engineCompatible = size === 9 && !this.barriers.length && !this.pawn0.goals && !this.pawn1.goals;
+
+        const left = this.board.pawns.map(p => p.numberOfLeftWalls);
+        if (map.fences !== undefined && !Array.isArray(map.fences)) throw new Error("map: invalid fences");
+        for (const fence of map.fences || []) {
+            if (!Array.isArray(fence) || fence.length !== 3) throw new Error("map: invalid fence");
+            const [t, r, c] = fence;
+            const free = t === "h" ? this.validNextWalls.horizontal : t === "v" ? this.validNextWalls.vertical : null;
+            if (!free || !inside([r, c]) || r === last || c === last) {
+                throw new Error("map: a fence is off the board");
+            }
+            if (blocked[r][c] || blocked[r + 1][c] || blocked[r][c + 1] || blocked[r + 1][c + 1]) {
+                throw new Error("map: a fence touches a barrier");
+            }
+            if (!free[r][c]) throw new Error("map: a fence overlaps or crosses another");
+            this.mapFences.push([t, r, c]);
             if (t === "h") this.placeHorizontalWall(r, c); else this.placeVerticalWall(r, c);
         }
         this.board.pawns.forEach((p, i) => { p.numberOfLeftWalls = left[i]; });
@@ -750,33 +822,23 @@ class Game {
         return (this._existPathToGoalLineFor(this.pawnOfTurn) && this._existPathToGoalLineFor(this.pawnOfNotTurn))
     }
     
-    // Intuitively DFS would be better than BFS on this function.
-    // Tested somewhat between DFS and BFS for checking intuition.
     _existPathToGoalLineFor(pawn) {
-        const visited = create2DArrayInitializedTo(9, 9, false);
-        const pawnMoveTuples = [MOVE_UP, MOVE_LEFT, MOVE_RIGHT, MOVE_DOWN];
-        const depthFirstSearch = function(currentRow, currentCol, goalRow) {
-            for (const pawnMoveTuple of pawnMoveTuples) {
-                if (this.isOpenWay(currentRow, currentCol, pawnMoveTuple)) {
-                    const nextRow = currentRow + pawnMoveTuple[0];
-                    const nextCol = currentCol + pawnMoveTuple[1];
-                    if (!visited[nextRow][nextCol]) {
-                        visited[nextRow][nextCol] = true;
-                        if (nextRow === goalRow) {
-                            return true;
-                        }
-                        if(depthFirstSearch.bind(this)(nextRow, nextCol, goalRow)) {
-                            return true;
-                        }
-                    }
-                }
+        const visited = create2DArrayInitializedTo(this.size, this.size, false);
+        const ways = [MOVE_UP, MOVE_LEFT, MOVE_RIGHT, MOVE_DOWN];
+        const visit = (row, col) => {
+            if (pawn.isGoal(row, col)) return true;
+            visited[row][col] = true;
+            for (const way of ways) {
+                const r = row + way[0], c = col + way[1];
+                if (this.isOpenWay(row, col, way) && !visited[r][c] && visit(r, c)) return true;
             }
             return false;
         };
-        return depthFirstSearch.bind(this)(pawn.position.row, pawn.position.col, pawn.goalRow);
+        return visit(pawn.position.row, pawn.position.col);
     }
 
     static setWallsBesidePawn(wall2DArrays, pawn) {       
+        const lastSlot = wall2DArrays.horizontal.length - 1;
         const row = pawn.position.row;
         const col = pawn.position.col;
         if (row >= 1) {
@@ -787,10 +849,10 @@ class Game {
                     wall2DArrays.horizontal[row-1][col-2] = true;
                 }
             }
-            if (col <= 7) {
+            if (col <= lastSlot) {
                 wall2DArrays.horizontal[row-1][col] = true;
                 wall2DArrays.vertical[row-1][col] = true;
-                if (col <= 6) {
+                if (col < lastSlot) {
                     wall2DArrays.horizontal[row-1][col+1] = true;
                 }
             }
@@ -798,12 +860,12 @@ class Game {
                 if (col >= 1) { 
                     wall2DArrays.vertical[row-2][col-1] = true;
                 }
-                if (col <= 7) {
+                if (col <= lastSlot) {
                     wall2DArrays.vertical[row-2][col] = true;
                 }
             }
         }
-        if (row <= 7) {
+        if (row <= lastSlot) {
             if (col >= 1) {
                 wall2DArrays.horizontal[row][col-1] = true;
                 wall2DArrays.vertical[row][col-1] = true;
@@ -811,18 +873,18 @@ class Game {
                     wall2DArrays.horizontal[row][col-2] = true;
                 }
             }
-            if (col <= 7) {
+            if (col <= lastSlot) {
                 wall2DArrays.horizontal[row][col] = true;
                 wall2DArrays.vertical[row][col] = true;
-                if (col <= 6) {
+                if (col < lastSlot) {
                     wall2DArrays.horizontal[row][col+1] = true;
                 }
             }
-            if (row <= 6) {
+            if (row < lastSlot) {
                 if (col >= 1) { 
                     wall2DArrays.vertical[row+1][col-1] = true;
                 }
-                if (col <= 7) {
+                if (col <= lastSlot) {
                     wall2DArrays.vertical[row+1][col] = true;
                 }
             }

@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.14.2";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.15.0";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -80,6 +80,7 @@ class GameRecorder {
     // Continue a saved game: later moves land in the same record. Its undone lines are kept in branches.
     resume(record) {
         this.rec = Object.assign({}, record, {trash: []});
+        if (record.map?.map) this.rec.map = {...record.map, map: QMaps.clean(record.map.map)};
         delete this.rec.sent;
         this.save();
     }

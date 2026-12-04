@@ -78,11 +78,10 @@
                     <p class="map_import_status" id="map_import_status" role="status"></p>
                     <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
                     <div class="fence_picker">
-                        <div class="stepper" id="fences_human"><span class="stepper_label">You</span><button type="button" aria-label="Fewer fences for you">&minus;</button><output>10</output><button type="button" aria-label="More fences for you">+</button></div>
-                        <div class="stepper" id="fences_bot"><span class="stepper_label">Bot</span><button type="button" aria-label="Fewer fences for the bot">&minus;</button><output>10</output><button type="button" aria-label="More fences for the bot">+</button></div>
+                        <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
+                        <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
                     </div>
-                    <div class="field_label">Your pawn</div>
-                    <div class="side_picker">
+                    <div class="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Light<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Dark<small>moves second</small></span></button>
                     </div>
@@ -107,6 +106,7 @@
                         <button type="button" class="primary_button" id="result_new_game">New game</button>
                         <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
                     </div>
+                    <p class="small" id="result_analysis_note" hidden></p>
                 </div>
             </div>
 
@@ -121,331 +121,7 @@
                 </div>
             </div>
             <!-- Toasts made by view.js: .fade_box.inout #note_message_box -->
-            <table id="board_table">
-                <tr class="row row0">
-                    <td class="col col0"><div class="pawn pawn0 hidden" id="pawn0"></div></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"><div class="pawn pawn1 hidden" id="pawn1"></div></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>  
-                <tr class="between_rows row0">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row1">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>  
-                <tr class="between_rows row1">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row2">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="between_rows row2">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row3">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>  
-                <tr class="between_rows row3">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row4">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="between_rows row4">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row5">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>  
-                <tr class="between_rows row5">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row6">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="between_rows row6">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row7">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>  
-                <tr class="between_rows row7">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-                <tr class="row row8">
-                    <td class="col col0"></td>
-                    <td class="between_cols col0"></td>
-                    <td class="col col1"></td>
-                    <td class="between_cols col1"></td>
-                    <td class="col col2"></td>
-                    <td class="between_cols col2"></td>
-                    <td class="col col3"></td>
-                    <td class="between_cols col3"></td>
-                    <td class="col col4"></td>
-                    <td class="between_cols col4"></td>
-                    <td class="col col5"></td>
-                    <td class="between_cols col5"></td>
-                    <td class="col col6"></td>
-                    <td class="between_cols col6"></td>
-                    <td class="col col7"></td>
-                    <td class="between_cols col7"></td>
-                    <td class="col col8"></td>
-                </tr>
-            </table>
+            <table id="board_table" aria-label="Game board"></table>
         </div>
 
         <div class="player_panel bottom">
@@ -516,18 +192,25 @@
         <h2 id="map_editor_title">Map editor</h2>
         <label class="map_name_label" for="map_name">Map name</label>
         <input type="text" id="map_name" placeholder="My map" maxlength="40">
+        <div class="map_editor_options">
+            <div class="stepper" id="map_size"><span class="stepper_label">Size</span><button type="button" aria-label="Smaller board">&minus;</button><output aria-live="polite">9×9</output><button type="button" aria-label="Larger board">+</button></div>
+            <button type="button" class="secondary_button" id="map_default_goals">Default goals</button>
+        </div>
         <div class="segmented" id="map_tools" role="group" aria-label="Editor tools">
             <button type="button" data-tool="fence" autofocus>Fence</button>
+            <button type="button" data-tool="barriers">Barrier</button>
             <button type="button" data-tool="bottom">Your start</button>
             <button type="button" data-tool="top">Bot start</button>
+            <button type="button" data-tool="bottom-goals">Your goal</button>
+            <button type="button" data-tool="top-goals">Bot goal</button>
             <button type="button" data-tool="erase">Erase</button>
         </div>
-        <div id="map_board_slot"></div>
+        <table id="map_editor_board" class="human_light" aria-label="Map board"></table>
         <p id="map_check" role="status">Ready to play</p>
         <div class="field_label">Starting fences</div>
         <div class="fence_picker">
-            <div class="stepper" id="map_fences_bottom"><span class="stepper_label">You</span><button type="button" aria-label="Fewer fences for you">&minus;</button><output>10</output><button type="button" aria-label="More fences for you">+</button></div>
-            <div class="stepper" id="map_fences_top"><span class="stepper_label">Bot</span><button type="button" aria-label="Fewer fences for the bot">&minus;</button><output>10</output><button type="button" aria-label="More fences for the bot">+</button></div>
+            <div class="stepper fence_slider" id="map_fences_bottom"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
+            <div class="stepper fence_slider" id="map_fences_top"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
         </div>
         <p class="map_status" role="status"></p>
         <div class="card_actions">

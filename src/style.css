@@ -3,10 +3,13 @@
 * Wide or landscape = board on the left, everything else in a side column.
 * The board geometry (cells, gaps, walls) all comes from --board-table-side-length.
 */
-:root, #map_editor_board {
+:root {
     --board-table-side-length: min(94vw, calc(100vh - 290px), 680px);
     --long-short-ratio: 3.2;
-    --short-length-number-in-board-table: calc(9 * var(--long-short-ratio) + 8);
+    --board-size: 9;
+}
+:root, #board_table, #map_editor_board {
+    --short-length-number-in-board-table: calc(var(--board-size) * var(--long-short-ratio) + var(--board-size) - 1);
     --short-length: calc(var(--board-table-side-length) / var(--short-length-number-in-board-table));
     --long-length: calc(var(--long-short-ratio) * var(--short-length));
     --wall-gap: calc(var(--short-length) * 0.25);
@@ -32,6 +35,7 @@
     --cell: #e7eaef;
     --wall: #e3a04a;
     --map-wall: #53d6bb;
+    --barrier: #151d2b;
     --pawn-light: #f2c94c;
     --pawn-light-ring: #9a7414;
     --pawn-dark: #262a33;
@@ -207,9 +211,16 @@ tr.row td.col {
     background-color: var(--cell);
     border-radius: 12%;
 }
-/* Goal rows: you go up, the AI goes down. Each end is tinted with the color of the pawn that wants it. */
-table.human_light tr.row.row0 td.col, table.human_dark tr.row.row8 td.col { background-color: var(--goal-light); }
-table.human_light tr.row.row8 td.col, table.human_dark tr.row.row0 td.col { background-color: var(--goal-dark); }
+/* Tint goals in the color of the pawn heading there. */
+table.human_light td.goal_bottom, table.human_dark td.goal_top { background-color: var(--goal-light); }
+table.human_light td.goal_top, table.human_dark td.goal_bottom { background-color: var(--goal-dark); }
+table.human_light td.goal_bottom.goal_top {
+    background: linear-gradient(135deg, var(--goal-light) 50%, var(--goal-dark) 50%);
+}
+table.human_dark td.goal_bottom.goal_top {
+    background: linear-gradient(135deg, var(--goal-dark) 50%, var(--goal-light) 50%);
+}
+table tr.row td.barrier { background: var(--barrier); border-radius: 4%; }
 
 div.pawn {
     display: inline-block;
@@ -229,6 +240,10 @@ div.pawn.pawn1 {
 div.pawn.shadow { opacity: 0.3; box-shadow: none; cursor: pointer; }
 div.pawn.clicked { opacity: 0.75; }
 div.pawn.hidden { visibility: hidden; }
+table .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+td.pawn_move { cursor: pointer; }
+#board_table :is(.horizontal_wall, .vertical_wall) { pointer-events: none; }
+#board_table { touch-action: manipulation; }
 
 div.horizontal_wall, div.vertical_wall {
     display: inline-block;
@@ -385,7 +400,7 @@ button.button.hidden, input.hidden { display: none; }
 .field_hint { font-weight: 400; }
 .field_hint::before { content: "· "; }
 .field_hint.hidden { display: none; }
-.fence_picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fence_picker { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .stepper {
     display: flex;
     align-items: center;
@@ -400,6 +415,10 @@ button.button.hidden, input.hidden { display: none; }
 .stepper button { width: 32px; height: 32px; border: none; border-radius: 7px; background: var(--surface); font-size: 18px; font-weight: 600; }
 .stepper button:disabled { opacity: 0.35; }
 .stepper output { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+/* Fence sliders get a full row each, so a phone has room to land on one count. */
+.fence_slider { padding-right: 10px; }
+.fence_slider .stepper_label { flex: 0 0 34px; }
+.fence_slider input { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
 .side_button {
     display: flex;
     align-items: center;
@@ -449,7 +468,9 @@ button.button.hidden, input.hidden { display: none; }
 #new_game_box .warning { margin: -4px 0 0; font-size: 14px; }
 #new_game_box #map_pick { height: 34px; }
 #new_game_box .side_button { height: 40px; }
-#new_game_box .stepper { height: 34px; }
+/* The fence sliders take two rows, so the pawn buttons go without a label: they say Light/Dark and who moves first. */
+#new_game_box .stepper, .fence_slider { height: 28px; }
+#new_game_box .fence_picker { gap: 2px; margin-bottom: 4px; }
 .map_choice { flex: 1; min-width: 0; }
 #map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
 #map_side .segmented { grid-template-columns: repeat(2, 36px); }
@@ -482,6 +503,9 @@ button.button.hidden, input.hidden { display: none; }
     color: var(--text);
     font: inherit;
 }
+.map_editor_options { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
+.map_editor_options .stepper { flex: 1; }
+#map_size output { min-width: 3.2em; }
 #map_tools { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 #map_tools button { min-height: 44px; }
 #map_editor_board {
@@ -489,20 +513,19 @@ button.button.hidden, input.hidden { display: none; }
     margin: 0 auto;
     touch-action: manipulation;
 }
-#map_editor_board .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; }
-#map_editor_board :is(.pawn, .map_fence) { user-select: none; }
-#map_editor_board:is([data-tool="bottom"], [data-tool="top"]) .map_fence { pointer-events: none; }
-#map_editor_board:is([data-tool="bottom"], [data-tool="top"]) .row .col,
+#map_editor_board :is(.col, .map_fence) { user-select: none; }
+#map_editor_board:not([data-tool="fence"], [data-tool="erase"]) .map_fence { pointer-events: none; }
+#map_editor_board:not([data-tool="fence"]) .row .col,
 #map_editor_board[data-tool="erase"] .map_fence { cursor: pointer; }
 /* Give a finger a little room on each side of the same slots used in play. */
-#map_editor_board[data-tool="fence"] :is(.between_rows .col:not(.col8), .row:not(.row8) .between_cols)::after {
+#map_editor_board[data-tool="fence"] .wall_slot::after {
     content: "";
     position: absolute;
-    inset: -3px 1px;
+    inset: -2px 1px;
     z-index: 1;
     cursor: pointer;
 }
-#map_editor_board[data-tool="fence"] .row .between_cols::after { inset: 1px -3px; }
+#map_editor_board[data-tool="fence"] .row .wall_slot::after { inset: 1px -2px; }
 #map_editor .field_label { margin-top: 8px; }
 #map_editor .card_actions { margin-top: 10px; }
 .map_dialog #map_check { margin: 8px 0 0; font-size: 14px; }
@@ -615,6 +638,8 @@ button.button.hidden, input.hidden { display: none; }
 }
 #saved_games_list:empty { display: none; }
 .saved_game_row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+#saved_games_list button:disabled { cursor: default; color: var(--muted); }
+#saved_games_list .small { display: block; }
 #saved_games_list button.continue { text-align: center; font-weight: 600; color: var(--accent); }
 #versions_list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 #versions_list a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; text-decoration: none; }
