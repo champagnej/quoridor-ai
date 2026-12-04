@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.22 (2026-12-04)
+
+- **Bot picks is now called Beat the bot.** Same mode: you design the map and set any head start, the bot picks
+  its side, and you try to beat it.
+
 ## 0.17.21 (2026-12-04)
 
 - **Bot picks.** A third button in New game lets the bot choose. It looks at all four ways to start (your pawn on

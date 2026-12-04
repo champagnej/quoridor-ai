@@ -288,7 +288,7 @@ class View {
         this.humanFirst = isHumanPlayerFirst;
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side, this.headStart);
         // The bot's pick shows in the status line for the first moves, so it isn't lost under "Your turn".
-        this.botPickNote = botPick ? "the bot picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
+        this.botPickNote = botPick ? "Beat the bot: it picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
         if (botPick && this.controller.recorder?.rec) {
             this.controller.recorder.rec.botPick = botPick;
             this.controller.recorder.save();
@@ -309,7 +309,7 @@ class View {
         const next = () => {
             if (results.length === options.length) {
                 button.disabled = false;
-                label.textContent = "takes the side it thinks wins";
+                label.textContent = "it picks the side it thinks wins";
                 const best = results.reduce((a, b) => (b.humanChance < a.humanChance ? b : a));
                 this.startNewGame(best.humanFirst, this.numOfMCTSSimulations, best.side,
                     {botChance: 1 - best.humanChance, options: results});
