@@ -295,8 +295,11 @@
         // (it is intended not to be activated), so add this workaround.
         // Code below is based on:
         // https://codeburst.io/the-only-way-to-detect-touch-with-javascript-7791a3346685
+        // A mouse or pen click moves at once, and a finger tap previews the move and waits for Confirm. Each tap
+        // decides for itself (his ask, 2026-12-04, on a touchscreen laptop: "sometimes it'll let me just move, then
+        // sometimes it makes me confirm"). Before, the first touch switched the whole app to Confirm until a reload.
+        window.addEventListener('pointerdown', e => { controller.view.pointerType = e.pointerType; }, true);
         window.addEventListener('touchstart', function onFirstTouch() {
-            controller.view.isHoverPossible = false;
             document.body.classList.add("touch");
             controller.view.button.confirm.style.display = "inline-block";
             controller.view.button.cancel.style.display = "inline-block";
@@ -386,6 +389,12 @@
 
         const aiDevelopMode = false;
         const controller = new Controller(0.2, aiDevelopMode);
+        // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
+        // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
+        try {
+            const latest = Object.values(GameRecorder.savedGames()).sort((a, b) => b.started.localeCompare(a.started))[0];
+            if (latest && !latest.result && !latest.resigned && latest.moves.length) controller.view.resumeGame(latest);
+        } catch (e) { /* start as usual */ }
         if (aiDevelopMode) {
             const uctConstInput = document.getElementById("uctConst");
             const rolloutNumInput = document.getElementById("rollout_num");

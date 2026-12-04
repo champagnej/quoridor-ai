@@ -164,6 +164,7 @@ class View {
         const htmlConfirmButtonStyle = window.getComputedStyle(this.button.confirm);
         // decide whether it is touch device or not, this display attribute is under css media query.
         this.isHoverPossible = (htmlConfirmButtonStyle.display === "none");
+        this.pointerType = null;  // "mouse", "pen" or "touch": the last press, set in index.html
 
         // set UI for touch device
         if (!this.isHoverPossible) {
@@ -212,6 +213,12 @@ class View {
         return this._game;
     }
     
+    // A mouse or pen moves at once. A finger tap, or any tap on a screen that can't hover, previews and waits for
+    // Confirm.
+    get instantMove() {
+        return this.isHoverPossible && this.pointerType !== "touch";
+    }
+
     setUIForTouchDevice() {
         const onclickConfirmButton = function(e) {
             this.button.confirm.disabled = true;
@@ -718,7 +725,7 @@ class View {
     _renderValidNextPawnPositions() {
         const click = e => {
             const cell = e.currentTarget;
-            if (this.isHoverPossible) {
+            if (this.instantMove) {
                 this.submitMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
                 return;
             }
@@ -762,40 +769,33 @@ class View {
         if (this.game.pawnOfTurn.numberOfLeftWalls <= 0) {
             return false;
         }
-        let onclickNextHorizontalWall, onclickNextVerticalWall;
-        if (this.isHoverPossible) {
-            onclickNextHorizontalWall = function(e) {
-                const x = e.currentTarget;
+        // Decided at each click: a mouse places the fence at once, a finger tap previews it for Confirm.
+        const onclickNextHorizontalWall = function(e) {
+            const x = e.currentTarget;
+            if (this.instantMove) {
                 View.horizontalWallShadow(x, false);
-                const row = (x.parentElement.rowIndex - 1) / 2;
-                const col = x.cellIndex / 2;
-                this.submitMove([null, [row, col], null]);
-            };
-            onclickNextVerticalWall = function(e) {
-                const x = e.currentTarget;
+                this.submitMove([null, [(x.parentElement.rowIndex - 1) / 2, x.cellIndex / 2], null]);
+                return;
+            }
+            View.cancelPawnClick();
+            View.cancelWallShadows();
+            View.horizontalWallShadow(x, true);
+            this.button.confirm.disabled = false;
+            this.button.cancel.disabled = false;
+        };
+        const onclickNextVerticalWall = function(e) {
+            const x = e.currentTarget;
+            if (this.instantMove) {
                 View.verticalWallShadow(x, false);
-                const row = x.parentElement.rowIndex / 2;
-                const col = (x.cellIndex - 1) / 2;
-                this.submitMove([null, null, [row, col]]);
-            };
-        } else {
-            onclickNextHorizontalWall = function(e) {
-                View.cancelPawnClick();
-                View.cancelWallShadows();
-                const x = e.currentTarget;
-                View.horizontalWallShadow(x, true);
-                this.button.confirm.disabled = false;
-                this.button.cancel.disabled = false;
-            };
-            onclickNextVerticalWall = function(e) {
-                View.cancelPawnClick();
-                View.cancelWallShadows();
-                const x = e.currentTarget;
-                View.verticalWallShadow(x, true);
-                this.button.confirm.disabled = false;
-                this.button.cancel.disabled = false;
-            };
-        }
+                this.submitMove([null, null, [x.parentElement.rowIndex / 2, (x.cellIndex - 1) / 2]]);
+                return;
+            }
+            View.cancelPawnClick();
+            View.cancelWallShadows();
+            View.verticalWallShadow(x, true);
+            this.button.confirm.disabled = false;
+            this.button.cancel.disabled = false;
+        };
         // Only fences that leave both pawns a way to their goal can be picked (his ask, 2026-12-01), so an
         // impossible fence shows no shadow and cannot be selected.
         const game = this.game;
@@ -805,8 +805,8 @@ class View {
                 if (game.validNextWalls.horizontal[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j)) {
                     let element = View.wallCell(this.htmlBoardTable, "h", i, j);
                     if (this.isHoverPossible) {
-                        element.setAttribute("onmouseenter", "View.horizontalWallShadow(this, true)");
-                        element.setAttribute("onmouseleave", "View.horizontalWallShadow(this, false)");
+                        element.setAttribute("onmouseenter", "controller.view.instantMove && View.horizontalWallShadow(this, true)");
+                        element.setAttribute("onmouseleave", "controller.view.instantMove && View.horizontalWallShadow(this, false)");
                     }                    
                     element.onclick = onclickNextHorizontalWall.bind(this);
                     canFence = true;
@@ -814,8 +814,8 @@ class View {
                 if (game.validNextWalls.vertical[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(i, j)) {
                     let element = View.wallCell(this.htmlBoardTable, "v", i, j);
                     if (this.isHoverPossible) {
-                        element.setAttribute("onmouseenter", "View.verticalWallShadow(this, true)");
-                        element.setAttribute("onmouseleave", "View.verticalWallShadow(this, false)");
+                        element.setAttribute("onmouseenter", "controller.view.instantMove && View.verticalWallShadow(this, true)");
+                        element.setAttribute("onmouseleave", "controller.view.instantMove && View.verticalWallShadow(this, false)");
                     }
                     element.onclick = onclickNextVerticalWall.bind(this);
                     canFence = true;

@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.27 (2026-12-04)
+
+- **Touch and mouse each work their own way.** On a touchscreen laptop, a mouse click moves at once and a finger tap
+  previews the move and waits for Confirm. Before, the first tap switched everything to Confirm until a reload.
+- **A reload keeps your game.** Refreshing the page reopens the game in progress instead of the start screen.
+
 ## 0.17.26 (2026-12-04)
 
 - **Size slider for game modes.** Each game mode has one Size slider from 5×5 to 19×19 instead of two dropdowns.
