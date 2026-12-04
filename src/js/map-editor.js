@@ -67,6 +67,15 @@ class MapEditor {
         };
         this.shareButton.onclick = () => this.share(this.editedMap(), this.editor);
         document.getElementById("map_cancel").onclick = () => this.editor.close();
+        this.deleteButton = document.getElementById("map_delete");
+        this.deleteButton.onclick = () => {
+            const id = this.editing, item = this.saved.find(m => m.id === id);
+            if (!item || !confirm("Delete “" + item.map.name + "”? This can't be undone.")) return;
+            this.saved = this.saved.filter(m => m.id !== id);
+            if (this.choice === id) this.select(null);
+            else this.persist();
+            this.editor.close();
+        };
         this.editor.addEventListener("close", () => {
             if (this.returnToList) this.showList();
         });
@@ -183,28 +192,10 @@ class MapEditor {
                 this.closeList();
             });
             row.appendChild(actions);
-            // Play is the usual tap, so the rest wait behind one More button.
+            // Play is the usual tap. ⋯ opens the editor, which holds Share and Delete too (his ask, 2026-12-03).
             if (this.saved.some(item => item.id === id)) {
-                const more = document.createElement("div");
-                more.className = "map_list_actions map_list_more";
-                more.hidden = true;
-                add(more, "Edit", () => this.edit(id, map));
-                add(more, "Share", () => this.share(map, this.list));
-                add(more, "Delete", () => {
-                    if (!confirm("Delete “" + map.name + "”?")) return;
-                    this.saved = this.saved.filter(item => item.id !== id);
-                    if (this.choice === id) this.select(null);
-                    else this.persist();
-                    this.showList();
-                });
-                const toggle = add(actions, "⋯", () => {
-                    more.hidden = !more.hidden;
-                    toggle.setAttribute("aria-expanded", !more.hidden);
-                });
-                toggle.setAttribute("aria-label", "More for " + map.name);
-                toggle.setAttribute("aria-expanded", false);
+                add(actions, "⋯", () => this.edit(id, map)).setAttribute("aria-label", "Edit " + map.name);
                 actions.classList.add("with_more");
-                row.appendChild(more);
             }
             rows.appendChild(row);
         }
@@ -270,6 +261,7 @@ class MapEditor {
         this.editor.querySelector(".map_status").textContent = "";
         this.selectTool("fence");
         this.renderDraft();
+        this.deleteButton.hidden = !this.saved.some(m => m.id === id);
         this.returnToList = true;
         this.editor.showModal();
     }
