@@ -254,7 +254,7 @@ class View {
         this.resultShownAt = null;
         this.gameLevel = this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, this.mapEditor.side);
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map);
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).

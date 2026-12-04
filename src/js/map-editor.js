@@ -5,7 +5,6 @@ class MapEditor {
         this.view = view;
         this.saved = [];
         this.choice = null;
-        this.side = 1;
         try {
             const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
             if (Array.isArray(stored.saved)) {
@@ -15,13 +14,11 @@ class MapEditor {
                 });
             }
             this.choice = stored.choice || null;
-            this.side = stored.side === 2 ? 2 : 1;
         } catch (e) { /* storage blocked */ }
 
         this.list = document.getElementById("map_list");
         this.editor = document.getElementById("map_editor");
         this.pick = document.getElementById("map_pick");
-        this.sidePicker = document.getElementById("map_side");
         this.name = document.getElementById("map_name");
         this.check = document.getElementById("map_check");
         this.tools = Array.from(document.querySelectorAll("#map_tools button"));
@@ -33,9 +30,6 @@ class MapEditor {
         this.board.onclick = e => this.editBoard(e);
 
         this.pick.onclick = () => this.showList();
-        for (const button of this.sidePicker.querySelectorAll("button")) {
-            button.onclick = () => this.select(this.choice, Number(button.dataset.side));
-        }
         document.getElementById("map_new").onclick = () => this.edit();
         document.getElementById("map_list_close").onclick = () => this.list.close();
         for (const button of this.tools) button.onclick = () => this.selectTool(button.dataset.tool);
@@ -73,31 +67,26 @@ class MapEditor {
     }
 
     load() {
-        this.select(this.choice, this.side);
+        this.select(this.choice);
         this.importLink();
         window.addEventListener("hashchange", () => this.importLink());
     }
 
     persist() {
         try {
-            localStorage.setItem("quoridorMaps", JSON.stringify({saved: this.saved, choice: this.choice, side: this.side}));
+            localStorage.setItem("quoridorMaps", JSON.stringify({saved: this.saved, choice: this.choice}));
         } catch (e) { /* storage blocked */ }
     }
 
-    select(id, side = 1) {
+    // You always play a map's bottom end, as drawn, and Light or Dark only picks who moves first. A side 1/2 picker
+    // was cut on 12/03 as one control too many (his call). Old games played from side 2 still replay.
+    select(id) {
         this.choice = id;
         const map = this.map;
         if (!map) this.choice = null;
-        this.side = map ? side : 1;
         this.pick.textContent = map ? map.name : "Standard";
-        this.sidePicker.hidden = !map;
-        for (const button of this.sidePicker.querySelectorAll("button")) {
-            const selected = Number(button.dataset.side) === this.side;
-            button.classList.toggle("selected", selected);
-            button.setAttribute("aria-pressed", selected);
-        }
         if (map) {
-            const {walls} = this.side === 2 ? QMaps.rotate(map) : map;
+            const {walls} = map;
             this.view.fences = {human: walls.bottom, bot: walls.top};
         } else {
             this.view.fences = this.view.standardFences;

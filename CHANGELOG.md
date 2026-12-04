@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.15.1 (2026-12-03)
+
+- **No more Map side picker.** A map plays as drawn, from its bottom end. Light or Dark still picks who
+  moves first. To play the other end, edit the map.
+
 ## 0.15.0 (2026-12-03)
 
 - **Build maps from 5×5 to 19×19.** Add barrier squares that pawns can't enter and pick the squares

@@ -473,8 +473,6 @@ button.button.hidden, input.hidden { display: none; }
 #new_game_box .fence_picker { gap: 2px; margin-bottom: 4px; }
 .map_choice { flex: 1; min-width: 0; }
 #map_pick { width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#map_side .segmented { grid-template-columns: repeat(2, 36px); }
-#map_side button { height: 36px; }
 .card .map_import_status, .map_dialog .map_status { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
 .map_dialog {
