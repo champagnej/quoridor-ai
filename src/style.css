@@ -886,3 +886,117 @@ button.armed, button.armed:hover { background: var(--danger) !important; color: 
     .app:is(.analyzing, :has(> :is(#new_game_box, #customize_box):not(.hidden))) { grid-template-rows: none; align-content: start; }
     :is(.controls, #result_box) { align-self: end; }
 }
+
+/* =====================================================================================================================
+   Version B, "Rail": the places (Play, New game, Look, About) live in one rail instead of header buttons. On a
+   computer it is a slim column on the left edge and the board fills the height, with the players, status and
+   buttons in one panel on the right. On a phone it is a tab bar at the bottom and the header is gone.
+   ===================================================================================================================== */
+.rail { grid-area: rail; display: flex; gap: 4px; }
+.rail_brand { display: none; }
+.rail button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+.rail svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail svg .fill { fill: currentColor; stroke: none; }
+/* Where you are: Play unless a page is open. */
+.app:not(:has(> :is(#new_game_box, #customize_box):not(.hidden))) .rail [data-go="play"],
+.app:has(> #new_game_box:not(.hidden)) .rail [data-go="new"],
+.app:has(> #customize_box:not(.hidden)) .rail [data-go="look"] { color: var(--text); background: var(--surface-2); }
+body:has(#about_box:not(.hidden)) .rail button { color: var(--muted); background: none; }
+body:has(#about_box:not(.hidden)) .rail [data-go="about"] { color: var(--text); background: var(--surface-2); }
+/* No game yet: nothing to go back to. */
+.app:has(#new_game_back.hidden):has(> #new_game_box:not(.hidden)) .rail [data-go="play"] { opacity: 0.35; pointer-events: none; }
+/* The rail replaces the header's buttons, New game's close button and About's link to Customize. */
+.app:not(.analyzing) .topbar { display: none; }
+.setup_box button.close { display: none; }
+p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none; }
+.analyzing .rail { display: none; }
+
+@media (hover: hover) {
+    .rail button:hover { color: var(--text); }
+}
+
+/* ---------- phone: a tab bar at the bottom ---------- */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .rail {
+        position: fixed;
+        z-index: 30;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+        border-top: 1px solid var(--line);
+        background: var(--bg);
+    }
+    .rail button { flex: 1; height: 52px; }
+    .app:not(.analyzing) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); grid-template-areas: "opp" "board" "you" "msg" "controls"; grid-template-rows: auto auto auto auto 1fr; padding-top: max(12px, env(safe-area-inset-top)); }
+    .app:not(.analyzing):has(> #result_box:not(.hidden)) { grid-template-areas: "opp" "board" "you" "result"; grid-template-rows: auto auto auto 1fr; }
+    .app:not(.analyzing):has(> :is(#new_game_box, #customize_box):not(.hidden)) {
+        --board-table-side-length: min(80vw, calc(100svh - 580px), 320px);
+        grid-template-areas: "board" "setup";
+        grid-template-rows: none;
+    }
+    .app:has(#map_list:not([hidden])) { grid-template-areas: "setup"; }
+    /* The board gets the header's room. */
+    :root { --board-table-side-length: min(92vw, calc(100svh - 270px), 720px); }
+}
+
+/* ---------- computer: a rail on the left edge, the board full height, one panel on the right ---------- */
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .rail {
+        position: fixed;
+        z-index: 30;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 84px;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 16px 8px;
+        border-right: 1px solid var(--line);
+        background: var(--bg);
+    }
+    .rail_brand { display: grid; place-items: center; height: 44px; margin-bottom: 12px; font-size: 22px; font-weight: 700; color: var(--text); }
+    .rail button { height: 60px; font-size: 12px; }
+    .app:not(.analyzing) {
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 300px - 96px), 900px);
+        padding-left: 84px;
+        grid-template-columns: var(--board-width) 300px;
+        grid-template-rows: auto auto auto auto 1fr;
+        grid-template-areas:
+            "board opp"
+            "board you"
+            "board msg"
+            "board controls"
+            "board .";
+        align-content: center;
+    }
+    /* The players read as a small scoreboard in the panel. */
+    .app:not(.analyzing) .player_panel { height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface); }
+    [data-theme="light"] .app:not(.analyzing) .player_panel { border: 1px solid var(--line); background: none; }
+    .app:not(.analyzing) .player_panel.active { box-shadow: inset 3px 0 0 var(--accent); }
+    .app:not(.analyzing) > #message_box { height: 40px; }
+    .app:not(.analyzing):has(> #result_box:not(.hidden)) {
+        grid-template-areas: "board opp" "board you" "board result" "board result" "board .";
+    }
+    .app:not(.analyzing):has(> :is(#new_game_box, #customize_box):not(.hidden)) {
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 760px);
+        grid-template-columns: var(--board-width) 340px;
+        grid-template-rows: auto;
+        grid-template-areas: "board setup";
+        align-items: center;
+    }
+    .app.analyzing { padding-left: 0; }
+}

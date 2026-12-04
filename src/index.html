@@ -64,6 +64,15 @@
             </div>
         </header>
 
+        <!-- Version B: one rail of places (a left rail on a computer, a tab bar on a phone) instead of header buttons. -->
+        <nav class="rail" aria-label="Main">
+            <div class="rail_brand" aria-hidden="true">Q</div>
+            <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
+            <button type="button" data-go="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
+            <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Look</button>
+            <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16.2v.1"/></svg>About</button>
+        </nav>
+
         <div class="player_panel top">
             <div class="pawn pawn1 symbol"></div>
             <span class="player_name">AI</span>

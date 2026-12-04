@@ -153,6 +153,25 @@ class View {
         // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
+        // Version B: the rail's places. Play goes back to the board from New game, Customize or About.
+        const rail = document.querySelector(".rail");
+        if (rail) rail.onclick = (e) => {
+            const go = e.target.closest("button[data-go]")?.dataset.go;
+            if (!go) return;
+            this.htmlAboutBox.classList.add("hidden");
+            const customizing = !this.customize.box.classList.contains("hidden");
+            if (go === "look") {
+                if (!customizing) this.showCustomize();
+                return;
+            }
+            if (customizing) this.closeCustomize();
+            if (go === "new") this.showNewGameBox();
+            else if (go === "about") this.showAbout();
+            else {
+                const back = document.getElementById("new_game_back");
+                if (!this.htmlNewGameBox.classList.contains("hidden") && !back.classList.contains("hidden")) back.click();
+            }
+        };
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
                 this._removePreviousRender();
