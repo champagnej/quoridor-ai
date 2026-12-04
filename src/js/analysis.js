@@ -91,6 +91,29 @@ function score({bot, Q, random}, game, seed, depth = 6) {
     return {bestMove, winRate, humanChance, lines, solved};
 }
 
+// Your chance at each ply, with later searches correcting earlier ones (his ask, 2026-12-04: "when the best move is
+// played, and the respective side win % goes down.. any way we can minimize this?"). Each ply is searched on its own,
+// and the search after a move looks deeper down that line than the search before it, so going back from the end:
+// a move as good as the best one (within NEAR_BEST) hands its chance back unchanged, and any other move can only
+// have been as good or worse for whoever played it. So a best move never drops, and drops land on real mistakes.
+// results[i] is {humanChance, bestMove, lines} or missing; moves[i] is {by, move}, played from position i.
+const NEAR_BEST = 0.02;
+function settle(results, moves) {
+    const chances = results.map(result => result ? result.humanChance : undefined);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (let i = chances.length - 2; i >= 0; i--) {
+        const result = results[i], after = chances[i + 1];
+        if (!result || after === undefined || !moves[i]) continue;
+        const {by, move} = moves[i];
+        const top = result.lines?.[0], line = result.lines?.find(l => same(l.moves[0], move));
+        const nearBest = same(result.bestMove, move) ||
+            (top && line && Math.abs(line.humanChance - top.humanChance) <= NEAR_BEST);
+        if (nearBest) chances[i] = after;
+        else chances[i] = by === "human" ? Math.max(chances[i], after) : Math.min(chances[i], after);
+    }
+    return chances;
+}
+
 function analyze(positions, searches, weights, report) {
     if (!positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
@@ -120,7 +143,7 @@ function deepen(game, weights, nodeLimit, report) {
     }
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, analyze, deepen};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, settle, analyze, deepen};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

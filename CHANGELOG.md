@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.8 (2026-12-04)
+
+- **Playing the best move no longer lowers your win chance on the analysis board.** Each position's search is
+  corrected by the searches after it, so the graph stays level through good moves and drops, with its ?! ? ??
+  mark, where the real mistake was. Infinite analysis still shows its own fresh number.
+
 ## 0.17.7 (2026-12-04)
 
 - **Each best-move line shows how much of the search it got**, like "61% of search". Lines are ranked by that,

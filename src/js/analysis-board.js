@@ -107,6 +107,7 @@ class AnalysisBoard {
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
         this.deep = [];
+        this.chances = [];
         this.ply = null;
         this.variation = null;
         this.returnFocus = returnFocus;
@@ -302,24 +303,26 @@ class AnalysisBoard {
         const pass = deep ? this.deep : this.quick;
         const ply = data.ply, count = ply + 1, total = this.positions.length;
         pass[ply] = data;
-        if (ply > 0) {
-            // Both ends of the move must use the same search count.
-            const mark = this.moveButtons[ply - 1].lastElementChild;
-            const symbol = QAnalysis.mistakeMark(pass[ply - 1].humanChance, data.humanChance, this.moves[ply - 1].by);
+        // A new result can change the plies before it (QAnalysis.settle), so the marks are redone each time.
+        this.chances = QAnalysis.settle(this.quick.map((result, i) => this.deep[i] || result), this.moves);
+        this.moveButtons.forEach((button, i) => {
+            const before = this.chances[i], after = this.chances[i + 1];
+            const symbol = before === undefined || after === undefined ? "" : QAnalysis.mistakeMark(before, after, this.moves[i].by);
+            const mark = button.lastElementChild;
             mark.textContent = symbol;
             mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[symbol] || "";
-        }
+        });
         const phase = deep || count === total ? "Deep" : "Quick";
         const done = deep || count < total ? count : 0;
         this.progress.textContent = deep && count === total ? "Analysis complete"
             : phase + " pass · " + done + "/" + total + " positions";
-        document.getElementById("analysis_curve").setAttribute("points", this.quick.map((result, i) =>
-            this.graphX(i) + "," + this.graphY(this.deep[i] || result)).join(" "));
+        document.getElementById("analysis_curve").setAttribute("points", this.chances.map((chance, i) =>
+            this.graphX(i) + "," + this.graphY(chance)).join(" "));
         if (ply === this.ply) this.renderCurrent();
     }
 
     graphX(ply) { return 36 + 276 * ply / Math.max(1, this.moves.length); }
-    graphY(result) { return 78 - 68 * result.humanChance; }
+    graphY(chance) { return 78 - 68 * chance; }
 
     renderCurrent() {
         const pass = this.deep[this.ply] || this.quick[this.ply];
@@ -335,16 +338,19 @@ class AnalysisBoard {
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
         document.getElementById("analysis_best").textContent = this.positions[this.ply].winner !== null
             ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
-        document.getElementById("analysis_chance").textContent = result
-            ? "Your win chance " + Math.round(result.humanChance * 100) + "%" : "Your win chance …";
+        // The summary and graph use the settled chance; infinite analysis shows its own fresh number.
+        const chance = live ? live.humanChance : this.chances[this.ply];
+        document.getElementById("analysis_chance").textContent = chance !== undefined
+            ? "Your win chance " + Math.round(chance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 10V78");
         const point = document.getElementById("analysis_point");
-        point.classList.toggle("pending", !pass);
-        if (pass) {
+        const settled = this.chances[this.ply];
+        point.classList.toggle("pending", settled === undefined);
+        if (settled !== undefined) {
             point.setAttribute("cx", x);
-            point.setAttribute("cy", this.graphY(pass));
+            point.setAttribute("cy", this.graphY(settled));
         }
     }
 
