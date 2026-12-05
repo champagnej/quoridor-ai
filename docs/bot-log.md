@@ -3,6 +3,14 @@
 One place for every bot change, the test numbers behind it, and his games and words against it. Add a row to each
 table as new bots ship and new games come in. Game ids are the 4 letters in `games/remote/<date>-<id>--*.json`.
 
+## Ladder status
+
+| Rung | Setup | Status |
+|---|---|---|
+| 1 | 7×7 center, 10 fences | **Passed** 12/4 ~9:30 PM, his call: "the 7x7 control the center with 10 fences can reliably beat me now" (bot 0.17.35) |
+| 2 | 9×9 center, 15 fences | **Passed** 12/4, his call: "the 9x9 one can also" (bot 0.17.36) |
+| 3 | 11×11 center, 20 fences | Open: he won fykf by 24 with a two-fence shut-out (hj7 then vc6) |
+
 ## Bot versions
 
 | Bot | Live (ET, 2026-12-04) | What changed | Bot-vs-bot test before shipping |
