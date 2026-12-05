@@ -23,6 +23,13 @@ class AnalysisBoard {
         this.live = null;
 
         this.exit.onclick = () => this.close();
+        // The step dots show only once he picks the pawn to move, by a click or a drag, like lichess and chess.com
+        // (his ask, 2026-12-04: "only when you click the player, or click/drag the player").
+        this.drag = null;
+        view.htmlBoardTable.addEventListener("pointerdown", e => this.pawnDown(e));
+        window.addEventListener("pointermove", e => this.pawnDrag(e));
+        window.addEventListener("pointerup", e => this.pawnUp(e));
+        window.addEventListener("pointercancel", () => this.pawnUp(null));
         try { this.showBest.checked = localStorage.getItem("quoridorBestMoves") === "on"; } catch (e) {}
         this.showBest.onchange = () => {
             try { localStorage.setItem("quoridorBestMoves", this.showBest.checked ? "on" : "off"); } catch (e) {}
@@ -175,6 +182,8 @@ class AnalysisBoard {
         this.positions = null;
         this.node = null;
         this.view.moveHandler = null;
+        this.pawnUp(null);
+        this.pickPawn(false);
         this.panel.hidden = true;
         this.renderLines(null);
         this.hints.setAttribute("hidden", "");
@@ -314,15 +323,22 @@ class AnalysisBoard {
         const view = this.view;
         view.game = node.game;
         view.renderBoard();
+        // A fence shadow left from hovering the last position would otherwise stay on this one.
+        View.cancelWallShadows();
         // He can play any move on the board; it starts or follows a side line. A tap plays it at once here (no
         // Confirm button in analysis), since Back undoes it.
         view.moveHandler = move => this.play(move);
+        this.pickPawn(false);
         if (node.game.winner === null) {
             const hover = view.isHoverPossible;
             view.isHoverPossible = true;
             view._renderValidNextPawnPositions();
             view._renderValidNextWalls();
             view.isHoverPossible = hover;
+            // A step plays only while the pawn is picked, so a stray tap on an empty square does nothing.
+            for (const cell of view.htmlBoardTable.querySelectorAll("td.pawn_move")) {
+                cell.onclick = () => { if (this.pawnPicked()) this.playStep(cell); };
+            }
         }
         if (this.canAnalyze) {
             this.updateSide();
@@ -538,7 +554,6 @@ class AnalysisBoard {
         this.renderLines(lines);
         this.renderHints(!this.showBest.checked ? null : lines);
         this.renderLive();
-        this.view.renderBestMove(this.showBest.checked ? null : move);
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
         document.getElementById("analysis_best").textContent = node.game.winner !== null
             ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
@@ -557,6 +572,52 @@ class AnalysisBoard {
             point.setAttribute("cx", x);
             point.setAttribute("cy", this.graphY(settled));
         }
+    }
+
+    turnPawn() {
+        const game = this.positions && this.node?.game;
+        return game && game.winner === null ? this.view.htmlPawns[game.pawnIndexOfTurn] : null;
+    }
+
+    pawnPicked() { return this.view.htmlBoardTable.classList.contains("pawn_picked"); }
+
+    pickPawn(on) { this.view.htmlBoardTable.classList.toggle("pawn_picked", on); }
+
+    playStep(cell) { this.play([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]); }
+
+    // Pressing the pawn to move picks it. A click on it again puts it down, and so does a press on an empty square.
+    pawnDown(e) {
+        const pawn = this.turnPawn();
+        if (!pawn || e.button > 0) return;
+        const cell = e.target.closest("td");
+        if (cell?.contains(pawn)) {
+            e.preventDefault();
+            this.drag = {pawn, x: e.clientX, y: e.clientY, moved: false, wasPicked: this.pawnPicked()};
+            this.pickPawn(true);
+        } else if (!cell?.classList.contains("pawn_move")) this.pickPawn(false);
+    }
+
+    pawnDrag(e) {
+        const drag = this.drag;
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+        drag.moved = true;
+        drag.pawn.classList.add("dragging");
+        drag.pawn.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+
+    // A drop on a dot plays that step. A drop anywhere else leaves the pawn picked, with its dots showing.
+    pawnUp(e) {
+        const drag = this.drag;
+        if (!drag) return;
+        this.drag = null;
+        drag.pawn.classList.remove("dragging");
+        drag.pawn.style.transform = "";
+        if (!e) return;
+        const cell = drag.moved ? document.elementFromPoint(e.clientX, e.clientY)?.closest("td.pawn_move") : null;
+        if (cell && this.view.htmlBoardTable.contains(cell)) this.playStep(cell);
+        else if (!drag.moved && drag.wasPicked) this.pickPawn(false);
     }
 
     renderLines(lines) {

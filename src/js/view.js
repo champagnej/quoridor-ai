@@ -686,22 +686,6 @@ class View {
         this.htmlStrip.pawn1.classList.toggle("active", turnIndex === 1);
     }
 
-    renderBestMove(move) {
-        this.htmlBoardTable.querySelector(".analysis_ghost")?.remove();
-        if (!move) return;
-        const [pawn, horizontal, vertical] = move;
-        const [row, col] = pawn || horizontal || vertical;
-        const cell = this.htmlBoardTable.rows[row * 2 + (horizontal ? 1 : 0)].cells[col * 2 + (vertical ? 1 : 0)];
-        if (horizontal) View.horizontalWallShadow(cell, true);
-        else if (vertical) View.verticalWallShadow(cell, true);
-        else {
-            const pawnShadow = document.createElement("div");
-            pawnShadow.classList.add("pawn", "pawn" + this.game.pawnIndexOfTurn, "shadow");
-            cell.appendChild(pawnShadow);
-        }
-        cell.lastElementChild.classList.add("analysis_ghost");
-    }
-
     render() {
         this.renderBoard();
         this._renderWinChance();

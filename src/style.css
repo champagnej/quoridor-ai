@@ -848,7 +848,11 @@ dialog.map_dialog {
 .analysis_mark { margin-left: 4px; font-weight: 700; color: var(--danger); }
 #analysis_moves button[aria-current] .analysis_mark { color: inherit; }
 .analysis_mark.bot { color: var(--muted); font-weight: 400; }
-.analysis_ghost { pointer-events: none; }
+/* Analysis: the step dots show only while he has picked the pawn to move (his ask, 2026-12-04). */
+.analyzing #board_table:not(.pawn_picked) div.pawn.shadow { display: none; }
+.analyzing #board_table:not(.pawn_picked) td.pawn_move { cursor: default; }
+.analyzing #board_table td:has(> div.pawn:not(.shadow)) { cursor: pointer; touch-action: none; }
+#board_table div.pawn.dragging { z-index: 5; }
 
 /* ---------- About ---------- */
 .fade_box.sheet { position: fixed; z-index: -1; background: var(--scrim); }
