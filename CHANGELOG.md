@@ -3,6 +3,17 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.64 (2026-12-05)
+
+- **On 19×19 (and 18×18) the bot knows when it's lost, and offers to give up.** In your o6fm win it read 18-26% for
+  itself from move 142 on while 8 steps behind. It counted your spare squares as steps it could still force, but from
+  move 94 no fence of its own could add a step to your route. Now a side that no fence can lengthen counts no spare
+  room. Its read at moves 142 and 160 is about 3%. It also stops scoring its seal cost once the board is split, where
+  that number jumped between 1 and 9 for no real reason.
+- **It offers to give up at 3%, not 1%, and thinks quickly once it's lost.** A lost read on 19×19 settles near 2-3%, so
+  it never got under 1% and took a full 5 seconds on every move to the end. It's still only an offer you can decline.
+  Bot 0.17.64.
+
 ## 0.17.63 (2026-12-05)
 
 - **On 19×19 (and 18×18) the bot reads the game more honestly.** In your o6fm win it read 65% for itself at move 89 while

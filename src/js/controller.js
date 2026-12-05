@@ -214,7 +214,7 @@ class Controller {
     // The bot gives up (his ask, 2026-12-04: "when the bot is clearly lost, it can say something like it gives up...
     // as long as the bot doesn't resign till it thinks they're fully lost"). Only Expert offers, since its estimate
     // is the one he trusts, and only when it is fully lost: its exact solver proved the loss, or it gave itself under
-    // 1% on each of its last 3 moves. Its quick opening moves carry no estimate, so they never count.
+    // 3% on each of its last 3 moves (1% until 0.17.64). Its quick opening moves carry no estimate, so they never count.
     botIsLost() {
         if (this.aiDevelopMode || this.numOfMCTSSimulations !== "expert" || !this.recorder?.rec) return false;
         const searched = m => m.stats && (m.stats.iters > 0 || m.stats.solved) && typeof m.stats.winRate === "number";
@@ -263,7 +263,7 @@ class Controller {
 }
 
 // The bot offers to give up below a 1% win chance on 3 of its moves in a row (or a proven loss).
-Controller.GIVE_UP_CHANCE = 0.01;
+Controller.GIVE_UP_CHANCE = 0.03; // 0.17.64 (was 0.01): a lost 19x19 read settles near 2-3%, so o6fm never offered ("your bot isn't resigning.. it's very annoying")
 Controller.GIVE_UP_MOVES = 3;
 
 

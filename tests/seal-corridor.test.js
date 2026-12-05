@@ -142,3 +142,23 @@ test("his 19x19 win o6fm: at move 89 the bot no longer reads itself as winning",
     bot.chooseMove(state.clone());
     assert.ok(bot.lastStats.winRate <= 0.3, `read ${(100 * bot.lastStats.winRate).toFixed(1)}% (0.17.60: 65%)`);
 });
+
+test("his 19x19 win o6fm: the box min-cut finds the areas Fable measured", () => {
+    // Fable 5.2's closure.js (2026-12-05): he could wall off 47 squares behind 5 edges at move 86 (he played ho6, then
+    // hl3), and the bot 100 squares behind 18 edges at move 90. At move 113 the bot's box is the empty room on the
+    // right (columns n-s, rows 12-19) where he then built the serpentine hr12, hp12, hn12, hm13, ...
+    const his = o6fm[86].boxCut(1, 10, 48), bot = o6fm[90].boxCut(0, 10, 48), room = o6fm[112].boxCut(0, 35, 75);
+    assert.deepEqual([his.size, his.n], [47, 5]);
+    assert.deepEqual([bot.size, bot.n], [100, 18]);
+    assert.deepEqual([room.size, room.n], [48, 14]);
+});
+
+test("his 19x19 win o6fm: once nothing can lengthen his route, the bot reads itself lost", () => {
+    // From move 94 no single fence or setup lengthens his route (attackability 0), so his spare squares no longer count
+    // as steps the bot can force. 0.17.60 read 18-26% here while 8 steps behind and never offered to give up.
+    for (const ply of [142, 160]) {
+        const bot = seededBot();
+        bot.chooseMove(o6fm[ply].clone());
+        assert.ok(bot.lastStats.winRate <= 0.05, `move ${ply + 1}: read ${(100 * bot.lastStats.winRate).toFixed(1)}%`);
+    }
+});
