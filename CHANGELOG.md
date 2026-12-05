@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.54 (2026-12-05)
+
+- **From 15×15 up, the bot no longer plays a worse move just because it looked at it more.** The bot plays the move
+  it searched most. In one 15×15 game it played hf10, which read 51%, over ha14, which read 64% with nearly as many
+  looks, and a search 6 times longer agreed ha14 was better. Now a move with at least half the looks of the top one
+  that reads at least 5 points higher is played instead. Against 0.17.53 it won 5 of 8 on both 15×15 and 19×19, and
+  it won both colors from one start on each. Boards smaller than 15×15 are unchanged. Bot 0.17.54.
+
 ## 0.17.53 (2026-12-05)
 
 - **The flatter win-chance curve from 0.17.52 now applies only from 15×15 up.** On 13×13 it made the bot seal its

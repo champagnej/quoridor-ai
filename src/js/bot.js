@@ -62,6 +62,9 @@ const DEFAULTS = {
     regionK: 0.5,         // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off; docs/sealing-territory.md)
     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
     sealK: 1,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off). With regionK 0.5: 16/26 vs 0.17.50
+    robustPick: 0.05,     // boards of robustMinCells+: a root move with robustShare of the top visits that reads this much higher is played instead (0 = off). 10/16 vs 0.17.53 on 15x15+19x19
+    robustShare: 0.5,
+    robustMinCells: 225,
     swingMinCells: 225,   // ...on boards with at least this many cells (15x15)
     swingScale: 40,       // same gate: the leaf's slope is evalScale * swingScale / (swingScale + swing), swing = both sides' region exposure (0 = off). 5/8 on 19x19, 13/26 on 11x11-9x9 vs 0.17.51
     regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
@@ -574,6 +577,16 @@ class Bot {
             rootChildren[k] = { move: mi, n: ni, w: wi };
             const bn = nN[bestIdx];
             if (ni > bn || (ni === bn && ni > 0 && this._nodeMean(pool, i) > this._nodeMean(pool, bestIdx))) bestIdx = i;
+        }
+        // A move nearly as explored as the most-visited one but clearly better takes its place. At g15 ply 37 (15x15)
+        // hf10 had 27,105 visits at 50.9% and ha14 24,885 at 63.5%, and a search 6 times longer agreed with ha14.
+        if (o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells) {
+            const top = nN[bestIdx];
+            let bestMean = nW[bestIdx] / top;
+            for (let i = rFirst; i < rFirst + rLen; i++) {
+                const ni = nN[i];
+                if (ni >= o.robustShare * top && ni > 0 && nW[i] / ni >= bestMean + o.robustPick) { bestIdx = i; bestMean = nW[i] / ni; }
+            }
         }
         const delaying = pool.score?.delaySide === rootState.toMove;
         const best = delaying
