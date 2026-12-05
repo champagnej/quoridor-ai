@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.90 (2026-12-05)
+
+- **Expert thinks up to 10 seconds on 18×18 and 19×19** (was 5). On big boards each search is slower, and in an
+  Escape game 5 seconds was only enough to tie a winning move with a losing one. It still moves sooner when it
+  has searched enough.
+
 ## 0.17.89 (2026-12-05)
 
 - **New game mode: Escape.** Both pawns start next to each other in the middle, and the first to reach any edge

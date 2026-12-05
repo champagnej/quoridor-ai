@@ -108,6 +108,8 @@ const DEFAULTS = {
     minVisits: 0,         // keep searching past timeMs until the root has this many visits (counting what
                           // it already knew), so a level stays as strong on a slow device...
     maxTimeMs: 0,         // ...but never past this (0 = no floor). Worst case only.
+    bigMaxTimeMs: 0,      // the same cap on boards of bigMinCells and up, if larger (his call, 12/5: "give it 10 seconds on big
+                          // boards"; in dnkz move 49 the 18x18 search got 10k looks in 5 s and picked vb15, 3%, over hb17, 92%)
     ponderMaxNodes: 2e6,  // pondering stops growing the tree here (36 bytes a node, so about 75 MB)
     ponderMaxIters: Infinity, // searches allowed on one opponent turn (keeps a capped level capped)
     openingMoves: 1,      // step straight forward at once for this many of our first moves, while no wall is down
@@ -603,8 +605,9 @@ class Bot {
         if (pawnOnly) timeMs = o.timeMs / 3;
         else if (hopeless) timeMs = o.timeMs / 2;
         if (!pawnOnly && !hopeless && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
-        const minIters = !pawnOnly && !hopeless && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
-        const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
+        const maxMs = o.bigMaxTimeMs > o.maxTimeMs && rootState.generic && rootState.shape.cells >= o.bigMinCells ? o.bigMaxTimeMs : o.maxTimeMs;
+        const minIters = !pawnOnly && !hopeless && maxMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
+        const hardDeadline = t0 + Math.max(timeMs, maxMs);
         const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, fullOpening ? 0 : o.earlyStop, minIters, hardDeadline, o.delayBelow);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
 
