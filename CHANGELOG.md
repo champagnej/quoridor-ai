@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.72 (2026-12-05)
+
+- **Shorter credits.** About > About now says in two lines that this game is modified from Kyutae Lee's Quoridor AI,
+  links his MIT license, and has a link to play the original. The source code link for this version stays.
+
 ## 0.17.71 (2026-12-05)
 
 - **The version list folds up.** About > Versions shows this version's headline and the newest four versions. The rest
