@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.35 (2026-12-04)
+
+- **Expert stops overrating its fences on boards other than 9×9 (bot 0.17.35).** A spare fence now counts 0.6 of a
+  step instead of 1.8, and fence potential 0.3 instead of 0.6. In his 7×7 center games it read 80-90% while 3 steps
+  behind and walked into walls. From those positions the new prices won 10 of 10 against 0.17.34.
+
 ## 0.17.34 (2026-12-04)
 
 - **Expert no longer wastes a move on a fence that does nothing (bot 0.17.34).** On boards other than 9×9, a fence

@@ -237,7 +237,11 @@ const THREAT_PRICE = 0.75;
 // cut in each stretch of it, at most two steps a fence. A sealed route scores nothing, so this is the gap between
 // a side's distance now and its worst case. His 7x7 center plan (2026-12-04) caps his own worst case with a cup
 // around the goal while the bot's stays open; distances alone missed it until the game was lost.
-const POTENTIAL_PRICE = 0.6;
+// 0.3 and a spare fence at 0.6 of a step (below): at 0.6 and 1.8 the bot read 80-90% while 3 steps behind in his
+// 7x7 center games and walked into walls (2026-12-04, his games e5ys, llsh, ldsh). From those positions the lower
+// prices won 10 of 10 against 0.17.34.
+const POTENTIAL_PRICE = 0.3;
+const SPARE_FENCE = 0.6;
 const fencePotential = (path, walls) => walls > 0 ? Math.min(path.steps, 2 * walls) : 0;
 
 function attackPressure(path, walls) {
@@ -1662,7 +1666,7 @@ class Bot {
         // A fence in hand is worth what it can still add: nothing once his route is sealed, with no
         // single fence that lengthens it and no open ground to build a wall in.
         const perFence = this.o.wallWeight, open = a => a.count > 0 || a.setups > 0;
-        const spare = perFence * (Math.min(open(a1) ? w0 : 0, 10) - Math.min(open(a0) ? w1 : 0, 10));
+        const spare = SPARE_FENCE * (Math.min(open(a1) ? w0 : 0, 10) - Math.min(open(a0) ? w1 : 0, 10));
         const direct = both > 0 ? both * (attackPressure(a1, w0) - attackPressure(a0, w1)) : 0;
         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
             availableFenceSteps(a0, w1, perFence)) : 0;
