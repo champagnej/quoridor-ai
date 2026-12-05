@@ -1623,16 +1623,19 @@ class Bot {
 
     reserveBalance(s) {
         const w0 = s.wallsLeft[0], w1 = s.wallsLeft[1], max = Math.max(w0, w1);
-        if (max <= MAP_FENCES) return null;
+        if (max === 0) return null;
         const high = attackWeight(max);
         const both = attackWeight(Math.min(w0, w1)), one = high - both;
-        const [a0, a1] = s.attackability(one > 0);
+        const [a0, a1] = s.attackability(true);
         // "It formed a barrier around myself and the goal." Even our own fences can shield his route.
-        const perFence = this.o.wallWeight;
+        // A fence in hand is worth what it can still add: nothing once his route is sealed, with no
+        // single fence that lengthens it and no open ground to build a wall in.
+        const perFence = this.o.wallWeight, open = a => a.count > 0 || a.setups > 0;
+        const spare = perFence * (Math.min(open(a1) ? w0 : 0, 10) - Math.min(open(a0) ? w1 : 0, 10));
         const direct = both > 0 ? both * (attackPressure(a1, w0) - attackPressure(a0, w1)) : 0;
         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
             availableFenceSteps(a0, w1, perFence)) : 0;
-        return direct + available + (1 - high) * perFence * (Math.min(w0, 10) - Math.min(w1, 10));
+        return direct + available + (1 - one) * spare;
     }
 
     evaluateRace(s, wantMargin, mover, d0, d1, attack = null) {

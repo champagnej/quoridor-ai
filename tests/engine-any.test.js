@@ -124,12 +124,13 @@ test("a sealed corridor beats an exposed route of equal length when fences are p
 
     const bot = new Bot({rolloutPlies: 0});
     const high = bot.evaluate(state, false, 0);
-    // His biggest cut is worth less than a step in hand, so this leans to the sealed side without calling it won.
-    assert.ok(high > 0.7);
+    assert.ok(high > 0.95);
     state.wallsLeft.set([40, 40]);
     assert.ok(bot.evaluate(state, false, 0) < high);
+    // His fences cannot touch a sealed corridor, so even two of ours count. More fences, bigger edge.
     state.wallsLeft.set([2, 2]);
-    assert.ok(bot.evaluate(state, false, 0) < 0.6);
+    const few = bot.evaluate(state, false, 0);
+    assert.ok(few > 0.6 && few < high);
 });
 
 test("the fence that finishes his tunnel costs more than it gains", () => {
