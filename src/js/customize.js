@@ -15,6 +15,19 @@ class Customize {
         // Presets (his ask, 2026-12-05: "have like a presets... and then give the player to tune anything specifically
         // about those presets only if it bothers them"). The parts stay under Fine-tune ("i do like the board layouts").
         // He picked this layout, mini boards with Fine-tune folded under them, from three (12/5: "A is by far the cleanest").
+        // The presets are one sliding row like New game's (his ask, 2026-12-05: "make it consistent with the new game
+        // page"). Dragging along it tries each one on the whole page; letting go keeps it. The board is the preview.
+        const names = Customize.PRESETS.map(p => p.name);
+        this.presetTrack = new SlideTrack(document.getElementById("look_presets"), names, i => {
+            if (this.trying && i === this.trying.from) this.restore(this.trying.look);  // dragged back to where it was
+            else this.applyPreset(Customize.PRESETS[i]);
+            this.trying = null;
+        }, i => {
+            this.trying ??= {from: this.presetTrack.at, look: this.snapshot()};
+            this.fade();
+            if (i === this.trying.from) this.restore(this.trying.look, false);
+            else this.tryPreset(Customize.PRESETS[i]);
+        });
         this.fineOpen = false;
         this.fineToggle = document.getElementById("look_fine_toggle");
         this.fineToggle.onclick = () => {
@@ -43,6 +56,7 @@ class Customize {
     // A preset brings its own background (Walnut black, Night and Card table dark blue: his ask, 2026-12-05). Fine-tune can change it,
     // and the preset still counts as picked, since match() only checks light or dark.
     applyPreset(p) {
+        this.fade();
         for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
         this.save();
         this.set("theme", p.look.theme);
@@ -50,38 +64,43 @@ class Customize {
 
     static mode(theme) { return theme === "light" ? "light" : "dark"; }
 
-    // A small picture of a preset: goal rows, squares, both pawns and one of your fences, in its own colors.
-    static miniBoard(c) {
-        const step = 20, rects = [];
-        for (let r = 0; r < 5; r++) {
-            for (let col = 0; col < 5; col++) {
-                const fill = r === 0 ? c["goal-light"] : r === 4 ? c["goal-dark"] : c.cell;
-                rects.push(`<rect x="${4 + col * step}" y="${4 + r * step}" width="16" height="16" rx="1.5" fill="${fill}"/>`);
-            }
+    // The look as it is now, to put back after a drag that ends where it started.
+    snapshot() {
+        const look = {};
+        for (const k of Customize.LOOK_KEYS) look[k] = this.root.dataset[k];
+        return look;
+    }
+
+    restore(look, keep = true) {
+        for (const k of Customize.LOOK_KEYS) {
+            if (k === "theme") continue;
+            if (look[k]) this.root.dataset[k] = look[k];
+            else delete this.root.dataset[k];
         }
-        const ring = c.outlined === "1" ? ` stroke="${c["pawn-ring"]}" stroke-width="1.4"` : "";
-        return `<svg class="look_mini" viewBox="0 0 104 104" aria-hidden="true"><rect width="104" height="104" rx="6" fill="${c.groove}"/>`
-            + rects.join("") + `<rect x="24" y="40.5" width="36" height="3" rx="1" fill="${c.wall}"/>`
-            + `<circle cx="52" cy="32" r="6" fill="${c["pawn-dark"]}"/><circle cx="32" cy="72" r="6" fill="${c["pawn-light"]}"${ring}/></svg>`;
+        if (keep) {
+            this.save();
+            this.set("theme", look.theme || "dark");
+        } else this.root.dataset.theme = look.theme || "dark";
+    }
+
+    // Shows a preset on the page without saving it.
+    tryPreset(p) {
+        for (const k of Customize.LOOK_KEYS) this.root.dataset[k] = p.look[k];
+    }
+
+    // A short cross-fade when the page changes theme mid-drag, so sliding onto Paper (light) doesn't flash.
+    fade() {
+        this.root.classList.add("theme_fade");
+        clearTimeout(this.fadeTimer);
+        this.fadeTimer = setTimeout(() => this.root.classList.remove("theme_fade"), 400);
     }
 
     renderPresets() {
-        const box = document.getElementById("look_presets"), {preset, edits} = this.match();
-        box.replaceChildren();
+        const {preset, edits} = this.match();
         this.box.classList.toggle("fine_open", this.fineOpen);
         this.fineToggle.textContent = (this.fineOpen ? "Hide fine-tune" : "Fine-tune") + (edits ? " · " + this.label() : "");
         this.fineToggle.setAttribute("aria-expanded", this.fineOpen);
-        for (const p of Customize.PRESETS) {
-            const b = document.createElement("button"), selected = p === preset && edits === 0;
-            b.type = "button";
-            b.className = "look_preset " + p.look.theme;
-            b.classList.toggle("selected", selected);
-            b.setAttribute("aria-pressed", selected);
-            b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
-            b.querySelector(".look_preset_name").textContent = p.name + (p === preset && edits && edits <= 2 ? ", edited" : "");
-            b.onclick = () => this.applyPreset(p);
-            box.appendChild(b);
-        }
+        if (!this.presetTrack.drag) this.presetTrack.set(Customize.PRESETS.indexOf(preset));
     }
 
     render() {

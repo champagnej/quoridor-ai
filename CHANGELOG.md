@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.86 (2026-12-05)
+
+- **Theme presets slide.** Maple, Walnut, Night, Card table and Paper sit on one sliding row, like New game's.
+  Drag across it and the whole app takes on each theme as you pass it; let go to keep one.
+
 ## 0.17.85 (2026-12-05)
 
 - **Rules slides too.** Casual | Competitive uses the same sliding row as Bot level and Map.
