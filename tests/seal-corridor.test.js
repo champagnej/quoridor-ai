@@ -123,3 +123,22 @@ for (const [file, ply, played, floor] of [["15-center-esnw-he-won.json", 12, "vk
     });
 }
 
+
+// His 19x19 win o6fm (2026-12-05, bot first, 0.17.60): "it thought i was down when i was pretty clearly winning",
+// "main ones being it didn't try to box itself in too much". From move 45 to 52 its seal cost read 1 (his 10): the
+// k = 6 corridor was its whole half (185 squares, region 181) with one open edge at s7, so it took ~9 steps of credit
+// for a seal that cut nothing off, and had no reason to box itself in. At move 89 it read 65% while he was winning.
+const o6fm = replay(require("../harness/map-set/positions/19-center-o6fm-he-won.json"), Game).map(g => Any.State.fromOriginal(g));
+test("his 19x19 win o6fm: a corridor as big as the region does not count as a seal", () => {
+    const state = o6fm[50];
+    assert.equal(state.sealCost(0), 1, "the old measure: one fence from sealed");
+    assert.ok(state.sealCost(0, 0.1) >= 5, `with minCut 0.1: ${state.sealCost(0, 0.1)}`);
+    assert.equal(state.sealCost(1, 0.1), state.sealCost(1), "his side, already cut down, is unchanged");
+});
+test("his 19x19 win o6fm: at move 89 the bot no longer reads itself as winning", () => {
+    const state = o6fm[88];
+    assert.equal(state.toMove, 0);
+    const bot = seededBot();
+    bot.chooseMove(state.clone());
+    assert.ok(bot.lastStats.winRate <= 0.3, `read ${(100 * bot.lastStats.winRate).toFixed(1)}% (0.17.60: 65%)`);
+});

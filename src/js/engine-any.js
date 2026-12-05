@@ -602,7 +602,10 @@ class State {
     // (his he7, vf6, hc7, ha7 in 9qmm: seal cost 7, 5, 4, 2) scores nothing until it is done. Corridor S_k = squares
     // within k extra steps of a shortest route; fences to close it ~ ceil(open edges leaving S_k / 2). Returns the
     // cheapest over k = 0, 2, 4, 6.
-    sealCost(p) {
+    // minCut > 0 (0.17.63, big boards): a corridor only counts if it leaves out at least that share of the region. In
+    // his 19x19 game o6fm the k = 6 corridor was the bot's whole half (185 squares, region 181) with one open edge, so
+    // its seal cost read 1 from move 45 to 52 while nothing was sealed. If no corridor qualifies, the k = 0 cost.
+    sealCost(p, minCut = 0) {
         const {cols, cells} = this.shape, open = this.open;
         let b = this.sealBufs;
         if (!b || b.cells !== cells) b = this.sealBufs = {cells, toGoal: new Int16Array(cells), from: new Int16Array(cells), q: new Int32Array(cells)};
@@ -620,21 +623,24 @@ class State {
         }
         const route = toGoal[this.pos[p]];
         if (route === 0 || route === 32767) return 0;
-        let best = Infinity;
+        let best = Infinity, first = Infinity;
+        const maxSize = minCut > 0 ? (1 - minCut) * this.regionSize(p) : Infinity;
         for (let k = 0; k <= 6; k += 2) {
             const lim = route + k;
-            let edges = 0;
+            let edges = 0, size = 0;
             for (let v = 0; v < cells; v++) {
                 if (from[v] + toGoal[v] > lim) continue;
+                size++;
                 const o = open[v];
                 if ((o & 1) && from[v - cols] + toGoal[v - cols] > lim) edges++;
                 if ((o & 2) && from[v + cols] + toGoal[v + cols] > lim) edges++;
                 if ((o & 4) && from[v - 1] + toGoal[v - 1] > lim) edges++;
                 if ((o & 8) && from[v + 1] + toGoal[v + 1] > lim) edges++;
             }
-            best = Math.min(best, (edges + 1) >> 1);
+            if (k === 0) first = (edges + 1) >> 1;
+            if (size <= maxSize) best = Math.min(best, (edges + 1) >> 1);
         }
-        return best;
+        return best === Infinity ? first : best;
     }
 
     markBlockRoutes(blocks) {
