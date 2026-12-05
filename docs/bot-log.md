@@ -70,6 +70,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 8:55 PM | va3j | 9×9 center | 20 | 0.17.38 | he won by 3 | 4 | Ply 7: it played hb5 (cup, his route +4) instead of vb6 (no route change, sets up cutting his bottom path). His read: vb6 is "the best move". Playouts from there: vb6 won 6 of 6 by 8-9, hb5 won 1 of 6. Reruns pick vb6 14 of 14 times. In the game its search stopped early at 0.7 s, so hb5 was a rare slip |
 | 9:00 PM | lb7x | 9×9 center | 20 | 0.17.38 | his undo test | 21 | "i did the undo trick, and it places here": vb6 the first time, hb5 after undo. "It shouldn't ever play the horizontal move". Led to 0.17.40 |
 | 9:11 PM | 4cid | 11×11 center | 20 | 0.17.39 | he won (in progress when logged) | 29 | Ply 7 vb7 at 81%, his hj7 then 0%, his ve7 took its route 11 to 25. His lesson: hj7 is "very much not a quiet move", it cuts a path. It closed the bot's backup route, raising one fence's threat from 2 to 12 |
+| 9:32 PM | 8ol8 | 11×11 center | 20 | 0.17.41 | he won by 3 | 4 | "beat it on 11x11". Closest 11×11 yet (fykf by 24, h2p9 by 11). The bot read 92% at ply 5, then his hf5 (no route change) dropped it to 51%. His vf11 at ply 10 (no route change) dropped it to 25%. The same kind of setup move as hj7 |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
