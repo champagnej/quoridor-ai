@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.76 (2026-12-05)
+
+- **Pick the background.** Theme > Fine-tune has Background in place of Mode: charcoal, dark blue, black or light.
+  Light is the old light mode. A dark preset keeps the dark background you picked.
+
 ## 0.17.75 (2026-12-05)
 
 - **Theme presets.** The Theme page opens with five whole looks to pick with one tap: Maple, Walnut, Night, Card table

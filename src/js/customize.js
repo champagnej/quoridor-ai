@@ -28,7 +28,8 @@ class Customize {
         const now = this.current();
         let preset = null, edits = Infinity;
         for (const p of Customize.PRESETS) {
-            const d = Customize.LOOK_KEYS.filter(k => p.look[k] !== now[k]).length;
+            const d = Customize.LOOK_KEYS.filter(k => k === "theme" ? Customize.mode(p.look.theme) !== Customize.mode(now.theme)
+                : p.look[k] !== now[k]).length;
             if (d < edits) [preset, edits] = [p, d];
         }
         return {preset, edits};
@@ -39,11 +40,15 @@ class Customize {
         return edits === 0 ? preset.name : edits <= 2 ? preset.name + ", edited" : "Custom";
     }
 
+    // A dark preset keeps a dark blue or black background you picked: the background is the page, the preset the board.
     applyPreset(p) {
         for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
         this.save();
-        this.set("theme", p.look.theme);
+        const now = this.current().theme;
+        this.set("theme", Customize.mode(p.look.theme) === Customize.mode(now) ? now : p.look.theme);
     }
+
+    static mode(theme) { return theme === "light" ? "light" : "dark"; }
 
     // A small picture of a preset: goal rows, squares, both pawns and one of your fences, in its own colors.
     static miniBoard(c) {
@@ -87,8 +92,9 @@ class Customize {
 
     // What each choice is now: a saved preset, or the one the theme implies.
     current() {
-        const theme = this.root.dataset.theme === "light" ? "light" : "dark", state = {theme};
-        for (const {key} of Customize.FIELDS) if (key !== "theme") state[key] = this.root.dataset[key] || Customize.IMPLIED[theme][key];
+        const theme = Customize.BACKGROUNDS[this.root.dataset.theme] ? this.root.dataset.theme : "dark", state = {theme};
+        const mode = theme === "light" ? "light" : "dark";
+        for (const {key} of Customize.FIELDS) if (key !== "theme") state[key] = this.root.dataset[key] || Customize.IMPLIED[mode][key];
         return state;
     }
 
@@ -100,7 +106,7 @@ class Customize {
         for (const k of keys) old[k] = this.root.dataset[k];
         for (const k of keys) this.root.dataset[k] = state[k];
         const css = getComputedStyle(this.root), colors = {};
-        for (const name of ["groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
+        for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
             colors[name] = css.getPropertyValue("--" + name).trim();
         }
         for (const k of keys) {
@@ -188,6 +194,7 @@ class Customize {
             const ring = c.outlined === "1" ? `;box-shadow:inset 0 0 0 1.5px ${c["pawn-ring"]}` : "";
             return `<i style="background:${c["pawn-light"]}${ring}"></i><i style="background:${c["pawn-dark"]};box-shadow:0 0 0 1px ${c.cell}"></i>`;
         }
+        if (key === "theme") return `<i style="background:${c.bg}"></i>`;
         if (key === "goals") return `<i style="background:${c["goal-light"]}"></i><i style="background:${c["goal-dark"]}"></i>`;
         return `<i style="background:${c.wall};box-shadow:0 0 0 4px ${c.groove}"></i>`;
     }
@@ -195,7 +202,7 @@ class Customize {
     set(key, value) {
         if (key === "theme") {
             this.root.dataset.theme = value;
-            document.querySelector('meta[name="theme-color"]').content = value === "light" ? "#f7f5f0" : "#151617";
+            document.querySelector('meta[name="theme-color"]').content = Customize.BACKGROUNDS[value];
             try { localStorage.setItem("quoridorTheme", value); } catch (e) { /* storage blocked */ }
         } else {
             this.root.dataset[key] = value;
@@ -244,8 +251,12 @@ Customize.PRESETS = [
     {key: "paper", name: "Paper", note: "Ink on warm paper",
         look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
 ];
+// The page's background, which also picks dark or light text (his ask, 2026-12-05: "can you make an option to customize
+// the background? Like maybe the light one, dark blue, black"). "dark" is the charcoal the app always had. The colors
+// live in style.css; these are the phone's status bar colors (meta theme-color) to match.
+Customize.BACKGROUNDS = {dark: "#151617", navy: "#0f1724", black: "#000000", light: "#f7f5f0"};
 Customize.FIELDS = [
-    {key: "theme", options: [["dark", "Dark"], ["light", "Light"]]},
+    {key: "theme", swatch: true, options: [["dark", "Charcoal"], ["navy", "Dark blue"], ["black", "Black"], ["light", "Light"]]},
     {key: "pieceStyle", options: [["raised", "Raised"], ["outlined", "Outlined"]]},
     {key: "board", swatch: true, options: [["maple", "Maple"], ["walnut", "Walnut"], ["paper", "Paper"], ["slate", "Slate"], ["felt", "Felt"], ["stone", "Stone"]]},
     {key: "pieces", swatch: true, options: [["ivory", "Ivory and ebony"], ["ink", "White and ink"], ["ruby", "Cream and ruby"], ["navy", "Mist and navy"], ["jade", "Mist and jade"]]},

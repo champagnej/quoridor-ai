@@ -19,9 +19,11 @@
     <script>
         (function () {
             let theme = "dark";
-            try { if (localStorage.getItem("quoridorTheme") === "light") theme = "light"; } catch (e) { /* storage blocked */ }
+            // The background: charcoal ("dark"), dark blue, black or light (js/customize.js BACKGROUNDS).
+            const bars = {dark: "#151617", navy: "#0f1724", black: "#000000", light: "#f7f5f0"};
+            try { const saved = localStorage.getItem("quoridorTheme"); if (bars[saved]) theme = saved; } catch (e) { /* storage blocked */ }
             document.documentElement.dataset.theme = theme;
-            document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5f0" : "#151617";
+            document.querySelector('meta[name="theme-color"]').content = bars[theme];
             // Customize's board, pieces, goal rows and fences, on top of the theme (js/customize.js).
             try {
                 const look = JSON.parse(localStorage.getItem("quoridorLook") || "{}");
@@ -192,7 +194,7 @@
                 <button type="button" class="look_fine_toggle" id="look_fine_toggle" aria-expanded="false" aria-controls="look_fine"></button>
                 <div id="look_fine">
                 <div class="look_pair">
-                    <div><div class="field_label">Mode</div><div class="segmented" id="look_theme" role="group" aria-label="Mode"></div></div>
+                    <div><div class="field_label">Background</div><div class="swatches look_backgrounds" id="look_theme" role="group" aria-label="Background"></div></div>
                     <div><div class="field_label">Pieces</div><div class="segmented" id="look_pieceStyle" role="group" aria-label="Piece style"></div></div>
                 </div>
                 <div class="look_part" data-part="board"><div class="field_label">Board <span class="look_name" data-look-name="board"></span></div>
