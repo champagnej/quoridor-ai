@@ -139,16 +139,18 @@
                         <div class="ng_setting" id="set_size">
                             <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_size">Size</button>
                             <div class="ng_set_inline" id="ng_size" inert></div>
-                            <button type="button" class="ng_more ng_set_value" aria-expanded="false" aria-controls="ng_size" aria-label="Board size"><b id="ng_size_value">9×9</b></button>
+                            <!-- The value column is the one place the numbers show, and they can be typed (his ask, 2026-12-05: "have the
+                                 player type the numbers in on the right column, don't put those numbers there twice"). -->
+                            <div class="ng_set_value ng_typed"><input class="ng_num" id="ng_size_w" type="text" inputmode="numeric" maxlength="2" value="9" aria-label="Board width, 5 to 19"><span>×</span><input class="ng_num" id="ng_size_h" type="text" inputmode="numeric" maxlength="2" value="9" aria-label="Board height, 5 to 19"><button type="button" class="ng_more ng_set_toggle" aria-expanded="false" aria-controls="ng_size" aria-label="Board size sliders"></button></div>
                         </div>
                         <!-- Fences and head start belong to a color, like the map editor's (his ask, 2026-12-05). -->
                         <div class="ng_setting" id="set_fences">
                             <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_fences">Fences</button>
                             <div class="ng_set_inline" id="ng_fences" inert>
-                                <div class="stepper fence_slider" id="fences_human"><span class="stepper_label" title="White"><span class="swatch light"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
-                                <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label" title="Black"><span class="swatch dark"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
+                                <div class="stepper fence_slider" id="fences_human"><span class="stepper_label" title="White"><span class="swatch light"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"></div>
+                                <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label" title="Black"><span class="swatch dark"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"></div>
                             </div>
-                            <button type="button" class="ng_more ng_set_value" id="ng_fences_button" aria-expanded="false" aria-controls="ng_fences" aria-label="Starting fences, White and Black"><b id="ng_fences_value">10/10</b></button>
+                            <div class="ng_set_value ng_typed" id="ng_fences_typed"><input class="ng_num" id="ng_fences_w" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for White, 0 to 99, or ∞"><span>/</span><input class="ng_num" id="ng_fences_b" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for Black, 0 to 99, or ∞"><button type="button" class="ng_more ng_set_toggle" aria-expanded="false" aria-controls="ng_fences" aria-label="Fence sliders"></button></div>
                         </div>
                         <div class="ng_setting" id="set_head">
                             <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_head">Head start</button>

@@ -174,6 +174,16 @@ class MapEditor {
         };
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
+        // Width and height typed in Size's value column; with Square ticked either one sets both.
+        for (const dim of ["w", "h"]) {
+            View.wireTypedNumber(document.getElementById("ng_size_" + dim), (text, done) => {
+                if (!/^\d+$/.test(text)) return null;
+                const n = Number(text), sizes = QMaps.SIZES;
+                if (sizes.includes(n)) return n;
+                if (!done) return null;  // "1" on the way to "13"
+                return sizes.find(size => size >= n) ?? sizes.at(-1);  // an even or out-of-range size goes up to the next one
+            }, n => this.setSize(dim, n), () => this.renderSize(this.sizeKey));
+        }
         this.sizeRow = document.getElementById("set_size");
         document.getElementById("map_new").onclick = () => this.edit();
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
@@ -495,8 +505,24 @@ class MapEditor {
             return;
         }
         const mode = MapEditor.MODES.find(m => m.key === key), size = this.modes[key];
-        document.getElementById("ng_size_value").textContent = size.w + "×" + size.h;
+        this.sizeKey = key;
+        this.showSize(size);
         this.sizeFold.replaceChildren(...this.sizeControls(mode));
+    }
+
+    showSize(size) {
+        View.showTyped(document.getElementById("ng_size_w"), String(size.w));
+        View.showTyped(document.getElementById("ng_size_h"), String(size.h));
+    }
+
+    setSize(dim, n) {
+        const size = this.modes[this.sizeKey];
+        if (!size) return;
+        if (size.split) size[dim] = n;
+        else size.w = size.h = n;
+        this.persist();
+        this.renderSize(this.sizeKey);
+        this.view.previewMap();
     }
 
     // Opens on the page last shown, or My maps once there are any.
@@ -593,7 +619,7 @@ class MapEditor {
             Object.assign(input, {type: "range", min: QMaps.SIZES[0], max: QMaps.SIZES.at(-1), step: 2,
                 value: dim === "h" ? size.h : size.w});
             input.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
-            const show = () => { document.getElementById("ng_size_value").textContent = size.w + "×" + size.h; };
+            const show = () => this.showSize(size);
             show();
             input.oninput = () => {
                 const n = Number(input.value);

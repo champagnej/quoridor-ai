@@ -119,6 +119,15 @@ class View {
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
         }
+        // Typed counts: a number up to 99, or ∞, "u" or anything bigger for unlimited.
+        for (const [id, who] of [["ng_fences_w", "human"], ["ng_fences_b", "bot"]]) {
+            View.wireTypedNumber(document.getElementById(id), text => {
+                if (/^(∞|u|unl\w*)$/i.test(text)) return View.UNLIMITED_FENCES;
+                if (!/^\d+$/.test(text)) return null;
+                const n = Number(text);
+                return n > View.MAX_TYPED_FENCES ? View.UNLIMITED_FENCES : n;
+            }, n => this.setFences(who, n), () => this.renderFencePicker());
+        }
         this.headStartInput = document.getElementById("head_start_value");
         this.headStartInput.oninput = () => {
             this.headStart = Number(this.headStartInput.value);
@@ -519,6 +528,7 @@ class View {
     static wireFenceSlider(box, onChange) {
         const slider = box.querySelector("input[type=range]"), output = box.querySelector("output");
         slider.oninput = () => onChange(View.FENCE_STEPS[Number(slider.value)]);
+        if (!output) return;  // New game types its counts in the value column instead
         output.tabIndex = 0;
         output.title = "Type a number, 0 to " + View.MAX_TYPED_FENCES;
         output.setAttribute("role", "button");
@@ -564,7 +574,8 @@ class View {
         const slider = box.querySelector("input[type=range]"), label = View.fenceLabel(count);
         const unlimited = count >= View.UNLIMITED_FENCES;
         box.dataset.count = count;
-        box.querySelector("output").textContent = label;
+        const output = box.querySelector("output");
+        if (output) output.textContent = label;
         // A typed count past 20 rests the slider on 20, its last number; the far right stays ∞ only.
         slider.value = unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20);
         slider.setAttribute("aria-valuetext", unlimited ? "unlimited" : label);
@@ -581,15 +592,47 @@ class View {
     renderFencePicker() {
         const {human: white, bot: black} = this.fences;
         for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
-        document.getElementById("ng_fences_value").textContent = View.fenceLabel(white) + "/" + View.fenceLabel(black);
+        View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(white));
+        View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(black));
         const label = View.colorHeadStartLabel(this.headStart);
         document.getElementById("ng_head_value").textContent = label;
         this.headStartInput.value = this.headStart;
         this.headStartInput.setAttribute("aria-valuetext", label);
         // Odds and map games stay out of ratings; said on the value, not as a line of its own.
         const map = this.mapEditor.map, odds = this.headStart || white !== 10 || black !== 10;
-        document.getElementById("ng_fences_button").title = map ? "Map game, not rated" : odds ? "Odds game, not rated" : "";
+        document.getElementById("ng_fences_typed").title = map ? "Map game, not rated" : odds ? "Odds game, not rated" : "";
         this.previewMap();
+    }
+
+    // A number typed in a New game value column. Each keystroke that makes a usable value applies it, so the slider
+    // and board follow; leaving the field (or Enter) shows the value as kept, and Escape puts the old one back.
+    static wireTypedNumber(input, parse, apply, render) {
+        let before = "";
+        input.onfocus = () => { before = input.value; input.select(); };
+        input.oninput = () => {
+            const n = parse(input.value.trim());
+            if (n !== null) apply(n);
+        };
+        input.onkeydown = e => {
+            if (e.key !== "Enter" && e.key !== "Escape") return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key === "Escape") {
+                input.value = before;
+                input.oninput();
+            }
+            input.blur();
+        };
+        input.onblur = () => {
+            const n = parse(input.value.trim(), true);
+            if (n !== null) apply(n);
+            render();
+        };
+    }
+
+    // Shows a value in a typed field, unless it is being typed in.
+    static showTyped(input, text) {
+        if (document.activeElement !== input) input.value = text;
     }
 
     // One of New game's Size, Fences and Head start lines. With a mouse, pointing at it opens it and its sliders work
@@ -597,7 +640,7 @@ class View {
     // able to slide it without having to click"). A click on its name or value keeps it open until the next click;
     // on a touch screen that tap is the only way.
     static wireSettingRow(row) {
-        const inline = row.querySelector(".ng_set_inline"), buttons = row.querySelectorAll(".ng_set_label, .ng_set_value");
+        const inline = row.querySelector(".ng_set_inline"), buttons = row.querySelectorAll(".ng_set_label, button.ng_set_value, .ng_set_toggle");
         let pinned = false, held = false, timer = null;
         const set = open => {
             row.classList.toggle("open", open);
@@ -606,6 +649,12 @@ class View {
         };
         row.closeSetting = () => { pinned = false; set(false); };
         for (const b of buttons) b.onclick = () => { pinned = !pinned; set(pinned); };
+        // Typing a value opens the line and keeps it open, like a click.
+        row.addEventListener("focusin", e => {
+            if (!e.target.matches(".ng_num")) return;
+            pinned = true;
+            set(true);
+        });
         if (!MapEditor.canHover()) return;
         row.addEventListener("mouseenter", () => { clearTimeout(timer); set(true); });
         row.addEventListener("mouseleave", () => {

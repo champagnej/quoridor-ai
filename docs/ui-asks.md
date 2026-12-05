@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Size/Fences: "type the numbers in on the right column, don't put those numbers there twice" | shipped v0.17.87 | none |
 | Theme presets as a slider "to make it consistent with the new game page" | shipped v0.17.86 | none (the board above is the live preview) |
 | "make casual/competitive a slider similar to the others" | shipped v0.17.85 | none |
 | "Size, Fences, Head start... 3 lines, each expanding as you hover", "if you click one, it stays expanded", "slide it without having to click" | shipped v0.17.84 | none |

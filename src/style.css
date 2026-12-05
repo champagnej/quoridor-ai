@@ -1148,6 +1148,12 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_setting[hidden] { display: none; }
 .ng_set_label { flex: 1 0 5.5em; height: 38px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .ng_set_value { align-items: center; }
+.ng_typed { display: inline-flex; align-items: center; height: 38px; color: var(--muted); font-size: 13px; }
+.ng_num { width: 2.6ch; height: 26px; padding: 0; border: 0; border-bottom: 1px dotted transparent; border-radius: 0; background: none;
+    color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.ng_num:hover { border-bottom-color: var(--muted); }
+.ng_num:focus { outline: none; border-bottom: 1px solid var(--accent); }
+.ng_set_toggle { height: 38px; padding: 0 2px 0 4px; align-items: center; }
 .ng_set_inline { flex: 0 1 0; max-width: 0; min-width: 0; opacity: 0; overflow: hidden; display: flex; align-items: center; gap: 12px; }
 .ng_setting.open .ng_set_label { flex-grow: 0; color: var(--text); }
 .ng_setting.open .ng_set_inline { flex: 1 1 auto; max-width: 100%; opacity: 1; }

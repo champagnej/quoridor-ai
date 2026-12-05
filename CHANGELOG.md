@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.87 (2026-12-05)
+
+- **Type the numbers.** Size and Fences show their numbers once, in the value column on the right, and you can
+  type them there: width × height (with Square ticked, either one sets both), and White / Black fences, where ∞, "u"
+  or anything over 99 means unlimited. The small numbers beside each fence slider are gone.
+
 ## 0.17.86 (2026-12-05)
 
 - **Theme presets slide.** Maple, Walnut, Night, Card table and Paper sit on one sliding row, like New game's.
