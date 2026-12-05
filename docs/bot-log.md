@@ -65,6 +65,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 8:31 PM | wz1h | 7×7 center, he moved first | 10 | 0.17.36 | he won by 4 | 0 | "i wasn't even playing close to perfect". The bot slipped at plies 10, 12 and 14 (e7, f7, va3): it walked when it needed to fence. At 10× the time it picks a fence at ply 12 (vb2). His read: ha7 at ply 8 lost it. Playouts (Expert both sides, 6 each): Black won 2 of 6 from plies 2, 4 and 6, then 0 of 6 after his vc7 whatever it played at ply 8 (ha7 lost by 3-4, d6 by 3-9, vd7 by 2-3). So the turn was more likely his vc7 at ply 7, with ha7 a wasted tempo on top. On my PC the bot picks d6 there, not ha7 |
 | 8:41 PM | gyf1 | 7×7 center, he moved first | 10 | 0.17.36 | he won by 3 | 6 | At 2-3% it placed two fences that left his route the same (plies 28, 30). Led to 0.17.38 |
 | 8:46 PM | d88o | 9×9 center | 10 | 0.17.36 | he won by 2 | 11 | "beat it on 9x9 with 10 fences". No single blunder: the bot read 82% through ply 11, 69% at 13, 51% at 27, 2% at 49 |
+| 8:55 PM | va3j | 9×9 center | 20 | 0.17.38 | he won by 3 | 4 | Ply 7: it played hb5 (cup, his route +4) instead of vb6 (no route change, sets up cutting his bottom path). His read: vb6 is "the best move". Playouts from there: vb6 won 6 of 6 by 8-9, hb5 won 1 of 6. Reruns pick vb6 14 of 14 times. In the game its search stopped early at 0.7 s, so hb5 was a rare slip |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
