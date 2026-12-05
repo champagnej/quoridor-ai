@@ -110,14 +110,7 @@
                         <p class="device_note hidden" id="slow_device_note"></p>
                     </div>
                     <div class="ng_group ng_map">
-                        <!-- Size opens in this row: "Size" slides left and its slider grows beside it (his ask, 2026-12-05:
-                             "the slider should appear where the size is"). Tap Size or the value to close it. -->
-                        <div class="field_row map_row" id="map_row">
-                            <div class="field_label" id="map_label">Map</div>
-                            <button type="button" class="ng_size_word" id="ng_size_toggle" aria-expanded="false" aria-controls="ng_size">Size</button>
-                            <div class="ng_size_inline" id="ng_size" inert></div>
-                            <button type="button" class="ng_more ng_size_end" id="ng_size_end" aria-expanded="false" aria-controls="ng_size" aria-label="Board size"><b id="ng_size_value">9×9</b></button>
-                        </div>
+                        <div class="field_label" id="map_label">Map</div>
                         <!-- Game modes on one slider, like Bot level (his asks, 2026-12-05: "merge 'Game modes' to the maps
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
@@ -139,17 +132,30 @@
                         </div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
-                    <div class="ng_group ng_options">
-                        <div class="field_row">
-                            <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
-                            <button type="button" class="ng_more" id="ng_handicap_toggle" aria-expanded="false" aria-controls="ng_handicap">Handicap <b id="ng_handicap_value">off</b></button>
+                    <!-- Size, Fences, Head start: three lines, each opening in place when pointed at or tapped, and
+                         staying open after a click until the next one (his ask, 2026-12-05: "3 lines... each expanding as you
+                         hover over them", "if you click one, it stays expanded till you click again"). -->
+                    <div class="ng_group ng_settings" id="ng_settings">
+                        <div class="ng_setting" id="set_size">
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_size">Size</button>
+                            <div class="ng_set_inline" id="ng_size" inert></div>
+                            <button type="button" class="ng_more ng_set_value" aria-expanded="false" aria-controls="ng_size" aria-label="Board size"><b id="ng_size_value">9×9</b></button>
                         </div>
-                        <div class="stepper fence_slider" id="fences_both"><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences, both colors"><output>10</output></div>
                         <!-- Fences and head start belong to a color, like the map editor's (his ask, 2026-12-05). -->
-                        <div class="ng_fold fence_picker" id="ng_handicap" hidden>
-                            <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">White</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
-                            <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Black</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
-                            <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
+                        <div class="ng_setting" id="set_fences">
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_fences">Fences</button>
+                            <div class="ng_set_inline" id="ng_fences" inert>
+                                <div class="stepper fence_slider" id="fences_human"><span class="stepper_label" title="White"><span class="swatch light"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
+                                <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label" title="Black"><span class="swatch dark"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
+                            </div>
+                            <button type="button" class="ng_more ng_set_value" id="ng_fences_button" aria-expanded="false" aria-controls="ng_fences" aria-label="Starting fences, White and Black"><b id="ng_fences_value">10/10</b></button>
+                        </div>
+                        <div class="ng_setting" id="set_head">
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_head">Head start</button>
+                            <div class="ng_set_inline" id="ng_head" inert>
+                                <div class="stepper fence_slider" id="head_start"><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-label="Head start" aria-valuetext="Even"></div>
+                            </div>
+                            <button type="button" class="ng_more ng_set_value" aria-expanded="false" aria-controls="ng_head" aria-label="Head start"><b id="ng_head_value">Even</b></button>
                         </div>
                     </div>
                     <!-- Casual is the default; Competitive turns off takebacks and the bot's read until the game ends (his ask, 2026-12-05). -->

@@ -119,25 +119,13 @@ class View {
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
         }
-        // One slider sets both colors; Handicap folds out each color's count and the head start (his ask, 2026-12-05:
-        // "just have one slider... then a clean looking button for handicap").
-        View.wireFenceSlider(document.getElementById("fences_both"), n => {
-            this.setFences("human", n, false);
-            this.setFences("bot", n);
-        });
         this.headStartInput = document.getElementById("head_start_value");
         this.headStartInput.oninput = () => {
             this.headStart = Number(this.headStartInput.value);
             try { localStorage.setItem("quoridorColorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
             this.renderFencePicker();
         };
-        for (const id of ["ng_handicap"]) {
-            const toggle = document.getElementById(id + "_toggle"), fold = document.getElementById(id);
-            toggle.onclick = () => {
-                fold.hidden = !fold.hidden;
-                toggle.setAttribute("aria-expanded", !fold.hidden);
-            };
-        }
+        for (const row of document.querySelectorAll(".ng_setting")) View.wireSettingRow(row);
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
         // White and Black start a game at once. Challenge the bot is a mode you pick, then accept (his ask, 2026-12-05: "maybe
@@ -592,25 +580,45 @@ class View {
     }
 
     renderFencePicker() {
-        // A custom map keeps its own White and Black counts on show, as before; Standard and Center fold them under
-        // Handicap, behind one slider for both (his ask, 2026-12-05: "custom maps we can keep as is").
-        const custom = !!this.mapEditor.customMap, {human: white, bot: black} = this.fences;
+        const {human: white, bot: black} = this.fences;
         for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
-        const both = document.getElementById("fences_both");
-        View.renderFenceStepper(both, Math.min(white, black));
-        // Uneven counts: the one slider shows both and moving it evens them out again.
-        if (white !== black) both.querySelector("output").textContent = View.fenceLabel(white) + "/" + View.fenceLabel(black);
-        const handicap = white !== black || this.headStart !== 0;
-        document.getElementById("ng_handicap_value").textContent = handicap ? "on" : "off";
-        document.querySelector(".ng_options").classList.toggle("custom_map", custom);
+        document.getElementById("ng_fences_value").textContent = View.fenceLabel(white) + "/" + View.fenceLabel(black);
         const label = View.colorHeadStartLabel(this.headStart);
-        document.querySelector("#head_start output").textContent = label;
+        document.getElementById("ng_head_value").textContent = label;
         this.headStartInput.value = this.headStart;
         this.headStartInput.setAttribute("aria-valuetext", label);
-        const note = document.getElementById("odds_note"), map = this.mapEditor.map;
-        note.textContent = this.headStart || !map ? "odds game, not rated" : "map game, not rated";
-        note.classList.toggle("hidden", !map && !this.headStart && white === 10 && black === 10);
+        // Odds and map games stay out of ratings; said on the value, not as a line of its own.
+        const map = this.mapEditor.map, odds = this.headStart || white !== 10 || black !== 10;
+        document.getElementById("ng_fences_button").title = map ? "Map game, not rated" : odds ? "Odds game, not rated" : "";
         this.previewMap();
+    }
+
+    // One of New game's Size, Fences and Head start lines. With a mouse, pointing at it opens it and its sliders work
+    // at once; leaving closes it after a moment, but not while a slider is held (his ask, 2026-12-05: "you should be
+    // able to slide it without having to click"). A click on its name or value keeps it open until the next click;
+    // on a touch screen that tap is the only way.
+    static wireSettingRow(row) {
+        const inline = row.querySelector(".ng_set_inline"), buttons = row.querySelectorAll(".ng_set_label, .ng_set_value");
+        let pinned = false, held = false, timer = null;
+        const set = open => {
+            row.classList.toggle("open", open);
+            inline.inert = !open;
+            for (const b of buttons) b.setAttribute("aria-expanded", open);
+        };
+        row.closeSetting = () => { pinned = false; set(false); };
+        for (const b of buttons) b.onclick = () => { pinned = !pinned; set(pinned); };
+        if (!MapEditor.canHover()) return;
+        row.addEventListener("mouseenter", () => { clearTimeout(timer); set(true); });
+        row.addEventListener("mouseleave", () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => { if (!pinned && !held && !row.matches(":hover")) set(false); }, 450);
+        });
+        inline.addEventListener("pointerdown", () => { held = true; });
+        window.addEventListener("pointerup", () => {
+            if (!held) return;
+            held = false;
+            if (!row.matches(":hover")) row.dispatchEvent(new Event("mouseleave"));
+        });
     }
 
     // While the New game card is open (or before the first game), the board shows the map it will start on, with its

@@ -1129,8 +1129,6 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_more::after { content: "›"; display: inline-block; margin-left: 2px; transition: transform .15s; }
 .ng_more[aria-expanded="true"]::after { transform: rotate(90deg); }
 .ng_more[hidden] { display: none; }
-.ng_fold { margin-top: 6px; padding: 4px 12px; border-radius: 12px; background: var(--surface-2); }
-.ng_fold[hidden] { display: none; }
 /* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My
    maps or Public, and opens the editor (his ask, 2026-12-05). */
 .map_custom { display: grid; gap: 6px; margin-top: 6px; }
@@ -1151,31 +1149,30 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .map_custom_foot .ng_more { align-items: center; }
 #map_source button { height: 28px; font-size: 12px; }
 @media (prefers-reduced-motion: no-preference) { .map_dot::before { transition: width .2s, height .2s, background-color .2s; } }
-/* Map's Size opens in its own row: Map steps aside, Size slides left, and the slider grows to the value's left. */
-.map_row { align-items: center; gap: 6px; height: 32px; margin-top: 10px; }
-#new_game_main .map_row #map_label { flex: 1 1 auto; min-width: 0; max-width: 100%; margin: 0; overflow: hidden; white-space: nowrap; }
-.ng_size_word { flex: none; height: 32px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
-.ng_size_inline { flex: 0 1 auto; max-width: 0; min-width: 0; opacity: 0; overflow: hidden; display: flex; align-items: center; gap: 10px; }
+/* Size, Fences, Head start: one line each, name left and value right; the controls slide in between when it opens. */
+.ng_settings { display: grid; margin-top: 6px; }
+.ng_setting { display: flex; align-items: center; gap: 8px; height: 38px; }
+.ng_setting[hidden] { display: none; }
+.ng_set_label { flex: 1 0 5.5em; height: 38px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ng_set_value { align-items: center; }
+.ng_set_inline { flex: 0 1 0; max-width: 0; min-width: 0; opacity: 0; overflow: hidden; display: flex; align-items: center; gap: 12px; }
+.ng_setting.open .ng_set_label { flex-grow: 0; color: var(--text); }
+.ng_setting.open .ng_set_inline { flex: 1 1 auto; max-width: 100%; opacity: 1; }
+.ng_set_inline .fence_slider { flex: 1 1 0; min-width: 0; height: 38px; gap: 6px; }
+.ng_set_inline .fence_slider .stepper_label { flex: none; display: grid; place-items: center; }
+.ng_set_inline .stepper_label .swatch { width: 14px; height: 14px; }
+.ng_set_inline input[type=range] { flex: 1 1 0; width: 0; min-width: 36px; margin: 0; }
+.ng_set_inline .fence_slider output { min-width: 18px; }
+.ng_set_inline > * { min-width: 0; }
 .ng_size_slider { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
 .ng_size_slider input { flex: 1; min-width: 40px; margin: 0; accent-color: var(--accent); }
 .ng_size_dim { font-size: 12px; color: var(--muted); }
-.ng_size_inline .map_mode_square { flex: none; }
-.ng_size_end { align-items: center; }
-.ng_size_end[hidden], .ng_size_word[hidden] { display: none; }
-#new_game_main .map_row.size_open #map_label { flex: 0 0 0; max-width: 0; opacity: 0; margin-right: -6px; }
-.map_row.size_open .ng_size_word { color: var(--text); }
-.map_row.size_open .ng_size_inline { flex: 1 1 auto; max-width: 100%; opacity: 1; }
+.ng_set_inline .map_mode_square { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
-    .map_row #map_label, .ng_size_inline { transition: flex-grow .3s ease, flex-basis .3s ease, max-width .3s ease, opacity .25s; }
+    .ng_set_label, .ng_set_inline { transition: flex-grow .3s ease, flex-basis .3s ease, max-width .3s ease, opacity .25s, color .2s; }
 }
 .ng_hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ng_hint:empty { display: none; }
-/* A custom map shows its White and Black counts and head start, as before (his call); no Handicap fold. */
-.custom_map #fences_both, .custom_map #ng_handicap_toggle { display: none; }
-.custom_map #ng_handicap[hidden] { display: grid; }
-.custom_map #ng_handicap { padding: 0; background: none; }
-
-/* Bot level: one slider, Novice to Expert, its name riding above the thumb (his ask, 2026-12-05). */
 /* Bot level and Map: every choice in one row, with a highlight that slides to the picked one (his ask, 2026-12-05). */
 .slide_track { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--surface-2); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .slide_pill { position: absolute; top: 3px; bottom: 3px; left: calc(3px + var(--at, 0) * (100% - 6px) / var(--n)); width: calc((100% - 6px) / var(--n)); border-radius: 9px; background: var(--accent); box-shadow: var(--selected-shadow); pointer-events: none; }

@@ -16,7 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
-| Custom maps panel: "shows one map... click left/right", dots, My maps/Public below, "open map editor", drag "reflect in the maps" | shipped v0.17.83 | On phone, a custom map's three fence sliders push the page past one screen: fold them? |
+| "Size, Fences, Head start... 3 lines, each expanding as you hover", "if you click one, it stays expanded", "slide it without having to click" | shipped v0.17.84 | none |
+| Custom maps panel: "shows one map... click left/right", dots, My maps/Public below, "open map editor", drag "reflect in the maps" | shipped v0.17.83 | none (0.17.84 folds the fence sliders into the Fences line) |
 | Size: "the slider should appear where the size is.. maybe size can move left and a slider appears" | shipped v0.17.82 | Handicap keeps its fold (three sliders) unless he wants it matched |
 | Sliders "need changing still... ALL the ranks, and a slider goes between them" | waiting on his pick | 0.17.81 already shows all ranks; coordinator is showing him designs |
 | Bot level "should show all the levels, and you slide to highlight one"; Map the same | shipped v0.17.81 | none |

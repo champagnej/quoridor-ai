@@ -174,8 +174,7 @@ class MapEditor {
         };
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
-        this.sizeRow = document.getElementById("map_row");
-        for (const id of ["ng_size_toggle", "ng_size_end"]) document.getElementById(id).onclick = () => this.openSize(!this.sizeOpen);
+        this.sizeRow = document.getElementById("set_size");
         document.getElementById("map_new").onclick = () => this.edit();
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
         this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
@@ -489,22 +488,15 @@ class MapEditor {
     // Size and Square for the picked game mode, folded under New game's Size button. A custom map brings its own size.
     renderSize(key) {
         const rule = document.getElementById("map_rule");
-        for (const id of ["ng_size_toggle", "ng_size_end"]) document.getElementById(id).hidden = !key;
+        this.sizeRow.hidden = !key;  // a custom map brings its own size
         rule.textContent = key === "center" ? "First to the center square wins" : "";
         if (!key) {
-            this.openSize(false);
+            this.sizeRow.closeSetting?.();
             return;
         }
         const mode = MapEditor.MODES.find(m => m.key === key), size = this.modes[key];
         document.getElementById("ng_size_value").textContent = size.w + "×" + size.h;
         this.sizeFold.replaceChildren(...this.sizeControls(mode));
-    }
-
-    openSize(open) {
-        this.sizeOpen = open;
-        this.sizeRow.classList.toggle("size_open", open);
-        this.sizeFold.inert = !open;
-        for (const id of ["ng_size_toggle", "ng_size_end"]) document.getElementById(id).setAttribute("aria-expanded", open);
     }
 
     // Opens on the page last shown, or My maps once there are any.
