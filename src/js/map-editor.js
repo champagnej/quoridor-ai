@@ -217,7 +217,8 @@ class MapEditor {
                     this.select(id);
                 }
                 this.closeList();
-            });
+            // Your own maps can be edited from here too (2026-12-05), since his public map is where he looks for it.
+            }, mine ? () => this.edit(mine.id, mine.map) : null);
             if (mine) {
                 const note = document.createElement("small");
                 note.textContent = mine.private ? " · in My maps (private)" : " · in My maps";
@@ -276,7 +277,8 @@ class MapEditor {
                 this.select(id);
                 this.closeList();
             };
-            // Play is the usual tap. ⋯ opens the editor, which holds Share and Delete too (his ask, 2026-12-03).
+            // Play is the usual tap. Edit opens the editor, which holds Share and Delete too (his ask, 2026-12-03), and
+            // Save writes over the map, keeping its id, so its public copy updates in place too.
             const edit = this.saved.some(item => item.id === id) ? () => this.edit(id, map) : null;
             rows.appendChild(this.row(map, play, edit, id === null ? {} : map));
         }
@@ -314,7 +316,8 @@ class MapEditor {
         };
         add("Play", play);
         if (edit) {
-            add("⋯", edit).setAttribute("aria-label", "Edit " + map.name);
+            // A word, not "⋯" (his ask, 2026-12-05: "there needs to be a way to edit your maps after you make one").
+            add("Edit", edit);
             actions.classList.add("with_more");
         }
         row.appendChild(actions);
@@ -452,6 +455,8 @@ class MapEditor {
         this.done = [];    // drafts before each change, for Undo (his ask, 2026-12-03)
         this.undone = [];  // drafts Undo stepped back from, for Redo
         this.name.value = map.name || "";
+        const known = this.saved.some(m => m.id === id);
+        document.getElementById("map_editor_title").textContent = known ? "Edit " + (map.name || "map") : "New map";
         this.editor.querySelector(".map_status").textContent = "";
         this.selectTool("fence");
         this.renderDraft();
