@@ -475,3 +475,219 @@ on this kind of game: center goals and 20 fences in the "Learn map" data. The te
 player that plays his plan from ply 12 of this game, where the bot has to turn an 8-step lead into a win.
 
 — Fable 5.2, 2026-12-04
+
+---
+
+## Territory and worst-case routes: why Expert loses on 11x11 center (games 8ol8, j0l8, 4cid, with xtwr and lb7x on 9x9)
+
+Position N is the Nth entry of `positions`, counted from 0, like the brief. Every number comes from the `t-*.js`
+scripts in `harness/advisor/`, run on 2026-12-04 with Expert's settings and a fixed number of searches a move.
+"Read" means the win % the search gives the side to move.
+
+### 1. The biggest cause is the move list, not the evaluation
+
+**On every board over 81 cells the search throws away most quiet fences before it looks at them, at every depth
+and at the root too. His territory moves are among the ones thrown away.**
+
+The rule is `wallCandidates(prune)` in `engine-any.js`. `expandAny` turns it on when `s.H0 > 81`. A fence stays
+only if it touches one sample shortest route of either pawn, sits within 2 squares of the mover or 3 of the other
+pawn, or wins a 1-in-83 draw. On 11x11 that keeps about 50 to 75 of 140 to 180 legal fences. 9x9 has exactly
+81 cells, so it never prunes. That matches the ladder: it beats him on 7x7 and 9x9 and loses on 11x11.
+`rootUct` cannot help, because a pruned fence is not a child of the root at all.
+
+Which of the key moves were in the list (`t-pruned.js`):
+
+| Move | In the search's list? |
+|---|---|
+| hf5, his move at 8ol8 position 5 | **No** |
+| hj7, his move at 4cid position 7 | **No** |
+| hj6, vg6, vg7, vi6, vi7, the bot's parries at 4cid position 8 | **No, all five** |
+| vh6, his parry at position 21 of the 15x15 game zp0g | **No** |
+| His other quiet moves in 8ol8 and j0l8 (vf11, hj8, he11, hc11, ve2, hh8, hf8, ve9, hd9) | Yes |
+
+The same search with the pruning switched off (`pruneWalls: false`, 30,000 searches, `t-pick.js`):
+
+| Position | Shipped | With every legal fence in the list |
+|---|---|---|
+| 8ol8 position 4, bot to move | vf4 at 93% (the game: vg4 at 92%) | vf4 at 56% |
+| 8ol8 position 5, his move | hf5 is not searched. His best is 10% | **hf5**, 35% for him |
+| 4cid position 6, bot to move | vb7 at 82%, the game move | **hj6** at 65% |
+| 4cid position 8, bot to move | hb6 at 0% | **vg6 at 68%**. hj6, vg7, vi6, vi7 at 60% |
+| zp0g (15x15) position 20, bot to move | vf6 at 98% | vj5 at 60% |
+| j0l8 position 4, bot to move | ve4 at 83% | ve4 at 85%. No change |
+| j0l8 position 6, bot to move | hi5 at 65% | hi5 at 73%. No change |
+
+So in 8ol8 and 4cid the search and the evaluation judge the territory moves well enough once they can see them.
+The 92% after vg4 was false because hf5 did not exist for the search. The 0% at 4cid position 8 was false for the
+same reason. j0l8 is different and needs section 3.
+
+Cost of switching it off, for 20,000 to 30,000 searches (`t-pick.js` and my timing runs):
+- 11x11: no change (1.33 s against 1.34 s, 1.52 s against 1.53 s).
+- 15x15: 10% slower (3.05 s to 3.36 s).
+- 19x19: one position 39% slower (1.6 s to 2.3 s), one 29% faster (4.9 s to 3.5 s).
+
+A middle option for the big boards (`t-keep.js`): keep the shipped list, and add the fences beside both pawns'
+routes after each side's worst single block. That kept all eight pruned moves in the table. It adds 14 to 35
+fences (60 to 77, 68 to 92, 64 to 84 on 11x11, 103 to 138 on 15x15, 86 to 106 and 97 to 111 on 19x19).
+
+**Correction to my 15x15 note above.** I wrote that the 98% at ply 20 of zp0g was "the search betting he would
+miss" vh6. That was wrong. vh6 was not in the move list. With every fence in the list the same search reads 60%.
+
+How sure: the pruned-or-kept facts and the picks are exact and repeatable. **Whether the unpruned bot wins more
+games is not shown, and the first sign is against it.** I stopped my match after four games at 8,000 searches a
+move (`t-duel.js`). With the pruning fully off it won 1 of 4 against the shipped bot. From the empty board each
+bot won once by 4 steps. From 8ol8 position 2 it lost in both seats, by 23 and 24, and ended both games with 7
+fences unused while the shipped bot used all of its own. Four games is a small sample. But it says that seeing
+every fence, at this few searches, spreads the search too thin, and that being able to find a move in a test
+position is not the same as playing better. So the middle keep-list below is the version to test first.
+
+### 2. What territory is, as exactly as I can put it
+
+**The measure.** For a side p, U_p(k) is the longest its shortest route can be made by k legal fences of the other
+side, with the pawns standing still. His "upper bound" is U_p(fences the other side holds). Territory is the gap
+U_p - route. A route is sealed when that gap is 0.
+
+**Is it exact?** In general it is the "shortest path interdiction" problem, which is hard to solve for many
+fences. On these boards:
+- One fence is exact and cheap. The engine already does it (`pathAttack`, the `biggest` number).
+- Two fences are exact by trying every first fence and then the best second one (`two` in `t-lib.js`).
+- Beyond two, the greedy rule (best fence, then best fence again) is a floor, and the rooms count in
+  `exposure19.js` is a ceiling. The truth is between them.
+
+**The link to cuts.** To force the route to be at least T steps, the other side must cut every route shorter
+than T. The cheapest way is to finish a wall. Fences already on the board and the board's edge are free parts of
+that wall. The rule that a pawn may never be shut out means the wall must leave one gap, and the new route runs
+through that gap. So the damage a wall does is the walk to its gap. Sealing means making the last gap one the other
+side cannot close. His games show three ways to do that:
+1. **A tube.** The route is the only route, so any block is illegal. This is the usual picture.
+2. **A shared door.** Close the door that only the other side can use, so the one door left is needed by both.
+   Then a block there shuts both pawns out and is illegal. That is hf5 in 8ol8. Before it the bot could reach the
+   goal's south door and he could not, so the bot threatened to plug the east door (vg6, his route 9 to 17). It is
+   also hj6 or vg6 for the bot in 4cid.
+3. **A taken slot.** Put your own fence where the block would have to cross it. That is vb6 in lb7x. It crosses
+   the slot of hb6, so the bot's way into the tube can never be closed, and his can.
+
+**How it depends on fences in hand.** U_p(k) rises in uneven steps. A wall in open ground adds about 2 steps
+a fence. A wall that starts from the edge or from another wall adds about 4. A door plug adds a lot at once. And
+the first fence of a pair can add nothing. In 4cid position 6 the greedy bound for both sides is 13, 15, 27, but
+the exact two-fence bound is 23, reached by a first fence that adds 0 (hj7, then a plug). That is why the greedy
+bound misses his setup moves, and why "no single fence gains" is not the same as sealed. At 8ol8 position 8 greedy
+calls his route sealed at 13 and the bot's 15. The game then took his to 19 and the bot's to 21 within nine moves.
+A fence also costs a move, so what counts is the gain minus 1 for each fence. With plenty of fences the
+ceiling is the room the route can be pushed through. With few fences the ceiling is the fences. A fence in hand is
+worth the smaller of the two.
+
+### 3. j0l8: where the evaluation does need a territory term
+
+Greedy bound with 3 fences, net of one step per fence and of the blocker's own added steps (`t-bounds.js`).
+"Exposure" is that net number.
+
+| Position | Bot: route, exposure | Him: route, exposure | Bot's latest read in the game |
+|---|---|---|---|
+| j0l8 4, before the bot's ve4 | 9, +2 | 9, +3 | |
+| j0l8 5, after ve4 | 9, **+15** | 11, +3 | 83% |
+| j0l8 7 | 9, +11 | 11, +3 | 65% |
+| j0l8 8 | 13, +9 | 11, +3 | 60% |
+| 4cid 8 | 11, +15 | 11, +9 | 0% |
+| xtwr 12, 14, 16 | 12 with +9, +6, +4 | 18, 17, 16 with 0 | |
+
+ve4 gained 2 steps of route and raised the bot's own exposure from 2 to 15. It closed the bot's own second way
+to the goal, so two fences (hh7, then hj7) take its route from 9 to 23. The bot read 83%. Switching the pruning off
+does not change that read. So this one is the evaluation, and it is his point exactly: his worst case was capped
+at +3 and the bot's was not. In xtwr the bot led by 6 steps of route and was 9 behind on exposure.
+
+### 4. What to build, in order
+
+**Step 1. Stop pruning the territory moves (search, small).** Use the middle option on every board over 81
+cells: in `wallCandidates`, also mark `nearPath` along both pawns' routes with each side's worst single block
+closed. `pathAttack` already returns that fence as `fence`. Switching the pruning off completely is the simpler
+change, but it lost 3 of my 4 games, so treat it as the comparison and not the candidate.
+Cost per evaluation: two extra route searches per expanded node, which is small next to the rest. Tests:
+- Positions, which pass with the pruning fully off and are not yet run with the middle list: 8ol8 position 4
+  must read under 70%. At 8ol8 position 5 his side
+  must pick hf5. At 4cid position 6 it must not pick vb7. At 4cid position 8 it must read over 50%.
+- A match at equal time against 0.17.42 on the 11x11 center map, both seats, from his game starts.
+  `node harness/advisor/t-duel.js 8000 8ol8:0 8ol8:2 j0l8:2 4cid:2 4cid:6 j0l8:4` plays 12 games. At below-normal
+  priority on a busy machine each game took about 6 minutes.
+
+**Step 2. Priors that see threats (search, medium).** Being in the list is not enough below the root. A quiet
+fence there has a prior near 0.3% and waits thousands of visits for a first look. Give each fence x this extra
+credit in its prior, in steps: half of S1(x), where S1 is the change x makes to (the best single block against
+the other side) minus the change it makes to (the best single block against me). Each block is counted net of
+what it costs the blocker's own route. Do it for the root's children always, and for a deeper node once it has
+about 200 visits. How well S1 picks his moves out of all legal fences (`t-rank.js`). The last column is the same
+test with the greedy 3-fence exposure in place of the single block:
+
+| Move | Rank by route change (today's prior) | Rank by S1 | Rank by greedy-3 |
+|---|---|---|---|
+| hj7, 4cid position 7 | tied with all 176 | **1** | 1 |
+| vb6, lb7x position 6 | tied 2 to 107 | **1** of 108 | 1 |
+| hf5, 8ol8 position 5 | tied 3 to 174 | tied 1 to 7 of 179 | 1 to 2 |
+| The five parries, 4cid position 8 | tied 2 to 170 | 1 to 5 of 174 | 1 to 5 |
+| vf11, hj8, ve9 in j0l8 (positions 9, 11, 17) | tied with nearly all | top 7, top 5, top 4 | top 7, top 3, top 2 |
+| ve2, hh8 in j0l8 (positions 5, 13) | | no signal | no signal, and ve2 scores as bad |
+| The bot's wasted va4, xtwr position 14 | | last of 78 | 10th |
+
+This is the backup-route idea done differently. `backupCut` gave credit to every fence on the backup route. S1
+gives credit only to a fence that is checked to change a threat, sized by how much, and it covers parries, which
+`backupCut` did not. Cost: 0.67 ms for one node on 11x11 with the pruned list of about 65 fences, using `attackability(true)` on a
+copy. So about 2 ms with all 180, and a hundred such nodes a move is about 0.2 s. Not shown: my test player with this prior at depth 1 hung at one
+position and I did not find out why, so the idea is tested by these ranks only, not in a search.
+
+**Step 3. The territory term in the evaluation (medium, and the `territory` branch is already on it).** Use the
+greedy exposure difference with 3 fences in place of `potential`, not on top of it. `potential` is the one-fence
+version of the same thing. Two fixes to the branch's `territoryBalance`:
+- Take off what each block costs the blocker's own route. The plug vg6 at 8ol8 position 5 costs the bot 2.
+- Its fast greedy stops early. At 8ol8 position 6 it gives his route 9, 13, 13, 13, 13 where the full scan gives
+  9, 13, 15, 19, 23 (`terr.js` in that worktree prints both). `pathAttack` only finds cuts inside one distance band.
+Cost per evaluation: the branch's `greedyBound` at 4 fences takes 32 to 85 microseconds a side (`terr.js`, 8ol8
+positions 6 and 8). A whole search step takes 45 to 65 today. So an uncached leaf gets about 2.5 to 4 times
+slower, and every test of it must be at equal time, not equal searches. Start the price near 0.5 of a step and
+tune it. That number is a guess. Tests: at j0l8 position 4 the bot must not play ve4, and at j0l8 position 5 it
+must read under 60%. Then the equal-time match.
+
+What I would not build now:
+- An exact cut solver in the leaf. It is the right theory and too slow there.
+- The rooms count as an 11x11 evaluation term. Until late in the game the whole board is one room.
+- More prior credits that are not checked. That is what sank `backupCut`.
+
+### 5. The 11x11 center opening
+
+**The goal has four doors, and his opening is to take them.** In all three games his first fence was hf7, the
+door facing the bot. His second was ve6 (8ol8, j0l8) or hd7 (4cid). The bot's first fences in 8ol8 and j0l8 were
+beside his pawn (ve2, hg3), which cost him 2 steps each and left the doors to him.
+- With the pruning off, the bot's own top choices at the empty board are he6 and hf6, the door facing him, at 63%.
+  The shipped list picks hg3 at 67%. That is one run of 30,000 searches, so it is a hint only.
+- By the exposure numbers the losing move in j0l8 was ve4 at ply 4, not the first two fences. Exposure was level
+  before it (+2 against +3).
+- In 4cid the opening was level and symmetric. The first mistake was vb7 at ply 6. Unpruned, the bot plays hj6
+  there, which closes his way to the east end of the tube so the west end is the one door both need.
+
+A cheap check worth having in the harness: for each open door of the goal, each side's distance through that
+door (two searches from the pawns with the goal square blocked). A door only one side can reach soon is the thing
+to close. I did not test this as an evaluation term.
+
+### 6. For Jason, in plain words
+
+On boards bigger than 9x9 the bot has been playing with blinders on. To save time it only considers fences next to
+the two current routes or next to a pawn. Your territory moves are quiet fences away from both routes, so it could
+not play them and could not imagine you playing them. hf5 in 8ol8, hj7 in 4cid and your parry in the 15x15 game
+were all invisible to it. That is where the false 92% and 98% came from. With the blinders off and nothing else
+changed, it finds hf5 for your side, drops the 93% to 56%, and at the 4cid position it called 0% it finds a
+defence at 68%. That is not yet a stronger bot. In four short test games with the blinders fully off it won one, so the
+first version to test lets in only the fences near each side's backup route. Your theory about sealing is right, and it shows up as a number in j0l8. The bot's fence ve4
+gained 2 steps and opened its own worst case from 2 extra steps to 15, while yours stayed capped at 3. It read 83%.
+The search fix does not cure that one. It needs your upper bound in the score, which the overnight job is building.
+
+### Scripts added (`harness/advisor/`, none touch `src/`)
+
+- `t-lib.js`: load a game by id, best single block, greedy worst case, exact two-fence worst case.
+- `t-pruned.js <id:plies[:move+move]>`: is the played move in the search's fence list.
+- `t-pick.js <id> <ply> <searches> [moves]`: Expert's pick and read. `PRUNE=0` puts every fence in the list.
+- `t-keep.js`: the middle keep-list and what it keeps.
+- `t-bounds.js <id> <plies> [k]`: routes, greedy bounds, net exposure, two-fence bound.
+- `t-rank.js <id> <ply> [moves]`: rank of a move by route change, by S1, by greedy-3. `t-rank2.js`: by the exact
+  two-fence bound (slow, about 3 s a position).
+- `t-duel.js <searches> <id:ply> ...`: pruning off against shipped, both seats.
+
+— Fable 5.2, 2026-12-04
