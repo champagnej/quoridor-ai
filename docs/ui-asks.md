@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| First visit: "this should be the classic setting when a new player first loads the page" | shipped v0.17.94 (already the default; test added) | none |
 | "left right arrow keys should go left and right on these maps" | shipped v0.17.93 | none |
 | Theme revert: "i want the sliding function, but i liked what the cards showed" | shipped v0.17.92 | none |
 | Head start glitch: "switch rapidly between even and black +1 if you're in the middle" | shipped v0.17.92 | none |

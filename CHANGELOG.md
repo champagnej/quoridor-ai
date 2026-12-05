@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.94 (2026-12-05)
+
+- **First visit is the classic game, now with a test.** A brand-new player starts on Standard 9×9, 10/10 fences,
+  Even, Casual, with White moving first; returning players keep their own choices. A new test loads the real page
+  in a clean browser and checks both.
+
 ## 0.17.93 (2026-12-05)
 
 - **Arrow keys browse Custom maps.** While the panel shows, Left and Right slide to the previous or next map, the
