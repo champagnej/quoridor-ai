@@ -336,9 +336,8 @@ div.pawn {
     border-radius: 50%;
     vertical-align: middle;
 }
-/* Color is the piece a pawn plays (White or Black), not its index or who moves first (2026-12-05). */
-div.pawn.white { background: var(--pawn-light); box-shadow: var(--pawn-light-shadow); }
-div.pawn.black { background: var(--pawn-dark); box-shadow: var(--pawn-dark-shadow); }
+div.pawn.pawn0 { background: var(--pawn-light); box-shadow: var(--pawn-light-shadow); }
+div.pawn.pawn1 { background: var(--pawn-dark); box-shadow: var(--pawn-dark-shadow); }
 div.pawn.shadow { opacity: 0.35; box-shadow: var(--symbol-light-shadow); cursor: pointer; }
 div.pawn.clicked { opacity: 0.75; }
 div.pawn.hidden { visibility: hidden; }
@@ -363,8 +362,8 @@ div.horizontal_wall.shadow, div.vertical_wall.shadow { opacity: 0.5; box-shadow:
 div.map_fence { background-color: var(--map-wall); }
 
 div.pawn.symbol { width: 18px; height: 18px; flex: none; }
-div.pawn.symbol.white { box-shadow: var(--symbol-light-shadow); }
-div.pawn.symbol.black { box-shadow: var(--symbol-dark-shadow); }
+div.pawn.symbol.pawn0 { box-shadow: var(--symbol-light-shadow); }
+div.pawn.symbol.pawn1 { box-shadow: var(--symbol-dark-shadow); }
 
 /* ---------- status line ---------- */
 #message_box {

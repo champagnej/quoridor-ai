@@ -85,7 +85,6 @@ class Controller {
         this.gameHistory = positions;
         this.gameHistoryTrashCan = [];
         this.chances = [];
-        this.view.humanWhite = m?.side !== 2;
         this.game = Game.clone(positions[positions.length - 1]);
         if (this.recorder) this.recorder.resume(record);
         this.view.game = this.game;
@@ -103,8 +102,6 @@ class Controller {
         this.giveUp = null;
         this.setNewWorker();
         this.map = map ? (side === 2 ? QMaps.rotate(map) : QMaps.clean(map)) : null;
-        // You play White, the map's bottom piece, unless the map is turned around for you (side 2).
-        this.view.humanWhite = !(map && side === 2);
         // A map's fence counts belong to its sides (bottom, top), so playing side 2 swaps them, as QMaps.rotate does for
         // the map's own counts (his ask, 2026-12-05: an asymmetric map balanced by giving one side more fences).
         if (this.map && fences && side === 2) fences = {human: fences.bot, bot: fences.human};

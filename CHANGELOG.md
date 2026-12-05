@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.69 (2026-12-05)
+
+- **White always moves first.** You pick a piece: White moves first and starts where the map's White start is, and
+  Black moves second from the Black start, with the board turned so your piece is at the bottom. In New game, White
+  and Black are the two buttons again. With a map picked, the starting fences read White and Black, and you get the
+  count for the piece you play.
+- **Beat the bot picks a color.** It compares the two setups, you as White or you as Black, instead of four. On a map
+  that looks the same from both ends it takes White. This replaces 0.17.68's colors, where Black could move first.
+
 ## 0.17.68 (2026-12-05)
 
 - **Maps have a White piece and a Black piece.** The map editor no longer says You or Bot: it has White start, Black
