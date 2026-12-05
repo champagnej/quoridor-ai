@@ -194,7 +194,7 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | **0.17.55**: the same pick rule from 11×11 up (4:28 AM) | vs 0.17.54, 13×13 and the 26 starts | **6/8** on 13×13, both colors won from two starts, no pair lost. 10/20 on his 11×11 starts, every pair split by color |
 | 12/5 | held-out check: 0.17.55 vs 0.17.51 on 4 fresh starts per size (seed 9), never used for tuning | 13×13, 15×15, 19×19 | 3/8, **2/8**, 5/8. **In all 24 games the side that sealed first won.** On 15×15, 0.17.51 sealed first in 6 of 8. So the flat curve slows sealing on 13×13 and 15×15 |
 | 12/5 | **0.17.56**: swing curve only from 300 cells, 18×18 and 19×19 (4:57 AM) | | 19×19 keeps three 5/8 results. 15×15 is 0.17.51 plus the pick rule |
-| 12/5 | **0.17.57**: two pick-rule fixes from Astra's review (5:55 AM) | | The early stop now keeps searching while a clearly better move could still reach half the leader's visits. Challengers are all measured against the leader, so child order no longer matters. Unit tests in `tests/robust-pick.test.js` |
+| 12/5 | **0.17.57**: two pick-rule fixes from Astra's review (5:55 AM) | | The early stop now keeps searching while a clearly better move could still reach half the leader's visits. Challengers are all measured against the leader, so child order no longer matters. Unit tests in `tests/robust-pick.test.js`. vs 0.17.56 on the held-out starts at 1 s: 13×13 4/8, 15×15 4/8, 19×19 3/8, every pair split by color but one, so no measurable change |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
