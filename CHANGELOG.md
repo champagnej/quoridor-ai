@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.34 (2026-12-04)
+
+- **Expert no longer wastes a move on a fence that does nothing (bot 0.17.34).** On boards other than 9×9, a fence
+  that changes neither route and nothing either side's fences can still do counts as a pass, and the bot plays its
+  next most searched move instead. His 7×7 game llsh: sure it was winning, the bot put a fence behind its own pawn
+  in a one-move race and handed him the lead.
+- **Zen mode.** The Zen button at the end of the rail, or Z, hides everything but the board, the scoreboards and
+  the win %.
+
 ## 0.17.33 (2026-12-04)
 
 - **One layout on every page.** On a computer, every page shows the board at the same size and spot, with the
