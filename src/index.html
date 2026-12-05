@@ -127,7 +127,8 @@
                             <div class="map_dots" id="map_dots" role="group" aria-label="Jump to a map"></div>
                             <div class="map_custom_foot">
                                 <div id="map_source" aria-label="Which maps"></div>
-                                <button type="button" class="ng_more" id="map_open_editor">Open map editor</button>
+                                <!-- New map is always here; Edit shows when the map is yours (his ask, 2026-12-05: "how do you make a new map in map editor???"). -->
+                                <div class="map_foot_actions"><button type="button" class="map_foot_button" id="map_edit" hidden>Edit</button><button type="button" class="map_foot_button" id="map_new">+ New map</button></div>
                             </div>
                         </div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>

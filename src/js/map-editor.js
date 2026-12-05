@@ -164,7 +164,11 @@ class MapEditor {
         this.source = new SlideTrack(document.getElementById("map_source"), ["My maps", "Public"], i => this.showSource(i ? "public" : "mine"));
         document.getElementById("map_prev").onclick = () => this.browse(-1);
         document.getElementById("map_next").onclick = () => this.browse(1);
-        document.getElementById("map_open_editor").onclick = () => this.openEditor();
+        document.getElementById("map_new").onclick = () => this.edit();
+        document.getElementById("map_edit").onclick = () => {
+            const mine = this.shownMine();
+            if (mine) this.edit(mine.id, mine.map);
+        };
         const browse = document.getElementById("map_browse");
         browse.onpointerdown = e => { this.swipe = e.clientX; };
         browse.onpointerup = e => {
@@ -346,11 +350,10 @@ class MapEditor {
         this.renderCustom();
     }
 
-    // Edit the shown map if it is yours; otherwise start a new one (his ask: "open map editor... you edit your maps there").
-    openEditor() {
-        const map = this.customMap, mine = map && this.saved[QMaps.findIdentical(this.saved.map(item => item.map), map)];
-        if (mine) this.edit(mine.id, mine.map);
-        else this.edit();
+    // The shown map, if it is one of yours.
+    shownMine() {
+        const map = this.customMap;
+        return map ? this.saved[QMaps.findIdentical(this.saved.map(item => item.map), map)] || null : null;
     }
 
     renderCustom() {
@@ -358,6 +361,7 @@ class MapEditor {
         panel.hidden = !map;
         if (panel.hidden) return;
         this.source.set(this.tab === "public" ? 1 : 0);
+        document.getElementById("map_edit").hidden = !this.shownMine();
         const list = this.customList(), i = this.browseIndex(list), n = list.length;
         const name = document.getElementById("map_browse_name"), info = document.getElementById("map_browse_info");
         name.textContent = map.name || "Untitled map";

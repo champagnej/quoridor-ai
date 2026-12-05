@@ -1139,7 +1139,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .map_dot.selected::before { background: var(--accent); opacity: 1; width: 9px; height: 9px; }
 .map_custom_foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #map_source { width: min(200px, 55%); }
-.map_custom_foot .ng_more { align-items: center; }
+.map_foot_actions { display: flex; gap: 4px; }
+.map_foot_button { height: 32px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.map_foot_button:hover { text-decoration: underline; text-underline-offset: 3px; }
 #map_source button { height: 28px; font-size: 12px; }
 @media (prefers-reduced-motion: no-preference) { .map_dot::before { transition: width .2s, height .2s, background-color .2s; } }
 /* Size, Fences, Head start: one line each, name left and value right; the controls slide in between when it opens. */
