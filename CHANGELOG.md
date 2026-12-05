@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.37 (2026-12-04)
+
+- **Analysis has two tabs: Analysis and Moves.** The win chance graph, the best lines and the accuracy report now
+  sit together on one tab instead of three.
+- **The analysis board is clean by default.** With Show best moves off, the bot's best move is no longer drawn on
+  the board. Your pawn's legal steps show only when you click or drag it, like lichess. Bot unchanged (0.17.36).
+
 ## 0.17.36 (2026-12-04)
 
 - **9×9 maps with their own goal squares use the any-size bot (bot 0.17.36).** Control the center 9×9 and other
