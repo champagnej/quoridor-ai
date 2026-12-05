@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.48 (2026-12-05)
+
+- **Links to a position.** A link like `…/quoridor-ai/#game=9qmm&ply=8` opens that saved game at that ply, so
+  positions can be sent straight to you.
+- **Saved games are easier to tell apart.** Each row in About → Games now shows the start time, the map, the fence
+  count when it isn't the default, and the game's code. Bot unchanged (0.17.47).
+
 ## 0.17.47 (2026-12-05)
 
 - **The bot now expects your answers to its threats.** Fable and Astra each found the same cause: when the bot
