@@ -189,6 +189,7 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | 0.17.52 on 13×13 and 15×15 | vs 0.17.51 | 13×13 **2/8**: it sealed later, and 0.17.51 got under half the board first in 5 of its 6 losses. 15×15 5/8 |
 | 12/5 | 50/50 mix of the steep and flat curves | vs 0.17.51, 13×13 and 19×19 | 2/8 and 3/8. Not kept |
 | 12/5 | **0.17.53**: the swing curve only on boards of 225+ cells (3:35 AM) | 11×11 and 13×13 identical to 0.17.51 (same.js 32/32) | 15×15 and 19×19 keep the 5/8 results. A full-strength 0.17.51 self-play game on 19×19 showed the give-up pattern too: Orange read 0% from about move 30 and ended with 72 fences unused |
+| 12/5 | parry prior off (`blockParry` 0), after it slowed the search at g15 ply 37 | vs 0.17.53, 15×15 and 19×19 | 2/8 and 1/8: the parry prior helps a lot on big boards, so it stays. At ply 37 a 200,000-look search picked ha15 or ha14 at 64% over the played hf10 at 50% |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
