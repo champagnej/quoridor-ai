@@ -29,7 +29,6 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
-            try { const v = localStorage.getItem("quoridorLookV"); if (/^[ABC]$/.test(v || "")) document.documentElement.dataset.lookv = v; } catch (e) { /* storage blocked */ }
         })();
     </script>
 
@@ -188,12 +187,7 @@
         <div class="fade_box in setup_box customize_box hidden" id="customize_box" role="region" aria-labelledby="customize_title">
             <div class="card">
                 <h2 id="customize_title">Theme</h2>
-                <!-- Presets on top, the parts below under Fine-tune (his ask, 2026-12-05). Comparison build: html[data-lookv]
-                     A, B or C lays these out three ways. -->
-                <div class="look_tabs segmented" id="look_tabs" role="group" aria-label="Show">
-                    <button type="button" data-pane="presets">Presets</button>
-                    <button type="button" data-pane="fine">Fine-tune</button>
-                </div>
+                <!-- Presets on top, the parts below under Fine-tune (his ask and pick, 2026-12-05). -->
                 <div id="look_presets" role="group" aria-label="Presets"></div>
                 <button type="button" class="look_fine_toggle" id="look_fine_toggle" aria-expanded="false" aria-controls="look_fine"></button>
                 <div id="look_fine">

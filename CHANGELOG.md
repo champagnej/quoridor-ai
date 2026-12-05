@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.74 (2026-12-05)
+
+- **Theme presets.** The Theme page opens with five whole looks to pick with one tap: Maple, Walnut, Paper, Night and
+  Card table. Each sets the mode, pieces, board, goal rows and fences together. Every part can still be changed under
+  Fine-tune, and an edited preset shows as, for example, "Night, edited".
+
 ## 0.17.73 (2026-12-05)
 
 - **Look is now Theme.** The side bar's button, its page title and the Settings button all say Theme.

@@ -565,45 +565,14 @@ button.button.hidden, input.hidden { display: none; }
 .look_note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .look_note[hidden] { display: none; }
 .customize_box .card_actions { margin-top: 12px; }
-/* Presets on top, parts under Fine-tune. Comparison build: A gallery + folded fine-tune, B two tabs, C stepper + part rows. */
-.look_tabs { display: none; grid-template-columns: 1fr 1fr; margin-top: 12px; }
-#look_presets { margin-top: 12px; }
+/* Presets on top, the parts under Fine-tune (his pick, 2026-12-05). */
+#look_presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .look_preset { display: grid; justify-items: center; gap: 4px; padding: 6px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
 .look_preset.selected { box-shadow: 0 0 0 2px var(--accent); }
 .look_mini { display: block; width: 100%; height: auto; }
-.look_preset_name { font-size: 13px; font-weight: 600; }
-.look_preset_note { font-size: 12px; color: var(--muted); }
-.look_fine_toggle { display: none; width: 100%; margin-top: 10px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
-/* A: five mini boards, Fine-tune folded under a button. */
-:root:not([data-lookv="B"]):not([data-lookv="C"]) #look_presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-:root:not([data-lookv="B"]):not([data-lookv="C"]) .look_preset_name { font-size: 11px; line-height: 1.2; }
-:root:not([data-lookv="B"]):not([data-lookv="C"]) .look_fine_toggle { display: block; }
-:root:not([data-lookv="B"]):not([data-lookv="C"]) .customize_box:not(.fine_open) #look_fine { display: none; }
-/* B: Presets | Fine-tune tabs, a list of rows on the first. */
-:root[data-lookv="B"] .look_tabs { display: grid; }
-:root[data-lookv="B"] .customize_box[data-pane="presets"] #look_fine,
-:root[data-lookv="B"] .customize_box[data-pane="fine"] #look_presets { display: none; }
-:root[data-lookv="B"] #look_presets { display: grid; gap: 4px; }
-:root[data-lookv="B"] .look_preset { grid-template-columns: 40px minmax(0, 1fr); justify-items: start; column-gap: 12px; row-gap: 0; padding: 4px 10px 4px 4px; text-align: left; }
-:root[data-lookv="B"] .look_mini { grid-row: span 2; width: 40px; }
-:root[data-lookv="B"] .look_preset_name { align-self: end; font-size: 14px; }
-:root[data-lookv="B"] .look_preset_note { align-self: start; }
-/* C: one preset at a time, then every part as a row that opens its swatches. */
-.look_stepper { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding: 6px; border-radius: 12px; background: var(--surface-2); }
-.look_arrow { height: 44px; border: 0; border-radius: 10px; background: var(--surface); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }
-.look_stepper_text { display: grid; gap: 2px; text-align: center; }
-.look_stepper .look_preset_name { font-size: 18px; font-weight: 700; }
-.look_dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
-.look_dots button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.look_dots i { width: 20px; height: 20px; border-radius: 50%; }
-.look_dots button.selected { box-shadow: 0 0 0 2px var(--accent); }
-:root[data-lookv="C"] .look_part { border-top: 1px solid var(--line); }
-:root[data-lookv="C"] .look_part .field_label { margin: 0; padding: 12px 0; cursor: pointer; display: flex; gap: 0.3em; }
-:root[data-lookv="C"] #look_fine:not(:has(.look_part.open)) .look_note { display: none; }
-:root[data-lookv="C"] .look_part .field_label::after { content: "›"; margin-left: auto; transition: transform .15s; }
-:root[data-lookv="C"] .look_part.open .field_label::after { transform: rotate(90deg); }
-:root[data-lookv="C"] .look_part:not(.open) .swatches { display: none; }
-:root[data-lookv="C"] .look_part.open .swatches { padding-bottom: 12px; }
+.look_preset_name { font-size: 11px; font-weight: 600; line-height: 1.2; }
+.look_fine_toggle { display: block; width: 100%; margin-top: 10px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.customize_box:not(.fine_open) #look_fine { display: none; }
 
 /* ---------- result: under the board, in the buttons' place ---------- */
 .result_panel h2 { margin: 0 0 4px; font-size: 22px; }
