@@ -110,16 +110,19 @@
                         <p class="device_note hidden" id="slow_device_note"></p>
                     </div>
                     <div class="ng_group ng_map">
-                        <div class="field_row">
+                        <!-- Size opens in this row: "Size" slides left and its slider grows beside it (his ask, 2026-12-05:
+                             "the slider should appear where the size is"). Tap Size or the value to close it. -->
+                        <div class="field_row map_row" id="map_row">
                             <div class="field_label" id="map_label">Map</div>
-                            <button type="button" class="ng_more" id="ng_size_toggle" aria-expanded="false" aria-controls="ng_size">Size <b id="ng_size_value">9×9</b></button>
+                            <button type="button" class="ng_size_word" id="ng_size_toggle" aria-expanded="false" aria-controls="ng_size">Size</button>
+                            <div class="ng_size_inline" id="ng_size" inert></div>
+                            <button type="button" class="ng_more ng_size_end" id="ng_size_end" aria-expanded="false" aria-controls="ng_size" aria-label="Board size"><b id="ng_size_value">9×9</b></button>
                             <button type="button" class="ng_more" id="map_pick" hidden>Map <b id="map_pick_name"></b></button>
                         </div>
                         <!-- Game modes on one slider, like Bot level (his asks, 2026-12-05: "merge 'Game modes' to the maps
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
-                        <div class="ng_fold" id="ng_size" hidden></div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
                     <div class="ng_group ng_options">

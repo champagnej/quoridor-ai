@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.82 (2026-12-05)
+
+- **Size opens in its row.** Tap Size and its slider slides in beside it, with Square and the size at the end. Tap Size
+  or the size again to close it.
+
 ## 0.17.81 (2026-12-05)
 
 - **Bot level and Map show every choice.** Each is one row with a highlight that slides to the one you pick. Tap a

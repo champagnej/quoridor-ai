@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Size: "the slider should appear where the size is.. maybe size can move left and a slider appears" | shipped v0.17.82 | Handicap keeps its fold (three sliders) unless he wants it matched |
+| Sliders "need changing still... ALL the ranks, and a slider goes between them" | waiting on his pick | 0.17.81 already shows all ranks; coordinator is showing him designs |
 | Bot level "should show all the levels, and you slide to highlight one"; Map the same | shipped v0.17.81 | none |
 | Challenge card: "highlight when you hover", "slide... to expert, then grey the other levels out" | shipped v0.17.81 | none |
 | "i prefer challenge the bot over beat the bot" | shipped v0.17.81 | none |

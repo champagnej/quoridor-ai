@@ -155,6 +155,8 @@ class MapEditor {
         });
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
+        this.sizeRow = document.getElementById("map_row");
+        for (const id of ["ng_size_toggle", "ng_size_end"]) document.getElementById(id).onclick = () => this.openSize(!this.sizeOpen);
         document.getElementById("map_new").onclick = () => this.edit();
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
         this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
@@ -354,17 +356,23 @@ class MapEditor {
 
     // Size and Square for the picked game mode, folded under New game's Size button. A custom map brings its own size.
     renderSize(key) {
-        const toggle = document.getElementById("ng_size_toggle"), rule = document.getElementById("map_rule");
-        toggle.hidden = !key;
+        const rule = document.getElementById("map_rule");
+        for (const id of ["ng_size_toggle", "ng_size_end"]) document.getElementById(id).hidden = !key;
         rule.textContent = key === "center" ? "First to the center square wins" : "";
         if (!key) {
-            this.sizeFold.hidden = true;
-            toggle.setAttribute("aria-expanded", false);
+            this.openSize(false);
             return;
         }
         const mode = MapEditor.MODES.find(m => m.key === key), size = this.modes[key];
         document.getElementById("ng_size_value").textContent = size.w + "×" + size.h;
         this.sizeFold.replaceChildren(...this.sizeControls(mode));
+    }
+
+    openSize(open) {
+        this.sizeOpen = open;
+        this.sizeRow.classList.toggle("size_open", open);
+        this.sizeFold.inert = !open;
+        for (const id of ["ng_size_toggle", "ng_size_end"]) document.getElementById(id).setAttribute("aria-expanded", open);
     }
 
     // Opens on the page last shown, or My maps once there are any.
@@ -455,16 +463,13 @@ class MapEditor {
         for (const [dim, label] of sliders) {
             const box = document.createElement("div"), name = document.createElement("span");
             const input = document.createElement("input"), out = document.createElement("output");
-            box.className = "stepper fence_slider";
-            name.className = "stepper_label";
-            name.textContent = label;
+            box.className = "ng_size_slider";
+            name.className = "ng_size_dim";
+            name.textContent = dim === "wh" ? "" : label[0];
             Object.assign(input, {type: "range", min: QMaps.SIZES[0], max: QMaps.SIZES.at(-1), step: 2,
                 value: dim === "h" ? size.h : size.w});
             input.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
-            const show = () => {
-                out.textContent = dim === "wh" ? size.w + "×" + size.h : String(size[dim]);
-                document.getElementById("ng_size_value").textContent = size.w + "×" + size.h;
-            };
+            const show = () => { document.getElementById("ng_size_value").textContent = size.w + "×" + size.h; };
             show();
             input.oninput = () => {
                 const n = Number(input.value);
@@ -474,7 +479,8 @@ class MapEditor {
                 this.view.previewMap();
             };
             input.onchange = () => this.persist();
-            box.append(name, input, out);
+            if (name.textContent) box.append(name);
+            box.append(input);
             parts.push(box);
         }
         const square = document.createElement("label"), tick = document.createElement("input");

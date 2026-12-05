@@ -131,7 +131,7 @@ class View {
             try { localStorage.setItem("quoridorColorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
             this.renderFencePicker();
         };
-        for (const id of ["ng_size", "ng_handicap"]) {
+        for (const id of ["ng_handicap"]) {
             const toggle = document.getElementById(id + "_toggle"), fold = document.getElementById(id);
             toggle.onclick = () => {
                 fold.hidden = !fold.hidden;
