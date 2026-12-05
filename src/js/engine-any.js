@@ -539,8 +539,10 @@ class State {
     // square twice) to its goal; the other side can never force it into a dead-end pocket. Those squares are one
     // biconnected block: join every goal square to an extra node T, add an edge pawn-T, and count the block holding
     // that edge (Tarjan, iterative). Returns that count, an upper bound on how far p can be forced to walk. O(cells).
-    regionSize(p) {
+    // With `out` (a Uint8Array of cells), also marks the block's squares in it.
+    regionSize(p, out = null) {
         const {cols, cells} = this.shape, open = this.open, start = this.pos[p], wins = this.rules.wins, bit = 1 << p;
+        if (out) out.fill(0);
         if (wins[start] & bit) return 0;
         const goals = this.rules.goals[p], T = cells, n = cells + 1;
         let b = this.regionBufs;
@@ -584,7 +586,7 @@ class State {
             const w = sNode[top];
             if (low[u] < low[w]) low[w] = low[u];
             if (low[u] >= disc[w]) {
-                const stamp = ++b.stamp;
+                const stamp = ++b.stamp, top0 = et;
                 let count = 0, extra = false, x, y;
                 do {
                     x = eu[--et]; y = ev[et];
@@ -592,7 +594,10 @@ class State {
                     if (mark[y] !== stamp) { mark[y] = stamp; count++; }
                     if ((x === T && y === start) || (y === T && x === start)) extra = true;
                 } while (!(x === w && y === u));
-                if (extra) return count - 1;
+                if (extra) {
+                    if (out) for (let i = et; i < top0; i++) { if (eu[i] < cells) out[eu[i]] = 1; if (ev[i] < cells) out[ev[i]] = 1; }
+                    return count - 1;
+                }
             }
         }
         return answer;
@@ -641,6 +646,98 @@ class State {
             if (size <= maxSize) best = Math.min(best, (edges + 1) >> 1);
         }
         return best === Infinity ? first : best;
+    }
+
+    // The box (Fable 5.2, 2026-12-05, his 19x19 game o6fm: "it didn't try to box itself in too much"). The squares A
+    // of p's region that p's own fences should wall off: off p's route, each worth `rate` of exposure removed, while
+    // each open edge between A and the rest of the region costs `price` to close (a fence closes two). The best A is
+    // one min-cut (project selection, Dinic). Route: the shortest one with the fewest open side edges. At o6fm move 90
+    // the bot's box was 100 squares behind 18 edges (8 fences, region 173 -> 73 at route 67, with him at 89). It lost
+    // by 8 instead. Integer rate and price. Returns null, or {size, n, cell, bit, inA}: edge i leaves A from cell[i]
+    // through side bit[i] (1 up, 2 down, 4 left, 8 right), and inA marks A.
+    boxCut(p, rate, price) {
+        const {cols, cells} = this.shape, open = this.open, start = this.pos[p];
+        let b = this.boxBufs;
+        if (!b || b.cells !== cells) {
+            const m = 6 * cells + 8;
+            b = this.boxBufs = {cells, inR: new Uint8Array(cells), toGoal: new Int16Array(cells), from: new Int16Array(cells),
+                q: new Int32Array(cells + 2), cost: new Int32Array(cells), prev: new Int32Array(cells), fixed: new Uint8Array(cells),
+                head: new Int32Array(cells + 2), it: new Int32Array(cells + 2), level: new Int32Array(cells + 2),
+                to: new Int32Array(m), nxt: new Int32Array(m), cap: new Int32Array(m)};
+        }
+        const {inR, toGoal, from, q, cost, prev, fixed, head, it, level, to, nxt, cap} = b;
+        if (this.regionSize(p, inR) === 0) return null;
+        this.buildDistanceMap(p, toGoal);
+        const route = toGoal[start];
+        if (route === 0 || route === UNREACHED) return null;
+        const step = (v, k) => k === 0 ? v - cols : k === 1 ? v + cols : k === 2 ? v - 1 : v + 1;
+        from.fill(UNREACHED);
+        let h = 0, t = 0;
+        from[start] = 0; q[t++] = start;
+        while (h < t) {
+            const v = q[h++];
+            for (let k = 0; k < 4; k++) if (open[v] & (1 << k)) { const w = step(v, k); if (from[w] === UNREACHED) { from[w] = from[v] + 1; q[t++] = w; } }
+        }
+        // Cheapest shortest route to wall along: fewest open edges into the region, summed over its squares.
+        let best = 0x3fffffff, last = -1;
+        for (let i = 0; i < t; i++) {
+            const v = q[i];
+            if (from[v] + toGoal[v] !== route || toGoal[v] === 0) continue;
+            let base = 0, deg = 0;
+            prev[v] = -1;
+            for (let k = 0; k < 4; k++) {
+                if (!(open[v] & (1 << k))) continue;
+                const u = step(v, k);
+                if (inR[u]) deg++;
+                if (v !== start && from[u] === from[v] - 1 && from[u] + toGoal[u] === route && (prev[v] === -1 || cost[u] < base)) { base = cost[u]; prev[v] = u; }
+            }
+            cost[v] = base + deg;
+            if (toGoal[v] === 1 && cost[v] < best) { best = cost[v]; last = v; }
+        }
+        fixed.fill(0);
+        for (let v = last; v !== -1; v = prev[v]) fixed[v] = 1;
+        for (const g of this.rules.goals[p]) fixed[g] = 1;
+        // Min-cut: source -> each free region square (rate), fixed squares -> sink, open region edges both ways (price).
+        const S = cells, T = cells + 1;
+        head.fill(-1);
+        let e = 0;
+        const arc = (a, c, ca, cb) => { to[e] = c; cap[e] = ca; nxt[e] = head[a]; head[a] = e++; to[e] = a; cap[e] = cb; nxt[e] = head[c]; head[c] = e++; };
+        for (let v = 0; v < cells; v++) {
+            if (!inR[v]) continue;
+            if (fixed[v]) arc(v, T, 0x3fffffff, 0); else arc(S, v, rate, 0);
+            if ((open[v] & 2) && inR[v + cols]) arc(v, v + cols, price, price);
+            if ((open[v] & 8) && inR[v + 1]) arc(v, v + 1, price, price);
+        }
+        const bfs = () => {
+            level.fill(-1);
+            let qh = 0, qt = 0;
+            level[S] = 0; q[qt++] = S;
+            while (qh < qt) { const u = q[qh++]; for (let a = head[u]; a !== -1; a = nxt[a]) if (cap[a] > 0 && level[to[a]] < 0) { level[to[a]] = level[u] + 1; q[qt++] = to[a]; } }
+            return level[T] >= 0;
+        };
+        const dfs = (u, f) => {
+            if (u === T) return f;
+            for (; it[u] !== -1; it[u] = nxt[it[u]]) {
+                const a = it[u], v = to[a];
+                if (cap[a] > 0 && level[v] === level[u] + 1) {
+                    const d = dfs(v, Math.min(f, cap[a]));
+                    if (d > 0) { cap[a] -= d; cap[a ^ 1] += d; return d; }
+                }
+            }
+            return 0;
+        };
+        while (bfs()) { it.set(head); while (dfs(S, 0x3fffffff) > 0); }
+        bfs();
+        const inA = new Uint8Array(cells);
+        let size = 0;
+        for (let v = 0; v < cells; v++) if (inR[v] && !fixed[v] && level[v] >= 0) { inA[v] = 1; size++; }
+        if (size === 0) return null;
+        const cell = [], bit = [];
+        for (let v = 0; v < cells; v++) {
+            if (!inA[v]) continue;
+            for (let k = 0; k < 4; k++) if (open[v] & (1 << k)) { const w = step(v, k); if (inR[w] && !inA[w]) { cell.push(v); bit.push(1 << k); } }
+        }
+        return {size, n: cell.length, cell: Int32Array.from(cell), bit: Uint8Array.from(bit), inA};
     }
 
     markBlockRoutes(blocks) {
