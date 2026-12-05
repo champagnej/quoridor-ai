@@ -1,0 +1,22 @@
+// At ply p (his turn): his real move, what the search plays for him, and whether his real move is in the bot's move list.
+const path = require("path"), fs = require("fs"), R = p => require(path.resolve(p));
+const Any = R("src/js/engine-any.js"), {Bot} = R("src/js/bot.js"), A = R("src/js/analysis.js"), {loadReferee} = R("harness/map-start.js");
+globalThis.self = globalThis; const {Game} = loadReferee(path.resolve("src/js"));
+const dir = "C:/Users/jasonnew/projects/quoridor-ai-ui/games/remote/";
+const [, , id, plyArg, iters] = process.argv;
+const r = require(dir + fs.readdirSync(dir).filter(f => f.startsWith("2026") && f.includes(id)).pop()), pos = A.replay(r, Game);
+const name = (s, m) => A.notation(Any.toOriginalMove(m, s.shape.rows, s.shape.cols), s.shape.rows);
+const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const EXPERT = {earlyStop: 0, marginPlay: 1, waitingPlay: 1, openingMoves: 0, scoreWeight: 0.2, scoreScale: 4};
+const p = +plyArg, s = Any.State.fromOriginal(pos[p]);
+const real = A.notation(r.moves[p].move, s.shape.rows);
+const bot = new Bot(Object.assign({}, EXPERT, {rand: rng(11), maxIters: +iters, timeMs: Infinity}, JSON.parse(process.env.OPTS || "{}")));
+const m = bot.chooseMove(s.clone());
+console.log(`ply ${p} toMove ${s.toMove} (${r.moves[p].by}) real: ${real} | search plays ${name(s, m)} ${(100 * bot.lastStats.winRate).toFixed(1)}%`);
+const pool = bot.lastSearchPool, rid = bot.lastSearchRootId, list = [];
+for (let i = pool.nFirst[rid], end = i + pool.nLen[rid]; i < end; i++) list.push({n: name(s, pool.nMove[i]), v: pool.nN[i], w: pool.nN[i] ? pool.nW[i] / pool.nN[i] : 0, p: pool.nP ? pool.nP[i] : 0});
+const hit = list.find(x => x.n === real);
+console.log("children:", list.length, "| real move in list:", !!hit, hit ? JSON.stringify(hit) : "");
+console.log(list.slice().sort((a, b) => b.v - a.v).slice(0, 10).map(x => x.n + ":" + x.v + "/" + (100 * x.w).toFixed(0) + "%/p" + (+x.p).toFixed(3)).join(" "));
+const t0 = s.tubeCost(0, 3), t1 = s.tubeCost(1, 3);
+console.log(`routes ${s.dist(0)}/${s.dist(1)} tube ${t0 && t0.fences}/${t1 && t1.fences} walls ${s.wallsLeft}`);

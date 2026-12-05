@@ -16,10 +16,10 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
-| Custom maps carousel: "should feel like the iphone photos app" | shipped v0.17.90 | none |
-| Map thumbnail "between the name of the map and the dot slider thing" | shipped v0.17.90 | none |
-| Dots: "have these dots have the same slider feel as the other stuff" | shipped v0.17.90 | none |
-| Escape: "it should be even number sizes... because there are 4 center squares" | shipped v0.17.90 | none |
+| Custom maps carousel: "should feel like the iphone photos app" | shipped v0.17.91 | none |
+| Map thumbnail "between the name of the map and the dot slider thing" | shipped v0.17.91 | none |
+| Dots: "have these dots have the same slider feel as the other stuff" | shipped v0.17.91 | none |
+| Escape: "it should be even number sizes... because there are 4 center squares" | shipped v0.17.91 | none |
 | Escape mode: "the players start out in the center and need to reach the edge" | shipped v0.17.89 | bot strength is the coordinator's |
 | "how do you make a new map in map editor???" | shipped v0.17.88 | none (+ New map always, Edit on your own maps) |
 | Size/Fences: "type the numbers in on the right column, don't put those numbers there twice" | shipped v0.17.87 | none |

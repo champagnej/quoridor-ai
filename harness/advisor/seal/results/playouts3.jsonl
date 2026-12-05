@@ -1,0 +1,9 @@
+{"file":"4sz9","ply":16,"seed":1,"opts":[{},{}],"winner":0,"margin":13,"plies":147,"placed":[35,19],"first":"vm9 vn12 hn9 ho13 vq13 hq15 hr10 vp14 vj2 vi2 vj4 vi4 vm7 hm5 hj6 hl6","min":2.5}
+{"file":"4sz9","ply":16,"seed":1,"opts":[{},{"sealRace":3,"maxIters":1600}],"winner":1,"margin":33,"plies":236,"placed":[10,79],"first":"vm9 hr11 vj2 vi2 vj4 vi4 vm7 hi18 vj6 vi6 hn5 vj9 vm5 hg18 k19 hk18","min":4.3}
+{"file":"4sz9","ply":16,"seed":2,"opts":[{"sealRace":3,"maxIters":1600},{}],"winner":0,"margin":4,"plies":121,"placed":[30,17],"first":"vj13 vn12 k19 hq12 hr11 ho12 l19 hl18 vk19 k1 hj3 l1 hl2 hn8 hn9 vl8","min":1.9}
+{"file":"4sz9","ply":16,"seed":1,"opts":[{"sealRace":3,"maxIters":1600},{}],"winner":1,"margin":58,"plies":202,"placed":[30,58],"first":"vj18 vn12 hj19 ho13 vn9 hq13 ho8 hh19 vi19 vq8 hr11 vp10 hi3 k1 vk2 vi2","min":4.4}
+{"file":"4sz9","ply":16,"seed":1,"opts":[{"sealRace":3,"maxIters":1600},{"sealRace":3,"maxIters":1600}],"winner":1,"margin":2,"plies":142,"placed":[25,28],"first":"vj18 vj6 vm9 hr11 hn8 vq8 hk12 hj2 vk2 vh2 vi3 vh4 vo7 hi5 vo5 vl4","min":1.8}
+{"file":"4sz9","ply":16,"seed":2,"opts":[{},{}],"winner":0,"margin":12,"plies":145,"placed":[34,19],"first":"vm9 vn12 hn9 ho13 vq13 hq15 hr10 vp14 vj2 vi2 vj4 vi4 vm7 hm5 hj6 hl6","min":3.1}
+{"file":"4sz9","ply":18,"seed":1,"opts":[{"sealRace":3,"maxIters":1600},{}],"winner":1,"margin":7,"plies":112,"placed":[26,23],"first":"vj2 vi2 hn8 hr8 vj14 hp9 hm12 hj18 vi19 ho12 vl17 j2 hi4 vj5 vn13 j3","min":1.8}
+{"file":"4sz9","ply":16,"seed":2,"opts":[{},{"sealRace":3,"maxIters":1600}],"winner":1,"margin":33,"plies":236,"placed":[10,79],"first":"vm9 hr11 vj2 vi2 vj4 vi4 vm7 hi18 vj6 vi6 hn5 vj9 vm5 hg18 k19 hk18","min":4.2}
+{"file":"4sz9","ply":18,"seed":1,"opts":[{},{"sealRace":3,"maxIters":1600}],"winner":1,"margin":7,"plies":222,"placed":[9,72],"first":"vj2 vi2 vj4 vi4 vm7 hi18 vj6 vi6 hn5 vj9 vm5 hg18 k19 hk18 vm3 hl7","min":3.5}

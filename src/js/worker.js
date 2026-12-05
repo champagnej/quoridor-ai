@@ -31,6 +31,8 @@ importScripts('net-weights.js');
 // the same bot without it), so Novice to Good keep neither.
 // Strong and Expert have a floor (his call, 2026-12-01): on a slow device they keep searching past timeMs
 // until the root has minVisits visits (Strong: its full cap; Expert: twice that), but never past maxTimeMs.
+// On 18x18 and 19x19 Expert's cap is bigMaxTimeMs, 10 s (his call, 2026-12-05): the seal tools make each search
+// slower there, and 5 s gave it about 10k searches (game dnkz, move 49: it picked a 3% move over a 92% one).
 // Strong never thinks longer than Expert (his call, 2026-12-01): its worst case, 1.2 s, is below Expert's 1.5 s for
 // a surprise. At 2.5 s, Strong was slower than Expert on his phone.
 // Strong and Expert also try to win by as many steps as they can (his idea, 2026-12-01): once you are out of
@@ -58,7 +60,7 @@ const LEVELS = {
     7500: {maxIters: 320, timeMs: 100, openingMoves: 3},
     20000: {maxIters: 7000, timeMs: 250, openingMoves: 3},
     60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, waitingPlay: 1, openingMoves: 3},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, bigMaxTimeMs: 10000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch

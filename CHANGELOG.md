@@ -3,7 +3,7 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
-## 0.17.90 (2026-12-05)
+## 0.17.91 (2026-12-05)
 
 - **Custom maps swipe like photos.** Drag the map sideways and the next one slides in beside it. It follows your
   finger, stretches back past the first or last map, and settles on a spring; a quick flick moves one map. Each map
@@ -12,6 +12,12 @@ The version shows in the app's About box. Every version stays in git history, an
   to keep going. Tapping a dot still jumps there.
 - **Escape uses even sizes** (6×6 to 18×18), so the middle is four squares and the pawns start on two of them.
 - Maps saved while testing on a local dev server no longer go to the public list.
+
+## 0.17.90 (2026-12-05)
+
+- **Expert thinks up to 10 seconds on 18×18 and 19×19** (was 5). On big boards each search is slower, and in an
+  Escape game 5 seconds was only enough to tie a winning move with a losing one. It still moves sooner when it
+  has searched enough.
 
 ## 0.17.89 (2026-12-05)
 

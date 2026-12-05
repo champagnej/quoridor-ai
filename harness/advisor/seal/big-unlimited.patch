@@ -1,0 +1,99 @@
+diff --git a/src/js/bot.js b/src/js/bot.js
+index d085ac9..c354b94 100644
+--- a/src/js/bot.js
++++ b/src/js/bot.js
+@@ -62,6 +62,10 @@ const DEFAULTS = {
+     regionK: 0.5,         // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off; docs/sealing-territory.md)
+     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
+     sealK: 1,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off). With regionK 0.5: 16/26 vs 0.17.50
++    // Boards under bigMinCells where both sides hold more than 20 fences at the search root also get the big-board
++    // tools: seal race, box, region scoring (his 5x11 and 11x11 unlimited wins c51i and duch, 12/5). Without them the
++    // bot read 88-97% while his quiet maze fences (prior 0.04%, never visited) were winning.
++    bigUnlimited: 1,
+     bigMinCells: 300,     // 18x18 and 19x19 (0.17.63, his 19x19 games qm9c and o6fm):
+     bigRegionK: 1,        // ...regionK there. At 0.5 it read 65% at o6fm move 88 while losing (12% at 1), and he said "it thought i was down when i was pretty clearly winning"
+     sealMinCut: 0.1,      // ...a seal corridor must leave out this share of the region to count (o6fm: its whole half read as one fence from sealed)
+@@ -583,7 +587,8 @@ class Bot {
+         const rootId = reusedId >= 0 ? reusedId : this._resetPoolToRoot(pool);
+         // 18x18 and 19x19 (bigMarginRoom): the finish margin also counts the open-room balance, so when every move reads
+         // lost the margin still tells sealing (o6fm 113: route unchanged, room 48 squares smaller) from walking (one step).
+-        this.marginRoom = o.bigMarginRoom > 0 && rootState.generic && rootState.shape.cells >= o.bigMinCells;
++        this.bigMode = this._bigFor(rootState);
++        this.marginRoom = o.bigMarginRoom > 0 && this.bigMode;
+         if (this.marginRoom) this.setBoxes(o.boxPrice > 0 ? rootState : null);
+         if (pool.score) this._centerScore(pool.score, rootState);
+ 
+@@ -820,6 +825,7 @@ class Bot {
+         // searches. Plain UCT at the root gives every move a fair look; deeper nodes keep the priors.
+         const rootUct = rootState.generic && o.rootUct;
+         this.searchRootTurn = rootState.turn;
++        this.bigMode = this._bigFor(rootState);
+         this.blockParried = new Set();
+         this.regionPrimed = new Set();
+         this.boxPrimed = new Set();
+@@ -829,11 +835,11 @@ class Bot {
+         // or fewer stay exactly as they were.
+         const fenceGate = rootState.generic && (rootState.H0 > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
+         // The box for each side, once per move (18x18 and 19x19): the leaf, the prior and the fence list use it.
+-        this.setBoxes(fenceGate && o.boxPrice > 0 && rootState.shape.cells >= o.bigMinCells ? rootState : null);
++        this.setBoxes(fenceGate && o.boxPrice > 0 && this.bigMode ? rootState : null);
+         // Seal race: keep the fences beside both sides' tubes (State.tubeCost) in the pruned list. Its own tube's side
+         // walls and the fences that block his tube sit off both shortest routes (4sz9: vj2 at move 21).
+         this.sealKeep = null;
+-        if (fenceGate && o.sealRace > 0 && rootState.shape.cells >= o.bigMinCells &&
++        if (fenceGate && o.sealRace > 0 && this.bigMode &&
+             Math.min(rootState.wallsLeft[0], rootState.wallsLeft[1]) > o.sealRaceMinFences) {
+             const mark = new Uint8Array(rootState.shape.cells);
+             rootState.tubeCost(0, o.sealRaceLambda, mark);
+@@ -1749,15 +1755,25 @@ class Bot {
+         if (sum > 0) for (let i = first; i < end; i++) pool.nPrior[i] /= sum;
+     }
+ 
++    // Big-board mode for this search: 18x18 and up, or (bigUnlimited) both sides over 20 fences at the root. Fixed per
++    // search so leaves never mix the two scoring modes; outside a search it falls back to the board size.
++    _bigFor(root) {
++        const o = this.o;
++        return !!root.generic && (root.shape.cells >= o.bigMinCells || (o.bigUnlimited > 0 && root.wallsLeft[0] > 20 && root.wallsLeft[1] > 20));
++    }
++    _big(s) {
++        return this.bigMode != null ? this.bigMode : s.shape.cells >= this.o.bigMinCells;
++    }
++
+     regionWeight(s) {
+-        return s.shape.cells >= this.o.bigMinCells ? this.o.bigRegionK : this.o.regionK;
++        return this._big(s) ? this.o.bigRegionK : this.o.regionK;
+     }
+ 
+     // On 18x18 and 19x19 seal cost only counts during the opening wall race, while a side's region is still most of
+     // the board (Fable 5.2, 12/5: in o6fm it jumped between 1 and 9 from move 40 to 141 while the bot's region barely
+     // moved, up to 8 steps of noise in every leaf). After that the box takes over.
+     seal(s, p, region = -1) {
+-        const big = s.shape.cells >= this.o.bigMinCells;
++        const big = this._big(s);
+         if (big && (region < 0 ? s.regionSize(p) : region) <= this.o.sealShare * s.shape.cells) return 0;
+         return s.sealCost(p, big ? this.o.sealMinCut : 0);
+     }
+@@ -2131,12 +2147,12 @@ class Bot {
+         // A fence in hand is worth what it can still add: nothing once his route is sealed, with no
+         // single fence that lengthens it and no open ground to build a wall in.
+         const perFence = this.o.wallWeight, open = a => a.count > 0 || a.setups > 0;
+-        this.leafLocked = this.o.lockedRace > 0 && s.shape.cells >= this.o.bigMinCells && !open(a0) && !open(a1);
++        this.leafLocked = this.o.lockedRace > 0 && this._big(s) && !open(a0) && !open(a1);
+         // 18x18 and 19x19 with bigAttackTerms 0: the open room along each route (regionBalance, with the box) is the
+         // one measure of what the other side's fences can still do. The terms below count it a second time and know
+         // nothing about a box, so at o6fm move 119 the four fences that sealed the bot's open room (vm19 vm17 vm15
+         // vm13: region 144 -> 96, route unchanged) read the same 2% as walking.
+-        if (this.o.bigAttackTerms === 0 && this.o.regionK > 0 && s.shape.cells >= this.o.bigMinCells) return this.regionBalance(s, w0, w1, open(a0), open(a1));
++        if (this.o.bigAttackTerms === 0 && this.o.regionK > 0 && this._big(s)) return this.regionBalance(s, w0, w1, open(a0), open(a1));
+         const spare = SPARE_FENCE * (Math.min(open(a1) ? w0 : 0, 10) - Math.min(open(a0) ? w1 : 0, 10));
+         const direct = both > 0 ? both * (attackPressure(a1, w0) - attackPressure(a0, w1)) : 0;
+         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
+@@ -2158,7 +2174,7 @@ class Bot {
+     regionBalance(s, w0, w1, open0 = true, open1 = true) {
+         const o = this.o;
+         if (!(o.regionK > 0 || o.sealK > 0) || !(s.shape.cells > 81 || (w0 > 20 && w1 > 20))) return 0;
+-        const big = s.shape.cells >= o.bigMinCells;
++        const big = this._big(s);
+         const r0 = s.regionSize(0), r1 = s.regionSize(1);
+         let v = 0;
+         if (o.regionK > 0) {

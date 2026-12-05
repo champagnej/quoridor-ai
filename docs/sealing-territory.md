@@ -222,6 +222,8 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | Fable 5.2's box (`State.boxCut`, one min-cut: the area off a side's route it can wall off, `rate` per square against `price` per open edge), in the leaf and as a prior | o6fm | The min-cut reproduces Fable's numbers (86: he walls off 47 squares behind 5 edges, 90: the bot 100 behind 18). It made the bot pick ve19 at move 27 (59.5% vs vd19 49.3%, his pick). But it read 78% at move 90, where he was winning. Fable's "the box wins at 90" came from a sim where his real fences closed part of the box: with the bot's own 8 fences the region stays 167, and boxing lost by 10-17 to an attacker who answers (`boxrace.js`). He caught it: "i don't think it's taking into account my counterplay". Built, off (`boxPrice` 0) |
 | 12/5 | **0.17.64** on 300+ cells: no exposure for a side that no fence or setup can lengthen, seal cost only while a side's region is over 75% of the board; give-up offer and the quick-think rule at 3% (were 1%) | o6fm moves 89-239 | Read at 142 and 160: 18-26% (0.17.60) → 2.7%. Move 89: 7.4%. Every move to the end took 5 s in his game (32,000 looks are never reached on 19×19), now ~0.45 s once lost |
 | 12/5 | **0.17.65** on 300+ cells: a race no single fence or setup can change (both sides) scores on `raceScale` 2.5, as with no fences left, not the soft `evalScale` 0.55 curve. Give-up offer back to 1% | o6fm moves 87-151 | Moves 141-151: 0.7-2.8% → 0.0%. Moves 87-137 unchanged. The soft curve put 8 steps behind at 1.6% a leaf. His fences had kept the read at 0.1-0.3% from move 91, so finishing them made the read go up. His ask: "if it's not 0%, you have to defend to me why it's not 0%" |
+| 12/5 | **0.17.74** seal race (`sealRace` 4) on 300+ cells with over 10 fences each: exposure is the lesser of the raw room and its seal cost (fences still needed: min of `State.tubeCost` and `State.boxCut` 35/75, plus 2 steps per turn the other side seals first). Search keeps fences on each side's tube, and on its tube after the other side's 3 biggest route attacks, at the root and one move deep | his center wins 4sz9 and mfme (19×19, unlimited fences) | Leaf: vm9 50 -> 22%, hp8 64 -> 7.5%. Picks: vi19 not vm9 (move 17), hl12 not hp8 (21). Earlier modes: 2 and 3 (race through a sigmoid) read 99% for 50 moves of a bot-vs-bot game they lost by 58. Mode 3 vs a race-mode opponent won 3 of 5, no better than 0.17.73. Mode 4's 15-game matrix was still running at ship time (`harness/advisor/seal/results/`) |
+| 12/5 | Mode 4 matrix, 15 games (`results/playouts6.jsonl`), M4 at 1,600 looks vs the old bot at 4,000 | 4sz9 plies 12, 14, 16, 18 and mfme 20 | **Against a seal-race opponent (M4, the stand-in for his play), M4 in the bot's seat beat the old bot's result at all 5 starts:** -15 vs -35, +10 vs -21, +22 vs +15, +19 vs +12, +30 vs +3 (bot seat's margin; 4 wins of 5 vs 3). **Against the old bot as the opponent it did worse at all 4 starts tested:** -12 vs +30, -44 vs -22, -5 vs +13, +3 vs +15. Kept (his play is seal-first), but it over-invests against an attacker that never seals. One M4 vs M4 game took 52 min (343 plies) |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -306,9 +308,64 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    the side moving first 62%, and 20,000 looks give it 41%. On the center-goal 19×19 with unlimited fences both say
    moving first is better (52% and 55%). Moving first should be worth about half a step, so the deep read is probably
    the wrong one. Not looked into yet. It matters for Beat the bot, which now takes the quick read on symmetric maps.
+16. **The seal race (his center wins mfme and 4sz9, 12/5).** He sealed first, then mazed the bot's open half. His words:
+   "literally every move 17-33 were mistakes", "17. vm9 lost the game", "hp8 [move 21] was a mistake". Two causes,
+   both fixed in 0.17.74 for big boards. (a) The search never saw his answer: hr11 sits off both routes, so the pruned
+   move list dropped it and vm9 read 91%. hr11 walls the tube the bot's biggest attack (hn9, +8) would push his route
+   into. (b) The tube measure (wall every opening along a route) said he needed 6.5 fences when one fence (vq3, move
+   34) cut his region from 181 to 48. The min-cut box tracks it: his cost went 11.5 -> 7 with the bot's hp8, then
+   5, 4, 3, 2, 1, while the bot's stayed 10-11.5 because it never sealed.
+17. **A seal lead read as a finished seal.** Modes 2-3 put the fence lead through a sigmoid. Past a 5-fence lead the
+   curve is flat: the bot saw no reason to finish its last 1.5 fences, attacked instead (its fences became the other
+   side's walls), walled itself into a 50-step route, read 99% for 50 moves and lost by 58 (`results/loss58.json`).
+   Mode 4 is linear: fences still needed plus 2 steps per turn behind, so every fence of the lead counts.
+18. **Quiet maze fences are invisible below the root (his unlimited wins c51i 5×11, duch 11×11, iuwj 13×5, 12/5).**
+   Below the root, the search picks which replies to study by a quick score (the prior) that only rewards fences that
+   lengthen a route right away. A maze is built from fences that add nothing until it closes. In c51i his best answer
+   to the bot's vc6 (move 11) was hd7: prior 0.04%, rank 36 of 68, zero visits. 97% of the visits went to fences that
+   fix his own route. So the bot read 88% where a search from his side gives it 26%. The root itself tries every move
+   (`rootUct`), which is why a 1,000-look search from his side finds hd7 at once. The blind spot points both ways. In
+   iuwj the analysis gave him 98% at ply 15 and the bot read 7% at move 17, but a 400k-look bot defending from ply 15
+   wins by 2 (at 40k he wins by 1). His side line 17.hb4 18.hl4 19.vj4 20.hk3 21.vl2 is the bot's own maze. In duch
+   the bot read 92% at move 21 and played vb3. His vd11 made it about 25%, and hc11 would have kept 93%.
+   Tried at 40k looks: (a) `priorMix` 0.25 and 0.5 put c51i move 11 at 82% and 74%, not enough. (b) Plain UCT one or
+   two levels down finds hd7 (101 of 504 visits), but the next quiet fences hide one level deeper, so the read stays
+   near 85%. (c) The big-board tools (seal race, box, region) for any game with more than 20 fences each
+   (`harness/advisor/seal/big-unlimited.patch`, option `bigUnlimited`) read c51i at 45-57% (true value about 46-54%)
+   and duch at 29-74% instead of 87-97%. But iuwj move 11 rose to 73% (true value about 36%), each look costs 3-5×,
+   and the 15×15 tests esnw and a941 fail. Not shipped. (d) `regionPrior` 1 finds vk2 at 28% at iuwj move 17 and
+   leaves c51i unchanged.
+   His idea (12/5): "it should use a different strategy when there is one single goal vs multiple... if there are
+   multiple, it needs to take into account that we both only need to reach one of the many potential goals". The tube
+   and box were built for the single center square. With a goal row, a seal has to cut every route to every goal
+   square, while each side only needs to reach one.
+
+**Next steps (12/5, 6:30 PM): problem 18 first.** His unlimited small-board wins come from it. Build a seal
+measure for goal rows (min cut from the pawn to its whole goal row, like `State.boxCut` with one sink for all goal
+squares). Use it in the leaf and give the first fence of a cheap seal prior credit, so the maze's first brick gets
+visited. Re-test on c51i (plies 9-13), duch (17-23), iuwj (11-17) and the 15×15 tests. Scripts in
+`harness/advisor/seal/`: `deep.js` (read at a ply, OPTS and GAME env), `cand.js` (each candidate searched from the
+other side), `tree.js` (visits and prior of one reply inside the bot's tree).
+
+**Next steps (12/5, 3 PM, where to pick up):**
+- Done 12/5 ~4 PM: mode 4 kept (see the results row). Next: find why it loses to the old bot's attack-only style (-24 a game
+  on average). Suspects: the 2.5x slower looks (1,600 vs 4,000), and `sealRaceRate` 2 being too high, so it seals when
+  it should race.
+- His games on 0.17.74 (Control the center 19×19, unlimited fences) are the real test. Check `record.bot` is 0.17.74.
+- Speed: mode 4 costs about 2.5× per look on 19×19 (box min-cut ~0.2 ms per leaf, more fences in the move list).
+  Cache the box better or compute it less often if his phone gets too few looks.
+- The 2-steps-per-turn rate (`sealRaceRate`) is a guess from o6fm (32 steps from 16 fences). Tune it on the matrix.
+- Box edges that no legal fence can close (his one-square door, problem 14) still count as closeable.
+- Then the bigger goal: his test set of maps across 7×7-19×19 (asked him to name 5-8 maps and a pass bar).
+
 
 ## 8. Files
 
+- Seal race (0.17.74): `State.tubeCost` in `src/js/engine-any.js`; in `src/js/bot.js` `_sealCost`, `_markTubesAfterAttacks`,
+  `sealKeep`, options `sealRace`, `sealRaceMinFences`, `sealRaceRate`, `sealRaceBox`, `sealRaceAttacks`, `sealRaceLambda`.
+  Scripts in `harness/advisor/seal/` (run from the repo root): `playout.js` + `runner.js` (bot-vs-bot from a game ply,
+  set W to a frozen copy of the code), `chain.js` / `chainplay.js` (leaf along a line), `boxseal.js` (tube and box per
+  ply), `tuberank.js`, `aftertube.js`, `pv.js`, `reply.js`, `atplay.js`, `greads.js`, `timeit.js`, `tubedraw.js`.
 - `src/js/engine-any.js`: `regionSize`, `sealCost`.
 - `src/js/bot.js`: `regionBalance` (leaf), `regionPriors`, options `regionK`, `regionRate`, `sealK`, `regionPrior`,
   `passTol`.
