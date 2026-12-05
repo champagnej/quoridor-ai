@@ -74,6 +74,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 9:11 PM | 4cid | 11×11 center | 20 | 0.17.39 | he won (in progress when logged) | 29 | Ply 7 vb7 at 81%, his hj7 then 0%, his ve7 took its route 11 to 25. His lesson: hj7 is "very much not a quiet move", it cuts a path. It closed the bot's backup route, raising one fence's threat from 2 to 12 |
 | 9:32 PM | 8ol8 | 11×11 center | 20 | 0.17.41 | he won by 3 | 4 | "beat it on 11x11". Closest 11×11 yet (fykf by 24, h2p9 by 11). The bot read 92% at ply 5, then his hf5 (no route change) dropped it to 51%. His vf11 at ply 10 (no route change) dropped it to 25%. The same kind of setup move as hj7 |
 | 9:45 PM | xtwr | 9×9 center | 15 | 0.17.41 | he won by 2 | 13 | "i beat your new bot on 9x9... i think the old bot was better". Led to the 0.17.42 rollback |
+| 11:31 PM | 6a73 | 11×11 center | 20 | 0.17.43 | bot won, he resigned (bot moved first, 73 plies, 16 undos) | | "it beat me on 11x11", "i had only 20 and ran out", "i feel like i would've played a bit better with more fences". First bot win on rung 3 |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
