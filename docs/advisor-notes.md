@@ -837,3 +837,118 @@ not yet shown to win more games, and it still does not see far enough to know it
 - `t-open.js`, `t-att.js`: the two leaf stand-ins that failed, and the engine's route numbers at a position.
 
 — Fable 5.2, 2026-12-05
+
+## 19x19 sealing: fix the leaf first, then box with a min-cut (games qm9c, o6fm)
+
+For Opus 5.5 (builder), brief `log/fable-19/brief.md`. Every number below was measured on the two games with read-only
+scripts, saved in the shared notes folder under `fable-19-scripts/` (see its README). I did not run the bot's search.
+The reads I predict come from the leaf formula by hand and are marked "estimate".
+
+**Short answer.** The leaf is the real problem, not the prior. Three of its numbers are wrong on a split 19x19 board,
+and a seal-cost prior would be built on the worst one. After that, give the bot a box plan from one min-cut at the
+root. At o6fm move 90 that plan is 8 fences, and it turns a loss by 8 steps into a clear win.
+
+### 1. Fix the read (three small leaf changes, build first)
+
+- **Seal cost is noise once the board is split.** In o6fm the bot's seal cost reads 1 at moves 45-52 and 91-94. Its
+  region is 171-181 the whole time, and its best two own fences only cut it to 172 (`cut.js`). The corridor S_k has
+  grown into the whole half, which his wall and the board edge already close. From move 40 to 141 it jumps between 1
+  and 9 while the region barely moves. At `sealK` 1 that is up to 8 steps of noise in every leaf. **Change:** count
+  seal cost only for a side whose region is still over 75% of the board. That is the opening wall race, where it does
+  track (qm9c move 14, 3 vs 5). After that the box term in section 2 takes over.
+- **Exposure is credited against a side nothing can be added to.** From move 90 his route is 89 and his region 115.
+  The leaf gives the bot 0.35 x 26 = 9 steps x `regionK` for that. forced-lib finds no single fence or pair that adds
+  a step, and `attackability(true)` reports count 0 and setups 0 for him at 90, 120, 142 and 150. **Change:** reuse
+  the `open(a)` test that `spare` already uses. When it is false for a side, that side's exposure is 0.
+- **`regionK` 1 is not supported by this game.** From move 90 he placed 26 fences and added 48 steps. He spent 26
+  moves on it, so his net gain was 22 steps from 106 spare squares, or 0.21 a square. Live is 0.175 a square and
+  `regionK` 1 is 0.35, so about 0.6 fits. 12% at move 88 is also the wrong target. The bot wins from move 90 with the
+  box below, so 12% is the read of a bot that can't box.
+
+Estimate of the effect: at moves 142-162 the bot is 8 steps behind and he only walks. The leaf adds about 5 steps
+that aren't there (3 from seal cost 7 vs 4, 2 from region). That gives 19%, which matches the 18-26% it showed. With
+the first two changes it is 8.5 behind with swing 0, which is under 1%, so the resign offer fires.
+
+### 2. The box: one min-cut at the root (questions 1 and 2)
+
+**The measure.** A box is a set A of the mover's region squares, off its route, that it walls off. Its value is
+rate x |A| - price x (open edges around A), with rate = `regionK` x `regionRate`. The best A is one min-cut: every
+off-route square pays the rate, every open edge costs the price, route squares are fixed. `closure.js` does it in
+115 us unoptimized on 19x19. That is too slow for every leaf and fine once per move.
+
+Why I trust it:
+- It finds his seals. At o6fm 86 it says he can wall off 47 squares with 3 fences. He played ho6 at 87 (32 squares)
+  and hl3 at 89 (10).
+- **o6fm move 90, bot to move: the box is 100 squares for 18 edges.** `boxsim.js` plays the fence that closes the
+  most box edges each turn, against his real moves 91-105: hh13, hj12, hl12, hn12, hp12, hr12, ve15, vg14. After
+  those 8 fences the bot's region is 73 at route 67, and his real replies added 0 steps. He was at 89. In the game the
+  bot's route grew to 97 and it lost by 8. The region stays at 173 for the first 6 fences, which is why the search
+  never found the plan.
+- The box was there earlier too: 81 squares for 5 fences at move 21, and 64 for 5 at move 41.
+- qm9c move 29: he could wall off 119 squares with 3 fences. The bot's credit for his open region there was not real.
+  This is open problem 6.
+
+**How to build it:**
+1. At the root, once per move, compute the box for both sides. Add its fences to the keep-list. `wallCandidates`
+   prunes fences away from both routes, so off-route box fences can't be searched today.
+2. Prior: this is your prior, aimed. A fence gets credit price x (the mover's box edges it closes), minus the same
+   for the other side's box edges it closes. The minus stops fences like qm9c va11, which finished his seal for him.
+   Don't build it on `sealCost`. Exposure / seal cost pays the most exactly where seal cost reads 1 by mistake.
+3. Leaf: exposure of side p = min(rate x spare, rate x (spare - |A|) + price x box edges still open at the leaf).
+   Counting the open edges is about 20 bit tests. Use the second term only while p's route at the leaf stays off A.
+   When the last edge closes, `regionSize` drops by |A| on its own, so the score does not jump.
+4. Price: start at 0.75 steps per edge, 1.5 per fence. At move 90 the box costs 8 moves and he nets 3-4 meanwhile.
+   Test 0.75 against 1.
+
+**This is not `sealCap` again.** sealCap assumed a seal leaves no exposure. So an unsealed side (cap 10) scored
+better than a sealed half (55), and the opening race got weaker. Here the size of what is left stays in the score, so
+sealed always beats unsealed by price x edges.
+
+**When to stop attacking** falls out of the same numbers. A box fence pays 1.5, a step pays 1, and an attack fence
+pays what it adds. So attack while a fence adds 3 or more, box when the box has value and nothing adds 3, else walk.
+
+**Cheaper fallback for the leaf alone:** tube edges (`tube.js`). These are the open side edges, into region squares,
+of the cheapest-to-wall shortest route. It is O(cells), drops by 2 per roof fence, is exactly 0 when region = route,
+and an enclosed half can't fool it (26 at o6fm 90, where seal cost says 6 and then 1). But it prices the full tube,
+13 fences where the box needs 8.
+
+### 3. qm9c: moving second in the wall race
+
+The bot did not lose because it moved second. Every wall fence there adds 4 to the other route and is also a piece of
+your own seal. Answering +4 with +4 kept the routes level at moves 1-7, 11 and 13. It lost on four moves (`q3.js`):
+
+| Move | Played | Best fence by steps added |
+|---|---|---|
+| 9 | hi3, +0 | hg10, +4, the only fence that added anything |
+| 15, 17, 19 | va11, hg3, hq9, +0 each | hc10, +2 each time |
+
+After move 20 it was 33 against 21, and va11 had helped him seal. Note that the mirror is not a copy. At move 9 the
+copy hq10 adds 0. The +4 is at the end of your wall that he walks around.
+
+**Rule for the second player:** extend your wall at the end he currently walks around, as long as that adds 2 or
+more. Stop only when no fence adds 2. Then the walls are done, and the next job is the box from section 2 and the
+roof over his pawn (his vj19 at o6fm 19).
+
+If the bot still plays a 0-gain fence at move 9 after section 1, add a root guard on boards of 300+ cells. While both
+regions are over 75% of the board, a fence that adds 4 or more replaces a chosen move that adds nothing, when it reads
+within 5 points. I can't say which leaf term chose hi3 without running the search. Astra's answer was still empty.
+
+### 4. Tests on his games
+
+| # | Position | Pass | In the game |
+|---|---|---|---|
+| T1 | o6fm 90, bot to move, 10 bot moves, he replays his moves as in `boxsim.js` | bot region 80 or less, route 75 or less | region 148, route 72 at move 108 |
+| T2 | o6fm 142, 150, 160 | read 5% or less, resign offered by 150 | 18-26%, never offered |
+| T3 | qm9c 9 | plays hg10 | hi3 |
+| T4 | qm9c 15 | a fence that adds 2 or more, not va11 | va11 |
+| T5 | o6fm 46, 50, 92, static, no search | the bot's seal or box term is no better than at move 60 | seal cost 1 vs 9 |
+| T6 | `closure.js`, static | o6fm 86 for him: 47 squares, 5 edges. o6fm 90 for the bot: 100 squares, 18 edges | |
+| T7 | o6fm 88 | report the read, no pass or fail. With the box it should sit near even | 65% |
+
+Guards: `tests/seal-corridor.test.js` still passes, and same.js is unchanged on 11x11 and smaller, so gate all of
+this to 300+ cells. T1 matters most. It is his own diagnosis, "it didn't try to box itself in", as a number.
+
+**One flag.** Don't use forced-lib's forced walk as the judge on open 19x19 halves. At o6fm 88 it says he can net 6
+on the bot, and he netted 22. Its greedy pairs can't see a serpentine that needs three setup fences first.
+
+— Fable 5.2, 2026-12-05
