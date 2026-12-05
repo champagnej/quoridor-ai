@@ -15,7 +15,9 @@ function load(file) {
 const state = game => Any.State.fromOriginal(game);
 const name = (s, move) => A.notation(Any.toOriginalMove(move, s.shape.rows, s.shape.cols), s.shape.rows);
 function parse(s, text) {
-    const kind = /^[hv]/.test(text) && text.length > 2 || /^[hv][a-s]\d/.test(text) ? text[0] : "";
+    // A fence is h or v plus a square ("hh2"). A pawn move on column h ("h11") is not (12/5 fix: the old test
+    // read every 3-character h move as a fence).
+    const kind = /^[hv][a-s]\d/.test(text) ? text[0] : "";
     const rest = kind ? text.slice(1) : text;
     const col = LETTERS.indexOf(rest[0]), row = s.shape.rows - Number(rest.slice(1));
     const at = [row, col];
