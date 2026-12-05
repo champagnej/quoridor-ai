@@ -314,29 +314,25 @@
                 <span id="analysis_chance"></span>
                 <span id="analysis_best"></span>
             </div>
-            <!-- One of these at a time, under tabs (his round 3 pick, 2026-12-04). -->
+            <!-- Two tabs (his ask, 2026-12-04, after round 3's four): Analysis shows the graph, best lines and accuracy
+                 together, Moves the move list. -->
             <div class="segmented an_tabs" role="group" aria-label="Show">
-                <button type="button" data-pane="graph">Graph</button>
+                <button type="button" data-pane="analysis">Analysis</button>
                 <button type="button" data-pane="moves">Moves</button>
-                <button type="button" data-pane="lines">Best lines</button>
-                <button type="button" data-pane="accuracy">Accuracy</button>
             </div>
             <div class="an_panes">
                 <div class="an_pane" data-pane="graph">
                     <h3>Win chance</h3>
-                    <svg id="analysis_graph" viewBox="0 0 320 88" role="img" aria-label="Your win chance by ply">
-                        <path class="analysis_grid" d="M36 10H312M36 44H312M36 78H312"/>
-                        <text x="30" text-anchor="end" y="14">100%</text>
-                        <text x="30" text-anchor="end" y="48">50%</text>
-                        <text x="30" text-anchor="end" y="82">0%</text>
+                    <!-- 320x56, not 320x88: a wide, short graph so it fits above the best lines on a phone (2026-12-04). -->
+                    <svg id="analysis_graph" viewBox="0 0 320 56" role="img" aria-label="Your win chance by ply">
+                        <path class="analysis_grid" d="M36 6H312M36 28H312M36 50H312"/>
+                        <text x="30" text-anchor="end" y="10">100%</text>
+                        <text x="30" text-anchor="end" y="32">50%</text>
+                        <text x="30" text-anchor="end" y="54">0%</text>
                         <path id="analysis_cursor"/>
                         <polyline id="analysis_curve"/>
                         <circle id="analysis_point" r="3.5"/>
                     </svg>
-                </div>
-                <div class="an_pane" data-pane="moves">
-                    <h3>Moves</h3>
-                    <div id="analysis_moves" aria-label="Moves"></div>
                 </div>
                 <div class="an_pane" data-pane="lines">
                     <h3>Best lines</h3>
@@ -351,6 +347,10 @@
                     <h3>Accuracy</h3>
                     <div id="analysis_progress"></div>
                     <div id="analysis_report" hidden></div>
+                </div>
+                <div class="an_pane" data-pane="moves">
+                    <h3>Moves</h3>
+                    <div id="analysis_moves" aria-label="Moves"></div>
                 </div>
             </div>
         </section>

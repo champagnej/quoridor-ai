@@ -138,6 +138,7 @@ class AnalysisBoard {
         view.gameLevel = this.levelName(record);
         document.getElementById("analysis_curve").removeAttribute("points");
         this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "This game can be replayed but not scored.";
+        this.progress.classList.remove("done");
         this.jump(0);
         this.exit.focus();
 
@@ -454,6 +455,7 @@ class AnalysisBoard {
         this.progress.textContent = deepDone === total ? "Analysis complete"
             : quickDone < total ? "Quick pass · " + quickDone + "/" + total + " positions"
             : "Deep pass · " + deepDone + "/" + total + " positions";
+        this.progress.classList.toggle("done", deepDone === total);
         this.resettle(ply);
     }
 
@@ -523,7 +525,7 @@ class AnalysisBoard {
     }
 
     graphX(ply) { return 36 + 276 * ply / Math.max(1, this.moves.length); }
-    graphY(chance) { return 78 - 68 * chance; }
+    graphY(chance) { return 50 - 44 * chance; }
 
     renderCurrent() {
         const node = this.node;
@@ -547,7 +549,7 @@ class AnalysisBoard {
                 Math.round(chance * 100) + "%" : "Your win chance …";
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
-        cursor.setAttribute("d", "M" + x + " 10V78");
+        cursor.setAttribute("d", "M" + x + " 6V50");
         const point = document.getElementById("analysis_point");
         const settled = this.chances[this.ply];
         point.classList.toggle("pending", settled === undefined);
