@@ -221,6 +221,7 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | seal-cost prior (`sealPrior`, built, shipped off): each of the mover's fences gets prior credit for lowering its own seal cost, minus lowering his | o6fm moves 44-60 | At 0.5 it changed 1 move of 9 and cost ~15% more time a move. The prior steers looks, but the leaf still credits a half-built wall only 1 step per fence (`sealK`), so the extra looks don't change the pick. Next: credit partial seals in the leaf (Fable asked, 12/5) |
 | 12/5 | Fable 5.2's box (`State.boxCut`, one min-cut: the area off a side's route it can wall off, `rate` per square against `price` per open edge), in the leaf and as a prior | o6fm | The min-cut reproduces Fable's numbers (86: he walls off 47 squares behind 5 edges, 90: the bot 100 behind 18). It made the bot pick ve19 at move 27 (59.5% vs vd19 49.3%, his pick). But it read 78% at move 90, where he was winning. Fable's "the box wins at 90" came from a sim where his real fences closed part of the box: with the bot's own 8 fences the region stays 167, and boxing lost by 10-17 to an attacker who answers (`boxrace.js`). He caught it: "i don't think it's taking into account my counterplay". Built, off (`boxPrice` 0) |
 | 12/5 | **0.17.64** on 300+ cells: no exposure for a side that no fence or setup can lengthen, seal cost only while a side's region is over 75% of the board; give-up offer and the quick-think rule at 3% (were 1%) | o6fm moves 89-239 | Read at 142 and 160: 18-26% (0.17.60) → 2.7%. Move 89: 7.4%. Every move to the end took 5 s in his game (32,000 looks are never reached on 19×19), now ~0.45 s once lost |
+| 12/5 | **0.17.65** on 300+ cells: a race no single fence or setup can change (both sides) scores on `raceScale` 2.5, as with no fences left, not the soft `evalScale` 0.55 curve. Give-up offer back to 1% | o6fm moves 87-151 | Moves 141-151: 0.7-2.8% → 0.0%. Moves 87-137 unchanged. The soft curve put 8 steps behind at 1.6% a leaf. His fences had kept the read at 0.1-0.3% from move 91, so finishing them made the read go up. His ask: "if it's not 0%, you have to defend to me why it's not 0%" |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -292,6 +293,19 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
 13. **Coin flips where the value is a later wall (o6fm 27 and 33, his catches).** vd19 vs ve19 read 66.4% vs 66.1%,
    vd5 vs hc4 78.7% vs 78.6% (0.17.63). Neither move changes a route or a region now, so the search can't tell them
    apart. ve19 closes one more edge of the bot's own box (26 left vs 27). Same root cause as 12.
+14. **A seal's door can be one square wide (his trick, o6fm side line from move 91).** "When trying to seal, sometimes
+   you can leave a 1 block gap like this... it's 'fully sealed' because i can't put a fence anywhere that would extend
+   your route." His line: vg15 hh14 vi13 hj12 hl12 hn12 hp12 hr12. The wall j-s on row 12 cuts the room above it off
+   from the bot's route, and the route enters the row-11 corridor through one square at i12. That door can never be
+   closed. hh12 would wall the bot in, so it's illegal, and hi12 overlaps hj12. A seal doesn't have to be airtight: it
+   only has to leave the open room no way onto the route except a door the route already uses. The bot's region went
+   173 → 77 squares with its route unchanged at 67. Only one fence anywhere can still add to it (vg13, +2). He never saw
+   the bot build one. In min-cut terms (State.boxCut) the door sits on the fixed route, so it costs nothing to leave open,
+   and the wall can stop one square short of a fence instead of needing one more fence to close the gap.
+15. **Its opening read flips with search size on 19×19.** Plain 19×19, 10 fences each, first move: 2,000 looks give
+   the side moving first 62%, and 20,000 looks give it 41%. On the center-goal 19×19 with unlimited fences both say
+   moving first is better (52% and 55%). Moving first should be worth about half a step, so the deep read is probably
+   the wrong one. Not looked into yet. It matters for Beat the bot, which now takes the quick read on symmetric maps.
 
 ## 8. Files
 
