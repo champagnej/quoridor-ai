@@ -219,6 +219,8 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | match: **0.17.60** (swing from 169 cells) vs 0.17.59 (from 300), bot vs bot, 1 s a move, fresh 100-fence starts | 13×13 and 15×15, 4 starts each, both seats | 0.17.60 won 6 of 16 (3 of 8 on each size). Kept anyway: his games are the test, and the 0.17.53 and 0.17.56 matches had gone the other way (`log/tune/sw-*.txt` in quoridor-walk) |
 | 12/5 | **0.17.63** on 300+ cells (18×18, 19×19): `bigRegionK` 1 (was 0.5) and `sealMinCut` 0.1 | his 19×19 win o6fm, where the bot read 20-65% for itself while losing | Move 89 read 65% → 8% (8000 looks). At moves 45-52 the bot's own seal cost read 1, because the corridor S_6 was its whole half (a "seal" that cuts off nothing). With minCut 0.1 it reads 7-11. Its moves at 44-52 still don't box itself in (hq4, vp9, va18, ho8 are attack fences) |
 | 12/5 | seal-cost prior (`sealPrior`, built, shipped off): each of the mover's fences gets prior credit for lowering its own seal cost, minus lowering his | o6fm moves 44-60 | At 0.5 it changed 1 move of 9 and cost ~15% more time a move. The prior steers looks, but the leaf still credits a half-built wall only 1 step per fence (`sealK`), so the extra looks don't change the pick. Next: credit partial seals in the leaf (Fable asked, 12/5) |
+| 12/5 | Fable 5.2's box (`State.boxCut`, one min-cut: the area off a side's route it can wall off, `rate` per square against `price` per open edge), in the leaf and as a prior | o6fm | The min-cut reproduces Fable's numbers (86: he walls off 47 squares behind 5 edges, 90: the bot 100 behind 18). It made the bot pick ve19 at move 27 (59.5% vs vd19 49.3%, his pick). But it read 78% at move 90, where he was winning. Fable's "the box wins at 90" came from a sim where his real fences closed part of the box: with the bot's own 8 fences the region stays 167, and boxing lost by 10-17 to an attacker who answers (`boxrace.js`). He caught it: "i don't think it's taking into account my counterplay". Built, off (`boxPrice` 0) |
+| 12/5 | **0.17.64** on 300+ cells: no exposure for a side that no fence or setup can lengthen, seal cost only while a side's region is over 75% of the board; give-up offer and the quick-think rule at 3% (were 1%) | o6fm moves 89-239 | Read at 142 and 160: 18-26% (0.17.60) → 2.7%. Move 89: 7.4%. Every move to the end took 5 s in his game (32,000 looks are never reached on 19×19), now ~0.45 s once lost |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -276,6 +278,20 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
 11. **Resigning on 19×19.** "your bot isn't resigning.. it's very annoying". Late in o6fm the reads bounce (move 120
    about 1%, 140 about 10%, 160 about 20%), so the 1%-for-3-moves rule never fires. His region (106 squares vs a route
    of 80) still counts as exposure, while the forced walk says the bot can add 0 to it.
+   Fixed in 0.17.64 (results log).
+12. **Steps can wait, fences can't (o6fm moves 112-143, his lesson).** He placed 16 fences and added 32 steps to the
+   bot's route. The bot took 11 pawn steps and one useful fence. The steps were real (standing still on d19 would have
+   left it at 107, not 96), but a step is worth 1 whenever it is taken, while each of his fences was worth 2 and had to
+   come first. He didn't move his pawn until move 144: nothing could touch his route, so his walk could wait. All 32
+   steps came from one place, the empty room at the far end of the bot's route (columns n-s, rows 12-19). At move 113
+   the min-cut picks exactly that room as the bot's box: 48 squares behind 14 edges, about 7 fences. Sealing it first
+   is the likely answer, not proven: the greedy attacker in `defend.js` sees only 1-2 fences ahead and never builds a
+   serpentine, so against it every defense looks like wasted tempo (walk lost by 18, box by 27, tube by 34). The leaf
+   gives a fence that only prevents his future fences 0, and a step +1, which is why it walked. What's missing is a
+   measure of how many steps he can still add through each open room along the bot's route.
+13. **Coin flips where the value is a later wall (o6fm 27 and 33, his catches).** vd19 vs ve19 read 66.4% vs 66.1%,
+   vd5 vs hc4 78.7% vs 78.6% (0.17.63). Neither move changes a route or a region now, so the search can't tell them
+   apart. ve19 closes one more edge of the bot's own box (26 left vs 27). Same root cause as 12.
 
 ## 8. Files
 
