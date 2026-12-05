@@ -3,6 +3,17 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.51 (2026-12-05)
+
+- **The bot now knows about sealing, your idea.** You asked how far each side could be forced to walk if the other
+  side kept fencing. That measure explains your unlimited-fence wins: you sealed your own region first in all 11 of
+  your wins we checked, and the bot never did. The bot now scores two things on boards over 81 cells, and whenever
+  both sides hold over 20 fences. **Region** counts the squares a side could ever be forced through: a sealed corridor
+  is small, an open half of the board is big. **Seal cost** counts how many more fences a side needs to close its
+  corridor, so each piece of a barrier counts as progress before the last piece lands. Against 0.17.50 it won 16 of
+  26 (8 of 12 on 11×11 at 20-23 fences). 7×7 and 9×9 with 20 fences or fewer play exactly as before. The full story
+  is in docs/sealing-territory.md. Bot 0.17.51.
+
 ## 0.17.50 (2026-12-05)
 
 - **The bot no longer throws away its own barrier moves.** After the search picked a move, a filter replaced any

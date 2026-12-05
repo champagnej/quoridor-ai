@@ -4,9 +4,9 @@ Started 2026-12-05. This is the design record for the ladder's rungs 4 and 5 (11
 fences). It says what we tried, in order, why each step followed from the last, and what the numbers showed,
 failures included. Bot versions and their match results also live in `docs/bot-log.md`.
 
-**Status (2026-12-05, about 3:30 AM CT):** the measures below explain his wins clearly, and two of them are in the
-code behind options that are off by default (`regionK`, `sealK`, `regionPrior`). The live bot, 0.17.50, does not
-use them yet. Section 6 has the latest test results.
+**Status (2026-12-05, about 4 AM CT):** the measures below explain his wins clearly. Bot 0.17.51 turns on region and
+seal cost together (`regionK` 0.5, `sealK` 1) on boards over 81 cells or when both sides hold over 20 fences. It
+won 16 of 26 against 0.17.50. His own games are the real test. Section 6 has the latest results.
 
 ## 1. The problem
 
@@ -178,7 +178,9 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | `terrPrior` 0.5 | vs 0.17.49 | 5/12 (stopped) |
 | 12/5 | 0.17.50 pass-fence fix | vs old rule | 16/26 on 7×7/9×9, 12/26 big boards |
 | 12/5 | region leaf 0.5 / 1 | vs 0.17.50, 26 starts | 12/26, 12/26 |
-| 12/5 | seal cost (`sealK`) | vs 0.17.50 | running |
+| 12/5 | seal cost alone, `sealK` 1 / 2 | vs 0.17.50, 26 starts | 13/26 at weight 1, weight 2 lower |
+| 12/5 | **seal cost + region** (`sealK` 1, `regionK` 0.5), shipped as 0.17.51 | vs 0.17.50, 26 starts | **16/26**: 8/12 on 11×11 20-23 (3 pairs won, 1 lost), 4/8 on 11×11 ∞ (every game went to the seat), 4/6 on 9×9 ∞ |
+| 12/5 | 0.17.51 on bigger boards | vs 0.17.50, 13×13, 15×15, 19×19 ∞, 4 starts × 2 seats each | running |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
