@@ -570,7 +570,6 @@ class View {
         // About is part of the page now (round 3), in the same place as New game and Customize.
         for (const box of [this.htmlNewGameBox, this.customize.box, this.htmlResultBox]) box.classList.add("hidden");
         this.mapEditor?.closeList();
-        this.pages.aboutOpened();
         this.htmlAboutBox.classList.remove("hidden");
     }
 

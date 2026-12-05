@@ -1015,7 +1015,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 /* =====================================================================================================================
    Round 3 (2026-12-04), built on B: the rail on every screen, Analysis included. New game uses C's band under the
    board on a computer, Customize is A's page, and About is a page in the same place as New game. New game, About and
-   Analysis each come in two less crowded versions, picked by html[data-v="1" | "2"] (js/pages.js).
+   Analysis keep what matters on screen and fold or tab the rest (his round 3 picks, js/pages.js).
    ===================================================================================================================== */
 /* The rail replaces the top bar everywhere: in Analysis, Play is the way back. */
 .app .topbar { display: none; }
@@ -1051,9 +1051,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     transform: rotate(45deg);
     transition: transform 0.15s;
 }
-.ng_row_link::after { margin-bottom: 0; transform: rotate(-45deg); }
-:is(.open > .ng_row, .more_open > .an_more)::after { margin: 4px 4px 0 2px; transform: rotate(225deg); }
-.more_open > .an_more b { visibility: hidden; }
+.open > .ng_row::after { margin: 4px 4px 0 2px; transform: rotate(225deg); }
 @media (hover: hover) {
     .ng_row:hover { background: var(--surface-2); }
 }
@@ -1061,20 +1059,10 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 /* ---------- New game ---------- */
 .ng_head h2 + .warning { margin-top: 2px; }
 #new_game_main .field_label:first-child { margin-top: 12px; }
-:root[data-v="1"] :is(.ng_level, .ng_map) > .ng_row { display: none; }
-:root[data-v="1"] .ng_options { margin-top: 12px; }
-:root[data-v="1"] .ng_options > .ng_row { border-top: 1px solid var(--line); }
-:root[data-v="1"] .ng_options:not(.open) > .ng_fold { display: none; }
-:root[data-v="1"] .ng_options .ng_fold { padding-bottom: 4px; }
-:root[data-v="2"] .ng_group:not(.open) > .ng_fold { display: none; }
-:root[data-v="2"] .ng_level { margin-top: 12px; }
-:root[data-v="2"] .ng_level > .ng_row { border-top: 1px solid var(--line); }
-:root[data-v="2"] :is(.ng_level .field_label, .ng_map .map_setup) { display: none; }
-:root[data-v="2"] .ng_fold { padding: 8px 0 4px; }
-:root[data-v="2"] .ng_fold .field_label:first-child { margin-top: 0; }
-/* Version 2: Beat the bot is the third way in, as big as the two pawns. */
-:root[data-v="2"] #play_bot_picks { height: 52px; background: var(--surface-2); }
-:root[data-v="2"] .side_picker { margin-top: 20px; }
+.ng_options { margin-top: 12px; }
+.ng_options > .ng_row { border-top: 1px solid var(--line); }
+.ng_options:not(.open) > .ng_fold { display: none; }
+.ng_options .ng_fold { padding-bottom: 4px; }
 
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
@@ -1082,43 +1070,28 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .about_page .about_section > h3:first-child { margin-top: 0; }
 .about_page p { margin: 0 0 10px; }
 .about_tabs { grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; }
-.about_section, .about_back, .about_menu { display: none; }
+.about_section { display: none; }
 #saved_games_list { max-height: min(calc(100svh - 420px), 360px); }
-:root[data-v="1"] #about_box:is([data-tab="games"], [data-tab="settings"]) .about_section > h3:first-child { display: none; }
-:root[data-v="1"] #about_box[data-tab="games"] .about_section[data-tab="games"],
-:root[data-v="1"] #about_box[data-tab="settings"] .about_section[data-tab="settings"],
-:root[data-v="1"] #about_box[data-tab="info"] .about_section:is([data-tab="rules"], [data-tab="info"]) { display: block; }
-:root[data-v="2"] .about_tabs { display: none; }
-:root[data-v="2"] #about_box[data-tab=""] .about_menu { display: block; }
-:root[data-v="2"] .about_menu .ng_row:first-child { border-top: 1px solid var(--line); }
-:root[data-v="2"] #about_box:not([data-tab=""]) h2 { display: none; }
-:root[data-v="2"] #about_box:not([data-tab=""]) .about_back { display: flex; }
-:root[data-v="2"] #about_box[data-tab="games"] .about_section[data-tab="games"],
-:root[data-v="2"] #about_box[data-tab="settings"] .about_section[data-tab="settings"],
-:root[data-v="2"] #about_box[data-tab="rules"] .about_section[data-tab="rules"],
-:root[data-v="2"] #about_box[data-tab="info"] .about_section[data-tab="info"] { display: block; }
-.about_back { align-items: center; gap: 6px; height: 40px; margin: -8px 0 4px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 15px; font-weight: 600; }
-.about_back span { font-size: 22px; line-height: 1; }
-[data-theme="light"] .about_back { color: var(--text); }
-:root[data-v="2"] .about_page .about_section > h3:first-child { font-size: 22px; margin-bottom: 12px; }
+#about_box:is([data-tab="games"], [data-tab="settings"]) .about_section > h3:first-child { display: none; }
+#about_box[data-tab="games"] .about_section[data-tab="games"],
+#about_box[data-tab="settings"] .about_section[data-tab="settings"],
+#about_box[data-tab="info"] .about_section:is([data-tab="rules"], [data-tab="info"]) { display: block; }
 
 /* ---------- Analysis: the board, the lead, the buttons always; the rest in panes ---------- */
 .an_tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0 4px; }
 .an_tabs button { font-size: 12px; }
-.an_more { margin-top: 8px; border-top: 1px solid var(--line); }
 .an_pane h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .an_toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
 .an_pane #analysis_lines { width: auto; max-height: none; }
 .an_pane #analysis_moves { max-height: none; }
 .an_panes { min-height: 0; }
-:root[data-v="1"] .an_more, :root[data-v="1"] .an_pane, :root[data-v="1"] .an_pane h3 { display: none; }
-:root[data-v="1"] #analysis_panel[data-pane="graph"] .an_pane[data-pane="graph"],
-:root[data-v="1"] #analysis_panel[data-pane="moves"] .an_pane[data-pane="moves"],
-:root[data-v="1"] #analysis_panel[data-pane="lines"] .an_pane[data-pane="lines"],
-:root[data-v="1"] #analysis_panel[data-pane="accuracy"] .an_pane[data-pane="accuracy"] { display: block; padding-top: 4px; }
-:root[data-v="2"] .an_tabs, :root[data-v="2"] #analysis_panel:not(.more_open) .an_panes { display: none; }
+.an_pane, .an_pane h3 { display: none; }
+#analysis_panel[data-pane="graph"] .an_pane[data-pane="graph"],
+#analysis_panel[data-pane="moves"] .an_pane[data-pane="moves"],
+#analysis_panel[data-pane="lines"] .an_pane[data-pane="lines"],
+#analysis_panel[data-pane="accuracy"] .an_pane[data-pane="accuracy"] { display: block; padding-top: 4px; }
 /* A game that can only be replayed has just its moves. */
-#analysis_panel.replay_only :is(.an_tabs, .an_more) { display: none; }
+#analysis_panel.replay_only .an_tabs { display: none; }
 #analysis_panel.replay_only .an_panes { display: block; }
 #analysis_panel.replay_only .an_pane { display: none; }
 #analysis_panel.replay_only .an_pane:is([data-pane="moves"], [data-pane="accuracy"]) { display: block; }
@@ -1128,11 +1101,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 
 /* ---------- phone ---------- */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
-    :root[data-v="1"] .app:not(.analyzing):has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 500px), 320px); }
-    :root[data-v="1"] .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(.ng_options.open) { --board-table-side-length: min(80vw, calc(100svh - 640px), 320px); }
-    :root[data-v="2"] .app:not(.analyzing):has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 460px), 320px); }
-    :root[data-v="2"] .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(.ng_level.open) { --board-table-side-length: min(80vw, calc(100svh - 520px), 320px); }
-    :root[data-v="2"] .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(.ng_options.open) { --board-table-side-length: min(80vw, calc(100svh - 620px), 320px); }
+    .app:not(.analyzing):has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 500px), 320px); }
+    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(.ng_options.open) { --board-table-side-length: min(80vw, calc(100svh - 640px), 320px); }
     /* About needs no board on a phone. */
     .app:has(> #about_box:not(.hidden)) { grid-template-areas: "setup"; }
     .app:has(> #about_box:not(.hidden)) #board_table_container { display: none; }
@@ -1146,11 +1116,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
         grid-template-areas: "opp" "board" "you" "controls";
         grid-template-rows: auto auto auto minmax(0, 1fr);
     }
-    :root[data-v="2"] .app.analyzing:has(#analysis_panel.more_open) { --board-table-side-length: min(92vw, calc(100svh - 560px)); }
     .analyzing #analysis_panel:not([hidden]) { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
     .analyzing .an_panes { flex: 1 1 0; overflow: auto; }
     .analyzing #analysis_graph { max-height: none; }
-    .analyzing .an_more { flex: none; }
 }
 
 /* ---------- computer ---------- */
@@ -1165,11 +1133,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
         align-content: center;
         row-gap: 20px;
     }
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]):has(.ng_group.open:not(.ng_level)) {
+    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]):has(.ng_options.open) {
         --board-table-side-length: min(calc(100svh - 440px), calc(100vw - 84px - 96px), 520px);
-    }
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]):has(.ng_level.open) {
-        --board-table-side-length: min(calc(100svh - 380px), calc(100vw - 84px - 96px), 520px);
     }
     .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]) #board_table_container { justify-self: center; }
     /* An open Options row lays its sliders out two a row. */
@@ -1183,12 +1148,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     #new_game_main .side_picker { grid-column: 3; grid-row: 2 / span 3; grid-template-columns: 1fr; margin-top: 12px; }
     #new_game_main #play_bot_picks { grid-column: auto; }
     /* Version 1: level and map side by side, Options under them. */
-    :root[data-v="1"] .ng_level { grid-column: 1; grid-row: 2; }
-    :root[data-v="1"] .ng_map { grid-column: 2; grid-row: 2; }
-    :root[data-v="1"] .ng_options { grid-column: 1 / span 2; grid-row: 3; }
-    /* Version 2: the rows fill the first two columns. */
-    :root[data-v="2"] :is(.ng_level, .ng_map, .ng_options) { grid-column: 1 / span 2; }
-    :root[data-v="2"] #new_game_main .side_picker { margin-top: 12px; }
+    .ng_level { grid-column: 1; grid-row: 2; }
+    .ng_map { grid-column: 2; grid-row: 2; }
+    .ng_options { grid-column: 1 / span 2; grid-row: 3; }
 
     #saved_games_list { max-height: calc(100svh - 330px); }
 

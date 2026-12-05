@@ -29,10 +29,6 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
-            // Round 3 design pick (2026-12-04): which of the two versions of New game, About and Analysis to show.
-            let v = "1";
-            try { if (localStorage.getItem("quoridorR3") === "2") v = "2"; } catch (e) { /* storage blocked */ }
-            document.documentElement.dataset.v = v;
         })();
     </script>
 
@@ -107,11 +103,9 @@
                         <h2>New game</h2>
                         <p class="warning hidden" id="new_game_warning">Starting a new game resigns the one in progress.</p>
                     </div>
-                    <!-- Round 3: version 1 shows the level and the map and folds the fences away under Options; version 2
-                         shows each choice as one row with its value, and a tap opens it. -->
+                    <!-- The level and the map stay on screen; the fences and head start fold away under Options (his round 3
+                         pick, 2026-12-04). -->
                     <div class="ng_group ng_level">
-                    <button type="button" class="ng_row" aria-expanded="false"><span>Bot level</span><b data-value="level"></b></button>
-                    <div class="ng_fold">
                     <div class="field_label">Bot level</div>
                     <div class="segmented" id="level_picker">
                         <button type="button" class="ai_level" id="novice_level">Novice</button>
@@ -122,9 +116,7 @@
                     </div>
                     <p class="device_note hidden" id="slow_device_note"></p>
                     </div>
-                    </div>
                     <div class="ng_group ng_map">
-                    <button type="button" class="ng_row ng_row_link"><span>Map</span><b data-value="map"></b></button>
                     <div class="map_setup">
                         <div class="map_choice">
                             <div class="field_label" id="map_label">Map</div>
@@ -222,19 +214,12 @@
                 <div class="card">
                     <button type="button" id="about_close_button" class="close" aria-label="Close">&times;</button>
                     <h2 id="about_title">About</h2>
-                    <!-- Round 3: version 1 splits About into three tabs; version 2 is a short menu, and each row opens its page. -->
+                    <!-- Three short tabs instead of one long page (his round 3 pick, 2026-12-04). -->
                     <div class="segmented about_tabs" role="group" aria-label="Section">
                         <button type="button" data-tab="games">Games</button>
                         <button type="button" data-tab="settings">Settings</button>
                         <button type="button" data-tab="info">About</button>
                     </div>
-                    <div class="about_menu">
-                        <button type="button" class="ng_row ng_row_link" data-tab="games"><span>Your games</span><b data-value="games"></b></button>
-                        <button type="button" class="ng_row ng_row_link" data-tab="settings"><span>Settings</span><b data-value="settings"></b></button>
-                        <button type="button" class="ng_row ng_row_link" data-tab="rules"><span>How to play</span><b>Rules and a tip</b></button>
-                        <button type="button" class="ng_row ng_row_link" data-tab="info"><span>About this app</span><b>Who made it</b></button>
-                    </div>
-                    <button type="button" class="about_back"><span aria-hidden="true">&lsaquo;</span> About</button>
                     <section class="about_section" data-tab="games">
                         <h3>Your games</h3>
                         <p>
@@ -328,14 +313,13 @@
                 <span id="analysis_chance"></span>
                 <span id="analysis_best"></span>
             </div>
-            <!-- Round 3: version 1 shows one of these at a time under tabs; version 2 keeps them all behind More. -->
+            <!-- One of these at a time, under tabs (his round 3 pick, 2026-12-04). -->
             <div class="segmented an_tabs" role="group" aria-label="Show">
                 <button type="button" data-pane="graph">Graph</button>
                 <button type="button" data-pane="moves">Moves</button>
                 <button type="button" data-pane="lines">Best lines</button>
                 <button type="button" data-pane="accuracy">Accuracy</button>
             </div>
-            <button type="button" class="ng_row an_more" aria-expanded="false"><span>More</span><b>Graph, moves, best lines, accuracy</b></button>
             <div class="an_panes">
                 <div class="an_pane" data-pane="graph">
                     <h3>Win chance</h3>
