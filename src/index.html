@@ -29,6 +29,10 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
+            // Round 3 design pick (2026-12-04): which of the two versions of New game, About and Analysis to show.
+            let v = "1";
+            try { if (localStorage.getItem("quoridorR3") === "2") v = "2"; } catch (e) { /* storage blocked */ }
+            document.documentElement.dataset.v = v;
         })();
     </script>
 
@@ -45,6 +49,7 @@
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
     <script src="js/customize.js"></script>
+    <script src="js/pages.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
     <script src="js/engine-any.js"></script>
@@ -98,8 +103,15 @@
                 <div class="card">
                     <button type="button" class="close hidden" id="new_game_back" aria-label="Back to the game">&times;</button>
                     <div id="new_game_main">
-                    <h2>New game</h2>
-                    <p class="warning hidden" id="new_game_warning">Starting a new game resigns the one in progress.</p>
+                    <div class="ng_head">
+                        <h2>New game</h2>
+                        <p class="warning hidden" id="new_game_warning">Starting a new game resigns the one in progress.</p>
+                    </div>
+                    <!-- Round 3: version 1 shows the level and the map and folds the fences away under Options; version 2
+                         shows each choice as one row with its value, and a tap opens it. -->
+                    <div class="ng_group ng_level">
+                    <button type="button" class="ng_row" aria-expanded="false"><span>Bot level</span><b data-value="level"></b></button>
+                    <div class="ng_fold">
                     <div class="field_label">Bot level</div>
                     <div class="segmented" id="level_picker">
                         <button type="button" class="ai_level" id="novice_level">Novice</button>
@@ -109,6 +121,10 @@
                         <button type="button" class="ai_level" id="expert_level">Expert</button>
                     </div>
                     <p class="device_note hidden" id="slow_device_note"></p>
+                    </div>
+                    </div>
+                    <div class="ng_group ng_map">
+                    <button type="button" class="ng_row ng_row_link"><span>Map</span><b data-value="map"></b></button>
                     <div class="map_setup">
                         <div class="map_choice">
                             <div class="field_label" id="map_label">Map</div>
@@ -120,11 +136,17 @@
                         </div>
                     </div>
                     <p class="map_import_status" id="map_import_status" role="status"></p>
+                    </div>
+                    <div class="ng_group ng_options">
+                    <button type="button" class="ng_row" aria-expanded="false"><span class="ng_options_name">Options</span><b data-value="options"></b></button>
+                    <div class="ng_fold">
                     <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
                     <div class="fence_picker">
                         <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
                         <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
                         <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
+                    </div>
+                    </div>
                     </div>
                     <div class="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Light<small>moves first</small></span></button>
@@ -196,7 +218,76 @@
             </div>
         </div>
 
-        <div id="analysis_lines" aria-label="Best move variations" role="group" hidden></div>
+            <div class="fade_box in setup_box about_page hidden" id="about_box" role="region" aria-labelledby="about_title">
+                <div class="card">
+                    <button type="button" id="about_close_button" class="close" aria-label="Close">&times;</button>
+                    <h2 id="about_title">About</h2>
+                    <!-- Round 3: version 1 splits About into three tabs; version 2 is a short menu, and each row opens its page. -->
+                    <div class="segmented about_tabs" role="group" aria-label="Section">
+                        <button type="button" data-tab="games">Games</button>
+                        <button type="button" data-tab="settings">Settings</button>
+                        <button type="button" data-tab="info">About</button>
+                    </div>
+                    <div class="about_menu">
+                        <button type="button" class="ng_row ng_row_link" data-tab="games"><span>Your games</span><b data-value="games"></b></button>
+                        <button type="button" class="ng_row ng_row_link" data-tab="settings"><span>Settings</span><b data-value="settings"></b></button>
+                        <button type="button" class="ng_row ng_row_link" data-tab="rules"><span>How to play</span><b>Rules and a tip</b></button>
+                        <button type="button" class="ng_row ng_row_link" data-tab="info"><span>About this app</span><b>Who made it</b></button>
+                    </div>
+                    <button type="button" class="about_back"><span aria-hidden="true">&lsaquo;</span> About</button>
+                    <section class="about_section" data-tab="games">
+                        <h3>Your games</h3>
+                        <p>
+                            Every game, including undone moves and your level ratings, is saved in this browser.
+                            <span id="saved_games_count"></span>
+                        </p>
+                        <button type="button" class="secondary_button" id="export_games_button">Export my games</button>
+                        <div id="saved_games_list" aria-label="Saved games"></div>
+                    </section>
+                    <section class="about_section" data-tab="settings">
+                        <h3>Settings</h3>
+                        <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
+                        <p class="setting_note">No name or account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
+                        <p><button type="button" class="secondary_button" id="customize_button">Customize the look</button></p>
+                        <p class="small">Dark or light mode, the board, the pieces, the goal rows and the fences.</p>
+                        <div id="versions_section" hidden>
+                            <h3>Versions</h3>
+                            <p class="small">Every published version stays playable, each with its own bot, so you can compare them.</p>
+                            <div id="versions_list"></div>
+                        </div>
+                    </section>
+                    <section class="about_section" data-tab="rules">
+                        <h3>How to play</h3>
+                    <p>
+                        Get your pawn to the far side of the board before the AI does. On your turn, either move your pawn one square
+                        or place a wall to slow the AI down, as long as both pawns still have a path. Full rules are
+                        <a href="https://en.wikipedia.org/wiki/Quoridor#Rules_of_the_game" target="_blank" rel="noopener">here</a>.
+                        The tinted row at each end is that pawn's goal.
+                    </p>
+                    <p>
+                        Choose <span class="no_wrap">"Add to Home Screen"</span> in your phone's browser and the game becomes an app that works offline.
+                    </p>
+                    </section>
+                    <section class="about_section" data-tab="info">
+                        <h3>Play Quoridor against AI</h3>
+                    <p class="small">
+                        Developed by <span class="no_wrap"><a href="https://gorisanson.github.io/">Kyutae Lee</a></span>, released 2019-06-21.<br>
+                        Faster bot with a learned evaluation and this new look by <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">champagnej</a>, updated 2026-12-01.
+                    </p>
+                    <p>
+                        The AI is based on Monte Carlo tree search. Source code:
+                        <a href="https://github.com/gorisanson/quoridor-ai" target="_blank" rel="noopener">the original</a> and
+                        <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">this version</a>.
+                    </p>
+                    <p>
+                        Thanks to <a href="https://danielborowski.github.io/site/quoridor-ai/display.html" target="_blank" rel="noopener">Daniel Borowski's Quoridor AI</a>,
+                        I learned that an AI agent could be implemented in JavaScript and executed right in the browser. As a result, I built my own Quoridor AI based on his demo.<br>
+                        P.S. When I was a novice Quoridor player, I trained myself with the Quoridor AI agent on Daniel Borowski's webpage:)
+                        <span class="small">(Kyutae Lee)</span>
+                    </p>
+                    </section>
+                </div>
+            </div>
 
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
@@ -225,8 +316,6 @@
         <section id="analysis_panel" aria-label="Game analysis" hidden>
             <div class="analysis_header">
                 <strong id="analysis_ply"></strong>
-                <label id="analysis_best_toggle"><input type="checkbox" id="analysis_show_best"> Best moves</label>
-                <label id="analysis_infinite_toggle" title="Keep thinking deeper about the position on the board"><input type="checkbox" id="analysis_infinite"> Infinite</label>
             </div>
             <button type="button" class="secondary_button" id="analysis_return" hidden>Back to the game's moves</button>
             <div class="analysis_nav" aria-label="Replay controls">
@@ -239,19 +328,46 @@
                 <span id="analysis_chance"></span>
                 <span id="analysis_best"></span>
             </div>
-            <svg id="analysis_graph" viewBox="0 0 320 88" role="img" aria-label="Your win chance by ply">
-                <path class="analysis_grid" d="M36 10H312M36 44H312M36 78H312"/>
-                <text x="30" text-anchor="end" y="14">100%</text>
-                <text x="30" text-anchor="end" y="48">50%</text>
-                <text x="30" text-anchor="end" y="82">0%</text>
-                <path id="analysis_cursor"/>
-                <polyline id="analysis_curve"/>
-                <circle id="analysis_point" r="3.5"/>
-            </svg>
-            <div id="analysis_live" role="status" hidden></div>
-            <div id="analysis_progress"></div>
-            <div id="analysis_report" hidden></div>
-            <div id="analysis_moves" aria-label="Moves"></div>
+            <!-- Round 3: version 1 shows one of these at a time under tabs; version 2 keeps them all behind More. -->
+            <div class="segmented an_tabs" role="group" aria-label="Show">
+                <button type="button" data-pane="graph">Graph</button>
+                <button type="button" data-pane="moves">Moves</button>
+                <button type="button" data-pane="lines">Best lines</button>
+                <button type="button" data-pane="accuracy">Accuracy</button>
+            </div>
+            <button type="button" class="ng_row an_more" aria-expanded="false"><span>More</span><b>Graph, moves, best lines, accuracy</b></button>
+            <div class="an_panes">
+                <div class="an_pane" data-pane="graph">
+                    <h3>Win chance</h3>
+                    <svg id="analysis_graph" viewBox="0 0 320 88" role="img" aria-label="Your win chance by ply">
+                        <path class="analysis_grid" d="M36 10H312M36 44H312M36 78H312"/>
+                        <text x="30" text-anchor="end" y="14">100%</text>
+                        <text x="30" text-anchor="end" y="48">50%</text>
+                        <text x="30" text-anchor="end" y="82">0%</text>
+                        <path id="analysis_cursor"/>
+                        <polyline id="analysis_curve"/>
+                        <circle id="analysis_point" r="3.5"/>
+                    </svg>
+                </div>
+                <div class="an_pane" data-pane="moves">
+                    <h3>Moves</h3>
+                    <div id="analysis_moves" aria-label="Moves"></div>
+                </div>
+                <div class="an_pane" data-pane="lines">
+                    <h3>Best lines</h3>
+                    <div class="an_toggles">
+                        <label id="analysis_best_toggle"><input type="checkbox" id="analysis_show_best"> Show best moves</label>
+                        <label id="analysis_infinite_toggle" title="Keep thinking deeper about the position on the board"><input type="checkbox" id="analysis_infinite"> Keep thinking</label>
+                    </div>
+                    <div id="analysis_live" role="status" hidden></div>
+                    <div id="analysis_lines" aria-label="Best move variations" role="group" hidden></div>
+                </div>
+                <div class="an_pane" data-pane="accuracy">
+                    <h3>Accuracy</h3>
+                    <div id="analysis_progress"></div>
+                    <div id="analysis_report" hidden></div>
+                </div>
+            </div>
         </section>
     </div>
 
@@ -296,55 +412,6 @@
         <button type="button" class="map_delete" id="map_delete" hidden>Delete this map</button>
     </dialog>
 
-    <div class="fade_box in sheet hidden" id="about_box">
-        <div class="card">
-            <button type="button" id="about_close_button" class="close" aria-label="Close">&times;</button>
-            <h1>Play Quoridor against AI</h1>
-            <p class="small">
-                Developed by <span class="no_wrap"><a href="https://gorisanson.github.io/">Kyutae Lee</a></span>, released 2019-06-21.<br>
-                Faster bot with a learned evaluation and this new look by <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">champagnej</a>, updated 2026-12-01.
-            </p>
-            <p>
-                Get your pawn to the far side of the board before the AI does. On your turn, either move your pawn one square
-                or place a wall to slow the AI down, as long as both pawns still have a path. Full rules are
-                <a href="https://en.wikipedia.org/wiki/Quoridor#Rules_of_the_game" target="_blank" rel="noopener">here</a>.
-                The tinted row at each end is that pawn's goal.
-            </p>
-            <p>
-                The AI is based on Monte Carlo tree search. Source code:
-                <a href="https://github.com/gorisanson/quoridor-ai" target="_blank" rel="noopener">the original</a> and
-                <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">this version</a>.
-            </p>
-            <h2>Your games</h2>
-            <p>
-                Every game, including undone moves and your level ratings, is saved in this browser.
-                <span id="saved_games_count"></span>
-            </p>
-            <button type="button" class="secondary_button" id="export_games_button">Export my games</button>
-            <div id="saved_games_list" aria-label="Saved games"></div>
-            <h2>Settings</h2>
-            <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
-            <p class="setting_note">No name or account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
-            <p><button type="button" class="secondary_button" id="customize_button">Customize the look</button></p>
-            <p class="small">Dark or light mode, the board, the pieces, the goal rows and the fences.</p>
-            <div id="versions_section" hidden>
-                <h2>Versions</h2>
-                <p class="small">Every published version stays playable, each with its own bot, so you can compare them.</p>
-                <div id="versions_list"></div>
-            </div>
-            <h2>Tip</h2>
-            <p>
-                Choose <span class="no_wrap">"Add to Home Screen"</span> in your phone's browser and the game becomes an app that works offline.
-            </p>
-            <h2>Credit</h2>
-            <p>
-                Thanks to <a href="https://danielborowski.github.io/site/quoridor-ai/display.html" target="_blank" rel="noopener">Daniel Borowski's Quoridor AI</a>,
-                I learned that an AI agent could be implemented in JavaScript and executed right in the browser. As a result, I built my own Quoridor AI based on his demo.<br>
-                P.S. When I was a novice Quoridor player, I trained myself with the Quoridor AI agent on Daniel Borowski's webpage:)
-                <span class="small">(Kyutae Lee)</span>
-            </p>
-        </div>
-    </div>
     <script>
         "use strict";
         // For some touch device, @media (hover: hover) is activated

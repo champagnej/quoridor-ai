@@ -153,12 +153,24 @@ class View {
         // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
+        this.pages = new Pages(this);
         // Version B: the rail's places. Play goes back to the board from New game, Customize or About.
         const rail = document.querySelector(".rail");
         if (rail) rail.onclick = (e) => {
             const go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
+            // Round 3: the rail stays in Analysis too, and any place in it leaves Analysis first (Play only does that).
+            if (this.analysis?.positions) {
+                document.getElementById("analysis_exit").click();
+                if (go === "play") return;
+            }
+            const inAbout = !this.htmlAboutBox.classList.contains("hidden");
             this.htmlAboutBox.classList.add("hidden");
+            // About is a page now: with no game to go back to, Play goes back to New game.
+            if (go === "play" && inAbout && this.game === null) {
+                this.showNewGameBox();
+                return;
+            }
             const customizing = !this.customize.box.classList.contains("hidden");
             if (go === "look") {
                 if (!customizing) this.showCustomize();
@@ -555,6 +567,10 @@ class View {
         document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8);
         if (this.analysis) this.analysis.showSavedGames();
         this.showVersions();
+        // About is part of the page now (round 3), in the same place as New game and Customize.
+        for (const box of [this.htmlNewGameBox, this.customize.box, this.htmlResultBox]) box.classList.add("hidden");
+        this.mapEditor?.closeList();
+        this.pages.aboutOpened();
         this.htmlAboutBox.classList.remove("hidden");
     }
 
