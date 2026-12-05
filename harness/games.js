@@ -37,6 +37,7 @@ if (id) {
         // He stops when he is obviously lost: an unfinished game whose last bot estimate is
         // 90%+ counts as a resignation (a bot win).
         const last = est.length ? est[est.length - 1] : 0;
+        if (g.aborted) g.result = "aborted";
         if (!g.result && last >= 0.9) g.result = "resigned";
         if (g.result === "human") won++; else if (g.result === "bot" || g.result === "resigned") lost++;
         const flag = g.result === "human" && peak > 0.8 ? "  <- bot thought it was winning" : "";

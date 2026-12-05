@@ -106,23 +106,32 @@ class GameRecorder {
         this.save();
     }
 
-    // Once: games left unfinished before New game counted as resigning are closed as resignations, marked
-    // autoResigned so the data stays honest (his ask, 2026-12-03: "i didn't realize i have a bunch of open games").
-    static closeOldUnfinished() {
+    // Only the game a reload picks up can still be going (his ask, 2026-12-05: "make sure it ends all these games...
+    // no game should be in progress currently"). Every other unfinished game, left by a closed tab or an old reload,
+    // is closed as aborted. The newest game is kept only if it has moves, since that is the one index.html resumes.
+    static closeStale() {
         try {
-            if (localStorage.getItem("quoridorClosedOpen1")) return 0;
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
+            const newest = Object.values(all).sort((a, b) => String(b.started).localeCompare(String(a.started)))[0];
             let n = 0;
             for (const r of Object.values(all)) {
-                if (r.result || !r.moves || !r.moves.length) continue;
-                Object.assign(r, {result: "bot", resigned: true, autoResigned: true, sent: false,
-                    updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
+                if (r.result || r.resigned || r.aborted) continue;
+                if (r === newest && r.moves?.length) continue;
+                Object.assign(r, {aborted: true, autoClosed: true, sent: false, updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
                 n++;
             }
-            localStorage.setItem("quoridorGames", JSON.stringify(all));
-            localStorage.setItem("quoridorClosedOpen1", String(n));
+            if (n) localStorage.setItem("quoridorGames", JSON.stringify(all));
             return n;
         } catch (e) { return 0; }
+    }
+
+    // You aborted a game started by mistake (his ask, 2026-12-05). It counts for nobody: result stays null, so level
+    // ratings, margins and Beat the bot leave it out, and the list shows it as Aborted.
+    abort() {
+        if (!this.rec) return;
+        this.rec.result = null;
+        this.rec.aborted = true;
+        this.save();
     }
 
     // You resigned: the bot wins, with no margin since the race never finished.
