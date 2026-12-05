@@ -76,6 +76,9 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 9:45 PM | xtwr | 9×9 center | 15 | 0.17.41 | he won by 2 | 13 | "i beat your new bot on 9x9... i think the old bot was better". Led to the 0.17.42 rollback |
 | 11:31 PM | 6a73 | 11×11 center | 20 | 0.17.43 | bot won, he resigned (bot moved first, 73 plies, 16 undos) | | "it beat me on 11x11", "i had only 20 and ran out", "i feel like i would've played a bit better with more fences". First bot win on rung 3 |
 | 11:37 PM | 9qmm | 11×11 center | ∞ | 0.17.43 | he won (bot moved first, 84 plies) | 0 | First unlimited-fence game. His hc7 (ply 5) sealed his route; ha7 (ply 7) kept it capped (+3) and left the bot's open (+14 with 6 fences). Bot read 73% → 48% → 23% over plies 4-8, then walked open ground; his wall hj8 hh8 hf8 hd8 hb8 took its route 9 → 21. Bot ended with 79 fences unused and never sealed its own route. His next rungs: 11×11 unlimited, then 19×19 unlimited |
+| 11:48 PM | qsji | 11×11 center | ∞ | 0.17.43 | he won (bot first, 88 plies) | 6 | Same plan as 9qmm: sealed his own route early (9 → 15), caged the bot's. Bot read 62% → 10% by ply 14; ended with 79 fences unused |
+| 12/5 ~12:05 AM | gv3u | 11×11 center | ∞ | 0.17.43 | he won (bot first, 72 plies) | 1 | Third straight unlimited-fence win for him |
+| 12/5 ~12:15 AM | xo7z | 11×11 center | 25 | 0.17.43 | bot won by about 2 (bot first, 113 plies) | 19 | His words: "it beat me at 25, but it was soooo close", "that genuinely was such a good game". Both sides walled long routes (31 vs 35 by ply 27). Staircase so far: 20 bot, 25 bot, ∞ him. The scoring blends rules from 21 to 30, so 30 is the next test |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
