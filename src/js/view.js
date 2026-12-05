@@ -157,8 +157,13 @@ class View {
         // Version B: the rail's places. Play goes back to the board from New game, Customize or About.
         const rail = document.querySelector(".rail");
         if (rail) rail.onclick = (e) => {
-            const go = e.target.closest("button[data-go]")?.dataset.go;
+            let go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
+            // Zen goes back to the board with everything else hidden.
+            if (go === "zen") {
+                this.pages.setZen(true);
+                go = "play";
+            }
             this.mapEditor.leave();
             // Round 3: the rail stays in Analysis too, and any place in it leaves Analysis first (Play only does that).
             if (this.analysis?.positions) {
