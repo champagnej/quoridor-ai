@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.46 (2026-12-05)
+
+- **Expert offers to give up when it's fully lost.** Once its exact solver proves a loss, or it reads under 1% on
+  three of its searched moves in a row, a line reads "Expert AI gives up" with Accept and Keep playing. Accept ends
+  the game as your win (saved as "Win, bot resigned"). Keep playing means no more offers that game. Your idea, to
+  get through lost games faster and play more of them. Bot unchanged (0.17.43).
+
 ## 0.17.45 (2026-12-05)
 
 - **Type any starting fence count.** Tap the number next to either fence slider on New game and type 0 to 99. The
