@@ -222,6 +222,7 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | Fable 5.2's box (`State.boxCut`, one min-cut: the area off a side's route it can wall off, `rate` per square against `price` per open edge), in the leaf and as a prior | o6fm | The min-cut reproduces Fable's numbers (86: he walls off 47 squares behind 5 edges, 90: the bot 100 behind 18). It made the bot pick ve19 at move 27 (59.5% vs vd19 49.3%, his pick). But it read 78% at move 90, where he was winning. Fable's "the box wins at 90" came from a sim where his real fences closed part of the box: with the bot's own 8 fences the region stays 167, and boxing lost by 10-17 to an attacker who answers (`boxrace.js`). He caught it: "i don't think it's taking into account my counterplay". Built, off (`boxPrice` 0) |
 | 12/5 | **0.17.64** on 300+ cells: no exposure for a side that no fence or setup can lengthen, seal cost only while a side's region is over 75% of the board; give-up offer and the quick-think rule at 3% (were 1%) | o6fm moves 89-239 | Read at 142 and 160: 18-26% (0.17.60) → 2.7%. Move 89: 7.4%. Every move to the end took 5 s in his game (32,000 looks are never reached on 19×19), now ~0.45 s once lost |
 | 12/5 | **0.17.65** on 300+ cells: a race no single fence or setup can change (both sides) scores on `raceScale` 2.5, as with no fences left, not the soft `evalScale` 0.55 curve. Give-up offer back to 1% | o6fm moves 87-151 | Moves 141-151: 0.7-2.8% → 0.0%. Moves 87-137 unchanged. The soft curve put 8 steps behind at 1.6% a leaf. His fences had kept the read at 0.1-0.3% from move 91, so finishing them made the read go up. His ask: "if it's not 0%, you have to defend to me why it's not 0%" |
+| 12/5 | **0.17.74** seal race (`sealRace` 4) on 300+ cells with over 10 fences each: exposure is the lesser of the raw room and its seal cost (fences still needed: min of `State.tubeCost` and `State.boxCut` 35/75, plus 2 steps per turn the other side seals first). Search keeps fences on each side's tube, and on its tube after the other side's 3 biggest route attacks, at the root and one move deep | his center wins 4sz9 and mfme (19×19, unlimited fences) | Leaf: vm9 50 -> 22%, hp8 64 -> 7.5%. Picks: vi19 not vm9 (move 17), hl12 not hp8 (21). Earlier modes: 2 and 3 (race through a sigmoid) read 99% for 50 moves of a bot-vs-bot game they lost by 58. Mode 3 vs a race-mode opponent won 3 of 5, no better than 0.17.73. Mode 4's 15-game matrix was still running at ship time (`harness/advisor/seal/results/`) |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -306,9 +307,38 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    the side moving first 62%, and 20,000 looks give it 41%. On the center-goal 19×19 with unlimited fences both say
    moving first is better (52% and 55%). Moving first should be worth about half a step, so the deep read is probably
    the wrong one. Not looked into yet. It matters for Beat the bot, which now takes the quick read on symmetric maps.
+16. **The seal race (his center wins mfme and 4sz9, 12/5).** He sealed first, then mazed the bot's open half. His words:
+   "literally every move 17-33 were mistakes", "17. vm9 lost the game", "hp8 [move 21] was a mistake". Two causes,
+   both fixed in 0.17.74 for big boards. (a) The search never saw his answer: hr11 sits off both routes, so the pruned
+   move list dropped it and vm9 read 91%. hr11 walls the tube the bot's biggest attack (hn9, +8) would push his route
+   into. (b) The tube measure (wall every opening along a route) said he needed 6.5 fences when one fence (vq3, move
+   34) cut his region from 181 to 48. The min-cut box tracks it: his cost went 11.5 -> 7 with the bot's hp8, then
+   5, 4, 3, 2, 1, while the bot's stayed 10-11.5 because it never sealed.
+17. **A seal lead read as a finished seal.** Modes 2-3 put the fence lead through a sigmoid. Past a 5-fence lead the
+   curve is flat: the bot saw no reason to finish its last 1.5 fences, attacked instead (its fences became the other
+   side's walls), walled itself into a 50-step route, read 99% for 50 moves and lost by 58 (`results/loss58.json`).
+   Mode 4 is linear: fences still needed plus 2 steps per turn behind, so every fence of the lead counts.
+
+**Next steps (12/5, 3 PM, where to pick up):**
+- Read mode 4's 15-game matrix (`harness/advisor/seal/results/playouts6.jsonl` once copied; it ran from the scratch
+  folder). Starts: 4sz9 plies 12, 14, 16, 18 and mfme 20. Seats: M4 vs M4, shipped (0.17.73 bot) vs M4, M4 vs
+  shipped, M4 at 1,600 looks (about the same time as 4,000 for the old bot). Roll back (`sealRace: 0`) if M4 in the
+  bot's seat does worse than the old bot against a race-mode opponent.
+- His games on 0.17.74 (Control the center 19×19, unlimited fences) are the real test. Check `record.bot` is 0.17.74.
+- Speed: mode 4 costs about 2.5× per look on 19×19 (box min-cut ~0.2 ms per leaf, more fences in the move list).
+  Cache the box better or compute it less often if his phone gets too few looks.
+- The 2-steps-per-turn rate (`sealRaceRate`) is a guess from o6fm (32 steps from 16 fences). Tune it on the matrix.
+- Box edges that no legal fence can close (his one-square door, problem 14) still count as closeable.
+- Then the bigger goal: his test set of maps across 7×7-19×19 (asked him to name 5-8 maps and a pass bar).
+
 
 ## 8. Files
 
+- Seal race (0.17.74): `State.tubeCost` in `src/js/engine-any.js`; in `src/js/bot.js` `_sealCost`, `_markTubesAfterAttacks`,
+  `sealKeep`, options `sealRace`, `sealRaceMinFences`, `sealRaceRate`, `sealRaceBox`, `sealRaceAttacks`, `sealRaceLambda`.
+  Scripts in `harness/advisor/seal/` (run from the repo root): `playout.js` + `runner.js` (bot-vs-bot from a game ply,
+  set W to a frozen copy of the code), `chain.js` / `chainplay.js` (leaf along a line), `boxseal.js` (tube and box per
+  ply), `tuberank.js`, `aftertube.js`, `pv.js`, `reply.js`, `atplay.js`, `greads.js`, `timeit.js`, `tubedraw.js`.
 - `src/js/engine-any.js`: `regionSize`, `sealCost`.
 - `src/js/bot.js`: `regionBalance` (leaf), `regionPriors`, options `regionK`, `regionRate`, `sealK`, `regionPrior`,
   `passTol`.
