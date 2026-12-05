@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.95 (2026-12-05)
+
+- **Theme cards switch instantly.** Each click used to work out every Fine-tune color by restyling the whole page,
+  about 30 times (around 2 seconds); now the colors come from a tiny hidden copy of the stylesheet and are
+  remembered, Fine-tune only redraws while it is open, and quick clicks apply just the last one.
+
 ## 0.17.94 (2026-12-05)
 
 - **First visit is the classic game, now with a test.** A brand-new player starts on Standard 9×9, 10/10 fences,

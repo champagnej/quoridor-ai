@@ -19,10 +19,16 @@ class Customize {
         // cards showed"): the outline moves card to card, dragging along them tries each on the whole page, and letting
         // go keeps it. The cards themselves are as before.
         const names = Customize.PRESETS.map(p => p.name);
+        // Quick clicks through the cards (his bug, 2026-12-05: "there's lag if you click through these quickly"): the
+        // outline moves at once, and only the last pick in a frame is applied.
         this.presetTrack = new SlideTrack(document.getElementById("look_presets"), names, i => {
-            if (this.trying && i === this.trying.from) this.restore(this.trying.look);  // dragged back to where it was
-            else this.applyPreset(Customize.PRESETS[i]);
+            const trying = this.trying;
             this.trying = null;
+            cancelAnimationFrame(this.pickFrame);
+            this.pickFrame = requestAnimationFrame(() => {
+                if (trying && i === trying.from) this.restore(trying.look);  // dragged back to where it was
+                else this.applyPreset(Customize.PRESETS[i]);
+            });
         }, i => {
             this.trying ??= {from: this.presetTrack.at, look: this.snapshot()};
             this.fade();
@@ -59,7 +65,6 @@ class Customize {
     // A preset brings its own background (Walnut black, Night and Card table dark blue: his ask, 2026-12-05). Fine-tune can change it,
     // and the preset still counts as picked, since match() only checks light or dark.
     applyPreset(p) {
-        this.fade();
         for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
         this.save();
         this.set("theme", p.look.theme);
@@ -120,7 +125,7 @@ class Customize {
         this.fineToggle.setAttribute("aria-expanded", this.fineOpen);
         Customize.PRESETS.forEach((p, i) => {
             const b = this.presetTrack.buttons[i];
-            b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
+            if (!b.querySelector(".look_mini")) b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
             b.querySelector(".look_preset_name").textContent = p.name + (p === preset && edits && edits <= 2 ? ", edited" : "");
         });
         // The outline shows only on an unedited preset, as before.
@@ -130,7 +135,7 @@ class Customize {
     }
 
     render() {
-        this.renderParts();
+        if (this.fineOpen) this.renderParts();  // folded away, they wait until Fine-tune opens
         this.renderPresets();
     }
 
@@ -143,22 +148,54 @@ class Customize {
         return state;
     }
 
-    // The colors a state would give, read from the stylesheet. Attributes are swapped and put back in one go, so
-    // nothing paints in between.
+    // The colors a state would give, read from the stylesheet. Reading them off the page itself made the browser restyle
+    // the whole page each time, about 30 times per click (2 s on his laptop, 2026-12-05), so they are read in a hidden
+    // page holding only the stylesheet, and each answer is kept. Until that page loads, the real page answers.
     probe(state) {
         const keys = ["theme", ...Customize.FIELDS.map(f => f.key).filter(k => k !== "theme")];
-        const old = {};
-        for (const k of keys) old[k] = this.root.dataset[k];
-        for (const k of keys) this.root.dataset[k] = state[k];
-        const css = getComputedStyle(this.root), colors = {};
+        const id = keys.map(k => state[k] ?? "").join("|");
+        this.probed ??= new Map();
+        if (this.probed.has(id)) return this.probed.get(id);
+        const root = this.probeRoot(), own = root === this.root, old = {};
+        if (own) for (const k of keys) old[k] = root.dataset[k];
+        for (const k of keys) {
+            if (state[k] === undefined) delete root.dataset[k];
+            else root.dataset[k] = state[k];
+        }
+        const css = getComputedStyle(root), colors = {};
         for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
             colors[name] = css.getPropertyValue("--" + name).trim();
         }
-        for (const k of keys) {
-            if (old[k] === undefined) delete this.root.dataset[k];
-            else this.root.dataset[k] = old[k];
-        }
+        if (own) {
+            for (const k of keys) {
+                if (old[k] === undefined) delete root.dataset[k];
+                else root.dataset[k] = old[k];
+            }
+        } else this.probed.set(id, colors);
         return colors;
+    }
+
+    probeRoot() {
+        if (this.probePage) return this.probePage;
+        if (!this.probeFrame && document.body) {
+            const frame = this.probeFrame = document.createElement("iframe"), sheet = document.querySelector('link[rel="stylesheet"][href*="style.css"]');
+            frame.setAttribute("aria-hidden", "true");
+            frame.tabIndex = -1;
+            frame.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden;pointer-events:none";
+            document.body.appendChild(frame);
+            const doc = frame.contentDocument;
+            doc.open();
+            doc.write('<!doctype html><html><head><link rel="stylesheet"></head><body></body></html>');
+            doc.close();
+            const link = doc.querySelector("link");
+            link.onload = () => {
+                this.probePage = doc.documentElement;
+                this.probed = new Map();
+                this.render();
+            };
+            link.href = sheet ? sheet.href : "style.css";
+        }
+        return this.root;
     }
 
     static rgb(hex) {
