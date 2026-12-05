@@ -59,9 +59,9 @@ const DEFAULTS = {
     blockParryMin: 4,     // ...only when that block nets at least this many steps
     blockParryVisits: 5,  // ...given once a node has this many visits
     histK: 4,             // same gate: weight, in visits, of the fence history in selection (0 = off)
-    regionK: 0,           // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off)
+    regionK: 0.5,         // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off; docs/sealing-territory.md)
     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
-    sealK: 0,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off)
+    sealK: 1,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off). With regionK 0.5: 16/26 vs 0.17.50
     regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
     regionPriorVisits: 50, // ...given once a node has this many visits
     parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
