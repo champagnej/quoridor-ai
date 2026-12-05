@@ -7,6 +7,7 @@
 *
 *   node harness/pull-games.js          new and changed games
 *   node harness/pull-games.js --all    every game again
+* After a pull it prints one line per player (harness/players.js), by the name in their tester link.
 */
 const fs = require("fs");
 const path = require("path");
@@ -48,3 +49,5 @@ for (;;) {  // pages of 200, so one answer stays small
 }
 fs.writeFileSync(LAST, newest);
 console.log(`${n} game${n === 1 ? "" : "s"} saved to games/remote/ (changed since ${since || "the start"})`);
+// Then who played what, by tester name (harness/players.js).
+require("./players.js").report();

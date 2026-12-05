@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.17.69";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.17.70";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "0.17.65";
@@ -46,6 +46,25 @@ class GameRecorder {
             }
             return g;
         } catch (e) { return "nostorage0000000"; }
+    }
+
+    // A tester link, ?from=alex (his ask, 2026-12-05: "send the link to a couple people and have them test out a few
+    // games/maps... so i want to make sure i can get their games/results"). The name stays in this browser and goes
+    // with every game and the maps backup as player, so harness/players.js can tell testers apart. A later link with
+    // another name replaces it. The address loses ?from= once it is read.
+    static readTesterLink() {
+        try {
+            const url = new URL(location.href), name = url.searchParams.get("from");
+            if (name === null) return;
+            const clean = name.replace(/[^\w .-]/g, "").trim().slice(0, 30);
+            if (clean) localStorage.setItem("quoridorName", clean);
+            url.searchParams.delete("from");
+            history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+        } catch (e) { /* storage or history blocked */ }
+    }
+
+    static player() {
+        try { return localStorage.getItem("quoridorName") || null; } catch (e) { return null; }
     }
 
     // "Send my games" in About: on unless the player turned it off.
@@ -199,7 +218,8 @@ class GameRecorder {
     }
 
     send(r) {
-        const body = JSON.stringify(Object.assign({}, r, {trash: undefined, sent: undefined, guest: GameRecorder.guest()}));
+        const body = JSON.stringify(Object.assign({}, r, {trash: undefined, sent: undefined, guest: GameRecorder.guest(),
+            player: GameRecorder.player() || undefined}));
         fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body})
             .then(res => { if (res.ok) this.markSent(r.id, r.updated); })
             .catch(() => {});
@@ -220,7 +240,7 @@ class GameRecorder {
         try { maps = JSON.parse(localStorage.getItem("quoridorMaps") || "{}").saved; } catch (e) { return; }
         if (!Array.isArray(maps) || !maps.length) return;
         const body = JSON.stringify({id: "maps-backup", kind: "maps", seq: Date.now(), app: APP_VERSION, moves: [],
-            guest: GameRecorder.guest(), maps});
+            guest: GameRecorder.guest(), player: GameRecorder.player() || undefined, maps});
         fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body}).catch(() => {});
     }
 

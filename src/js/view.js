@@ -668,7 +668,9 @@ class View {
         const won = beat.filter(r => r.result === "human" && !r.resigned).length;
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved()
             + (beat.length ? " Beat the bot: you won " + won + " of " + beat.length + "." : "");
-        document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8);
+        const player = GameRecorder.player();
+        document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8)
+            + (player ? ", and the name " + player + " from your tester link" : "");
         if (this.analysis) this.analysis.showSavedGames();
         this.showVersions();
         // About is part of the page now (round 3), in the same place as New game and Customize.

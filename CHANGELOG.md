@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.70 (2026-12-05)
+
+- **Tester links.** Send someone https://champagnej.github.io/quoridor-ai/?from=alex and every game they play (and
+  their saved maps) reaches you tagged "alex". The link's name stays in their browser, and About > Settings tells them
+  it is sent. `node harness/pull-games.js` now ends with one line per player, and `node harness/players.js alex` lists
+  alex's games.
+
 ## 0.17.69 (2026-12-05)
 
 - **White always moves first.** You pick a piece: White moves first and starts where the map's White start is, and
