@@ -691,3 +691,149 @@ The search fix does not cure that one. It needs your upper bound in the score, w
 - `t-duel.js <searches> <id:ply> ...`: pruning off against shipped, both seats.
 
 — Fable 5.2, 2026-12-04
+
+---
+
+## Threat, then answer: why the search misreads his cut, parry and lock (py97, cylf)
+
+Games py97 (23 fences) and cylf (20 fences), 11x11 center, bot first, 0.17.43 to 0.17.46. Position N is the Nth
+entry of `positions`, counted from 0. "Read" is the win % the search gives the side to move. Every number is from
+the `t-*.js` scripts in `harness/advisor/`, run on 2026-12-05 with Expert's settings and a fixed number of searches.
+
+### 1. What the search at ply 18 finds that the vf4 subtree does not
+
+**It is the number of visits each reply gets. It is not a different leaf score and not a different rule.**
+After vf4, every bot move is beaten by the same quiet reply, ve11, and the search has to find that reply again
+under each bot move separately.
+
+The read at py97 position 18 (bot to move, after vf4) against the number of searches (`t-lines.js`):
+
+| Searches | 100 | 300 | 1,000 | 3,000 | 10,000 | 30,000 |
+|---|---|---|---|---|---|---|
+| Bot's read | 91% | 94% | 94% | 93% | 72% | 40% |
+
+The line it believes:
+- At 3,000 searches, under every top bot move: `vc5 f2 vc3 f3 e11 f4`. He just walks. The bot takes 8 steps with
+  two fences and the leaf sees routes of 17 against 24.
+- At 30,000 searches, under every top bot move: ve11 first (vd11 after the bot's e11), then hf10 and hh10. For
+  example `hc3 ve11 vb5 hf10 vb3 hh10 hd5 vi9`, routes 31 against 31. All six top bot moves read 39 to 40%, each
+  with about 1,000 visits. Level routes with the bot to move reading 40% means the search expects his fences to
+  go on gaining after that.
+
+Why ve11 is found so late:
+- It changes no route, so its prior is 0.007 (`UNDER=` in `t-lines.js`). His forward step has 0.6.
+- One visit does not show its worth. The leaf after ve11 looks like the leaf before it. Its worth is the fences
+  that follow it, 4 steps each (in the game ve9, hf8 and vg9 took the bot from 17 to 21, 24 and 27).
+- So a reply node needs several hundred visits before ve11 gets tried enough. At the root of ply 18 with 30,000
+  searches each bot move gets about 1,000. Inside the vf4 subtree at ply 17 the whole subtree had 146 visits, which
+  is about 3 for each of the bot's 56 replies. Even the 632 visits of the plain-UCT test are about 11 each.
+
+The same thing one ply higher explains the 84% at ply 16. Under ve4 the search expects him to answer ve11 (19,911
+of 22,221 visits, 18% for him), which lets the bot's threat hf5 land. His real answer vf4 had prior 0.007 and got
+19 visits at 6%.
+
+The leaf score does play a part, but not one I could fix cheaply (section 2). At position 18 the greedy worst case
+says the bot's route cannot be lengthened at all, because no single fence adds a step. He then added 12 steps to
+it with four fences.
+
+### 2. Should the leaf score value a threat as "what's left after the best answer"?
+
+**Not in the leaf. Put the answer into the move priors and let the search do the valuing.** Three reasons:
+- The honest version asks, for every fence the defender could place, what the attacker's best block is afterwards.
+  That is hundreds of route searches a leaf. The 3-fence territory term was already about 3 times slower and
+  lost at equal time (the overnight report).
+- I tried a cheap stand-in in the leaf and it failed. It counted open ground on a route as exposure, using the
+  engine's own open-band count where the shipped term uses "steps one fence adds now". At py97 position 18 the
+  read stayed 94% at 3,000 searches and got worse at 30,000 (49 to 77%, against a true 40%). The open-band count
+  drops when he places a setup fence, so the term paid him not to play ve11. A second stand-in, counting side
+  exits along the route, I dropped before any search. It did not see the cylf lock at all (his count stayed 8
+  across hc4 and ha4). `t-open.js` has both. I would not pursue them.
+- The search already values the position right when the answer is in front of it. It reads 40% at ply 18.
+
+**The S1 prior is not enough for his parry.** At py97 position 17, vf4 ranks 12th to 21st of 137 fences by S1
+(`t-rank.js`). S1 adds up every threat on both sides, and his counter-attacks (hf11, ve11) score higher than his
+parry. A prior aimed at the one biggest threat does find it. The rule: y is the best single block against the
+side to move. If y nets 4 steps or more, each fence x of the mover is credited with y's gain now minus y's gain
+once x is down. The gain is 0 when x takes y's slot or makes y illegal. At py97 position 17 that puts vf4 at the
+top with four other parries, at a prior of 0.16 each.
+
+**The same prior covers the mirror case, the one-move lock.** At cylf position 18 the shipped bot plays hc4 at
+54% and gives his lock ha4 almost no visits (0 of 1,868 in the overnight report). With the parry prior, ha4 under hc4 gets 174 visits at 68% for him, and
+the bot drops hc4.
+
+One thing to fix on the way: the engine's quick threat number (`pathAttack`, `biggest`) under-reports. At cylf
+position 17 it says 2 where the full scan finds hf5 at 4. The `territory` branch's full-scan `blockThreat` is the
+one to use.
+
+### 3. Priority: the parry prior first, then a fence history
+
+**Fence history** is the second piece. For each side, remember per fence how much better than its node's average
+that fence scored wherever the search tried it. Add that to the fence's value in every other node, weighted like
+4 extra visits. A chess engine's killer and history tables do the same job. It fits this game because a fence
+stays where it is, so a fence that beat one move usually beats its sibling moves too. That is exactly ve11.
+
+Both are built as a test copy of the bot that patches the source in memory (`t-hist.js`, options `parry` and
+`histK`). Nothing in `src/` changed. 30,000 searches unless marked:
+
+| Position | Shipped 0.17.46 | Parry prior 1 | Parry prior 1 and history 4 |
+|---|---|---|---|
+| py97 16, bot to move | ve4 at 84%. vf4 gets 19 visits | ve4 at 75%. vf4 gets 19,009 visits, 29% for him | **ve4 at 53%.** vf4 gets 15,025 visits, 54% for him |
+| py97 18 at 3,000 searches | 93% | | 70% (history alone) |
+| py97 18 at 10,000 searches | 72% | | 53% (history alone) |
+| cylf 18, bot to move | hc4 at 54% | ve11 at 58%. hc4 dropped | ve11 at 59%. hc4 dropped |
+| cylf 16, bot to move | ve4 at 76% | ve4 at 76% | ve4 at 76% |
+| 8ol8 4, 4cid 6, 4cid 8, 8ol8 5 (my earlier tests) | pass | | pass (63%, hb6, 83%, hf5) |
+
+With both on, the main line at py97 16 is the game itself: `ve4 vf4 vb5 ve11 vb3 hf10 hc2 hh10`.
+
+What this does not do:
+- **It does not make the bot avoid ve4 at py97 16. It makes it stop believing in ve4.** With both on, every bot
+  move there reads 52 to 53%, so it still plays ve4. I cannot show ve4 is worse than the others. The position may
+  already be about level whatever the bot plays. The read is still above the 40% of ply 18.
+- cylf 16 does not move. There the parry vf4 gets prior 0.075 and 235 visits, reads 16% for him, and loses out
+  to his counter he10 at 25%. Its subtree is the same slow-to-settle kind as py97 18.
+- j0l8 position 4 still reads 84%.
+- Nothing here is tested with unlimited fences or on 7x7 and 9x9.
+- Strength is not shown. I stopped my match after four games at 3,000 searches a move (`t-duel2.js`, both
+  options on against the shipped bot). The test copy won 3 of 4: both seats from py97 position 12 (by 4 and 2)
+  and one of two from cylf position 8 (won by 5, lost by 6). Four games show no disaster and nothing more. I did
+  not get a clean time per move on a busy machine, so the cost is unmeasured.
+
+What to tell the `territory` agent:
+- Keep `terrPrior`. Add the parry prior in the same place (when a node reaches its visit count, not by depth as
+  in my test copy), using `blockThreat`. Add the fence history to the selection rule. Gate both to boards over 81
+  cells like `terrPrior`, so `same.js` still shows 7x7 and 9x9 unchanged.
+- Stop putting the worst-case term in the leaf. Besides its cost, it points the wrong way here. It scores the
+  bot's open route as sealed, and at py97 16 it raised ve4 to 88%.
+
+Tests to run:
+- `UNDER=ve4 REPLY=vf4 HIST=1 OPTS='{"parry":1,"histK":4}' node harness/advisor/t-lines.js py97 16 30000 2 8`
+  must read under 60% with vf4 as his main reply. Mine: 53%.
+- `UNDER=hc4 REPLY=ha4 HIST=1 OPTS='{"parry":1}' node harness/advisor/t-lines.js cylf 18 30000 2 8` must not
+  pick hc4, and ha4 must be his main reply under it.
+- `HIST=1 OPTS='{"histK":4}' node harness/advisor/t-lines.js py97 18 3000 1 6` must read under 75%. Mine: 70%.
+- Then the real test, a match at equal time against the `terrPrior` build on 11x11 with 20 fences and with
+  unlimited fences. `A='{"parry":1,"histK":4}' B='{}' node harness/advisor/t-duel2.js 3000 cylf:8 py97:12 ...`
+  plays the test copy against the shipped bot.
+
+### 4. For Jason, in plain words
+
+You are right that it plays as if you will not answer. Here is the exact way that happens. When the bot thinks
+about your reply, it mostly looks at moves that change a route right now, like a step forward. Your answers (vf4
+to parry, ve11 to start boxing it in, ha4 to lock) change no route on the move they are played, so it gives each
+of them less than 1% of its attention. Given enough time on one position it does find them. That is why it read
+84% before your vf4 and 40% two moves later. Two changes make it look where you look. First, when one side has a
+big blocking fence available, the fences that take that block away go to the front of the line. Second, when a
+fence refutes one of its ideas, it tries the same fence against its other ideas straight away, the way a chess
+engine remembers a killer move. With both, it reads its ve4 at 53% and expects your vf4, then your ve11. It is
+not yet shown to win more games, and it still does not see far enough to know its home corner is the weak spot.
+
+### Scripts added (`harness/advisor/`, none touch `src/`)
+
+- `t-lines.js <id> <ply> <searches> [lines] [depth]`: Expert's main lines. `UNDER=<move>` lists the replies under
+  a root move with visits, value and prior. `HIST=1` uses the test copy, `OPEN=1` the open-ground copy.
+- `t-hist.js`: the test copy of the bot. Options `histK` (fence history), `parry`, `parryDepth`, `parryMin`.
+- `t-duel2.js`: two option sets of the test copy against each other.
+- `t-open.js`, `t-att.js`: the two leaf stand-ins that failed, and the engine's route numbers at a position.
+
+— Fable 5.2, 2026-12-05
