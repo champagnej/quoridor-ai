@@ -10,6 +10,8 @@ table as new bots ship and new games come in. Game ids are the 4 letters in `gam
 | 0.17.19 | before 2 PM | Baseline for the day. | n/a |
 | 0.17.29 | about 7:45 PM | Two fixes to how it values fences on boards other than 9×9. Fences in hand no longer count for more than the same fence placed. Spare fences count for nothing once the other route is sealed. | Beat 0.17.19 8 of 12 on 7×7 center with 10 fences. |
 | 0.17.31 | about 8:25 PM | Counts what each side's fences in hand can still add to the other's route: the gap between a route now and its worst case. Works at any board size. | Beat 0.17.29 19 of 30 from 15 positions of his 7×7 games, and never lost a position from both seats. |
+| 0.17.34 | about 8:55 PM | Never plays a fence that changes no route and nothing either side's fences can still do (a pass). From his game llsh. | 33 of 72 against 0.17.31 from 36 positions of his games: about even. Kept, since it removes moves that look broken. |
+| 0.17.35 | about 9:15 PM | Values fences much less on other sizes: a spare fence 0.6 of a step (was 1.8), fence potential 0.3 (was 0.6). It read 80-90% while 3 steps behind. | 10 of 10 against 0.17.34 from his blunder positions (e5ys plies 6, 8, 12; ldsh plies 8, 10). 72-game check running. |
 
 Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.17.19.
 
@@ -35,11 +37,19 @@ Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.
 | 8:22 PM | 2y5l | 7×7 center | 10 | 0.17.29 | **bot won by 4** | 10 | "it actually learned to block kinda well" |
 | 8:27 PM | ldsh | 7×7 center | 10 | 0.17.31 | he won by 3 | 17 | "i just beat it" |
 | 8:31 PM | llsh | 7×7 center | 10 | 0.17.31 | he won by 2 | 0 | "this one was kinda easy ngl" |
+| 8:53 PM | lwat | 7×7 center | 10 | 0.17.31 | he won | 5 | |
+| 8:55 PM | 9k4t | 7×7 center | 10 | 0.17.34 | **bot won** | 0 | |
+| 8:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
 
 ## What we learned (newest first)
+
+- **Why the original bot was strong:** on 9×9 with far-row goals it judges positions with a net trained by self-play
+  on exactly that game. Any other goal or size switches to the any-size engine, which judges with a handwritten
+  formula. His fix (12/4): train a net for exactly 7×7 center with 10 fences overnight, then use it to teach the
+  general bot.
 
 - **0.17.31 fixed the opening, not the middle game.** Its first move now blocks the side of the center that faces
   him. But in both games it rated itself ahead at about 85% around ply 10-12, then fell to about 20% within two
