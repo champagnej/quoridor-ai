@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.33 (2026-12-04)
+
+- **One layout on every page.** On a computer, every page shows the board at the same size and spot, with the
+  panel on the right. New game always shows its options, and the rail stays on screen in the map editor. The bot
+  is unchanged (0.17.31).
+
 ## 0.17.32 (2026-12-04)
 
 - **Analysis arrows like lichess.** Start, Back, Forward and End are arrows, not words. Nothing on the page
