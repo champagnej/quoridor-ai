@@ -431,6 +431,40 @@ class State {
         return positions[slot].paths;
     }
 
+    // Marks (bit 1 << p in out) every fence slot that blocks an edge of ANY shortest route of pawn p, not just the
+    // one witness path. His lesson (2026-12-04, 11x11 game 4cid): with three ways into the goal, a fence that closes
+    // one of them is a key move even though the route's length stays the same.
+    markAllPaths(p, out) {
+        const {cols, rows, slots, stride, delta, cells} = this.shape, map = this.distanceMap(p);
+        const start = this.pos[p], total = map[start];
+        if (total === UNREACHED || total === 0) return;
+        const from = this.fromBuf || (this.fromBuf = new Int16Array(cells)), queue = this.queueBuf || (this.queueBuf = new Int32Array(cells));
+        from.fill(-1);
+        from[start] = 0;
+        let head = 0, tail = 0;
+        queue[tail++] = start;
+        while (head < tail) {
+            const a = queue[head++], bits = this.open[a];
+            // Only cells on some shortest route matter: from start + to goal = total.
+            if (from[a] + map[a] !== total) continue;
+            for (let d = 0; d < 4; d++) {
+                if (!(bits & (1 << d))) continue;
+                const c2 = a + delta[d];
+                if (map[c2] !== map[a] - 1) continue;
+                if (from[c2] < 0) { from[c2] = from[a] + 1; queue[tail++] = c2; }
+                const cell = Math.min(a, c2), r = Math.floor(cell / cols), c = cell % cols;
+                const h = r * stride + c, bit = 1 << p;
+                if (d < 2) {
+                    if (c < cols - 1) out[h] |= bit;
+                    if (c > 0) out[h - 1] |= bit;
+                } else {
+                    if (r < rows - 1) out[h + slots] |= bit;
+                    if (r > 0) out[h + slots - stride] |= bit;
+                }
+            }
+        }
+    }
+
     // Each shortest path is a witness. A fence missing it leaves that distance unchanged.
     markPath(p, bit, markNearby) {
         const {cols, rows, slots, stride, delta} = this.shape, map = this.distanceMap(p);

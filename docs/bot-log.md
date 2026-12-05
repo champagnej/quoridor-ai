@@ -32,6 +32,7 @@ on branch `any-net`. The 11×11 score never picks the teacher, so it stays an ho
 | 0.17.36 | about 8:25 PM | 9×9 maps with their own goal squares (Control the center) use the any-size bot instead of the far-row net. | None yet. His ask: "can you make this bot play me on a 9x9?" |
 | 0.17.38 | about 9:05 PM | Once lost (under 5%) on boards other than standard 9×9, it no longer places fences that leave his route the same length. From his gyf1 and wz1h, where it did this at 0-3%. | 19 of 38 against 0.17.36 at 500 ms from his 7×7 games, margins within noise. Shipped for the look, like 0.17.34. |
 | 0.17.39 | about 9:20 PM | The 0.17.38 check also runs in its last-ditch "delay his finish" mode, which had skipped it (his va3j, ply 45 at 4%). | At va3j ply 47 the old bot placed empty fences at 3-4% (va7, hh9). The new one steps toward its goal. |
+| 0.17.40 | about 9:55 PM | Plain UCT at the root on other boards, so a move with a tiny prior still gets searched. Fresh, full search (no tree reuse, no early stop) for the first 12 plies. From his lb7x undo test: vb6 had prior 0.001 vs hb5 0.68 and stayed at 1,172 visits through 90,000 searches. | Undo path replayed: old bot hb5 6 of 6, new bot vb6 every time. Strength even: 19 of 38 on his 7×7 starts, about even on 9×9. |
 
 Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.17.19.
 

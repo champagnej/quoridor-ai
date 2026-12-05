@@ -48,11 +48,15 @@ const DEFAULTS = {
     wallSet: "union",     // probable walls plus walls cutting an opposing shortest path
     pruneWalls: true,     // keep path fences and setups on large generic boards
     policy: 2,            // exploration strength for detour-weighted move priors (0 = plain UCT)
+    rootUct: 1,           // other sizes: plain UCT at the root, so a quiet setup fence with a tiny prior still gets looked at
+    priorMix: 0,          // other sizes: share of each move's prior spread evenly over all moves (0 = priors as computed)
+    pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
     earlyStop: 0,         // 1 = stop once no other move can catch the leader in the searches left
+    openingFull: 12,      // other sizes: before this ply, every move gets a fresh, full search (no reuse, no early stop)
     coldTimeMs: 0,        // if above timeMs: time per move when the bot knows little about the position
                           // (a reply it did not expect, or the first search after an undo)
     minVisits: 0,         // keep searching past timeMs until the root has this many visits (counting what
@@ -508,7 +512,12 @@ class Bot {
             pool = getScratchPool(want, o.scoreWeight > 0, rootState.generic);
         }
 
-        const reusedId = o.reuse ? this.reuseRoot(rootState) : -1;
+        // His catch (2026-12-04, 9x9 center, game va3j ply 7): the same position got vb6 (wins) the first time and hb5
+        // (throws the lead) after an undo, when it reused a tree and stopped early at 0.7 s. A fence that gains steps
+        // at once leads a short search; the one that sets up more needs the full search. In the opening of other
+        // boards, each move gets a fresh tree and the full search.
+        const fullOpening = rootState.generic && rootState.turn < o.openingFull;
+        const reusedId = o.reuse && !fullOpening ? this.reuseRoot(rootState) : -1;
         pool = this.pool || pool; // reuseRoot may have compacted this.pool
         const rootId = reusedId >= 0 ? reusedId : this._resetPoolToRoot(pool);
         if (pool.score) this._centerScore(pool.score, rootState);
@@ -530,7 +539,7 @@ class Bot {
         if (!pawnOnly && !hopeless && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
         const minIters = !pawnOnly && !hopeless && o.maxTimeMs > timeMs ? Math.max(0, o.minVisits - known) : 0;
         const hardDeadline = t0 + Math.max(timeMs, o.maxTimeMs);
-        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, o.earlyStop, minIters, hardDeadline, o.delayBelow);
+        const iters = this._search(pool, rootState, rootId, t0 + timeMs, o.maxIters, fullOpening ? 0 : o.earlyStop, minIters, hardDeadline, o.delayBelow);
         const nFirst = pool.nFirst, nLen = pool.nLen, nN = pool.nN, nW = pool.nW, nMove = pool.nMove;
 
         // Most visits wins; ties go to the higher mean value.
@@ -686,6 +695,12 @@ class Bot {
         const s = this.s;
         const rand = this.rand;
         const cConst = o.c;
+        // His catch (2026-12-04, 9x9 center, game lb7x ply 7, after an undo): the priors favor fences that lengthen his
+        // route now, so vb6 (gains nothing yet, wins every playout) got 0.001 against hb5's 0.68 (loses 5 of 6).
+        // Once a reused tree had sampled vb6 a little low, PUCT never went back: stuck at 1,172 visits through 90,000
+        // searches. Plain UCT at the root gives every move a fair look; deeper nodes keep the priors.
+        const rootUct = rootState.generic && o.rootUct;
+        const priorMix = rootState.generic ? o.priorMix : 0;
         const cLogTab = this.cLogTab;
         let path = this.path;
         let movers = rootState.generic ? this.pathMover : null;
@@ -757,13 +772,14 @@ class Bot {
                     }
                 }
                 let best;
-                if (o.policy > 0) {
+                if (o.policy > 0 && !(depth === 0 && rootUct)) {
                     const scale = o.policy * Math.sqrt(nN[node] + 1);
                     const unvisited = movers && movers[depth] === (s.turn & 1) ? nMean[node] : 1 - nMean[node];
+                    const keep = 1 - priorMix, even = priorMix / (end - first);
                     let bestU = -Infinity;
                     for (let i = first; i < end; i++) {
                         const ni = nN[i];
-                        const u = (ni ? nMean[i] : unvisited) + scale * pool.nPrior[i] / (1 + ni);
+                        const u = (ni ? nMean[i] : unvisited) + scale * (keep * pool.nPrior[i] + even) / (1 + ni);
                         if (u > bestU) { bestU = u; best = i; }
                     }
                 } else if (nUnvisited[node] === 0) {
@@ -1386,9 +1402,19 @@ class Bot {
             const prune = this.o.pruneWalls !== false && s.H0 > 81 && np > 0;
             const candidates = s.wallCandidates(prune), distances = this.fenceDists;
             const cost = s.wallsLeft[t] > 20 ? 1 : this.o.wallWeight;
+            let allCuts = null;
+            if (this.o.pathCut) {
+                allCuts = this.allCuts && this.allCuts.length === s.fences.length ? this.allCuts : (this.allCuts = new Uint8Array(s.fences.length));
+                allCuts.fill(0);
+                s.markAllPaths(op, allCuts);
+            }
             for (const id of candidates) {
                 if (!s.fenceDistances(id, distances)) continue;
-                const delta = distances[op] - there - (distances[t] - here);
+                let delta = distances[op] - there - (distances[t] - here);
+                // His catch (2026-12-04, 11x11 center, game 4cid): his hj7 cut one of the bot's two equal routes, so it
+                // added no steps and got almost no prior; his next fence (ve7) cut the other and took its route from
+                // 11 to 25. A fence on the other side's route that leaves its length the same still cuts a path.
+                if (allCuts && distances[op] === there && (allCuts[id] & (1 << op))) delta += this.o.pathCut;
                 moves[count] = s.H0 + id;
                 priors[count] = this.movePrior(delta, cost, priorSlope);
                 sum += priors[count++];

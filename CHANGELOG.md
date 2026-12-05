@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.40 (2026-12-04)
+
+- **Undo no longer changes the bot's move.** In your 9×9 game lb7x, the bot played vb6 (wins every playout) the
+  first time and hb5 (loses 5 of 6) after you undid and replayed. The bot only looked hard at fences that lengthen
+  your route right away, so vb6 barely got searched. After an undo its leftover thinking had sampled vb6 a little
+  low, and it never went back, even with 90,000 more searches. Now, on boards other than standard 9×9, every one
+  of its own moves gets a fair look, and its first 12 moves always get a fresh, full search. Bot 0.17.40.
+
 ## 0.17.39 (2026-12-04)
 
 - **The empty-fence fix now covers the bot's last-ditch mode too.** Once it's below 3%, the bot tries to delay your
