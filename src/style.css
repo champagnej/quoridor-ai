@@ -708,7 +708,6 @@ dialog.map_dialog {
 
 /* ---------- analysis: the players and the record beside the board ---------- */
 .app.analyzing { align-content: start; grid-template-areas: "top" "opp" "board" "you" "controls"; }
-.app.analyzing:has(#analysis_lines:not([hidden])) { grid-template-areas: "top" "opp" "board" "variations" "you" "controls"; }
 .analyzing .controls, .analyzing #message_box, .analyzing #win_chance { display: none; }
 .replay_only :is(.analysis_summary, #analysis_graph, #analysis_best_toggle, #analysis_infinite_toggle, #analysis_live) { display: none; }
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
@@ -719,13 +718,6 @@ dialog.map_dialog {
         grid-template-rows: auto auto auto 1fr;
         grid-template-areas: "board top" "board opp" "board you" "board controls";
     }
-    .app.analyzing:has(#analysis_show_best:checked):not(:has(.replay_only)) {
-        --board-table-side-length: min(calc(100svh - 172px), calc(100vw - 420px), 900px);
-    }
-    .app.analyzing:has(#analysis_lines:not([hidden])) {
-        grid-template-rows: auto auto auto 1fr auto;
-        grid-template-areas: "board top" "board opp" "board you" "board controls" "variations controls";
-    }
 }
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app.analyzing {
@@ -733,10 +725,6 @@ dialog.map_dialog {
         height: 100svh;
         grid-template-rows: auto auto auto auto minmax(0, 1fr);
         row-gap: 4px;
-    }
-    .app.analyzing:has(#analysis_lines:not([hidden])) {
-        --board-table-side-length: min(92vw, calc(100svh - 548px));
-        grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
     }
     .analyzing #analysis_panel { display: flex; flex-direction: column; min-height: 0; }
     .analyzing #analysis_panel[hidden] { display: none; }
@@ -1111,7 +1099,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     .app:has(> #about_box:not(.hidden)) #about_box { width: min(94vw, 480px); justify-self: center; }
     #saved_games_list { max-height: calc(100svh - 360px); }
 
-    .app.analyzing, .app.analyzing:has(#analysis_lines:not([hidden])) {
+    /* :has(#analysis_panel) only lifts this over the phone rule that resets the rows for New game and Analysis. */
+    .app.analyzing:has(#analysis_panel) {
         --board-table-side-length: min(92vw, calc(100svh - 440px));
         height: 100svh;
         padding-bottom: calc(76px + env(safe-area-inset-bottom));
@@ -1157,8 +1146,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     #saved_games_list { max-height: calc(100svh - 330px); }
 
     /* Analysis: the rail, the board, and one column with the players, the buttons and the panes. */
-    .app.analyzing, .app.analyzing:has(#analysis_lines:not([hidden])),
-    .app.analyzing:has(#analysis_show_best:checked):not(:has(.replay_only)) {
+    .app.analyzing:has(#analysis_panel) {
         --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 320px - 96px), 900px);
         padding-left: 84px;
         grid-template-columns: var(--board-width) 320px;

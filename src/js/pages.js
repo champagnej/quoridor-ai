@@ -65,5 +65,11 @@ class Pages {
             b.setAttribute("aria-pressed", b.dataset.pane === pane);
         }
         try { localStorage.setItem("quoridorPane", pane); } catch (e) { /* storage blocked */ }
+        // The move list can't follow the board while its tab is hidden, so it catches up when shown.
+        const list = this.panel.querySelector(".an_panes"), current = document.querySelector("#analysis_moves [aria-current]");
+        if (pane === "moves" && current) {
+            const top = current.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+            list.scrollTop = Math.max(0, top - list.clientHeight / 2);
+        }
     }
 }
