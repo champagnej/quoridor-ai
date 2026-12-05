@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.31 (2026-12-04)
+
+- **Expert counts what fences in hand can still do (bot 0.17.31).** With 20 fences or fewer, it now adds up how
+  many steps each side's remaining fences could still add to the other's route. A sealed route scores nothing.
+  This is the gap between a side's distance now and its worst case, which his 7×7 center cup plan exploits.
+  Against the old Expert from 15 positions of his 7×7 games, it won 19 of 30 and never lost both seats.
+
 ## 0.17.30 (2026-12-04)
 
 - **A new layout (his round 3 picks).** One rail holds every place instead of header buttons. New game,

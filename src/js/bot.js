@@ -232,6 +232,13 @@ function availableFenceSteps(path, walls, wallWeight) {
 // than holding it. Only the biggest cut counts, since a side places one fence a move.
 const THREAT_PRICE = 0.75;
 
+// With few fences, what each side's fences in hand can still add to the other's route: the sum of the best single
+// cut in each stretch of it, at most two steps a fence. A sealed route scores nothing, so this is the gap between
+// a side's distance now and its worst case. His 7x7 center plan (2026-12-04) caps his own worst case with a cup
+// around the goal while the bot's stays open; distances alone missed it until the game was lost.
+const POTENTIAL_PRICE = 0.6;
+const fencePotential = (path, walls) => walls > 0 ? Math.min(path.steps, 2 * walls) : 0;
+
 function attackPressure(path, walls) {
     const reserve = walls - MAP_FENCES;
     return THREAT_PRICE * path.biggest * reserve / (reserve + MAP_FENCES);
@@ -1635,7 +1642,8 @@ class Bot {
         const direct = both > 0 ? both * (attackPressure(a1, w0) - attackPressure(a0, w1)) : 0;
         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
             availableFenceSteps(a0, w1, perFence)) : 0;
-        return direct + available + (1 - one) * spare;
+        const potential = (1 - high) * POTENTIAL_PRICE * (fencePotential(a1, w0) - fencePotential(a0, w1));
+        return direct + available + (1 - one) * spare + potential;
     }
 
     evaluateRace(s, wantMargin, mover, d0, d1, attack = null) {
