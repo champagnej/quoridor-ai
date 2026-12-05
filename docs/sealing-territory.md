@@ -186,6 +186,9 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | flatter win-chance curve, `evalScale` 0.3 (was 0.55) | vs 0.17.51, 15×15 and 19×19 | 4/8 and 4/8. On 19×19 every start went to the same color both times |
 | 12/5 | much flatter curve, `evalScale` 0.1 | vs 0.17.51, 19×19 | **5/8**, losses by 2 to 5 steps, wins by 41 to 83. Won both colors from one start, a first on 19×19 tonight |
 | 12/5 | **swing-scaled curve**: slope `evalScale × 40 / (40 + swing)`, swing = both sides' region exposure, shipped as 0.17.52 (3:15 AM) | vs 0.17.51, 19×19 and the 26 starts | **5/8** on 19×19, won both colors from one start. 13/26 on the 26 starts, every pair split by color. same.js 48/48 on 7×7 and 9×9 at 20 fences or fewer |
+| 12/5 | 0.17.52 on 13×13 and 15×15 | vs 0.17.51 | 13×13 **2/8**: it sealed later, and 0.17.51 got under half the board first in 5 of its 6 losses. 15×15 5/8 |
+| 12/5 | 50/50 mix of the steep and flat curves | vs 0.17.51, 13×13 and 19×19 | 2/8 and 3/8. Not kept |
+| 12/5 | **0.17.53**: the swing curve only on boards of 225+ cells (3:35 AM) | 11×11 and 13×13 identical to 0.17.51 (same.js 32/32) | 15×15 and 19×19 keep the 5/8 results. A full-strength 0.17.51 self-play game on 19×19 showed the give-up pattern too: Orange read 0% from about move 30 and ended with 72 fences unused |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
