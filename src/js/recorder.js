@@ -12,10 +12,10 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.17.59";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.17.60";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
-const BOT_VERSION = "0.17.59";
+const BOT_VERSION = "0.17.60";
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
@@ -254,11 +254,24 @@ class GameRecorder {
 
     // Download every saved game as one JSON file (harness/tune-levels.js reads it).
     static exportAll() {
-        const games = Object.values(GameRecorder.savedGames()).map(g => Object.assign({}, g, {trash: undefined}));
+        GameRecorder.download("quoridor-games-" + new Date().toISOString().slice(0, 10) + ".json",
+            Object.values(GameRecorder.savedGames()));
+    }
+
+    // Download one game in the same format, named by its link code (his ask, 2026-12-05: "make it easy to export game
+    // by game"). It takes the saved copy when there is one, since that holds every move.
+    static exportOne(record) {
+        if (!record) return;
+        const saved = record.id && GameRecorder.savedGames()[record.id];
+        GameRecorder.download("quoridor-game-" + String(record.id || "game").split("-").pop() + ".json", [saved || record]);
+    }
+
+    static download(name, games) {
+        games = games.map(g => Object.assign({}, g, {trash: undefined}));
         const body = JSON.stringify({exported: new Date().toISOString(), app: APP_VERSION, games}, null, 1);
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([body], {type: "application/json"}));
-        a.download = "quoridor-games-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = name;
         document.body.appendChild(a);
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

@@ -64,6 +64,8 @@ class AnalysisBoard {
         });
         this.copyLink = document.getElementById("analysis_copy_link");
         this.copyLink.onclick = () => this.copyPositionLink();
+        this.exportButton = document.getElementById("analysis_export");
+        this.exportButton.onclick = () => GameRecorder.exportOne(this.record);
         window.addEventListener("hashchange", () => this.openLink());
         this.graph.onclick = e => {
             if (!this.quick.length) return;
@@ -195,6 +197,7 @@ class AnalysisBoard {
         this.app.classList.add("analyzing");
         this.panel.classList.toggle("replay_only", !this.canAnalyze);
         this.copyLink.hidden = !record.id;
+        this.exportButton.hidden = !record.id;
         this.panel.hidden = false;
         view.gameLevel = this.levelName(record);
         document.getElementById("analysis_curve").removeAttribute("points");

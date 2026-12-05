@@ -3,6 +3,17 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.60 (2026-12-05)
+
+- **On 13×13 and bigger, the bot no longer sits still while you box it in.** In your two 15×15 wins it never moved off
+  its start square. It read 99.9% and kept fencing your side while you built a roof over it and closed the sides (in
+  esnw its route went from 15 to 45). At that read every move looked the same to it. Now a lead counts for less while
+  both sides still have lots of fences and open space, so it can tell its moves apart. At your ply 13 in esnw it now
+  plays ve12, which my forced-walk count rates the same as your vg12 (15 steps ahead, against even for vk7). At ply 11
+  in a941 it no longer plays hb11 (15 behind by the same count). 11×11 and smaller are unchanged. Bot 0.17.60.
+- **Export one game.** The analysis page has an "Export game" button next to "Copy link". It saves just that game as a
+  file, in the same format as exporting all of them.
+
 ## 0.17.59 (2026-12-05)
 
 - **On big boards, a bot that is sure it's winning now lengthens your path before you can box yourself in.** In your

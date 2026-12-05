@@ -75,3 +75,51 @@ test("dkn8 ply 17 still walks with the old progress rule (the test catches the b
     const move = seededBot({ balanceProgress: 0 }).chooseMove(state.clone());
     assert.ok(move < state.H0, "0.17.57 stepped to h13 here");
 });
+
+// His 13x13 game 9bfy (2026-12-05, 0.17.58 won): at his ply 25 the bot played hb10, and his hd12 then added 4 steps
+// to its route. His words: "something like vd13 would've been better here", "potentially followed by vd11 if allowed".
+// vd13 + vd11 seals the bot's corridor completely (his fences can add 0 steps; forced-walk race +30 vs +24 for hb10),
+// but vd13 alone looks worse (+15), so a one-move ranking can't find it. Todo until the bot looks two own fences ahead.
+const g9bfy = replay(require("../harness/map-set/positions/13-center-9bfy-bot-won.json"), Game).map(game => Any.State.fromOriginal(game));
+test("his 13x13 game 9bfy: at his ply 25 the bot starts the two-fence seal (vd13 or vd11)", {todo: "two-move self-seal"}, () => {
+    const state = g9bfy[24];
+    const move = seededBot().chooseMove(state.clone());
+    const name = Any.State.prototype.moveName ? state.moveName(move) : String(move);
+    const after = state.clone();
+    after.play(move);
+    // Either half of the seal leaves the bot one fence from a corridor his fences can't lengthen.
+    let sealedNext = false;
+    for (let k = after.H0; k < after.numMoves && !sealedNext; k++) {
+        if (!after.canPlay(k)) continue;
+        const next = after.clone();
+        next.turn++;
+        next.play(k);
+        if (next.regionSize(0) <= 30) sealedNext = true;
+    }
+    assert.ok(move >= state.H0 && sealedNext, `played ${name}`);
+});
+
+// His 15x15 wins a941 and esnw (2026-12-05, unlimited fences): both times the bot sat on its start square, read
+// 99-100% and fenced his side while he built a roof over it and closed the sides (esnw: its route 15 -> 45). His words:
+// "I think you lost it on ply 13", "when you played vk7", "you should've maybe considered something like vg12".
+// Forced-walk race after the move (cap 40; + = bot ahead): esnw ply 13 vk7 0, vg12 +15, ve12 +15; a941 ply 11 hb11 -15,
+// vc12 -1, vf14 +10. With every move at 99.9% the search could not tell them apart, so 0.17.60 flattens the eval on
+// 13x13 and up (swingMinCells 169) while the race can still swing a lot.
+const { forced } = require("../harness/advisor/forced-lib.js");
+const race = state => {
+    const bot = forced(state, 0, 40), him = forced(state, 1, 40);
+    return (him.route + him.net) - (bot.route + bot.net);
+};
+for (const [file, ply, played, floor] of [["15-center-esnw-he-won.json", 12, "vk7", 8], ["15-center-a941-he-won.json", 10, "hb11", -8]]) {
+    test(`his 15x15 win (${file.slice(10, 14)}): at ply ${ply + 1} the bot guards its start square instead of ${played}`, () => {
+        const game = replay(require("../harness/map-set/positions/" + file), Game).map(g => Any.State.fromOriginal(g));
+        const state = game[ply];
+        assert.equal(state.toMove, 0);
+        const move = seededBot().chooseMove(state.clone());
+        const after = state.clone();
+        after.play(move);
+        const r = race(after);
+        assert.ok(r >= floor, `race after the bot's move: ${r} (needs ${floor}+; ${played} in the game)`);
+    });
+}
+
