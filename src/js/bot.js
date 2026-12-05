@@ -53,6 +53,11 @@ const DEFAULTS = {
     backupCut: 0,         // other sizes: prior credit, in steps, for a fence that cuts the other side's backup route
     backupDepth: 2,       // ...only in nodes this many plies below the search root (0 = root only)
     blockKeep: 1,         // boards over 81 cells: also search fences beside each side's route after its worst single block
+    blockParry: 1,        // boards over 81 cells, or both sides over 20 fences: prior credit per step a fence takes off the
+                          // other side's best single block against the mover (Fable 5.2, 2026-12-05; 0 = off)
+    blockParryMin: 4,     // ...only when that block nets at least this many steps
+    blockParryVisits: 5,  // ...given once a node has this many visits
+    histK: 4,             // same gate: weight, in visits, of the fence history in selection (0 = off)
     parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
@@ -705,6 +710,19 @@ class Bot {
         // searches. Plain UCT at the root gives every move a fair look; deeper nodes keep the priors.
         const rootUct = rootState.generic && o.rootUct;
         this.searchRootTurn = rootState.turn;
+        this.blockParried = new Set();
+        // Fable 5.2's second note (2026-12-05): his answers (vf4, ve11, ha4) change no route when played, so they get
+        // a prior near 0.007 and almost no visits. Two fixes, both only where he beats the bot with fences: boards
+        // over 81 cells, or both sides holding more than 20 fences (26zg, 9x9 unlimited). 7x7 and 9x9 with 20 fences
+        // or fewer stay exactly as they were.
+        const fenceGate = rootState.generic && (rootState.H0 > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
+        const parryOn = fenceGate && o.blockParry > 0;
+        // Fence history: per side and fence, how much better than its node's average the fence scored wherever it was
+        // tried in this search, added to its value in selection like histK extra visits (a chess engine's history
+        // table). A fence that refutes one move usually refutes its siblings too, since fences stay put.
+        const histK = fenceGate ? o.histK : 0, histH0 = rootState.H0;
+        const hW = histK > 0 ? [new Float64Array(rootState.numMoves), new Float64Array(rootState.numMoves)] : null;
+        const hN = histK > 0 ? [new Uint32Array(rootState.numMoves), new Uint32Array(rootState.numMoves)] : null;
         const priorMix = rootState.generic ? o.priorMix : 0;
         const cLogTab = this.cLogTab;
         let path = this.path;
@@ -777,14 +795,21 @@ class Bot {
                     }
                 }
                 let best;
+                if (parryOn && nN[node] >= o.blockParryVisits && !this.blockParried.has(node) && s.wallsLeft[s.toMove] > 0) this.blockParryPriors(pool, node, s);
                 if (o.policy > 0 && !(depth === 0 && rootUct)) {
                     const scale = o.policy * Math.sqrt(nN[node] + 1);
                     const unvisited = movers && movers[depth] === (s.turn & 1) ? nMean[node] : 1 - nMean[node];
                     const keep = 1 - priorMix, even = priorMix / (end - first);
                     let bestU = -Infinity;
+                    const hw = hW && movers ? hW[s.turn & 1] : null, hn = hw ? hN[s.turn & 1] : null;
                     for (let i = first; i < end; i++) {
                         const ni = nN[i];
-                        const u = (ni ? nMean[i] : unvisited) + scale * (keep * pool.nPrior[i] + even) / (1 + ni);
+                        let q = ni ? nMean[i] : unvisited;
+                        if (hw) {
+                            const mv = nMove[i];
+                            if (mv >= histH0 && hn[mv] >= 2) q = (ni * q + histK * (unvisited + hw[mv] / hn[mv])) / (ni + histK);
+                        }
+                        const u = q + scale * (keep * pool.nPrior[i] + even) / (1 + ni);
                         if (u > bestU) { bestU = u; best = i; }
                     }
                 } else if (nUnvisited[node] === 0) {
@@ -851,7 +876,8 @@ class Bot {
             } else {
                 // Expansion
                 this.expand(pool, node, s);
-                if (o.parry > 0 && o.policy > 0 && movers && depth >= 2 && movers[depth - 1] === s.toMove &&
+                // Where the block-parry prior is on, it replaces this one: together they read py97 16 at 66% against 56%.
+                if (o.parry > 0 && !parryOn && o.policy > 0 && movers && depth >= 2 && movers[depth - 1] === s.toMove &&
                     pool.nFirst[node] && pool.nLen[node] > 1) {
                     this.parryPriors(s, pool, node, path[depth - 2]);
                 }
@@ -894,6 +920,11 @@ class Bot {
             // Backpropagation along the recorded selection path.
             for (let d = depth; d >= 0; d--) {
                 const cur = path[d];
+                if (hW && movers && d > 0 && nMove[cur] >= histH0) {
+                    const par = path[d - 1], pm = nN[par] > 0 ? (movers[d] === movers[d - 1] ? nMean[par] : 1 - nMean[par]) : 0.5;
+                    hW[movers[d]][nMove[cur]] += win - pm;
+                    hN[movers[d]][nMove[cur]]++;
+                }
                 const prevN = nN[cur];
                 const newN = prevN + 1;
                 nN[cur] = newN;
@@ -1455,6 +1486,52 @@ class Bot {
             pool.nMove[first + i] = moves[i];
             pool.nPrior[first + i] = priors[i] / sum;
         }
+    }
+
+    // Parry prior (Fable 5.2, 2026-12-05). y = the other side's best single block against the side to move, by a full
+    // scan of the fences on its route, net of what y costs the blocker. If y nets blockParryMin steps or more, each fence x
+    // of the mover gets prior credit blockParry x (y's gain now - y's gain once x is down). That gain is 0 when x takes
+    // y's slot or makes y illegal. Runs once per node, when it reaches blockParryVisits visits.
+    blockParryPriors(pool, node, s) {
+        this.blockParried.add(node);
+        const t = s.toMove, op = t ^ 1, first = pool.nFirst[node], end = first + pool.nLen[node];
+        const c = this.parryScratch || (this.parryScratch = s.clone());
+        c.copyFrom(s);
+        c.layout = null;
+        const d = this.parryD || (this.parryD = [0, 0]), here = c.dist(t), there = c.dist(op);
+        c.markPaths();
+        let pY = -1, pG = 0;
+        for (let y = 0; y < c.fences.length; y++) {
+            if (c.fences[y] || !(c.cut[y] & (1 << t)) || !c.fenceDistances(y, d)) continue;
+            const g = d[t] - here - (d[op] - there);
+            if (g > pG) { pG = g; pY = y; }
+        }
+        if (pY < 0 || pG < this.o.blockParryMin) return;
+        const cf = c.shape.conflicts, H0 = c.H0, cells = c.shape.cells;
+        // Same prior formula as expandAny, so the credit is capped the way Fable's test copy capped it.
+        const weight = attackWeight(Math.min(c.wallsLeft[0], c.wallsLeft[1]));
+        const slope = weight > 0 && (c.rules.goals[0].length === 1 || c.rules.goals[1].length === 1) ? 1.6 - 0.65 * weight : 1.6;
+        const cost = c.wallsLeft[t] > 20 ? 1 : this.o.wallWeight;
+        const buf = this.parryBuf && this.parryBuf.length === cells ? this.parryBuf : (this.parryBuf = new Int16Array(cells));
+        let sum = 0;
+        for (let i = first; i < end; i++) {
+            const move = pool.nMove[i], id = move - H0;
+            if (move >= H0 && id !== pY && c.fenceDistances(id, d)) {
+                let after = 0;
+                if (cf[id * 3] !== pY && cf[id * 3 + 1] !== pY && cf[id * 3 + 2] !== pY) {
+                    const bx = c.closeFence(id), by = c.closeFence(pY);
+                    const dT = c.buildDistanceMap(t, buf)[c.pos[t]], dO = c.buildDistanceMap(op, buf)[c.pos[op]];
+                    c.restoreFence(pY, by); c.restoreFence(id, bx);
+                    if (dT !== 32767 && dO !== 32767) after = Math.max(0, dT - d[t]);
+                }
+                if (after < pG) {
+                    const delta = d[op] - there - (d[t] - here);
+                    pool.nPrior[i] *= this.movePrior(delta + this.o.blockParry * (pG - after), cost, slope) / this.movePrior(delta, cost, slope);
+                }
+            }
+            sum += pool.nPrior[i];
+        }
+        if (sum > 0) for (let i = first; i < end; i++) pool.nPrior[i] /= sum;
     }
 
     movePrior(delta, cost, slope = 1.6) {

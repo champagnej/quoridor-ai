@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.49 (2026-12-05)
+
+- **On 11×11, and whenever both sides hold over 20 fences, the bot looks harder at your answers.** Two ideas from
+  Fable, tested overnight. First, when you have a strong block ready against the bot, the bot now gives extra
+  attention to its own fences that take that block away, and you get the same credit when the bot thinks about your
+  reply. Second, a fence that worked well anywhere in the search gets tried sooner everywhere else, since fences
+  stay put. At 1 s a move it beat 0.17.47 in 18 of 26 games (10 of 12 on 11×11 at 20-23 fences, 5 of 8 on 11×11
+  unlimited, 3 of 6 on 9×9 unlimited). At py97 ply 16 it reads ve4 at 56% instead of 63%. On 7×7 and 9×9 with 20
+  fences or fewer it plays exactly as before (53 of 53 test positions identical). Bot 0.17.49.
+
 ## 0.17.48 (2026-12-05)
 
 - **Links to a position.** A link like `…/quoridor-ai/#game=9qmm&ply=8` opens that saved game at that ply, so

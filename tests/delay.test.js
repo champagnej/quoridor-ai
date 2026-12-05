@@ -89,7 +89,7 @@ test("Expert keeps its seeded choices and win estimates in close games", () => {
     for (const move of [67, 13, 58, 22, 49, 31]) standard.play(move);
     const map = require("../harness/map-set/any/11-standard.json");
     const generic = Any.State.fromOriginal(startingGame(dir, map, 1, Game));
-    for (const [state, move, chance] of [[standard, 124, 0.5521], [generic, 125, 0.6311]]) {
+    for (const [state, move, chance] of [[standard, 124, 0.5521], [generic, 126, 0.6805]]) {
         const bot = seededBot(state);
         assert.equal(bot.chooseMove(state), move);
         assert.equal(bot.lastStats.delaying, false);

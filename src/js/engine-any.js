@@ -250,9 +250,9 @@ class State {
         return layout.maps[p] ?? (layout.maps[p] = this.buildDistanceMap(p));
     }
 
-    buildDistanceMap(p) {
+    buildDistanceMap(p, into = null) {
         const {queue, open} = this, {cols, cells} = this.shape;
-        const dist = new Int16Array(cells).fill(UNREACHED);
+        const dist = into ? into.fill(UNREACHED) : new Int16Array(cells).fill(UNREACHED);
         let tail = 0;
         for (const cell of this.rules.goals[p]) { dist[cell] = 0; queue[tail++] = cell; }
         for (let head = 0; head < tail; head++) {
