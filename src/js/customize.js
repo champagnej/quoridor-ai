@@ -246,7 +246,7 @@ Customize.PRESETS = [
     {key: "night", name: "Night", note: "Slate and navy, crimson fences",
         look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
     {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
-        look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "honey", fences: "amber"}},
+        look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "moss", fences: "amber"}},
     // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
     {key: "paper", name: "Paper", note: "Ink on warm paper",
         look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
@@ -260,6 +260,6 @@ Customize.FIELDS = [
     {key: "pieceStyle", options: [["raised", "Raised"], ["outlined", "Outlined"]]},
     {key: "board", swatch: true, options: [["maple", "Maple"], ["walnut", "Walnut"], ["paper", "Paper"], ["slate", "Slate"], ["felt", "Felt"], ["stone", "Stone"]]},
     {key: "pieces", swatch: true, options: [["ivory", "Ivory and ebony"], ["ink", "White and ink"], ["ruby", "Cream and ruby"], ["navy", "Mist and navy"], ["jade", "Mist and jade"]]},
-    {key: "goals", swatch: true, options: [["honey", "Honey"], ["cream", "Cream"], ["rose", "Rose"], ["sky", "Sky"], ["mint", "Mint"]]},
+    {key: "goals", swatch: true, options: [["honey", "Honey"], ["cream", "Cream"], ["rose", "Rose"], ["sky", "Sky"], ["mint", "Mint"], ["moss", "Moss"]]},
     {key: "fences", swatch: true, options: [["amber", "Amber"], ["terracotta", "Terracotta"], ["ink", "Ink"], ["cobalt", "Cobalt"], ["crimson", "Crimson"], ["ivory", "Ivory"]]},
 ];

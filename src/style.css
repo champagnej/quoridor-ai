@@ -178,6 +178,8 @@
 :root[data-goals="rose"]   { --goal-light: #f0c4bb; --goal-dark: #b07a70; }
 :root[data-goals="sky"]    { --goal-light: #cde0f1; --goal-dark: #8aa6c0; }
 :root[data-goals="mint"]   { --goal-light: #d2ead4; --goal-dark: #86b290; }
+/* Moss matches Card table's felt (his ask, 2026-12-05: "a bit more greenish to match the game board theme"). */
+:root[data-goals="moss"]   { --goal-light: #c4dbb0; --goal-dark: #5f9a6c; }
 :root[data-fences="amber"]      { --wall: #e9a23b; }
 :root[data-fences="terracotta"] { --wall: #b9572e; }
 :root[data-fences="ink"]        { --wall: #1c1b19; }

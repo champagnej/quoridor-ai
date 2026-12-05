@@ -17,7 +17,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
 | "Bot level NEEDS to be a slider", "finish the other ui changes relating to this" | shipped v0.17.79 | none |
-| Card table goal squares "a bit more greenish to match" the felt | building | Green goal option, Card table default |
+| Card table goal squares "a bit more greenish to match" the felt | shipped v0.17.80 | none |
 | Presets bring their background: "make walnut preset black", "night should have blue", "card table could be dark blue as well" | shipped v0.17.78 | none |
 | Rail: "this needs to be fixed... look cleaner" (no greyed Play/Zen) | shipped v0.17.77 | none |
 | Play/New merge: "you either are playing a game or starting a new one" | shipped v0.17.77 | none |

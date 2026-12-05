@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.80 (2026-12-05)
+
+- **Moss goal rows.** A new green goal color, now Card table's default, so the goals match the felt.
+
 ## 0.17.79 (2026-12-05)
 
 - **New game, reworked.** Bot level is one slider, Novice to Expert, and Map is the same kind of slider: Standard,
