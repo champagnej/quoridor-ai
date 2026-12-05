@@ -319,6 +319,33 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    curve is flat: the bot saw no reason to finish its last 1.5 fences, attacked instead (its fences became the other
    side's walls), walled itself into a 50-step route, read 99% for 50 moves and lost by 58 (`results/loss58.json`).
    Mode 4 is linear: fences still needed plus 2 steps per turn behind, so every fence of the lead counts.
+18. **Quiet maze fences are invisible below the root (his unlimited wins c51i 5×11, duch 11×11, iuwj 13×5, 12/5).**
+   Below the root, the search picks which replies to study by a quick score (the prior) that only rewards fences that
+   lengthen a route right away. A maze is built from fences that add nothing until it closes. In c51i his best answer
+   to the bot's vc6 (move 11) was hd7: prior 0.04%, rank 36 of 68, zero visits. 97% of the visits went to fences that
+   fix his own route. So the bot read 88% where a search from his side gives it 26%. The root itself tries every move
+   (`rootUct`), which is why a 1,000-look search from his side finds hd7 at once. The blind spot points both ways. In
+   iuwj the analysis gave him 98% at ply 15 and the bot read 7% at move 17, but a 400k-look bot defending from ply 15
+   wins by 2 (at 40k he wins by 1). His side line 17.hb4 18.hl4 19.vj4 20.hk3 21.vl2 is the bot's own maze. In duch
+   the bot read 92% at move 21 and played vb3. His vd11 made it about 25%, and hc11 would have kept 93%.
+   Tried at 40k looks: (a) `priorMix` 0.25 and 0.5 put c51i move 11 at 82% and 74%, not enough. (b) Plain UCT one or
+   two levels down finds hd7 (101 of 504 visits), but the next quiet fences hide one level deeper, so the read stays
+   near 85%. (c) The big-board tools (seal race, box, region) for any game with more than 20 fences each
+   (`harness/advisor/seal/big-unlimited.patch`, option `bigUnlimited`) read c51i at 45-57% (true value about 46-54%)
+   and duch at 29-74% instead of 87-97%. But iuwj move 11 rose to 73% (true value about 36%), each look costs 3-5×,
+   and the 15×15 tests esnw and a941 fail. Not shipped. (d) `regionPrior` 1 finds vk2 at 28% at iuwj move 17 and
+   leaves c51i unchanged.
+   His idea (12/5): "it should use a different strategy when there is one single goal vs multiple... if there are
+   multiple, it needs to take into account that we both only need to reach one of the many potential goals". The tube
+   and box were built for the single center square. With a goal row, a seal has to cut every route to every goal
+   square, while each side only needs to reach one.
+
+**Next steps (12/5, 6:30 PM): problem 18 first.** His unlimited small-board wins come from it. Build a seal
+measure for goal rows (min cut from the pawn to its whole goal row, like `State.boxCut` with one sink for all goal
+squares). Use it in the leaf and give the first fence of a cheap seal prior credit, so the maze's first brick gets
+visited. Re-test on c51i (plies 9-13), duch (17-23), iuwj (11-17) and the 15×15 tests. Scripts in
+`harness/advisor/seal/`: `deep.js` (read at a ply, OPTS and GAME env), `cand.js` (each candidate searched from the
+other side), `tree.js` (visits and prior of one reply inside the bot's tree).
 
 **Next steps (12/5, 3 PM, where to pick up):**
 - Done 12/5 ~4 PM: mode 4 kept (see the results row). Next: find why it loses to the old bot's attack-only style (-24 a game
