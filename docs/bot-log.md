@@ -69,6 +69,15 @@ Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.
 - **The 9×9 learned net** was trained only on far-row goals. On center maps it places pointless back-row fences.
   That needs retraining on center goals (not started).
 
+## Tests against his plan (no human needed)
+
+| Bot | Puzzles from his games (`harness/puzzles.js`) | Jason-style bot (`harness/jason-style-match.js`, app timing) |
+|---|---|---|
+| 0.17.29 | 7 of 14 | plan bot won 21 of 24 |
+| 0.17.36 | 8 of 14 | plan bot won 3 of 12 (3 of 6 moving first, 0 of 6 moving second) |
+
+The tools are on branch `spar-7x7`. The plan bot builds his cup, seals its route and walls the other pawn.
+
 ## Tried and not shipped
 
 | Idea | Result |
