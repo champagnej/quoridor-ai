@@ -117,12 +117,26 @@
                             <button type="button" class="ng_size_word" id="ng_size_toggle" aria-expanded="false" aria-controls="ng_size">Size</button>
                             <div class="ng_size_inline" id="ng_size" inert></div>
                             <button type="button" class="ng_more ng_size_end" id="ng_size_end" aria-expanded="false" aria-controls="ng_size" aria-label="Board size"><b id="ng_size_value">9×9</b></button>
-                            <button type="button" class="ng_more" id="map_pick" hidden>Map <b id="map_pick_name"></b></button>
                         </div>
                         <!-- Game modes on one slider, like Bot level (his asks, 2026-12-05: "merge 'Game modes' to the maps
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
+                        <!-- Custom maps: one map at a time on the board above, arrows and dots to browse, My maps or
+                             Public, and the editor one tap away (his ask, 2026-12-05: "it shows one map and the player can
+                             click left/right... have little dots... sorta like a slideshow"). -->
+                        <div class="map_custom" id="map_custom" hidden>
+                            <div class="map_browse" id="map_browse">
+                                <button type="button" class="map_arrow" id="map_prev" aria-label="Previous map">‹</button>
+                                <div class="map_browse_text"><b id="map_browse_name"></b><small id="map_browse_info"></small></div>
+                                <button type="button" class="map_arrow" id="map_next" aria-label="Next map">›</button>
+                            </div>
+                            <div class="map_dots" id="map_dots" role="group" aria-label="Jump to a map"></div>
+                            <div class="map_custom_foot">
+                                <div id="map_source" aria-label="Which maps"></div>
+                                <button type="button" class="ng_more" id="map_open_editor">Open map editor</button>
+                            </div>
+                        </div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
                     <div class="ng_group ng_options">

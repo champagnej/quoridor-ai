@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.83 (2026-12-05)
+
+- **Custom maps without leaving New game.** Pick Custom maps and the board shows one map at a time. Use the arrows,
+  a swipe or the dots under it to browse, and switch between My maps and Public. "Open map editor" edits the map
+  shown if it's yours, or starts a new one.
+- **The board follows the Map row.** While you drag along Standard, Center and Custom maps, the board shows each one.
+
 ## 0.17.82 (2026-12-05)
 
 - **Size opens in its row.** Tap Size and its slider slides in beside it, with Square and the size at the end. Tap Size

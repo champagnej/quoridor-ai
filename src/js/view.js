@@ -585,7 +585,7 @@ class View {
 
     setFences(who, count, render = true) {
         this.fences[who] = count;
-        if (!this.mapEditor.savedMap) {
+        if (!this.mapEditor.customMap) {
             try { localStorage.setItem("quoridorColorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
         }
         if (render) this.renderFencePicker();
@@ -594,7 +594,7 @@ class View {
     renderFencePicker() {
         // A custom map keeps its own White and Black counts on show, as before; Standard and Center fold them under
         // Handicap, behind one slider for both (his ask, 2026-12-05: "custom maps we can keep as is").
-        const custom = !!this.mapEditor.savedMap, {human: white, bot: black} = this.fences;
+        const custom = !!this.mapEditor.customMap, {human: white, bot: black} = this.fences;
         for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
         const both = document.getElementById("fences_both");
         View.renderFenceStepper(both, Math.min(white, black));

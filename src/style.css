@@ -1131,6 +1131,26 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_more[hidden] { display: none; }
 .ng_fold { margin-top: 6px; padding: 4px 12px; border-radius: 12px; background: var(--surface-2); }
 .ng_fold[hidden] { display: none; }
+/* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My
+   maps or Public, and opens the editor (his ask, 2026-12-05). */
+.map_custom { display: grid; gap: 6px; margin-top: 6px; }
+.map_custom[hidden] { display: none; }
+.map_browse { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; touch-action: pan-y; }
+.map_arrow { height: 40px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.map_arrow:disabled { opacity: 0.35; cursor: default; }
+.map_browse_text { display: grid; justify-items: center; min-width: 0; text-align: center; }
+.map_browse_text b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.map_browse_text small { font-size: 12px; color: var(--muted); }
+.map_dots { display: flex; justify-content: center; align-items: center; gap: 2px; min-height: 16px; }
+.map_dot { width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.map_dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line, var(--muted)); opacity: 0.8; }
+.map_dot.edge::before { width: 4px; height: 4px; }
+.map_dot.selected::before { background: var(--accent); opacity: 1; width: 9px; height: 9px; }
+.map_custom_foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#map_source { width: min(200px, 55%); }
+.map_custom_foot .ng_more { align-items: center; }
+#map_source button { height: 28px; font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) { .map_dot::before { transition: width .2s, height .2s, background-color .2s; } }
 /* Map's Size opens in its own row: Map steps aside, Size slides left, and the slider grows to the value's left. */
 .map_row { align-items: center; gap: 6px; height: 32px; margin-top: 10px; }
 #new_game_main .map_row #map_label { flex: 1 1 auto; min-width: 0; max-width: 100%; margin: 0; overflow: hidden; white-space: nowrap; }

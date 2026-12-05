@@ -4,9 +4,10 @@
 // bot slider should show all the levels, and you slide to highlight one of them"). Tap a label or drag along the row;
 // it snaps to the nearest one. Arrow keys move it too. Blocked choices are greyed and skipped.
 class SlideTrack {
-    constructor(el, labels, onPick) {
+    constructor(el, labels, onPick, onShow = null) {
         this.el = el;
         this.onPick = onPick;
+        this.onShow = onShow;  // called with the choice under a drag, before it is let go
         this.at = 0;
         this.blocked = new Set();
         el.classList.add("slide_track");
@@ -46,7 +47,12 @@ class SlideTrack {
             this.drag = null;
             this.pick(this.shown);
         };
-        el.onpointercancel = () => { if (this.drag) { this.show(this.drag.from); this.drag = null; } };
+        el.onpointercancel = () => {
+            if (!this.drag) return;
+            this.drag = null;
+            this.show(this.at);
+            this.onShow?.(this.at);
+        };
     }
 
     // The nearest choice under the pointer that isn't blocked.
@@ -59,6 +65,7 @@ class SlideTrack {
     }
 
     show(i) {
+        if (this.drag && i !== this.shown) this.onShow?.(i);
         this.shown = i;
         this.el.style.setProperty("--at", i);
         this.buttons.forEach((b, j) => {
@@ -104,6 +111,7 @@ class MapEditor {
                 }
             }
             this.choice = stored.choice || null;
+            if (stored.publicPick && !QMaps.problem(stored.publicPick)) this.publicPick = QMaps.clean(stored.publicPick);
             for (const key of Object.keys(this.modes)) {
                 const size = stored.modes?.[key];
                 if (QMaps.SIZES.includes(size?.w) && QMaps.SIZES.includes(size?.h))
@@ -113,7 +121,6 @@ class MapEditor {
 
         this.list = document.getElementById("map_list");
         this.editor = document.getElementById("map_editor");
-        this.pick = document.getElementById("map_pick");
         this.name = document.getElementById("map_name");
         this.check = document.getElementById("map_check");
         this.tools = Array.from(document.querySelectorAll("#map_tools button"));
@@ -143,16 +150,28 @@ class MapEditor {
         window.addEventListener("pointerup", endStroke);
         window.addEventListener("pointercancel", endStroke);
 
-        // Map is a slider like Bot level: Standard, Center, Custom maps. The bubble follows a drag, and letting go picks.
-        // Custom maps plays the last map picked, or opens the list; the Map button beside Size changes it.
-        this.pick.onclick = () => this.showList();
+        // Map is a row like Bot level: Standard, Center, Custom maps. While it is dragged the board shows each one
+        // (his ask, 2026-12-05: "i like how it drags from standard/center, but make it reflect in the maps").
         this.slider = new SlideTrack(document.getElementById("map_slider"), ["Standard", "Center", "Custom maps"], at => {
             if (at === 0) this.select(null);
             else if (at === 1) this.select("mode-center");
-            else if (this.savedMap) this.showList();  // Custom maps again: pick another
-            else if (this.saved.some(entry => entry.id === this.lastCustom)) this.select(this.lastCustom);
-            else this.showList();
-        });
+            else if (!this.customMap) this.openCustom();
+        }, at => this.view.previewMap(at === this.slider.at ? undefined
+            : at === 0 ? this.modeMap("standard") : at === 1 ? this.modeMap("center") : this.customMap || this.firstCustom()));
+        // The Custom maps panel.
+        try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
+        if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
+        this.source = new SlideTrack(document.getElementById("map_source"), ["My maps", "Public"], i => this.showSource(i ? "public" : "mine"));
+        document.getElementById("map_prev").onclick = () => this.browse(-1);
+        document.getElementById("map_next").onclick = () => this.browse(1);
+        document.getElementById("map_open_editor").onclick = () => this.openEditor();
+        const browse = document.getElementById("map_browse");
+        browse.onpointerdown = e => { this.swipe = e.clientX; };
+        browse.onpointerup = e => {
+            const dx = this.swipe === undefined ? 0 : e.clientX - this.swipe;
+            this.swipe = undefined;
+            if (Math.abs(dx) > 40) this.browse(dx < 0 ? 1 : -1);
+        };
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
         this.sizeRow = document.getElementById("map_row");
@@ -184,8 +203,9 @@ class MapEditor {
         });
         // The editor is a page, not a popup, so the rail stays usable (his ask, 2026-12-04). Escape still backs out.
         this.editor.addEventListener("keydown", event => { if (event.key === "Escape") this.editor.close(); });
+        // The editor goes back to New game, where the Custom maps panel shows the map just saved.
         this.editor.addEventListener("close", () => {
-            if (this.returnToList) this.showList();
+            if (this.returnToList) this.renderCustom();
         });
 
         this.dimensions = {
@@ -234,9 +254,120 @@ class MapEditor {
         return QMaps.clean({name: "Control the center " + size, size: h, width: w, goals: {bottom: [center], top: [center]}});
     }
 
-    // The map a new game is played on: a saved map, or the picked game mode at its size (null = classic 9x9).
+    // The picked custom map: one of My maps, or a public map being shown.
+    get customMap() {
+        return this.savedMap || (this.choice === "public" ? this.publicPick || null : null);
+    }
+
+    // The map a new game is played on: a custom map, or the picked game mode at its size (null = classic 9x9).
     get map() {
-        return this.savedMap || this.modeMap(this.choice === "mode-center" ? "center" : "standard");
+        return this.customMap || this.modeMap(this.choice === "mode-center" ? "center" : "standard");
+    }
+
+    // Custom maps for the panel: My maps, or the built-in maps then everyone's public ones.
+    customList(tab = this.tab) {
+        if (tab === "mine") return this.saved.map(({id, map}) => ({id, map}));
+        if (!this.publicMaps) this.loadPublic();
+        return (this.publicMaps || QMaps.SAMPLES.map(map => QMaps.clean(map))).map(map => ({map}));
+    }
+
+    async loadPublic() {
+        if (this.loadingPublic) return;
+        this.loadingPublic = true;
+        const shown = QMaps.SAMPLES.map(map => QMaps.clean(map));
+        try {
+            const r = await fetch(REMOTE_GAMES + "maps", {cache: "no-store"});
+            for (const {map} of (await r.json()).maps || []) {
+                let clean;
+                try { clean = QMaps.clean(map); if (QMaps.problem(clean)) continue; } catch (e) { continue; }
+                if (QMaps.findIdentical(shown, clean) < 0) shown.push(clean);
+            }
+        } catch (e) { /* offline: the built-in maps still show */ }
+        this.publicMaps = shown;
+        this.renderCustom();
+    }
+
+    // Where the picked map sits in the list now shown, or -1.
+    browseIndex(list) {
+        if (this.tab === "mine") return list.findIndex(item => item.id === this.choice);
+        const map = this.customMap;
+        return map ? QMaps.findIdentical(list.map(item => item.map), map) : -1;
+    }
+
+    pickAt(list, i) {
+        const item = list[i];
+        if (!item) return;
+        if (item.id) this.select(item.id);
+        else {
+            this.publicPick = item.map;
+            this.select("public");
+        }
+    }
+
+    browse(step) {
+        const list = this.customList(), n = list.length;
+        if (!n) return;
+        const i = this.browseIndex(list);
+        this.pickAt(list, i < 0 ? 0 : (i + step + n) % n);
+    }
+
+    // The map Custom maps would show first: the last one played from My maps, else the list's first.
+    firstCustom() {
+        if (this.tab === "public" && this.publicPick) return this.publicPick;
+        const last = this.saved.find(item => item.id === this.lastCustom);
+        if (last) return last.map;
+        const list = this.customList(this.tab ?? (this.saved.length ? "mine" : "public"));
+        return list[0]?.map || QMaps.clean(QMaps.SAMPLES[0]);
+    }
+
+    openCustom() {
+        if (this.tab === "public" && this.publicPick) this.select("public");  // the public map last shown
+        else if (this.saved.some(item => item.id === this.lastCustom) && this.tab !== "public") {
+            this.tab = "mine";
+            this.select(this.lastCustom);
+        } else this.showSource(this.tab ?? (this.saved.length ? "mine" : "public"));
+    }
+
+    showSource(tab) {
+        this.tab = tab;
+        try { localStorage.setItem("quoridorMapTab", tab); } catch (e) { /* storage blocked */ }
+        const list = this.customList();
+        if (this.browseIndex(list) < 0 && list.length) this.pickAt(list, 0);
+        else if (!list.length && !this.customMap) this.pickAt(this.customList("public"), 0);
+        this.renderCustom();
+    }
+
+    // Edit the shown map if it is yours; otherwise start a new one (his ask: "open map editor... you edit your maps there").
+    openEditor() {
+        const map = this.customMap, mine = map && this.saved[QMaps.findIdentical(this.saved.map(item => item.map), map)];
+        if (mine) this.edit(mine.id, mine.map);
+        else this.edit();
+    }
+
+    renderCustom() {
+        const panel = document.getElementById("map_custom"), map = this.customMap;
+        panel.hidden = !map;
+        if (panel.hidden) return;
+        this.source.set(this.tab === "public" ? 1 : 0);
+        const list = this.customList(), i = this.browseIndex(list), n = list.length;
+        const name = document.getElementById("map_browse_name"), info = document.getElementById("map_browse_info");
+        name.textContent = map.name || "Untitled map";
+        info.textContent = (map.width ?? map.size) + "×" + map.size + (i < 0 ? "" : " · " + (i + 1) + " of " + n)
+            + (this.tab === "mine" && !n ? " · no maps of yours yet" : "");
+        for (const id of ["map_prev", "map_next"]) document.getElementById(id).disabled = n < 2 && i >= 0 || !n;
+        // Up to seven dots, the shown map's kept near the middle, so a long list still fits.
+        const dots = document.getElementById("map_dots"), from = Math.max(0, Math.min(n - 7, i - 3));
+        dots.replaceChildren();
+        if (n > 1) for (let j = from; j < Math.min(n, from + 7); j++) {
+            const dot = document.createElement("button");
+            dot.type = "button";
+            const edge = (j === from && from > 0) || (j === from + 6 && from + 7 < n);
+            dot.className = "map_dot" + (j === i ? " selected" : "") + (edge ? " edge" : "");
+            dot.setAttribute("aria-label", "Map " + (j + 1) + ": " + (list[j].map.name || "Untitled"));
+            if (j === i) dot.setAttribute("aria-current", "true");
+            dot.onclick = () => this.pickAt(list, j);
+            dots.appendChild(dot);
+        }
     }
 
     load() {
@@ -250,7 +381,7 @@ class MapEditor {
     persist() {
         try {
             localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice,
-                modes: this.modes}));
+                modes: this.modes, publicPick: this.choice === "public" ? this.publicPick : undefined}));
         } catch (e) { /* storage blocked */ }
         this.publish();
         if (!this.saved.length) return;
@@ -326,16 +457,15 @@ class MapEditor {
     // was cut on 12/03 as one control too many (his call). Old games played from side 2 still replay.
     select(id) {
         this.choice = id;
-        const saved = this.savedMap;
+        const saved = this.customMap;
         if (!saved && id !== "mode-center") this.choice = null;
         // Standard | Center | Custom maps on New game itself (his ask, 2026-12-05: "merge 'Game modes' to the maps bar"),
-        // with each mode's size folded under Size. Custom maps opens My maps and Public, and shows the picked map's name.
+        // with each mode's size beside Size. Custom maps opens its panel under the row.
         const picked = saved ? "custom" : this.choice === "mode-center" ? "center" : "standard";
-        document.getElementById("map_pick_name").textContent = saved ? saved.name : "";
-        this.pick.hidden = !saved;
-        if (saved) {
-            this.lastCustom = saved.id;
-            try { localStorage.setItem("quoridorLastMap", saved.id); } catch (e) { /* storage blocked */ }
+        if (this.savedMap) {
+            this.lastCustom = this.choice;
+            this.tab = "mine";
+            try { localStorage.setItem("quoridorLastMap", this.choice); } catch (e) { /* storage blocked */ }
         }
         this.renderSlider(picked === "custom" ? 2 : picked === "center" ? 1 : 0);
         this.renderSize(picked === "custom" ? null : picked);
@@ -347,6 +477,8 @@ class MapEditor {
             this.view.fences = this.view.standardFences;
         }
         this.view.renderFencePicker();
+        this.renderCustom();
+        this.view.previewMap();
         this.persist();
     }
 
@@ -503,7 +635,7 @@ class MapEditor {
     closeList() {
         this.list.hidden = true;
         this.main.hidden = false;
-        this.renderSlider(this.savedMap ? 2 : this.choice === "mode-center" ? 1 : 0);  // Back without a pick
+        this.renderSlider(this.customMap ? 2 : this.choice === "mode-center" ? 1 : 0);  // Back without a pick
     }
 
     // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
