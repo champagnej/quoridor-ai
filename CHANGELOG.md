@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.38 (2026-12-04)
+
+- **A lost bot stops placing fences that do nothing.** On boards other than standard 9×9, once its win chance is
+  under 5%, a fence that doesn't lengthen your route gives way to one that does, or else to a step toward its goal.
+  Before, it padded your winning margin with empty fences (your games gyf1 and wz1h). Bot 0.17.38.
+
 ## 0.17.37 (2026-12-04)
 
 - **Analysis has two tabs: Analysis and Moves.** The win chance graph, the best lines and the accuracy report now

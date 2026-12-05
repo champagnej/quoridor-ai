@@ -38,6 +38,7 @@ const DEFAULTS = {
     delayBelow: 0.03,     // use the delay tie-break when this search puts our chances below 3%
     noPassFences: 1,      // other sizes: never play a fence that changes no route and no fence threat (preferProgress)
     noEmptyWallsBelow: 0, // below this win chance, a fence that adds nothing to the opponent's path gives way (0: off)
+    noEmptyWallsBelowGeneric: 0.05, // the same on other sizes and goals (his ask, 2026-12-04: lost, it padded his margin)
     c: 0.2,               // UCT constant inside the sqrt, as in the original
     rolloutPlies: 2,      // play out near-term jumps before estimating the race
     evalScale: 0.55,      // logistic slope on the race margin (in steps)
@@ -1101,7 +1102,11 @@ class Bot {
         // gets you one step closer, but if you're dead lost, then at least try to do the fences". So an empty fence
         // gives way to the fence that lengthens his path most, or else to the best step toward the goal. Off by
         // default: at 3% in 5-vs-unlimited games it cut empty fences (6 vs 10) but lost by more (18.8 vs 16.5 steps).
-        if (best.move >= h0 && bestMean < this.o.noEmptyWallsBelow && gain(best) <= 0) {
+        // His ask (2026-12-04, 7x7 center, games gyf1 and wz1h): at 0-3% it still placed fences that changed his route
+        // by nothing, losing by more than it had to. On generic boards this is on below 5%. At 500 ms on 7x7 center
+        // with 10 fences it scored 19 of 38 against the old Expert, margins within noise (6.3 lost vs 6.1 won).
+        const emptyBelow = rootState.generic ? this.o.noEmptyWallsBelowGeneric : this.o.noEmptyWallsBelow;
+        if (best.move >= h0 && bestMean < emptyBelow && gain(best) <= 0) {
             let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
             for (const ch of root.children) {
                 if (ch.n === 0) continue;
