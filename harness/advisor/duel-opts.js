@@ -5,7 +5,7 @@
 // Games repeat exactly for the same start and seat, so each one is played once. Children run below normal priority.
 const os = require("os"), fs = require("fs"), path = require("path"), {fork} = require("child_process");
 const DEFAULT_GAMES = "d77t,451a,f4jl,lqnh,vgq2";
-const dir = path.join(__dirname, "..", "..", "games", "remote");
+const dir = process.env.GAMES_DIR || path.join(__dirname, "..", "..", "games", "remote");
 
 if (process.argv[2] === "--one") {
     const [, , , file, specA, specB, aSeat, fromPly] = process.argv;
@@ -16,10 +16,37 @@ if (process.argv[2] === "--one") {
     const P = {make(spec, seed) {
         const [ms, opts = ""] = spec.split(":"), extra = {};
         for (const kv of opts.split(",").filter(Boolean)) { const [k, v] = kv.split("="); extra[k] = Number(v); }
+        if (ms === "tg") return territoryGreedy(extra, rng(seed));
         const bot = new Bot(Object.assign({}, EXPERT, {rand: rng(seed), timeMs: Number(ms), minVisits: 0}, extra));
         return {name: spec, bot, move: s => bot.chooseMove(s.clone())};
     }};
-    const g = B.load(file), s = B.state(g.positions[Number(fromPly)]), seat = Number(aSeat);
+    // "tg[:k=6,cost=1]": no search. Plays the move that leaves the best worst-case balance for itself (route plus what
+    // the other side's fences can still add, net of their moves), one ply deep. A sparring partner that plays
+    // territory the way he does: seal its own route, open the other's.
+    function territoryGreedy(o, rand) {
+        const K = o.k ?? 6, COST = o.cost ?? 1, buf = new Int16Array(K + 1);
+        const net = (s, p) => {
+            const t = s.clone(); t.greedyBound(p, K, buf);
+            let best = 0;
+            for (let j = 1; j <= Math.min(s.wallsLeft[1 - p], K); j++) best = Math.max(best, buf[j] - buf[0] - COST * j);
+            return buf[0] + best;
+        };
+        return {name: "tg", bot: null, move(s0) {
+            const me = s0.toMove;
+            let best = -Infinity, pick = -1, ties = 0;
+            for (let m = 0; m < s0.numMoves; m++) {
+                if (!s0.canPlay(m)) continue;
+                const s = s0.clone(); s.play(m);
+                if (s.winner === me) return m;
+                // After my move the other side moves first: half a step to it.
+                const v = net(s, 1 - me) - net(s, me) - (m >= s0.H0 ? 0.01 : 0);
+                if (v > best + 1e-9) { best = v; pick = m; ties = 1; }
+                else if (Math.abs(v - best) <= 1e-9 && rand() * ++ties < 1) pick = m;
+            }
+            return pick;
+        }};
+    }
+    const g = B.load(file), s = B.state(g.positions.at(Number(fromPly))), seat = Number(aSeat);  // -1 = the last position
     const players = [];
     players[seat] = P.make(specA, 1000 + seat);
     players[1 - seat] = P.make(specB, 5000 + seat);
@@ -44,12 +71,15 @@ const procs = Number(opt("--procs") || 8), logFile = opt("--log");
 const [specA, specB] = args;
 try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* ignore */ }
 const jobs = [], seen = new Set();
-for (const key of games) {
-    const file = path.join(dir, fs.readdirSync(dir).find(f => f.includes(key)));
+for (const spec of games) {
+    // "@<dir>/<key>" reads starts from another folder (synthetic openings from harness/advisor/synth.js).
+    const at = spec.startsWith("@") ? spec.lastIndexOf("/") : -1;
+    const from = at > 0 ? path.resolve(spec.slice(1, at)) : dir, key = at > 0 ? spec.slice(at + 1) : spec;
+    const file = path.join(from, fs.readdirSync(from).find(f => f.includes(key)));
     const positions = require("./big.js").load(file).positions;
     for (const ply of plies) {
         // Two games on the same map share ply 0 (and maybe more): play each start once.
-        const start = JSON.stringify(require("./big.js").state(positions[ply]).key?.() ?? positions[ply].board);
+        const start = JSON.stringify(require("./big.js").state(positions.at(ply)).key?.() ?? positions.at(ply).board);
         if (seen.has(start)) continue;
         seen.add(start);
         for (const seat of [0, 1]) jobs.push({key, file, ply, seat});
