@@ -36,9 +36,11 @@ test("Expert fences off the 19x19 center goal with one step left, even after pon
     const positions = replay(record, Game).map(game => Any.State.fromOriginal(game));
     const state = positions.at(-2);
     assert.equal(state.dist(state.toMove ^ 1), 1);
-    assertDelayFence(seededBot(state), state, 2);
+    // The backup-route credit (0.17.41) plays the same blocking fence here but reads 13% instead of 5%, so it skips
+    // the delay mode this test is about.
+    assertDelayFence(seededBot(state, { backupCut: 0 }), state, 2);
 
-    const bot = seededBot(state, { ponderMaxIters: 512 });
+    const bot = seededBot(state, { ponderMaxIters: 512, backupCut: 0 });
     // Replay the recorded reply even if the revised evaluation prefers a different previous move.
     bot.chooseMove(positions.at(-4));
     assert.ok(bot.ponderStart(positions.at(-3)));
@@ -87,7 +89,7 @@ test("Expert keeps its seeded choices and win estimates in close games", () => {
     for (const move of [67, 13, 58, 22, 49, 31]) standard.play(move);
     const map = require("../harness/map-set/any/11-standard.json");
     const generic = Any.State.fromOriginal(startingGame(dir, map, 1, Game));
-    for (const [state, move, chance] of [[standard, 124, 0.5521], [generic, 125, 0.6398]]) {
+    for (const [state, move, chance] of [[standard, 124, 0.5521], [generic, 125, 0.6038]]) {
         const bot = seededBot(state);
         assert.equal(bot.chooseMove(state), move);
         assert.equal(bot.lastStats.delaying, false);

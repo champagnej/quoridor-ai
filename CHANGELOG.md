@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.41 (2026-12-04)
+
+- **The bot looks for fences that cut a backup route.** Your lesson from 11×11 game 4cid: hj7 cut the route the bot
+  would fall back on, so your next fence (ve7) took its route from 11 to 25. Such a fence adds no steps right
+  away, so the bot never considered it. Now, for the next couple of moves it looks ahead, a fence that cuts the
+  other side's backup route gets real attention. At 4cid ply 7 it no longer plays vb7 thinking it's at 81%. It
+  reads about 62% and picks another move. Bot-vs-bot it's unproven (2 of 6 on 11×11), so your games decide it.
+  Bot 0.17.41.
+
 ## 0.17.40 (2026-12-04)
 
 - **Undo no longer changes the bot's move.** In your 9×9 game lb7x, the bot played vb6 (wins every playout) the

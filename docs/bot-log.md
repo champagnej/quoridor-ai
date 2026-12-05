@@ -33,6 +33,7 @@ on branch `any-net`. The 11×11 score never picks the teacher, so it stays an ho
 | 0.17.38 | about 9:05 PM | Once lost (under 5%) on boards other than standard 9×9, it no longer places fences that leave his route the same length. From his gyf1 and wz1h, where it did this at 0-3%. | 19 of 38 against 0.17.36 at 500 ms from his 7×7 games, margins within noise. Shipped for the look, like 0.17.34. |
 | 0.17.39 | about 9:20 PM | The 0.17.38 check also runs in its last-ditch "delay his finish" mode, which had skipped it (his va3j, ply 45 at 4%). | At va3j ply 47 the old bot placed empty fences at 3-4% (va7, hh9). The new one steps toward its goal. |
 | 0.17.40 | about 9:55 PM | Plain UCT at the root on other boards, so a move with a tiny prior still gets searched. Fresh, full search (no tree reuse, no early stop) for the first 12 plies. From his lb7x undo test: vb6 had prior 0.001 vs hb5 0.68 and stayed at 1,172 visits through 90,000 searches. | Undo path replayed: old bot hb5 6 of 6, new bot vb6 every time. Strength even: 19 of 38 on his 7×7 starts, about even on 9×9. |
+| 0.17.41 | about 10:15 PM | Prior credit (3 steps) for a fence that cuts the other side's backup route: the route it takes once its best single block is closed. Only in the first 2 plies below the search root. From his 4cid lesson (hj7). | At 4cid ply 7 it no longer plays vb7 (81%); reads 62% and picks he2. Bot-vs-bot: 2 of 6 on 11×11. The all-depth version lost (15/33, 9/20, 1/8) and was dropped. Shipped for him to test. |
 
 Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.17.19.
 
@@ -67,6 +68,8 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 8:41 PM | gyf1 | 7×7 center, he moved first | 10 | 0.17.36 | he won by 3 | 6 | At 2-3% it placed two fences that left his route the same (plies 28, 30). Led to 0.17.38 |
 | 8:46 PM | d88o | 9×9 center | 10 | 0.17.36 | he won by 2 | 11 | "beat it on 9x9 with 10 fences". No single blunder: the bot read 82% through ply 11, 69% at 13, 51% at 27, 2% at 49 |
 | 8:55 PM | va3j | 9×9 center | 20 | 0.17.38 | he won by 3 | 4 | Ply 7: it played hb5 (cup, his route +4) instead of vb6 (no route change, sets up cutting his bottom path). His read: vb6 is "the best move". Playouts from there: vb6 won 6 of 6 by 8-9, hb5 won 1 of 6. Reruns pick vb6 14 of 14 times. In the game its search stopped early at 0.7 s, so hb5 was a rare slip |
+| 9:00 PM | lb7x | 9×9 center | 20 | 0.17.38 | his undo test | 21 | "i did the undo trick, and it places here": vb6 the first time, hb5 after undo. "It shouldn't ever play the horizontal move". Led to 0.17.40 |
+| 9:11 PM | 4cid | 11×11 center | 20 | 0.17.39 | he won (in progress when logged) | 29 | Ply 7 vb7 at 81%, his hj7 then 0%, his ve7 took its route 11 to 25. His lesson: hj7 is "very much not a quiet move", it cuts a path. It closed the bot's backup route, raising one fence's threat from 2 to 12 |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.

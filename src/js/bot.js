@@ -50,6 +50,8 @@ const DEFAULTS = {
     policy: 2,            // exploration strength for detour-weighted move priors (0 = plain UCT)
     rootUct: 1,           // other sizes: plain UCT at the root, so a quiet setup fence with a tiny prior still gets looked at
     priorMix: 0,          // other sizes: share of each move's prior spread evenly over all moves (0 = priors as computed)
+    backupCut: 3,         // other sizes: prior credit, in steps, for a fence that cuts the other side's backup route
+    backupDepth: 2,       // ...only in nodes this many plies below the search root (0 = root only)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
@@ -700,6 +702,7 @@ class Bot {
         // Once a reused tree had sampled vb6 a little low, PUCT never went back: stuck at 1,172 visits through 90,000
         // searches. Plain UCT at the root gives every move a fair look; deeper nodes keep the priors.
         const rootUct = rootState.generic && o.rootUct;
+        this.searchRootTurn = rootState.turn;
         const priorMix = rootState.generic ? o.priorMix : 0;
         const cLogTab = this.cLogTab;
         let path = this.path;
@@ -1408,6 +1411,18 @@ class Bot {
                 allCuts.fill(0);
                 s.markAllPaths(op, allCuts);
             }
+            // His lesson (2026-12-04, 11x11 game 4cid): a fence that cuts the route the other side would fall back on
+            // after its best single block makes that block deadly (hj7 raised ve7 from +2 to +14). It adds no steps
+            // now, so the prior gave it almost nothing and the search never saw it coming.
+            let backup = null, block = -1;
+            if (this.o.backupCut && s.turn - this.searchRootTurn <= this.o.backupDepth) {
+                block = s.attackability(true)[op].fence;
+                if (block >= 0) {
+                    backup = this.backupBuf && this.backupBuf.length === s.fences.length ? this.backupBuf : (this.backupBuf = new Uint8Array(s.fences.length));
+                    backup.fill(0);
+                    s.markBackupPaths(op, block, backup);
+                }
+            }
             for (const id of candidates) {
                 if (!s.fenceDistances(id, distances)) continue;
                 let delta = distances[op] - there - (distances[t] - here);
@@ -1415,6 +1430,7 @@ class Bot {
                 // added no steps and got almost no prior; his next fence (ve7) cut the other and took its route from
                 // 11 to 25. A fence on the other side's route that leaves its length the same still cuts a path.
                 if (allCuts && distances[op] === there && (allCuts[id] & (1 << op))) delta += this.o.pathCut;
+                if (backup && id !== block && distances[op] === there && (backup[id] & (1 << op))) delta += this.o.backupCut;
                 moves[count] = s.H0 + id;
                 priors[count] = this.movePrior(delta, cost, priorSlope);
                 sum += priors[count++];

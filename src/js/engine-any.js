@@ -363,7 +363,7 @@ class State {
         tried.fill(0);
         seen[start] = 1;
         queue[0] = start;
-        let head = 0, tail = 1, count = 0, steps = 0, biggest = 0, setups = 0, openBands = 0;
+        let head = 0, tail = 1, count = 0, steps = 0, biggest = 0, setups = 0, openBands = 0, fence = -1;
         for (let level = map[start] - 1; level >= 0; level--) {
             let edges = 0, first = -1, second = -1, canSetUp = withSetups;
             const end = tail;
@@ -398,7 +398,7 @@ class State {
                 tried[id] = 1;
                 const gain = this.attackGain(p, id, map, otherMap, minimum);
                 if (gain > 0) count++;
-                best = Math.max(best, gain);
+                if (gain > best) { best = gain; if (best > biggest) fence = id; }
             }
             steps += best;
             biggest = Math.max(biggest, best);
@@ -408,7 +408,7 @@ class State {
             const gain = this.missedAttack(p, map, otherMap);
             if (gain > 0) { count = 1; steps = gain; biggest = gain; }
         }
-        return withSetups ? {count, steps, biggest, setups, openness: openBands / map[start]} : {count, steps, biggest};
+        return withSetups ? {count, steps, biggest, fence, setups, openness: openBands / map[start]} : {count, steps, biggest};
     }
 
     attackability(withSetups = false) {
@@ -434,8 +434,8 @@ class State {
     // Marks (bit 1 << p in out) every fence slot that blocks an edge of ANY shortest route of pawn p, not just the
     // one witness path. His lesson (2026-12-04, 11x11 game 4cid): with three ways into the goal, a fence that closes
     // one of them is a key move even though the route's length stays the same.
-    markAllPaths(p, out) {
-        const {cols, rows, slots, stride, delta, cells} = this.shape, map = this.distanceMap(p);
+    markAllPaths(p, out, map = this.distanceMap(p)) {
+        const {cols, rows, slots, stride, delta, cells} = this.shape;
         const start = this.pos[p], total = map[start];
         if (total === UNREACHED || total === 0) return;
         const from = this.fromBuf || (this.fromBuf = new Int16Array(cells)), queue = this.queueBuf || (this.queueBuf = new Int32Array(cells));
@@ -463,6 +463,15 @@ class State {
                 }
             }
         }
+    }
+
+    // Marks every fence slot on any shortest route pawn p would take once fence `id` is closed: its backup route.
+    // His lesson (2026-12-04, 11x11 game 4cid): hj7 cut the bot's backup route, so ve7 then took it from 11 to 25.
+    markBackupPaths(p, id, out) {
+        const before = this.closeFence(id);
+        const map = this.buildDistanceMap(p);
+        if (map[this.pos[p]] !== UNREACHED) this.markAllPaths(p, out, map);
+        this.restoreFence(id, before);
     }
 
     // Each shortest path is a witness. A fence missing it leaves that distance unchanged.
