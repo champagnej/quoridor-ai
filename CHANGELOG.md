@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.47 (2026-12-05)
+
+- **The bot now expects your answers to its threats.** Fable and Astra each found the same cause: when the bot
+  thinks about your reply, your answers (vf4, ve11, ha4) change no route on the move you play them, so it gave each
+  one almost no attention, and only a pawn step of yours got explored. Now a fence that was worth exploring for you
+  two moves earlier gets tried again first, the way a chess engine remembers a killer move. At py97 ply 17 your vf4
+  went from 146 looks at 6% to 26,532 looks at 40%, and at ply 16 the bot reads ve4 at 63% instead of 84%.
+  Bot-vs-bot it tied 3-3 on 11×11 and won 10 of 16 from your 7×7 and 9×9 games. Bot 0.17.47.
+
 ## 0.17.46 (2026-12-05)
 
 - **Expert offers to give up when it's fully lost.** Once its exact solver proves a loss, or it reads under 1% on

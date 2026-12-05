@@ -53,6 +53,7 @@ const DEFAULTS = {
     backupCut: 0,         // other sizes: prior credit, in steps, for a fence that cuts the other side's backup route
     backupDepth: 2,       // ...only in nodes this many plies below the search root (0 = root only)
     blockKeep: 1,         // boards over 81 cells: also search fences beside each side's route after its worst single block
+    parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
@@ -850,6 +851,10 @@ class Bot {
             } else {
                 // Expansion
                 this.expand(pool, node, s);
+                if (o.parry > 0 && o.policy > 0 && movers && depth >= 2 && movers[depth - 1] === s.toMove &&
+                    pool.nFirst[node] && pool.nLen[node] > 1) {
+                    this.parryPriors(s, pool, node, path[depth - 2]);
+                }
                 // Re-read pool refs in case growPool reallocated.
                 nFirst = pool.nFirst; nLen = pool.nLen; nFlags = pool.nFlags;
                 nUnvisited = pool.nUnvisited; nN = pool.nN; nW = pool.nW; nMean = pool.nMean; nMove = pool.nMove;
@@ -1454,6 +1459,22 @@ class Bot {
 
     movePrior(delta, cost, slope = 1.6) {
         return Math.exp(Math.max(-5, Math.min(5, slope * (delta - cost))));
+    }
+
+    parryPriors(s, pool, node, ancestor) {
+        // A quiet counterthreat found two plies ago may still work after this exchange.
+        // Keep only still-legal fences. Pawn destinations depend on where the pawns stand now.
+        const counts = this.anyPriors;
+        counts.fill(0, 0, s.numMoves);
+        for (let i = pool.nFirst[ancestor], end = i + pool.nLen[ancestor]; i < end; i++) {
+            if (pool.nMove[i] >= s.H0) counts[pool.nMove[i]] = pool.nN[i];
+        }
+        const first = pool.nFirst[node], end = first + pool.nLen[node];
+        let total = 0;
+        for (let i = first; i < end; i++) total += counts[pool.nMove[i]];
+        if (total < 8) return;
+        const mix = 2 / 3;
+        for (let i = first; i < end; i++) pool.nPrior[i] = (1 - mix) * pool.nPrior[i] + mix * counts[pool.nMove[i]] / total;
     }
 
     // A one-step gain is a pawn tempo. A wall must earn its tempo and use up
