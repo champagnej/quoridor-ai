@@ -598,6 +598,45 @@ class State {
         return answer;
     }
 
+    // Seal cost (2026-12-05): regionSize only changes when the LAST piece of a seal lands, so a barrier built in pieces
+    // (his he7, vf6, hc7, ha7 in 9qmm: seal cost 7, 5, 4, 2) scores nothing until it is done. Corridor S_k = squares
+    // within k extra steps of a shortest route; fences to close it ~ ceil(open edges leaving S_k / 2). Returns the
+    // cheapest over k = 0, 2, 4, 6.
+    sealCost(p) {
+        const {cols, cells} = this.shape, open = this.open;
+        let b = this.sealBufs;
+        if (!b || b.cells !== cells) b = this.sealBufs = {cells, toGoal: new Int16Array(cells), from: new Int16Array(cells), q: new Int32Array(cells)};
+        const {toGoal, from, q} = b;
+        this.buildDistanceMap(p, toGoal);
+        from.fill(32767);
+        let h = 0, t = 0;
+        from[this.pos[p]] = 0; q[t++] = this.pos[p];
+        while (h < t) {
+            const v = q[h++], d = from[v] + 1, o = open[v];
+            if ((o & 1) && from[v - cols] === 32767) { from[v - cols] = d; q[t++] = v - cols; }
+            if ((o & 2) && from[v + cols] === 32767) { from[v + cols] = d; q[t++] = v + cols; }
+            if ((o & 4) && from[v - 1] === 32767) { from[v - 1] = d; q[t++] = v - 1; }
+            if ((o & 8) && from[v + 1] === 32767) { from[v + 1] = d; q[t++] = v + 1; }
+        }
+        const route = toGoal[this.pos[p]];
+        if (route === 0 || route === 32767) return 0;
+        let best = Infinity;
+        for (let k = 0; k <= 6; k += 2) {
+            const lim = route + k;
+            let edges = 0;
+            for (let v = 0; v < cells; v++) {
+                if (from[v] + toGoal[v] > lim) continue;
+                const o = open[v];
+                if ((o & 1) && from[v - cols] + toGoal[v - cols] > lim) edges++;
+                if ((o & 2) && from[v + cols] + toGoal[v + cols] > lim) edges++;
+                if ((o & 4) && from[v - 1] + toGoal[v - 1] > lim) edges++;
+                if ((o & 8) && from[v + 1] + toGoal[v + 1] > lim) edges++;
+            }
+            best = Math.min(best, (edges + 1) >> 1);
+        }
+        return best;
+    }
+
     markBlockRoutes(blocks) {
         const {delta} = this.shape;
         const near = this.blockNear || (this.blockNear = new Uint8Array(this.shape.cells));

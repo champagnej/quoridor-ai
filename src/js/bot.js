@@ -61,6 +61,7 @@ const DEFAULTS = {
     histK: 4,             // same gate: weight, in visits, of the fence history in selection (0 = off)
     regionK: 0,           // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off)
     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
+    sealK: 0,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off)
     regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
     regionPriorVisits: 50, // ...given once a node has this many visits
     parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
@@ -1891,9 +1892,16 @@ class Bot {
     // Boards over 81 cells, or both sides over 20 fences: 7x7 and 9x9 with 20 or fewer stay as they were.
     regionBalance(s, w0, w1) {
         const o = this.o;
-        if (!(o.regionK > 0) || !(s.shape.cells > 81 || (w0 > 20 && w1 > 20))) return 0;
-        const ex = (p, w) => Math.min(o.regionRate * Math.max(0, s.regionSize(p) - s.dist(p)), w);
-        return o.regionK * (ex(1, w0) - ex(0, w1));
+        if (!(o.regionK > 0 || o.sealK > 0) || !(s.shape.cells > 81 || (w0 > 20 && w1 > 20))) return 0;
+        let v = 0;
+        if (o.regionK > 0) {
+            const ex = (p, w) => Math.min(o.regionRate * Math.max(0, s.regionSize(p) - s.dist(p)), w);
+            v += o.regionK * (ex(1, w0) - ex(0, w1));
+        }
+        // Seal race: the side nearer to closing its corridor seals first; only counts while the other side has
+        // fences to make an open region expensive.
+        if (o.sealK > 0) v += o.sealK * (Math.min(s.sealCost(1), w0) - Math.min(s.sealCost(0), w1));
+        return v;
     }
 
     evaluateRace(s, wantMargin, mover, d0, d1, attack = null) {
