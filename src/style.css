@@ -238,6 +238,8 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
     row-gap: 12px;
 }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
+/* New game holds the most, so its preview gives up a little more room: everything fits one phone screen (his rule). */
+.app:has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(72vw, max(170px, calc(100svh - 630px)), 300px); }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #board_table_container { justify-self: center; }
 /* The map list needs the room on a phone; the board comes back with the settings. */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
@@ -494,8 +496,7 @@ button.button.hidden, input.hidden { display: none; }
     color: var(--muted);
 }
 .segmented button.selected, .rating button.selected { background: var(--selected-bg); color: var(--selected-text); box-shadow: var(--selected-shadow); }
-#map_picker { grid-template-columns: 1fr 1fr; }
-#map_pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#map_pick b { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .field_hint { font-weight: 400; }
 .field_hint::before { content: "· "; }
@@ -1134,8 +1135,6 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #ng_size .map_mode_square { grid-column: 2; grid-row: 1; }
 .ng_hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ng_hint:empty { display: none; }
-#map_picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#map_picker button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 6px; }
 /* A custom map shows its White and Black counts and head start, as before (his call); no Handicap fold. */
 .custom_map #fences_both, .custom_map #ng_handicap_toggle { display: none; }
 .custom_map #ng_handicap[hidden] { display: grid; }
@@ -1154,18 +1153,20 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .level_slider:has(input:focus-visible) .level_bubble { outline: 2px solid var(--text); outline-offset: 2px; }
 .level_slider:has(input:disabled) .level_bubble { background: var(--text); color: var(--bg, var(--surface)); }
 .level_ends { display: flex; justify-content: space-between; margin-top: -6px; font-size: 12px; color: var(--muted); }
+.level_ends:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr auto 1fr; }
+.level_ends > :nth-child(3) { text-align: right; }
 .ng_lock { font-weight: 400; }
 #new_game_main .ng_level .field_label { margin-bottom: 0; }
 
 /* Beat the bot: the app's challenge (his ask, 2026-12-05: "something sorta dramatic... but don't make it take too much
-   away from White/Black"). A card under the colors; tap it and the colors step aside for the bot's taunt and Accept.
-   Comparison build: html[data-ngstyle] 1 (quiet), 2 (dashed card, default) or 3 (boss fight). */
+   away from White/Black"). A dashed card under the colors; tap it and the colors step aside for the bot's taunt and
+   Accept. */
 .ng_icon { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .ng_icon .fill { fill: currentColor; }
 .ng_start { width: 100%; height: 52px; margin-top: 10px; font-size: 16px; scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .ng_start[hidden] { display: none; }
 .ng_start:disabled { opacity: 0.7; }
-#play_bot_picks { grid-column: 1 / -1; height: auto; min-height: 56px; padding: 10px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); text-align: left; }
+#play_bot_picks { grid-column: 1 / -1; height: auto; min-height: 50px; padding: 8px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); text-align: left; }
 #play_bot_picks .ng_icon { color: var(--accent); width: 26px; height: 26px; }
 #play_bot_picks > span:not(.ng_close) { display: block; flex: 1; }
 #play_bot_picks .ng_close { display: none; font-size: 22px; line-height: 1; color: var(--muted); }
@@ -1177,33 +1178,11 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_taunt p { margin: 0 0 4px; }
 .ng_taunt footer { font-size: 12px; color: var(--muted); }
 .ng_taunt footer::before { content: "— "; }
-/* 1: quiet. A plain row, like a link with a target on it. */
-:root[data-ngstyle="1"] #play_bot_picks { min-height: 44px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
-:root[data-ngstyle="1"] #play_bot_picks .ng_icon { width: 20px; height: 20px; }
-:root[data-ngstyle="1"] #play_bot_picks.selected { background: none; }
-:root[data-ngstyle="1"] .ng_taunt { border: 0; background: none; padding: 0 4px; font-style: italic; color: var(--muted); }
-/* 3: boss fight. A dark slab with a glowing edge; the taunt reads line by line. */
-:root[data-ngstyle="3"] #play_bot_picks { min-height: 64px; border: 1.5px solid var(--accent); background: linear-gradient(135deg, #1b0f0a, #2a1408 60%, #3a1a08); color: #f6ead8;
-    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
-:root[data-ngstyle="3"] #play_bot_picks .ng_challenge_name { font-size: 17px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-:root[data-ngstyle="3"] #play_bot_picks small { color: #e3b98a; }
-:root[data-ngstyle="3"] #play_bot_picks .ng_icon { width: 30px; height: 30px; color: #ff9a3c; }
-:root[data-ngstyle="3"] #play_bot_picks .ng_close { color: #e3b98a; }
-:root[data-ngstyle="3"] .ng_taunt { border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 10px; background: #140b07; color: #f6ead8; }
-:root[data-ngstyle="3"] .ng_taunt footer { color: #e3b98a; }
 @media (prefers-reduced-motion: no-preference) {
     /* Until the first tap, the card breathes a little so it gets noticed (his ask: "make it likely that the player will tap it"). */
-    :root:not([data-ngstyle="1"]) #play_bot_picks.fresh { animation: ng_glow 2.4s ease-in-out infinite; }
-    :root[data-ngstyle="3"] #play_bot_picks.fresh .ng_icon { animation: ng_spin 6s linear infinite; }
-    :root[data-ngstyle="3"] .challenge .ng_taunt p, :root[data-ngstyle="3"] .challenge .ng_taunt footer { animation: ng_line 0.5s ease-out backwards; }
-    :root[data-ngstyle="3"] .challenge .ng_taunt p:nth-child(2) { animation-delay: 0.5s; }
-    :root[data-ngstyle="3"] .challenge .ng_taunt p:nth-child(3) { animation-delay: 1.2s; }
-    :root[data-ngstyle="3"] .challenge .ng_taunt p:nth-child(4) { animation-delay: 1.8s; }
-    :root[data-ngstyle="3"] .challenge .ng_taunt footer { animation-delay: 2.3s; }
+    #play_bot_picks.fresh { animation: ng_glow 2.4s ease-in-out infinite; }
 }
 @keyframes ng_glow { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 40%, transparent); } }
-@keyframes ng_spin { to { transform: rotate(360deg); } }
-@keyframes ng_line { from { opacity: 0; transform: translateY(4px); } }
 /* Casual | Competitive: one small row; the hint says what Competitive turns off. */
 .ng_rules .field_row { align-items: center; margin-top: 12px; }
 #new_game_main .ng_rules .field_label { margin: 0; }

@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.79 (2026-12-05)
+
+- **New game, reworked.** Bot level is one slider, Novice to Expert, and Map is the same kind of slider: Standard,
+  Center (first to the center square wins) or Custom maps. Size folds under a button beside Map. One Starting fences
+  slider sets both colors, and Handicap folds out White, Black and head start. A custom map keeps its own counts.
+- **Rules: Casual or Competitive.** Casual is the default. Competitive has no Undo or Redo and hides the win chance
+  until the game ends. In Casual, tap the win chance to hide it, and tap "Show win %" to bring it back.
+- **Beat the bot** sits under White and Black. Tap it for the bot's challenge, then Accept. It locks the level at
+  Expert, and the bot picks its side.
+
 ## 0.17.78 (2026-12-05)
 
 - **Presets bring their background.** Walnut picks the black background, Night and Card table pick dark blue, and

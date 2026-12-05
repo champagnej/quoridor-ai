@@ -31,7 +31,6 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
-            try { const v = localStorage.getItem("quoridorNgStyle"); if (/^[123]$/.test(v || "")) document.documentElement.dataset.ngstyle = v; } catch (e) { /* storage blocked */ }
         })();
     </script>
 
@@ -104,8 +103,7 @@
                     <div class="ng_head">
                         <h2>New game</h2>
                     </div>
-                    <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one").
-                         Comparison build: html[data-ngstyle] 1, 2 or 3 is how loud the challenge button is. -->
+                    <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one"). -->
                     <div class="ng_group ng_level">
                         <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
                         <div class="level_slider" id="level_slider">
@@ -119,13 +117,15 @@
                         <div class="field_row">
                             <div class="field_label" id="map_label">Map</div>
                             <button type="button" class="ng_more" id="ng_size_toggle" aria-expanded="false" aria-controls="ng_size">Size <b id="ng_size_value">9×9</b></button>
+                            <button type="button" class="ng_more" id="map_pick" hidden>Map <b id="map_pick_name"></b></button>
                         </div>
-                        <!-- Game modes live here now, with no trip to the map list (his ask, 2026-12-05). -->
-                        <div class="segmented" id="map_picker" role="group" aria-labelledby="map_label">
-                            <button type="button" id="map_standard">Standard</button>
-                            <button type="button" id="map_center">Center</button>
-                            <button type="button" id="map_pick">Custom maps</button>
+                        <!-- Game modes on one slider, like Bot level (his asks, 2026-12-05: "merge 'Game modes' to the maps
+                             bar", "map should be the slider as well, with the gamemodes"). -->
+                        <div class="level_slider" id="map_slider">
+                            <input type="range" id="map_value" min="0" max="2" step="1" value="0" aria-labelledby="map_label">
+                            <output class="level_bubble" for="map_value" id="map_bubble">Standard</output>
                         </div>
+                        <div class="level_ends" aria-hidden="true"><span>Standard</span><span>Center</span><span>Custom maps</span></div>
                         <p class="ng_hint" id="map_rule"></p>
                         <div class="ng_fold" id="ng_size" hidden></div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>

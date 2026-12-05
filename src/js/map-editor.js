@@ -61,11 +61,19 @@ class MapEditor {
         window.addEventListener("pointerup", endStroke);
         window.addEventListener("pointercancel", endStroke);
 
+        // Map is a slider like Bot level: Standard, Center, Custom maps. The bubble follows a drag, and letting go picks.
+        // Custom maps plays the last map picked, or opens the list; the Map button beside Size changes it.
         this.pick.onclick = () => this.showList();
-        this.standard = document.getElementById("map_standard");
-        this.standard.onclick = () => this.select(null);
-        this.center = document.getElementById("map_center");
-        this.center.onclick = () => this.select("mode-center");
+        this.slider = document.getElementById("map_value");
+        this.slider.oninput = () => this.renderSlider(Number(this.slider.value));
+        this.slider.onchange = () => {
+            const at = Number(this.slider.value);
+            if (at === 0) this.select(null);
+            else if (at === 1) this.select("mode-center");
+            else if (this.saved.some(entry => entry.id === this.lastCustom)) this.select(this.lastCustom);
+            else this.showList();
+        };
+        try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
         document.getElementById("map_new").onclick = () => this.edit();
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
@@ -241,11 +249,13 @@ class MapEditor {
         // Standard | Center | Custom maps on New game itself (his ask, 2026-12-05: "merge 'Game modes' to the maps bar"),
         // with each mode's size folded under Size. Custom maps opens My maps and Public, and shows the picked map's name.
         const picked = saved ? "custom" : this.choice === "mode-center" ? "center" : "standard";
-        this.pick.textContent = saved ? saved.name : "Custom maps";
-        for (const [button, key] of [[this.standard, "standard"], [this.center, "center"], [this.pick, "custom"]]) {
-            button.classList.toggle("selected", picked === key);
-            button.setAttribute("aria-pressed", picked === key);
+        document.getElementById("map_pick_name").textContent = saved ? saved.name : "";
+        this.pick.hidden = !saved;
+        if (saved) {
+            this.lastCustom = saved.id;
+            try { localStorage.setItem("quoridorLastMap", saved.id); } catch (e) { /* storage blocked */ }
         }
+        this.renderSlider(picked === "custom" ? 2 : picked === "center" ? 1 : 0);
         this.renderSize(picked === "custom" ? null : picked);
         // A saved map brings its own fence counts; game modes use his usual starting fences.
         if (saved) {
@@ -256,6 +266,14 @@ class MapEditor {
         }
         this.view.renderFencePicker();
         this.persist();
+    }
+
+    renderSlider(at) {
+        this.slider.value = at;
+        const name = ["Standard", "Center", "Custom"][at], bubble = document.getElementById("map_bubble");
+        bubble.textContent = name;
+        bubble.style.setProperty("--at", at / 2);
+        this.slider.setAttribute("aria-valuetext", at === 2 && this.savedMap ? "Custom map: " + this.savedMap.name : name);
     }
 
     // Size and Square for the picked game mode, folded under New game's Size button. A custom map brings its own size.
@@ -403,6 +421,7 @@ class MapEditor {
     closeList() {
         this.list.hidden = true;
         this.main.hidden = false;
+        this.renderSlider(this.savedMap ? 2 : this.choice === "mode-center" ? 1 : 0);  // Back without a pick
     }
 
     // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
@@ -612,7 +631,7 @@ class MapEditor {
         this.returnToList = false;
         this.closeList();
         this.editor.close();
-        this.pick.focus();
+        this.slider.focus();
         return true;
     }
 
