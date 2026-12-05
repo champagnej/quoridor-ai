@@ -593,6 +593,8 @@ button.button.hidden, input.hidden { display: none; }
    light one (his ask, 2026-12-05). */
 .look_preset { background: #2a2c2f; color: #ece6da; }
 .look_preset.light { background: #eeebe4; color: #1c1b19; }
+.look_preset.navy { background: #213049; }
+.look_preset.black { background: #1d1d1f; }
 .look_mini { display: block; width: 100%; height: auto; }
 .look_preset_name { font-size: 11px; font-weight: 600; line-height: 1.2; }
 .look_fine_toggle { display: block; width: 100%; margin-top: 10px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
