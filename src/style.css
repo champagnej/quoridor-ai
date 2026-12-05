@@ -1012,6 +1012,10 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
             "board .";
         align-content: center;
     }
+    /* The slot is square for every map now, so a tall or wide map no longer centres the page on its own. On a short
+       window that rule moved the board and the map list up and down as you hovered square and non-square maps. */
+    body:has(#board_table_container.rectangular) { display: block; }
+    .app:has(> #board_table_container.rectangular) { min-height: 100svh; }
     /* The players read as a small scoreboard in the panel. */
     .app:not(.analyzing) .player_panel { height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface); }
     [data-theme="light"] .app:not(.analyzing) .player_panel { border: 1px solid var(--line); background: none; }
@@ -1024,6 +1028,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
        size, rows and position, so moving between them never shifts the board or the panel. */
     .app:not(.analyzing):has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) {
         --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px);
+        /* The slot, not the map: a tall or wide map (Soccer) used to shrink this column to the map's width, so the
+           square slot spilled under the map list (his catch, 2026-12-04). */
+        grid-template-columns: var(--board-table-side-length) 340px;
         grid-template-rows: auto auto auto auto 1fr;
         grid-template-areas: "board setup" "board setup" "board setup" "board setup" "board setup";
         align-items: start;
