@@ -31,6 +31,7 @@ on branch `any-net`. The 11×11 score never picks the teacher, so it stays an ho
 | 0.17.35 | about 8:15 PM | Values fences much less on other sizes: a spare fence 0.6 of a step (was 1.8), fence potential 0.3 (was 0.6). It read 80-90% while 3 steps behind. | 10 of 10 against 0.17.34 from his blunder positions (e5ys plies 6, 8, 12; ldsh plies 8, 10). 72-game check running. |
 | 0.17.36 | about 8:25 PM | 9×9 maps with their own goal squares (Control the center) use the any-size bot instead of the far-row net. | None yet. His ask: "can you make this bot play me on a 9x9?" |
 | 0.17.38 | about 9:05 PM | Once lost (under 5%) on boards other than standard 9×9, it no longer places fences that leave his route the same length. From his gyf1 and wz1h, where it did this at 0-3%. | 19 of 38 against 0.17.36 at 500 ms from his 7×7 games, margins within noise. Shipped for the look, like 0.17.34. |
+| 0.17.39 | about 9:20 PM | The 0.17.38 check also runs in its last-ditch "delay his finish" mode, which had skipped it (his va3j, ply 45 at 4%). | At va3j ply 47 the old bot placed empty fences at 3-4% (va7, hh9). The new one steps toward its goal. |
 
 Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.17.19.
 

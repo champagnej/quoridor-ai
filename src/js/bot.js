@@ -550,7 +550,8 @@ class Bot {
             if (ni > bn || (ni === bn && ni > 0 && this._nodeMean(pool, i) > this._nodeMean(pool, bestIdx))) bestIdx = i;
         }
         const delaying = pool.score?.delaySide === rootState.toMove;
-        const best = delaying ? rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst]
+        const best = delaying
+            ? this._dropEmptyWall({ children: rootChildren }, rootState, rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst])
             : this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
         const bestMove = best.move;
         const winRate = best.n ? best.w / best.n : 0.5;
@@ -1068,6 +1069,39 @@ class Bot {
             Math.abs(before[p].setups - after[p].setups) < 1e-9);
     }
 
+    // His rule (2026-12-03): a lost bot never places a fence that does nothing. "at that point at least moving
+    // gets you one step closer, but if you're dead lost, then at least try to do the fences". So an empty fence
+    // gives way to the fence that lengthens his path most, or else to the best step toward the goal. Off on standard
+    // 9x9: at 3% in 5-vs-unlimited games it cut empty fences (6 vs 10) but lost by more (18.8 vs 16.5 steps).
+    // His ask (2026-12-04, 7x7 center, games gyf1 and wz1h): at 0-3% it still placed fences that changed his route
+    // by nothing, losing by more than it had to. On generic boards this is on below 5%. At 500 ms on 7x7 center
+    // with 10 fences it scored 19 of 38 against the old Expert, margins within noise (6.3 lost vs 6.1 won).
+    // It also runs after the lost bot's delay choice, which skipped it in 0.17.38 (his 9x9 game va3j, ply 45).
+    _dropEmptyWall(root, rootState, best) {
+        const h0 = rootState.H0 ?? H0;
+        const below = rootState.generic ? this.o.noEmptyWallsBelowGeneric : this.o.noEmptyWallsBelow;
+        if (best.move < h0 || (best.n ? best.w / best.n : 0) >= below) return best;
+        const t = rootState.turn & 1, op = 1 - t;
+        const map = rootState.distMap(t, this.map0), here = map[rootState.pos[t]], opDist = rootState.dist(op);
+        const tmp = (this.gainState = this.gainState || new this.s.constructor());
+        const gain = ch => {
+            if (ch.move < h0) return here - map[ch.move];
+            tmp.copyFrom(rootState);
+            tmp.play(ch.move);
+            return tmp.dist(op) - opDist;
+        };
+        if (gain(best) > 0) return best;
+        let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
+        for (const ch of root.children) {
+            if (ch.n === 0) continue;
+            const g = gain(ch);
+            if (ch.move >= h0) {
+                if (g > wallGain || (g === wallGain && wall && ch.n > wall.n)) { wall = ch; wallGain = g; }
+            } else if (g > stepGain || (g === stepGain && ch.n > step.n)) { step = ch; stepGain = g; }
+        }
+        return wall || step || best;
+    }
+
     preferProgress(root, rootState, best) {
         // His catch (2026-12-04, 7x7 center, ply 12): sure it was winning, the bot put a fence behind its own pawn
         // that changed nothing for either side. A pass gives way to the most searched move that does something.
@@ -1098,25 +1132,9 @@ class Bot {
             tmp.play(ch.move);
             return tmp.dist(op) - opDist;
         };
-        // His rule (2026-12-03): a lost bot never places a fence that does nothing. "at that point at least moving
-        // gets you one step closer, but if you're dead lost, then at least try to do the fences". So an empty fence
-        // gives way to the fence that lengthens his path most, or else to the best step toward the goal. Off by
-        // default: at 3% in 5-vs-unlimited games it cut empty fences (6 vs 10) but lost by more (18.8 vs 16.5 steps).
-        // His ask (2026-12-04, 7x7 center, games gyf1 and wz1h): at 0-3% it still placed fences that changed his route
-        // by nothing, losing by more than it had to. On generic boards this is on below 5%. At 500 ms on 7x7 center
-        // with 10 fences it scored 19 of 38 against the old Expert, margins within noise (6.3 lost vs 6.1 won).
-        const emptyBelow = rootState.generic ? this.o.noEmptyWallsBelowGeneric : this.o.noEmptyWallsBelow;
-        if (best.move >= h0 && bestMean < emptyBelow && gain(best) <= 0) {
-            let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
-            for (const ch of root.children) {
-                if (ch.n === 0) continue;
-                const g = gain(ch);
-                if (ch.move >= h0) {
-                    if (g > wallGain || (g === wallGain && wall && ch.n > wall.n)) { wall = ch; wallGain = g; }
-                } else if (g > stepGain || (g === stepGain && ch.n > step.n)) { step = ch; stepGain = g; }
-            }
-            if (wall || step) return wall || step;
-        }
+        // His rule (2026-12-03): a lost bot never places a fence that does nothing (see _dropEmptyWall).
+        const kept = this._dropEmptyWall(root, rootState, best);
+        if (kept !== best) return kept;
         if (best.move >= h0 && bestMean < this.o.marginFrom) return best;
         const floor = losing ? -Infinity : bestMean - this.o.progressMargin;
         const wallsMayReplace = !losing && bestMean >= this.o.marginFrom;

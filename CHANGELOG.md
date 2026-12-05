@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.39 (2026-12-04)
+
+- **The empty-fence fix now covers the bot's last-ditch mode too.** Once it's below 3%, the bot tries to delay your
+  finish, and that path skipped the 0.17.38 check. In your 9×9 game va3j it still placed a fence that changed
+  nothing at 4%. Bot 0.17.39.
+
 ## 0.17.38 (2026-12-04)
 
 - **A lost bot stops placing fences that do nothing.** On boards other than standard 9×9, once its win chance is
