@@ -41,7 +41,10 @@ function shape(rows, cols) {
 // Use dimensions, since older saved or worker positions may carry the old compatibility flag.
 function usesGeneric(game) {
     const rows = game.size ?? 9;
-    return rows !== 9 || (game.width ?? rows) !== 9;
+    if (rows !== 9 || (game.width ?? rows) !== 9) return true;
+    // 9x9 with its own goal squares, like Control the center: the learned 9x9 net only knows far-row goals and
+    // fenced its own back row there, so these maps use the any-size bot (his ask, 2026-12-04).
+    return !!game.board?.pawns?.some(pawn => pawn.goals);
 }
 
 function toOriginalMove(move, rows, cols = rows) {

@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.36 (2026-12-04)
+
+- **9×9 maps with their own goal squares use the any-size bot (bot 0.17.36).** Control the center 9×9 and other
+  9×9 maps with custom goals now get the bot that beat him twice on 7×7. The regular 9×9 game, with far-row goals,
+  keeps its learned net.
+
 ## 0.17.35 (2026-12-04)
 
 - **Expert stops overrating its fences on boards other than 9×9 (bot 0.17.35).** A spare fence now counts 0.6 of a
