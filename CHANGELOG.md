@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.30 (2026-12-04)
+
+- **A new layout (his round 3 picks).** One rail holds every place instead of header buttons. New game,
+  About and Analysis are less crowded, and the Analysis panes fill a phone screen. A new Customize page holds the
+  look settings. The bot is unchanged (0.17.29).
+
 ## 0.17.29 (2026-12-04)
 
 - **A stronger Expert on boards other than 9×9 (bot 0.17.29).** Two fixes to how it values fences:
