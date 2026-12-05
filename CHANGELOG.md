@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.45 (2026-12-05)
+
+- **Type any starting fence count.** Tap the number next to either fence slider on New game and type 0 to 99. The
+  slider still goes 0 to 20, then ∞. This is for stepping the bot up from 20 fences toward unlimited (25, 30, 40...)
+  to find where it breaks down. Bot unchanged (0.17.43).
+
 ## 0.17.44 (2026-12-04)
 
 - **Maps screen fixed.** Hovering or picking a tall map (like Soccer) shrank the board's column, so the board slid
