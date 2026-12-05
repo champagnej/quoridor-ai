@@ -534,6 +534,70 @@ class State {
     // Fable 5.2's keep-list (2026-12-04): mark the squares on both pawns' routes once each given block is down, so
     // the pruned list also keeps fences beside the route a side falls back on. His hf5 (8ol8) and hj7 (4cid) sit
     // there. They change no route now, so the plain list dropped them and the search could not see them at all.
+    // His forced-walk idea (2026-12-05): "in an open region that number can approach the region's size, in a sealed
+    // corridor it's just the corridor's length". Pawn p can only be forced through squares on some simple path (no
+    // square twice) to its goal; the other side can never force it into a dead-end pocket. Those squares are one
+    // biconnected block: join every goal square to an extra node T, add an edge pawn-T, and count the block holding
+    // that edge (Tarjan, iterative). Returns that count, an upper bound on how far p can be forced to walk. O(cells).
+    regionSize(p) {
+        const {cols, cells} = this.shape, open = this.open, start = this.pos[p], wins = this.rules.wins, bit = 1 << p;
+        if (wins[start] & bit) return 0;
+        const goals = this.rules.goals[p], T = cells, n = cells + 1;
+        let b = this.regionBufs;
+        if (!b || b.n !== n) {
+            b = this.regionBufs = {n, disc: new Int32Array(n), low: new Int32Array(n), sNode: new Int32Array(n),
+                sPar: new Int32Array(n), sIt: new Int32Array(n), eu: new Int32Array(4 * n + 8), ev: new Int32Array(4 * n + 8),
+                mark: new Int32Array(n), stamp: 0};
+        }
+        const {disc, low, sNode, sPar, sIt, eu, ev, mark} = b;
+        disc.fill(-1);
+        // Neighbor k of v, or -1 when that slot is empty; -2 past the end.
+        const nb = (v, k) => {
+            if (v === T) return k < goals.length ? goals[k] : k === goals.length ? start : -2;
+            if (k < 4) {
+                if (!(open[v] & (1 << k))) return -1;
+                return k === 0 ? v - cols : k === 1 ? v + cols : k === 2 ? v - 1 : v + 1;
+            }
+            if (k === 4) return wins[v] & bit ? T : -1;
+            if (k === 5) return v === start ? T : -1;
+            return -2;
+        };
+        let time = 0, top = 0, et = 0, answer = 0;
+        disc[T] = low[T] = time++;
+        sNode[0] = T; sPar[0] = -1; sIt[0] = 0;
+        while (top >= 0) {
+            const u = sNode[top], v = nb(u, sIt[top]++);
+            if (v === -1) continue;
+            if (v !== -2) {
+                if (disc[v] === -1) {
+                    eu[et] = u; ev[et++] = v;
+                    disc[v] = low[v] = time++;
+                    top++; sNode[top] = v; sPar[top] = u; sIt[top] = 0;
+                } else if (v !== sPar[top] && disc[v] < disc[u]) {
+                    eu[et] = u; ev[et++] = v;
+                    if (disc[v] < low[u]) low[u] = disc[v];
+                }
+                continue;
+            }
+            top--;
+            if (top < 0) break;
+            const w = sNode[top];
+            if (low[u] < low[w]) low[w] = low[u];
+            if (low[u] >= disc[w]) {
+                const stamp = ++b.stamp;
+                let count = 0, extra = false, x, y;
+                do {
+                    x = eu[--et]; y = ev[et];
+                    if (mark[x] !== stamp) { mark[x] = stamp; count++; }
+                    if (mark[y] !== stamp) { mark[y] = stamp; count++; }
+                    if ((x === T && y === start) || (y === T && x === start)) extra = true;
+                } while (!(x === w && y === u));
+                if (extra) return count - 1;
+            }
+        }
+        return answer;
+    }
+
     markBlockRoutes(blocks) {
         const {delta} = this.shape;
         const near = this.blockNear || (this.blockNear = new Uint8Array(this.shape.cells));

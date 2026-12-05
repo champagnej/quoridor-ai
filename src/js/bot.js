@@ -37,6 +37,7 @@ const DEFAULTS = {
     scoreLostBelow: 0.03, // ...clearly behind = the bot's own win chance on its last move was below this
     delayBelow: 0.03,     // use the delay tie-break when this search puts our chances below 3%
     noPassFences: 1,      // other sizes: never play a fence that changes no route and no fence threat (preferProgress)
+    passTol: 0.05,        // ...only when the replacement scores within this of the fence (Infinity = always, as before 0.17.50)
     noEmptyWallsBelow: 0, // below this win chance, a fence that adds nothing to the opponent's path gives way (0: off)
     noEmptyWallsBelowGeneric: 0.05, // the same on other sizes and goals (his ask, 2026-12-04: lost, it padded his margin)
     c: 0.2,               // UCT constant inside the sqrt, as in the original
@@ -58,6 +59,8 @@ const DEFAULTS = {
     blockParryMin: 4,     // ...only when that block nets at least this many steps
     blockParryVisits: 5,  // ...given once a node has this many visits
     histK: 4,             // same gate: weight, in visits, of the fence history in selection (0 = off)
+    regionK: 0,           // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off)
+    regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
     parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
@@ -1162,6 +1165,7 @@ class Bot {
         // His catch (2026-12-04, 7x7 center, ply 12): sure it was winning, the bot put a fence behind its own pawn
         // that changed nothing for either side. A pass gives way to the most searched move that does something.
         // Exact waiting games, where a pass can be the point, are solved before the search (waiting.js).
+        const mean = x => (x.n ? x.w / x.n : 0);
         if (rootState.generic && this.o.noPassFences && best.move >= rootState.H0 && this.passFence(rootState, best.move)) {
             let alt = null;
             for (const ch of root.children) {
@@ -1169,12 +1173,14 @@ class Bot {
                 if (ch.move >= rootState.H0 && this.passFence(rootState, ch.move)) continue;
                 alt = ch;
             }
-            if (alt) best = alt;
+            // Only a tiebreak, not a veto (2026-12-05, bot-vs-bot on 11x11): the rule threw away the first piece of a
+            // barrier. At ply 3 the search gave hh6 27,042 of 32,000 looks at 84% and the rule played ve7 at 70%; in the
+            // unlimited game it swapped vb9 at 55% for a pawn step at 41%, and that side lost by one step.
+            if (alt && mean(alt) >= mean(best) - this.o.passTol) best = alt;
         }
         const t = rootState.turn & 1, op = 1 - t;
         const map = rootState.distMap(t, this.map0);
         const here = map[rootState.pos[t]];
-        const mean = x => (x.n ? x.w / x.n : 0);
         const bestMean = mean(best);
         const losing = bestMean < 0.1; // original heuristic: when lost, keep racing
         // Short of a near-sure win, the search's wall stands: overriding its wall timing in close games leaned
@@ -1842,7 +1848,19 @@ class Bot {
         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
             availableFenceSteps(a0, w1, perFence)) : 0;
         const potential = (1 - high) * POTENTIAL_PRICE * (fencePotential(a1, w0) - fencePotential(a0, w1));
-        return direct + available + (1 - one) * spare + potential;
+        return direct + available + (1 - one) * spare + potential + this.regionBalance(s, w0, w1);
+    }
+
+    // His forced-walk idea (2026-12-05): with fences to spare, an open region is a liability and a sealed one is safe.
+    // regionSize counts the squares a pawn could ever be forced through; past its route, each one is worth regionRate
+    // steps to the other side, capped by the fences it holds. In his unlimited games he sealed first in every win
+    // (9qmm ply 10: his region 121 -> 34, the bot's stayed 91), and the bot still read itself at 37-43%.
+    // Boards over 81 cells, or both sides over 20 fences: 7x7 and 9x9 with 20 or fewer stay as they were.
+    regionBalance(s, w0, w1) {
+        const o = this.o;
+        if (!(o.regionK > 0) || !(s.shape.cells > 81 || (w0 > 20 && w1 > 20))) return 0;
+        const ex = (p, w) => Math.min(o.regionRate * Math.max(0, s.regionSize(p) - s.dist(p)), w);
+        return o.regionK * (ex(1, w0) - ex(0, w1));
     }
 
     evaluateRace(s, wantMargin, mover, d0, d1, attack = null) {
