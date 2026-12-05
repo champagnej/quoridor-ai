@@ -12,10 +12,10 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.17.61";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.17.62";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
-const BOT_VERSION = "0.17.60";
+const BOT_VERSION = "0.17.62";
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 

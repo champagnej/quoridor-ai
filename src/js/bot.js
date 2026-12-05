@@ -73,6 +73,7 @@ const DEFAULTS = {
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
     balanceProgress: 1,   // region-gate boards: among near-sure wins, play the move that most improves the full balance (0 = steps gained)
+    balanceMinCells: 169, // ...on boards with at least this many cells (13x13 and up since 0.17.62; 11x11 and 9x9 went 7/20 and 3/6 vs 0.17.57)
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
@@ -1239,7 +1240,9 @@ class Bot {
         // steps, so it no longer counts here. What counts for the mover is what it has done to his route plus what
         // its next fence would add (on an open board no single fence adds a step, but hf3 then ve2 adds 4), against
         // its own route plus what his fences can still add to it.
-        const regionGate = this.o.balanceProgress && rootState.generic &&
+        // 0.17.62: only from 13x13 (balanceMinCells). Every position he flagged was 13x13 or bigger, and bot-vs-bot
+        // against 0.17.57 it won 7 of 20 from his 11x11 starts and 3 of 6 on 9x9 (21 of 58 over all sizes).
+        const regionGate = this.o.balanceProgress && rootState.generic && rootState.shape.cells >= this.o.balanceMinCells &&
             (rootState.shape.cells > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
         const balance = st => {
             const o = this.o;
