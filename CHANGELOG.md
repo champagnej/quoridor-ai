@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.73 (2026-12-05)
+
+- **Look is now Theme.** The side bar's button, its page title and the Settings button all say Theme.
+
 ## 0.17.72 (2026-12-05)
 
 - **Shorter credits.** About > About now says in two lines that this game is modified from Kyutae Lee's Quoridor AI,
