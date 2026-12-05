@@ -65,7 +65,7 @@ const DEFAULTS = {
     robustPick: 0.05,     // boards of robustMinCells+: a root move with robustShare of the top visits that reads this much higher is played instead (0 = off). 10/16 vs 0.17.53 on 15x15+19x19
     robustShare: 0.5,
     robustMinCells: 121,  // ...from 11x11 (0.17.55: 6/8 on 13x13, 10/20 on his 11x11 starts vs 0.17.54)
-    swingMinCells: 225,   // ...on boards with at least this many cells (15x15)
+    swingMinCells: 300,   // ...on boards with at least this many cells (18x18 and 19x19; on 13x13 and 15x15 it sealed later and lost, 0.17.56)
     swingScale: 40,       // same gate: the leaf's slope is evalScale * swingScale / (swingScale + swing), swing = both sides' region exposure (0 = off). 5/8 on 19x19, 13/26 on 11x11-9x9 vs 0.17.51
     regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
     regionPriorVisits: 50, // ...given once a node has this many visits
@@ -1938,7 +1938,7 @@ class Bot {
         } else if (attack !== null) {
             // A lead counts for less while the race can still swing a lot (19x19 with ~90 fences each). Without
             // this the side a few steps behind reads 0%, sees every move as equal and stops fighting (12/5).
-            // Only from 15x15 up: on 13x13 the flat curve sealed later and lost 2/8 twice (0.17.53).
+            // Only on big boards (swingMinCells): on 13x13 and 15x15 the flat curve sealed later and lost (0.17.53, 0.17.56).
             const k = o.swingScale > 0 && s.shape.cells >= o.swingMinCells ? o.evalScale * o.swingScale / (o.swingScale + this.leafSwing) : o.evalScale;
             v = 1 / (1 + Math.exp(-k * (diff + o.tempo + (t === 0 ? attack : -attack))));
         } else {

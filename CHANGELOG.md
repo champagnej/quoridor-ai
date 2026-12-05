@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.56 (2026-12-05)
+
+- **The flatter win-chance curve now applies only on 18×18 and 19×19.** On fresh 15×15 starts the bot sealed its own
+  region later with it, and it lost 6 of 8 against 0.17.51. In all 24 of those fresh games on 13×13, 15×15 and 19×19,
+  the side that sealed first won. On 19×19 the curve has won 5 of 8 in all three tests, so it stays there. 15×15
+  now plays like 0.17.51 plus the pick rule from 0.17.55. Bot 0.17.56.
+
 ## 0.17.55 (2026-12-05)
 
 - **The pick rule from 0.17.54 now applies from 11×11 up.** A move with at least half the looks of the most-searched
