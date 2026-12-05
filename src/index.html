@@ -77,7 +77,7 @@
         </nav>
 
         <div class="player_panel top">
-            <div class="pawn pawn1 symbol"></div>
+            <div class="pawn pawn1 black symbol"></div>
             <span class="player_name">AI</span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn1">10</span></span>
         </div>
@@ -138,8 +138,8 @@
                     </div>
                     </div>
                     <div class="side_picker" role="group" aria-label="Your pawn">
-                        <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Light<small>moves first</small></span></button>
-                        <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Dark<small>moves second</small></span></button>
+                        <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Move first<small>as White</small></span></button>
+                        <button type="button" class="side_button" id="play_second"><span class="swatch light"></span><span>Move second<small>as White</small></span></button>
                         <button type="button" class="side_button" id="play_bot_picks"><span>Beat the bot<small>Expert picks the side it thinks wins</small></span></button>
                     </div>
                     </div>
@@ -273,7 +273,7 @@
             </div>
 
         <div class="player_panel bottom">
-            <div class="pawn pawn0 symbol"></div>
+            <div class="pawn pawn0 white symbol"></div>
             <span class="player_name">You</span>
             <span class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
@@ -376,10 +376,10 @@
         <div class="segmented" id="map_tools" role="group" aria-label="Editor tools">
             <button type="button" data-tool="fence" autofocus>Fence</button>
             <button type="button" data-tool="barriers">Barrier</button>
-            <button type="button" data-tool="bottom">Your start</button>
-            <button type="button" data-tool="top">Bot start</button>
-            <button type="button" data-tool="bottom-goals">Your goal</button>
-            <button type="button" data-tool="top-goals">Bot goal</button>
+            <button type="button" data-tool="bottom">White start</button>
+            <button type="button" data-tool="top">Black start</button>
+            <button type="button" data-tool="bottom-goals">White goal</button>
+            <button type="button" data-tool="top-goals">Black goal</button>
             <button type="button" data-tool="erase">Erase</button>
         </div>
         <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
@@ -392,8 +392,8 @@
         </div>
         <div class="field_label">Starting fences</div>
         <div class="fence_picker">
-            <div class="stepper fence_slider" id="map_fences_bottom"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
-            <div class="stepper fence_slider" id="map_fences_top"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
+            <div class="stepper fence_slider" id="map_fences_bottom"><span class="stepper_label">White</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
+            <div class="stepper fence_slider" id="map_fences_top"><span class="stepper_label">Black</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
         </div>
         <p class="map_status" role="status"></p>
         <div class="card_actions">

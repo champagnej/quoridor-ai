@@ -192,6 +192,8 @@ class AnalysisBoard {
         this.newGameWasOpen = !view.htmlNewGameBox.classList.contains("hidden");
         this.resultWasOpen = !view.htmlResultBox.classList.contains("hidden");
         view.controller.pauseForAnalysis();
+        this.playWhite = view.humanWhite;
+        view.humanWhite = record.map?.side !== 2;
         View.removePreviousFadeInoutBox();
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("analyzing");
@@ -248,6 +250,7 @@ class AnalysisBoard {
 
         const view = this.view;
         view.gameLevel = this.playLevel;
+        view.humanWhite = this.playWhite;
         view.game = view.controller.game;
         if (view.game) view.render();
         else view.renderBoard();

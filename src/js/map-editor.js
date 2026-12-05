@@ -228,7 +228,8 @@ class MapEditor {
         }
     }
 
-    // You always play a map's bottom end, as drawn, and Light or Dark only picks who moves first. A side 1/2 picker
+    // A map has two pieces, White (its bottom start, as drawn) and Black (2026-12-05). Play first or second plays White
+    // and picks who moves first; Beat the bot can pick Black. A side 1/2 picker
     // was cut on 12/03 as one control too many (his call). Old games played from side 2 still replay.
     select(id) {
         this.choice = id;
@@ -572,9 +573,9 @@ class MapEditor {
         for (const [t, r, c] of this.draft.fences) View.addWall(this.board, t, r, c, true);
         for (const [i, side] of ["bottom", "top"].entries()) {
             const [r, c] = this.draft[side], pawn = document.createElement("div");
-            pawn.className = "pawn pawn" + i;
+            pawn.className = "pawn pawn" + i + (i ? " black" : " white");
             pawn.setAttribute("role", "img");
-            pawn.setAttribute("aria-label", i === 0 ? "Your start" : "Bot start");
+            pawn.setAttribute("aria-label", i === 0 ? "White start" : "Black start");
             this.board.rows[r * 2].cells[c * 2].appendChild(pawn);
             View.renderFenceStepper(this.steppers[side], this.draft.walls[side]);
         }

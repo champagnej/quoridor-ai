@@ -15,10 +15,13 @@ class View {
 
         this.htmlBoardTable = document.getElementById("board_table");
         View.buildBoard(this.htmlBoardTable, 9);
+        // Which piece you play: White (the map's bottom piece, as drawn) unless the map was turned around for you.
+        // The controller sets it for each game, Analysis for each saved game.
+        this.humanWhite = true;
         this.htmlPawns = [0, 1].map(i => {
             const pawn = document.createElement("div");
             pawn.id = "pawn" + i;
-            pawn.className = "pawn pawn" + i + " hidden";
+            pawn.className = "pawn pawn" + i + (i ? " black" : " white") + " hidden";
             return pawn;
         });
         this.htmlMessageBox = document.getElementById("message_box");
@@ -235,6 +238,13 @@ class View {
         for (const wall of this.htmlBoardTable.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
         for (const pawn of this.htmlPawns) pawn.classList.toggle("hidden", game === null);
 
+        // A pawn's color is the piece it plays, never who moves first (his call, 2026-12-05: "neither player has a
+        // 'side' because the designer can put the pieces to start wherever they want"). So Black can move first.
+        const humanIndex = game && !game.board.pawns[0].isHumanSide ? 1 : 0;
+        this.pawnColors = [0, 1].map(i => !game ? (i ? "black" : "white")
+            : (i === humanIndex) === this.humanWhite ? "white" : "black");
+        this.htmlPawns.forEach((pawn, i) => View.setColor(pawn, this.pawnColors[i]));
+
         // The strip above the board shows the pawn that starts at the top (the AI), the strip below shows you.
         const top = game && !game.board.pawns[0].isHumanSide ? 0 : 1;
         const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
@@ -245,6 +255,7 @@ class View {
             for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
                 el.classList.remove("pawn0", "pawn1");
                 el.classList.add("pawn" + pawnIndex);
+                if (el.classList.contains("pawn")) View.setColor(el, this.pawnColors[pawnIndex]);
             }
             this.htmlStrip["pawn" + pawnIndex] = strip;
             this.htmlWallNum["pawn" + pawnIndex] = strip.querySelector(".wall_num");
@@ -252,8 +263,8 @@ class View {
         strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
         strips[1].querySelector(".player_name").textContent = "You";
 
-        // Goal colors follow the pawns when you change which one moves first.
-        const humanIsLight = game && game.board.pawns[0].isHumanSide;
+        // Goal colors follow the pawns.
+        const humanIsLight = !!game && this.humanWhite;
         this.htmlBoardTable.classList.toggle("human_light", !!humanIsLight);
         this.htmlBoardTable.classList.toggle("human_dark", !!game && !humanIsLight);
         const goals = QMaps.defaultGoals(size, width);
@@ -562,15 +573,18 @@ class View {
         View.markSquares(table, map?.barriers ?? [], map?.goals ?? QMaps.defaultGoals(size, width));
         for (const [t, r, c] of map?.fences ?? []) View.addWall(table, t, r, c, true);
         const mid = Math.floor(width / 2), starts = [map?.bottom ?? [size - 1, mid], map?.top ?? [0, mid]];
+        // A map preview shows it as drawn: White at the bottom, Black at the top.
         starts.forEach(([r, c], i) => {
             table.rows[r * 2].cells[c * 2].appendChild(this.htmlPawns[i]);
             this.htmlPawns[i].classList.remove("hidden");
+            View.setColor(this.htmlPawns[i], i ? "black" : "white");
         });
         const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
         strips.forEach((strip, i) => {
             for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
                 el.classList.remove("pawn0", "pawn1");
                 el.classList.add("pawn" + (1 - i));
+                if (el.classList.contains("pawn")) View.setColor(el, i ? "white" : "black");
             }
             strip.classList.remove("active");
             View.renderFenceCount(strip.querySelector(".wall_num"), i ? fences.human : fences.bot);
@@ -952,7 +966,7 @@ class View {
             if (!valid[r][c]) continue;
             const cell = this.htmlBoardTable.rows[r * 2].cells[c * 2];
             const shadow = document.createElement("div");
-            shadow.className = "pawn pawn" + game.pawnIndexOfTurn + " shadow";
+            shadow.className = "pawn pawn" + game.pawnIndexOfTurn + " " + this.pawnColors[game.pawnIndexOfTurn] + " shadow";
             cell.appendChild(shadow);
             cell.classList.add("pawn_move");
             cell.onclick = click;
@@ -1144,6 +1158,11 @@ class View {
             pawnShadows[i].classList.remove("clicked");
             pawnShadows[i].classList.remove("hidden");
         }
+    }
+
+    static setColor(el, color) {
+        el.classList.toggle("white", color === "white");
+        el.classList.toggle("black", color === "black");
     }
 
     static removePreviousFadeInoutBox() {
