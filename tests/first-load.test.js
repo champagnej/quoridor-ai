@@ -82,6 +82,7 @@ const STATE = `(() => {
         whiteFirst: getComputedStyle($("play_first")).backgroundColor === getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()
             || getComputedStyle($("play_first")).backgroundColor !== getComputedStyle($("play_second")).backgroundColor,
         undoShown: !document.body.classList.contains("competitive"),
+        theme: document.documentElement.dataset.theme, look: v.customize.label(),
     };
 })()`;
 
@@ -115,10 +116,18 @@ test("a first visit starts on the classic game, and a returning player keeps the
         assert.equal(first.rulesAt, 0);
         assert.ok(first.undoShown);
         assert.ok(first.whiteFirst, "White, moving first, is the main button");
+        assert.equal(first.theme, "black");
+        assert.equal(first.look, "Walnut", "a new player starts on Walnut");
+        assert.equal(await b.evaluate(`controller.view.customize.presetTrack.buttons.map(b => b.textContent).join()`),
+            "Walnut,Maple,Card table,Night,Paper");
+        // Reset to default goes back to Walnut from any other look.
+        assert.equal(await b.evaluate(`(() => { const c = controller.view.customize; c.applyPreset(Customize.PRESETS.find(p => p.key === "paper"));
+            document.getElementById("look_reset").click(); return c.label() + "," + document.documentElement.dataset.theme; })()`), "Walnut,black");
 
         // A returning player's own choices stay.
         await b.evaluate(`localStorage.setItem("quoridorRules", "competitive"); localStorage.setItem("quoridorColorFences", "6,8");
-            localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorMaps", JSON.stringify({saved: [], choice: "mode-center", modes: {center: {w: 11, h: 11}}})); true`);
+            localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorTheme", "light");
+            localStorage.setItem("quoridorLook", JSON.stringify(${JSON.stringify({pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"})})); localStorage.setItem("quoridorMaps", JSON.stringify({saved: [], choice: "mode-center", modes: {center: {w: 11, h: 11}}})); true`);
         await load(base + "?again");
         const back = await b.evaluate(STATE);
         assert.equal(back.choice, "mode-center");
@@ -126,6 +135,7 @@ test("a first visit starts on the classic game, and a returning player keeps the
         assert.equal(back.headStart, -2);
         assert.equal(back.competitive, true);
         assert.deepEqual(back.shown, ["11", "11", "6", "8", "Black +2"]);
+        assert.equal(back.look, "Paper", "a returning player keeps their theme");
     } finally {
         await b.close();
         server.close();

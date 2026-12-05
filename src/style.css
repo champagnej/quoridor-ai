@@ -604,8 +604,6 @@ button.button.hidden, input.hidden { display: none; }
 #look_presets button.look_preset.black { background: #1d1d1f; }
 .look_mini { display: block; width: 100%; height: auto; }
 .look_preset_name { font-size: 11px; font-weight: 600; line-height: 1.2; }
-/* While a preset is tried mid-drag, colors cross-fade instead of jumping (Paper is light). */
-:root.theme_fade, :root.theme_fade body, :root.theme_fade :not(.slide_pill) { transition: background-color .3s, color .3s, border-color .3s, fill .3s !important; }
 .look_fine_toggle { display: block; width: 100%; margin-top: 10px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .customize_box:not(.fine_open) #look_fine { display: none; }
 

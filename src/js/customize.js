@@ -31,7 +31,6 @@ class Customize {
             });
         }, i => {
             this.trying ??= {from: this.presetTrack.at, look: this.snapshot()};
-            this.fade();
             if (i === this.trying.from) this.restore(this.trying.look, false);
             else this.tryPreset(Customize.PRESETS[i]);
         });
@@ -109,13 +108,6 @@ class Customize {
     // Shows a preset on the page without saving it.
     tryPreset(p) {
         for (const k of Customize.LOOK_KEYS) this.root.dataset[k] = p.look[k];
-    }
-
-    // A short cross-fade when the page changes theme mid-drag, so sliding onto Paper (light) doesn't flash.
-    fade() {
-        this.root.classList.add("theme_fade");
-        clearTimeout(this.fadeTimer);
-        this.fadeTimer = setTimeout(() => this.root.classList.remove("theme_fade"), 400);
     }
 
     renderPresets() {
@@ -303,10 +295,9 @@ class Customize {
     }
 
     // Back to the current mode's own look. The mode itself stays as chosen.
+    // Reset to default is Walnut, the new-player look (his pick, 2026-12-05).
     reset() {
-        for (const {key} of Customize.FIELDS) if (key !== "theme") delete this.root.dataset[key];
-        this.save();
-        this.render();
+        this.applyPreset(Customize.PRESETS.find(p => p.key === "walnut"));
     }
 }
 
@@ -320,15 +311,16 @@ Customize.IMPLIED = {
 // Walnut in its place.
 Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences"];
 Customize.PRESETS = [
-    {key: "maple", name: "Maple", note: "Maple squares, amber fences",
-        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
-    // Maple's look on the darker wood (his ask, 2026-12-05: "a player may reasonably prefer maple vs walnut").
+    // Walnut first: the look a new player starts on (his order and pick, 2026-12-05: "Walnut, Maple, Card table, Night,
+    // Paper", "I'd like Walnut to be default for a new player"). Maple's look on the darker wood.
     {key: "walnut", name: "Walnut", note: "Walnut squares, amber fences",
         look: {theme: "black", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
-    {key: "night", name: "Night", note: "Slate and navy, crimson fences",
-        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
+    {key: "maple", name: "Maple", note: "Maple squares, amber fences",
+        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
     {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
         look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "moss", fences: "amber"}},
+    {key: "night", name: "Night", note: "Slate and navy, crimson fences",
+        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
     // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
     {key: "paper", name: "Paper", note: "Ink on warm paper",
         look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},

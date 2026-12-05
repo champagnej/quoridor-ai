@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.96 (2026-12-05)
+
+- **Walnut is the default theme.** A new player starts on Walnut, and Reset to default goes back to it. Saved themes
+  stay. The cards now run Walnut, Maple, Card table, Night, Paper.
+- **No lag switching themes.** A click now takes a few milliseconds (it was over 3 seconds for Paper then Maple), and
+  the colors switch at once with no fade.
+
 ## 0.17.95 (2026-12-05)
 
 - **Theme cards switch instantly.** Each click used to work out every Fine-tune color by restyling the whole page,

@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Theme order "Walnut, Maple, Card table, Night, Paper", "Walnut to be default for a new player" | shipped v0.17.96 | none |
+| "there shouldn't be any lag when changing the theme" | shipped v0.17.95-96 (3,346 ms to ~5 ms) | none |
 | Theme: "there's lag if you click through these quickly" | shipped v0.17.95 | none |
 | First visit: "this should be the classic setting when a new player first loads the page" | shipped v0.17.94 (already the default; test added) | none |
 | "left right arrow keys should go left and right on these maps" | shipped v0.17.93 | none |

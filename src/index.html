@@ -14,14 +14,23 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#151617">
-    <!-- Dark mode (Tabletop) is the default for everyone; About > Settings can switch to the light Paper look. Set before
-         the stylesheet loads, so the page never flashes the other theme. -->
+    <!-- A new player starts on Walnut: the black background and walnut board (his pick, 2026-12-05). Saved choices win.
+         Set before the stylesheet loads, so the page never flashes the other theme. -->
     <script>
         (function () {
             let theme = "dark";
             // The background: charcoal ("dark"), dark blue, black or light (js/customize.js BACKGROUNDS).
             const bars = {dark: "#151617", navy: "#0f1724", black: "#000000", light: "#f7f5f0"};
-            try { const saved = localStorage.getItem("quoridorTheme"); if (bars[saved]) theme = saved; } catch (e) { /* storage blocked */ }
+            let fresh = false;
+            try {
+                const saved = localStorage.getItem("quoridorTheme");
+                if (bars[saved]) theme = saved;
+                fresh = saved === null && localStorage.getItem("quoridorLook") === null;
+            } catch (e) { /* storage blocked */ }
+            if (fresh) {
+                theme = "black";
+                document.documentElement.dataset.board = "walnut";
+            }
             document.documentElement.dataset.theme = theme;
             document.querySelector('meta[name="theme-color"]').content = bars[theme];
             // Customize's board, pieces, goal rows and fences, on top of the theme (js/customize.js).
