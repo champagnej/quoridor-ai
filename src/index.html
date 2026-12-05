@@ -103,8 +103,6 @@
                         <h2>New game</h2>
                         <p class="warning hidden" id="new_game_warning">Starting a new game resigns the one in progress.</p>
                     </div>
-                    <!-- The level and the map stay on screen; the fences and head start fold away under Options (his round 3
-                         pick, 2026-12-04). -->
                     <div class="ng_group ng_level">
                     <div class="field_label">Bot level</div>
                     <div class="segmented" id="level_picker">
@@ -130,14 +128,11 @@
                     <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
                     <div class="ng_group ng_options">
-                    <button type="button" class="ng_row" aria-expanded="false"><span class="ng_options_name">Options</span><b data-value="options"></b></button>
-                    <div class="ng_fold">
                     <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
                     <div class="fence_picker">
                         <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
                         <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
                         <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
-                    </div>
                     </div>
                     </div>
                     <div class="side_picker" role="group" aria-label="Your pawn">

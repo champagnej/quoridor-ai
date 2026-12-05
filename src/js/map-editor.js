@@ -89,6 +89,8 @@ class MapEditor {
             else this.persist();
             this.editor.close();
         });
+        // The editor is a page, not a popup, so the rail stays usable (his ask, 2026-12-04). Escape still backs out.
+        this.editor.addEventListener("keydown", event => { if (event.key === "Escape") this.editor.close(); });
         this.editor.addEventListener("close", () => {
             if (this.returnToList) this.showList();
         });
@@ -457,7 +459,14 @@ class MapEditor {
         this.deleteButton.hidden = !this.saved.some(m => m.id === id);
         this.publicBox.checked = !this.saved.find(m => m.id === id)?.private;
         this.returnToList = true;
-        this.editor.showModal();
+        this.editor.show();
+    }
+
+    // A rail place leaves the editor without going back to the map list.
+    leave() {
+        if (!this.editor.open) return;
+        this.returnToList = false;
+        this.editor.close();
     }
 
     selectTool(tool) {
