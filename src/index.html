@@ -282,6 +282,12 @@
         <div id="message_box">Choose a level to start<div id="progress_bar" style="width:0%;"></div></div>
 
         <div class="controls">
+            <!-- The bot offers to give up when it is fully lost (his ask, 2026-12-04). Not a popup: the board stays free. -->
+            <div class="give_up_offer" id="give_up_offer" role="status" hidden>
+                <span class="give_up_text" id="give_up_text">The bot gives up</span>
+                <button type="button" id="give_up_keep">Keep playing</button>
+                <button type="button" id="give_up_accept">Accept</button>
+            </div>
             <div class="confirm_row">
                 <button type="button" id="cancel_button" class="button cancel">Cancel</button>
                 <button type="button" id="confirm_button" class="button confirm">Confirm</button>

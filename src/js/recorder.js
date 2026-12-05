@@ -133,6 +133,22 @@ class GameRecorder {
         this.save();
     }
 
+    // The bot offered to give up ({offeredAt: ply}), and your answer ({answer: "accepted" | "declined"}).
+    // resigned stays yours alone.
+    giveUp(part) {
+        if (!this.rec) return;
+        this.rec.giveUp = Object.assign({}, this.rec.giveUp, part);
+        this.save();
+    }
+
+    // You accepted: the bot resigned and you win. It is a normal win, with no margin since the race never finished.
+    botResign() {
+        if (!this.rec) return;
+        this.rec.result = "human";
+        this.rec.botResigned = true;
+        this.giveUp({answer: "accepted"});
+    }
+
     // His answer to "how did this level feel for its level?" (1 too easy, 3 right, 5 too hard).
     rate(value) {
         if (!this.rec || GameRecorder.isOdds(this.rec)) return;

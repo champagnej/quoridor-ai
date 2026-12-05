@@ -398,6 +398,17 @@ button.button:disabled { opacity: 0.35; }
 button.button.confirm:disabled { background: var(--surface-2); color: var(--muted); opacity: 0.6; }
 button.button.hidden, input.hidden { display: none; }
 
+/* The bot's offer to give up: one line above the game buttons, never over the board (his ask, 2026-12-04). */
+.give_up_offer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.give_up_offer[hidden] { display: none; }
+.give_up_text { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.give_up_offer button { height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-2); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.give_up_offer #give_up_accept { background: var(--accent); color: var(--accent-text); }
+@media (hover: hover) {
+    .give_up_offer button:hover { filter: var(--hover); }
+    .give_up_offer #give_up_accept:hover { filter: var(--hover-primary); }
+}
+
 @media (hover: hover) {
     #confirm_button, #cancel_button { display: none; }
     .confirm_row { display: none; }

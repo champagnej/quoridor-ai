@@ -16,6 +16,8 @@ class Controller {
         this.worker = null;
         this.aiThinking = false;  // a move request is out and its reply has not come back
         this.resigned = false;    // you resigned this game
+        this.botResigned = false; // the bot gave up and you accepted: your win
+        this.giveUp = null;       // null, "offered" (the bot offers to give up) or "declined" (no more offers this game)
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
         if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeOldUnfinished();
@@ -62,7 +64,7 @@ class Controller {
     }
 
     resumeAfterAnalysis() {
-        if (this.game === null || this.resigned) return;
+        if (this.game === null || this.resigned || this.botResigned) return;
         this.setNewWorker();
         // Keep a worker ready for undo from the result.
         if (this.game.winner !== null) return;
@@ -75,6 +77,8 @@ class Controller {
         const positions = QAnalysis.replay(record);
         this.numOfMCTSSimulations = record.level === "expert" ? "expert" : Number(record.level);
         this.resigned = false;
+        this.botResigned = false;
+        this.giveUp = record.giveUp?.answer === "declined" ? "declined" : null;
         this.setNewWorker();
         const m = record.map;
         this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : QMaps.clean(m.map)) : null;
@@ -94,6 +98,8 @@ class Controller {
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1, headStart = 0) {
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
+        this.botResigned = false;
+        this.giveUp = null;
         this.setNewWorker();
         this.map = map ? (side === 2 ? QMaps.rotate(map) : QMaps.clean(map)) : null;
         if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
@@ -132,6 +138,10 @@ class Controller {
                 this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex,
                     this.game.winMargin());
             }
+            if (by === "bot" && this.giveUp === null && this.game.winner === null && this.botIsLost()) {
+                this.giveUp = "offered";
+                if (this.recorder) this.recorder.giveUp({offeredAt: this.gameHistory.length - 1});
+            }
             this.view.render();
             if (this.aiDevelopMode) {
                 this.renderDistancesForAIDevelopMode();
@@ -161,6 +171,7 @@ class Controller {
         }
         this.game = game;
         this.gameHistory.push(Game.clone(this.game));
+        if (this.giveUp === "offered") this.giveUp = null;  // asked again if the bot is still lost after its next move
         if (this.recorder) this.recorder.setLength(this.gameHistory.length - 1);
         this.view.game = this.game;
         this.view.render();
@@ -174,6 +185,7 @@ class Controller {
             this.game = this.gameHistoryTrashCan.pop();
             this.gameHistory.push(Game.clone(this.game));
         } while (!this.game.pawnOfTurn.isHumanPlayer && this.game.winner === null && this.gameHistoryTrashCan.length > 0);
+        if (this.giveUp === "offered") this.giveUp = null;
         if (this.recorder) {
             const result = this.game.winner === null ? null : (this.game.winner.isHumanPlayer ? "human" : "bot");
             this.recorder.setLength(this.gameHistory.length - 1, result);
@@ -193,8 +205,44 @@ class Controller {
         this.setNewWorker();
         this.view.adjustProgressBar(0);
         this.resigned = true;
+        if (this.giveUp === "offered") this.giveUp = null;
         this.game.winner = this.game.board.pawns.find(p => !p.isHumanPlayer);
         if (this.recorder) this.recorder.resign();
+        this.view.render();
+    }
+
+    // The bot gives up (his ask, 2026-12-04: "when the bot is clearly lost, it can say something like it gives up...
+    // as long as the bot doesn't resign till it thinks they're fully lost"). Only Expert offers, since its estimate
+    // is the one he trusts, and only when it is fully lost: its exact solver proved the loss, or it gave itself under
+    // 1% on each of its last 3 moves. Its quick opening moves carry no estimate, so they never count.
+    botIsLost() {
+        if (this.aiDevelopMode || this.numOfMCTSSimulations !== "expert" || !this.recorder?.rec) return false;
+        const searched = m => m.stats && (m.stats.iters > 0 || m.stats.solved) && typeof m.stats.winRate === "number";
+        const lost = m => searched(m) && m.stats.winRate < Controller.GIVE_UP_CHANCE;
+        const bot = this.recorder.rec.moves.filter(m => m.by === "bot");
+        const last = bot.at(-1);
+        if (last && last.stats?.solved && lost(last)) return true;
+        return bot.length >= Controller.GIVE_UP_MOVES && bot.slice(-Controller.GIVE_UP_MOVES).every(lost);
+    }
+
+    // Accept: the bot resigns and you win, for good (no undo, like your own resign). It counts as a normal win; the
+    // record keeps botResigned and no margin, since the race never finished.
+    acceptGiveUp() {
+        if (this.giveUp !== "offered" || this.game.winner !== null || this.resigned) return;
+        this.setNewWorker();
+        this.view.adjustProgressBar(0);
+        this.giveUp = null;
+        this.botResigned = true;
+        this.game.winner = this.game.board.pawns.find(p => p.isHumanPlayer);
+        if (this.recorder) this.recorder.botResign();
+        this.view.render();
+    }
+
+    // Keep playing: no more offers this game, even after undo or redo.
+    declineGiveUp() {
+        if (this.giveUp !== "offered") return;
+        this.giveUp = "declined";
+        if (this.recorder) this.recorder.giveUp({answer: "declined"});
         this.view.render();
     }
 
@@ -213,6 +261,10 @@ class Controller {
         //this.view.render2DArrayToBoard(AI.getShortestDistanceToEveryPosition(this.game.pawnOfTurn, this.game));
     }    
 }
+
+// The bot offers to give up below a 1% win chance on 3 of its moves in a row (or a proven loss).
+Controller.GIVE_UP_CHANCE = 0.01;
+Controller.GIVE_UP_MOVES = 3;
 
 
 class AICompetition {

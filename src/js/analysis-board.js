@@ -83,7 +83,7 @@ class AnalysisBoard {
             const button = document.createElement("button");
             button.type = "button";
             const date = new Date(record.started).toLocaleDateString();
-            const result = record.resigned ? "Resigned" : record.result === "human" ? "Win"
+            const result = record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : "Unfinished";
             button.textContent = date + " · " + this.levelName(record) + " · " + result;
             if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);

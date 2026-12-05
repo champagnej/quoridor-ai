@@ -50,6 +50,15 @@ class View {
             View.cancelWallShadows();
             this.controller.resign();
         });
+        // The bot's offer to give up: one tap either way, and the board stays playable meanwhile.
+        this.giveUpOffer = document.getElementById("give_up_offer");
+        document.getElementById("give_up_accept").onclick = () => {
+            View.removePreviousFadeInoutBox();
+            View.cancelPawnClick();
+            View.cancelWallShadows();
+            this.controller.acceptGiveUp();
+        };
+        document.getElementById("give_up_keep").onclick = () => this.controller.declineGiveUp();
         this.button.undo.onclick = () => {
             this.button.undo.disabled = true;
             this.button.redo.disabled = true;
@@ -527,7 +536,7 @@ class View {
         if (!this.htmlNewGameBox || !this.mapEditor || this.analysis?.positions) return;
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
-        if (game && (game.winner === null && !this.controller.resigned || this.htmlNewGameBox.classList.contains("hidden"))) return;
+        if (game && (game.winner === null && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;
         const shown = hover === undefined ? this.mapEditor.map : hover;
         const map = shown ? QMaps.clean(shown) : null;
         const fences = hover === undefined ? this.fences : map ? {human: map.walls.bottom, bot: map.walls.top} : this.standardFences;
@@ -578,8 +587,13 @@ class View {
     }
 
     gameInProgress() {
-        return this.game !== null && this.game.winner === null && !this.controller.resigned
+        return this.game !== null && this.game.winner === null && !this.gameClosed()
             && this.controller.gameHistory.length > 1;
+    }
+
+    // A resign ends a game for good, whoever resigned: no undo, redo or second resign.
+    gameClosed() {
+        return this.controller.resigned || this.controller.botResigned;
     }
 
     showNewGameBox() {
@@ -653,9 +667,10 @@ class View {
         const level = this.gameLevel;
         const rec = this.controller.recorder && this.controller.recorder.rec;
         // Maps and head starts show the margin too (his ask, 2026-12-03); odds games still stay out of the averages.
-        const m = this.controller.resigned ? null : View.winMargin(this.game);
+        const m = this.gameClosed() ? null : View.winMargin(this.game);
         const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
         document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
+            : this.controller.botResigned ? level + " AI resigned. You win!"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         document.getElementById("result_analyze").hidden = !rec;
@@ -750,7 +765,8 @@ class View {
         this._renderWinChance();
         if (this.game.winner !== null) {
             const humanWon = this.game.winner.isHumanPlayer;
-            this.printMessage(this.controller.resigned ? "You resigned" : humanWon ? "You win!" : this.gameLevel + " AI wins");
+            this.printMessage(this.controller.resigned ? "You resigned" : this.controller.botResigned ? this.gameLevel + " AI resigned"
+                : humanWon ? "You win!" : this.gameLevel + " AI wins");
             // Open the result card once per finish (not again after "See the board").
             if (this.resultShownAt !== this.controller.gameHistory.length) {
                 this.resultShownAt = this.controller.gameHistory.length;
@@ -775,8 +791,13 @@ class View {
             }
         }
         
+        // The bot's offer to give up sits above the game buttons until you answer it (undo or redo clear it).
+        const offer = this.controller.giveUp === "offered" && this.game.winner === null;
+        this.giveUpOffer.hidden = !offer;
+        if (offer) document.getElementById("give_up_text").textContent = this.gameLevel + " AI gives up";
+
         // A resigned game is over for good: no undo, redo or second resign.
-        const resigned = this.controller.resigned;
+        const resigned = this.gameClosed();
         this.button.resign.disabled = resigned || this.game.winner !== null || this.aiDevelopMode;
         if (this.controller.gameHistory.length > 2 && !resigned) {
             this.button.undo.disabled = false;
@@ -1032,7 +1053,7 @@ class View {
     }
 
     enableUndoRedoButtonIfNecessary() {
-        if (this.controller.resigned) return;
+        if (this.gameClosed()) return;
         const gameHistory = this.controller.gameHistory;
         if (gameHistory !== null && gameHistory.length > 2) {
             this.button.undo.disabled = false;
