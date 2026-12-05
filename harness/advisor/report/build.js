@@ -33,18 +33,20 @@ const games = specs.map(spec => {
     const [group, label, dir, name] = spec.split("|");
     const G = JSON.parse(fs.readFileSync(path.join(root, dir, name + ".json"), "utf8"));
     const N = notesFor(dir)[name] || {plies: {}};
-    const snap = (st, terr) => ({pos: st.pos, route: st.route, left: st.left, block: st.block.map(b => ({add: b.add})), terr});
+    // A position packs into 14 numbers (the page unpacks it): pawns, routes, fences left, best blocks, regions, seal costs.
+    const snap = (st, terr) => [...st.pos[0], ...st.pos[1], ...st.route, ...st.left, st.block[0].add, st.block[1].add, ...terr.region, ...terr.seal];
     // Each move's "before" is the previous move's "after", so the page rebuilds it instead of storing it twice.
     const plies = G.plies.map((p, i) => {
         const n = N.plies[i + 1] || {};
-        const row = {mover: p.mover, move: p.move, read: p.read ?? null,
-            top: (p.top || []).map(l => ({moves: l.moves, win: l.win, visits: l.visits})),
-            after: snap(p.after, p.terr), note: n.note || "", weird: n.weird || ""};
+        const row = {mover: p.mover, move: p.move, read: p.read ?? null, a: snap(p.after, p.terr)};
+        if (p.top && p.top.length) row.top = p.top.map(l => ({moves: l.moves, win: l.win, visits: l.visits}));
+        if (n.note) row.note = n.note;
+        if (n.weird) row.weird = n.weird;
         return row;
     });
-    const start = {rows: G.start.rows, cols: G.start.cols, goals: G.start.goals, pos: G.start.pos, ...snap(G.start, G.start.terr)};
+    const start = {rows: G.start.rows, cols: G.start.cols, goals: G.start.goals, p: snap(G.start, G.start.terr)};
     return {group, label, players: G.players, summary: N.summary || autoSummary(G), startNote: N.start || "", start, plies,
-        fences: G.fences.map(f => ({ply: f.ply, by: f.by, v: f.v, r: f.r, c: f.c}))};
+        fences: G.fences.map(f => [f.ply, f.by, f.v, f.r, f.c])};
 });
 const json = JSON.stringify(games).replace(/</g, "\\u003c");
 let html = fs.readFileSync(path.join(__dirname, "template.html"), "utf8");

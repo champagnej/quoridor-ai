@@ -83,7 +83,14 @@ svg.board { width: 100%; max-width: 520px; height: auto; display: block; }
 <script>
 const DATA = /*DATA*/null;
 const INTRO = /*INTRO*/"";
-DATA.forEach(g => g.plies.forEach((m, i) => { m.before = i ? g.plies[i - 1].after : g.start; }));
+// Unpack the 14-number positions and the fence lists that build.js packed.
+const unpack = a => ({pos: [[a[0], a[1]], [a[2], a[3]]], route: [a[4], a[5]], left: [a[6], a[7]], block: [{add: a[8]}, {add: a[9]}],
+  terr: {region: [a[10], a[11]], seal: [a[12], a[13]]}});
+DATA.forEach(g => {
+  Object.assign(g.start, unpack(g.start.p));
+  g.fences = g.fences.map(([ply, by, v, r, c]) => ({ply, by, v, r, c}));
+  g.plies.forEach((m, i) => { m.after = unpack(m.a); m.top = m.top || []; m.before = i ? g.plies[i - 1].after : g.start; });
+});
 let game = 0, ply = 0;
 const $ = id => document.getElementById(id);
 const L = "abcdefghijklmnopqrs";
