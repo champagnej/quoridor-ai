@@ -3,6 +3,10 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.85 (2026-12-05)
+
+- **Rules slides too.** Casual | Competitive uses the same sliding row as Bot level and Map.
+
 ## 0.17.84 (2026-12-05)
 
 - **Size, Fences, Head start.** Three short lines under Map, each with its value on the right (9×9, 10/10, Even). Point

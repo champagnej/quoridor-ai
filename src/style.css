@@ -1218,8 +1218,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 /* Casual | Competitive: one small row; the hint says what Competitive turns off. */
 .ng_rules .field_row { align-items: center; margin-top: 12px; }
 #new_game_main .ng_rules .field_label { margin: 0; }
-.ng_rules_pick { grid-template-columns: 1fr 1fr; width: min(220px, 60%); padding: 2px; }
-.ng_rules_pick button { height: 28px; font-size: 13px; }
+#ng_rules_pick { width: min(220px, 60%); }
+#ng_rules_pick button { height: 28px; font-size: 13px; }
 .ng_rules .ng_hint { margin: 4px 0 0; }
 .ng_rules .ng_hint:empty { display: none; }
 /* A Competitive game: no Undo or Redo, and the win chance stays hidden until the game ends. */

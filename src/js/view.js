@@ -147,13 +147,12 @@ class View {
         this.startButton.onclick = () => this.botPicksSide();
         // Casual (takebacks, the bot's read on show) or Competitive (neither until the game ends). His ask, 2026-12-05.
         try { this.competitive = localStorage.getItem("quoridorRules") === "competitive"; } catch (e) { this.competitive = false; }
-        for (const b of document.querySelectorAll("#ng_rules_pick button")) {
-            b.onclick = () => {
-                this.competitive = b.dataset.rules === "competitive";
-                try { localStorage.setItem("quoridorRules", this.competitive ? "competitive" : "casual"); } catch (e) { /* storage blocked */ }
-                this.renderRules();
-            };
-        }
+        // The same sliding control as Bot level and Map (his ask, 2026-12-05: "for consistency").
+        this.rulesTrack = new SlideTrack(document.getElementById("ng_rules_pick"), ["Casual", "Competitive"], i => {
+            this.competitive = i === 1;
+            try { localStorage.setItem("quoridorRules", this.competitive ? "competitive" : "casual"); } catch (e) { /* storage blocked */ }
+            this.renderRules();
+        });
         this.renderRules();
         // In Casual, tapping the win chance hides or shows it, and the choice is kept for later games.
         try { this.evalHidden = localStorage.getItem("quoridorEvalHidden") === "1"; } catch (e) { this.evalHidden = false; }
@@ -699,11 +698,7 @@ class View {
     }
 
     renderRules() {
-        for (const b of document.querySelectorAll("#ng_rules_pick button")) {
-            const selected = (b.dataset.rules === "competitive") === this.competitive;
-            b.classList.toggle("selected", selected);
-            b.setAttribute("aria-pressed", selected);
-        }
+        this.rulesTrack.set(this.competitive ? 1 : 0);
         document.getElementById("ng_rules_hint").textContent = this.competitive
             ? "No takebacks. The bot's read stays hidden until the end." : "";
     }
