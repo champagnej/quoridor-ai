@@ -4,7 +4,7 @@ Started 2026-12-05. This is the design record for the ladder's rungs 4 and 5 (11
 fences). It says what we tried, in order, why each step followed from the last, and what the numbers showed,
 failures included. Bot versions and their match results also live in `docs/bot-log.md`.
 
-**Status (2026-12-05, about 4 AM CT):** the measures below explain his wins clearly. Bot 0.17.51 turns on region and
+**Status (2026-12-05, 2:30 AM CT):** the measures below explain his wins clearly. Bot 0.17.51 turns on region and
 seal cost together (`regionK` 0.5, `sealK` 1) on boards over 81 cells or when both sides hold over 20 fences. It
 won 16 of 26 against 0.17.50. His own games are the real test. Section 6 has the latest results.
 
@@ -36,7 +36,7 @@ He won all of them.
 - 12/5 (9×11, 9×9): "the map was divided in 2 parts, and i was able to more effectively lengthen the bots path."
 - 12/5 (cylf): vf4 and vf2 "challenge your moves... if i didn't play those moves, you could extend my path by forcing
   me right", and ha4 "locks in my path for good". "you pose a threat, and i respond, much like in chess."
-- 12/5 ~2:30 AM, the idea this document is about: "a measure with something along the lines of how many squares can
+- 12/5 ~1:45 AM, the idea this document is about: "a measure with something along the lines of how many squares can
   the bot be forced to travel... and the bot should want to minimize that number... like a territory metric."
 
 ## 3. What we tried, in order
