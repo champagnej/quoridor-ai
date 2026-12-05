@@ -52,6 +52,7 @@ const DEFAULTS = {
     priorMix: 0,          // other sizes: share of each move's prior spread evenly over all moves (0 = priors as computed)
     backupCut: 0,         // other sizes: prior credit, in steps, for a fence that cuts the other side's backup route
     backupDepth: 2,       // ...only in nodes this many plies below the search root (0 = root only)
+    blockKeep: 1,         // boards over 81 cells: also search fences beside each side's route after its worst single block
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
@@ -1403,7 +1404,14 @@ class Bot {
         }
         if (s.wallsLeft[t] > 0) {
             const prune = this.o.pruneWalls !== false && s.H0 > 81 && np > 0;
-            const candidates = s.wallCandidates(prune), distances = this.fenceDists;
+            // Fable 5.2 (2026-12-04): on big boards also keep fences beside each side's route after its worst single
+            // block. The attack numbers are cached from this node's leaf score, so this costs about two route searches.
+            let keep = null;
+            if (prune && this.o.blockKeep) {
+                const att = s.attackability(true);
+                keep = s.markBlockRoutes([att[0].fence, att[1].fence]);
+            }
+            const candidates = s.wallCandidates(prune, keep), distances = this.fenceDists;
             const cost = s.wallsLeft[t] > 20 ? 1 : this.o.wallWeight;
             let allCuts = null;
             if (this.o.pathCut) {

@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.43 (2026-12-04)
+
+- **The bot can now see your quiet territory moves on boards bigger than 9×9.** To save time, it only looked at
+  fences next to the two current routes or next to a pawn. Your hf5 (8ol8) and hj7 (4cid) were outside that list,
+  so the bot could neither play them nor see them coming. That's where its false 92% came from. Now it also looks
+  at fences beside the route each side would fall back on after its worst single block (Fable's design). At 8ol8
+  ply 5 it finds hf5 for your side, and at 4cid ply 6 it picks hj6 over vb7. 7×7 and 9×9 play exactly as before.
+  Bot 0.17.43.
+
 ## 0.17.42 (2026-12-04)
 
 - **Backup-route change rolled back.** You beat 0.17.41 on 9×9 (xtwr, by 2) and found the earlier bot stronger

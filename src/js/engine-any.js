@@ -531,8 +531,39 @@ class State {
         return this.fenceDistances(id, [0, 0]);
     }
 
-    // Keep fences touching either path, fences around the pawns, and a few quiet setups.
-    wallCandidates(prune) {
+    // Fable 5.2's keep-list (2026-12-04): mark the squares on both pawns' routes once each given block is down, so
+    // the pruned list also keeps fences beside the route a side falls back on. His hf5 (8ol8) and hj7 (4cid) sit
+    // there. They change no route now, so the plain list dropped them and the search could not see them at all.
+    markBlockRoutes(blocks) {
+        const {delta} = this.shape;
+        const near = this.blockNear || (this.blockNear = new Uint8Array(this.shape.cells));
+        near.fill(0);
+        let any = false;
+        for (const id of blocks) {
+            if (id < 0 || this.fences[id]) continue;
+            any = true;
+            const before = this.closeFence(id);
+            for (let q = 0; q < 2; q++) {
+                const map = this.buildDistanceMap(q);
+                let a = this.pos[q];
+                near[a] = 1;
+                while (map[a] > 0 && map[a] !== UNREACHED) {
+                    let moved = false;
+                    for (let d = 0; d < 4 && !moved; d++) {
+                        const b = a + delta[d];
+                        if ((this.open[a] & (1 << d)) && map[b] === map[a] - 1) { a = b; near[a] = 1; moved = true; }
+                    }
+                    if (!moved) break;
+                }
+            }
+            this.restoreFence(id, before);
+        }
+        return any ? near : null;
+    }
+
+    // Keep fences touching either path, fences around the pawns, and a few quiet setups (and, when given, fences
+    // beside the routes marked by markBlockRoutes).
+    wallCandidates(prune, keep = null) {
         const {cols, anchors} = this.shape, {candidates, nearPath} = this;
         candidates.length = 0;
         this.markPaths(prune);
@@ -542,7 +573,8 @@ class State {
         for (let i = 0; i < this.fences.length; i++) {
             if (this.fences[i]) continue;
             const a = anchors[i];
-            if (prune && !(nearPath[a] | nearPath[a + 1] | nearPath[a + cols] | nearPath[a + cols + 1])) {
+            if (prune && !(nearPath[a] | nearPath[a + 1] | nearPath[a + cols] | nearPath[a + cols + 1]) &&
+                !(keep && (keep[a] | keep[a + 1] | keep[a + cols] | keep[a + cols + 1]))) {
                 const r = Math.floor(a / cols), c = a % cols;
                 if (Math.abs(r - mr) + Math.abs(c - mc) > 2 && Math.abs(r - or) + Math.abs(c - oc) > 3 &&
                     (fenceHash(i) >>> 0) % 83 !== 0) continue;
