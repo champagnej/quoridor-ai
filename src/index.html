@@ -31,7 +31,7 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
-            try { const v = localStorage.getItem("quoridorNgV"); if (/^[ABC]$/.test(v || "")) document.documentElement.dataset.ngv = v; } catch (e) { /* storage blocked */ }
+            try { const v = localStorage.getItem("quoridorNgStyle"); if (/^[123]$/.test(v || "")) document.documentElement.dataset.ngstyle = v; } catch (e) { /* storage blocked */ }
         })();
     </script>
 
@@ -105,11 +105,7 @@
                         <h2>New game</h2>
                     </div>
                     <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one").
-                         Comparison build: html[data-ngv] A, B or C lays out how Beat the bot starts. -->
-                    <div class="segmented ng_mode" id="ng_mode" role="group" aria-label="Game">
-                        <button type="button" data-mode="play">Play</button>
-                        <button type="button" data-mode="challenge"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span class="ng_challenge_name">Beat the bot</span></button>
-                    </div>
+                         Comparison build: html[data-ngstyle] 1, 2 or 3 is how loud the challenge button is. -->
                     <div class="ng_group ng_level">
                         <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
                         <div class="level_slider" id="level_slider">
@@ -147,13 +143,33 @@
                             <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
                         </div>
                     </div>
+                    <!-- Casual is the default; Competitive turns off takebacks and the bot's read until the game ends (his ask, 2026-12-05). -->
+                    <div class="ng_group ng_rules" id="ng_rules">
+                        <div class="field_row">
+                            <div class="field_label" id="rules_label">Rules</div>
+                            <div class="segmented ng_rules_pick" id="ng_rules_pick" role="group" aria-labelledby="rules_label">
+                                <button type="button" data-rules="casual">Casual</button>
+                                <button type="button" data-rules="competitive">Competitive</button>
+                            </div>
+                        </div>
+                        <p class="ng_hint" id="ng_rules_hint"></p>
+                    </div>
                     <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
-                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Beat the bot</span><small>Design any map. The bot picks its side. Can you win?</small></span></button>
+                        <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05). -->
+                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Beat the bot</span><small>Think you can win?</small></span><span class="ng_close" aria-hidden="true">×</span></button>
                     </div>
-                    <p class="ng_hint ng_challenge_line" id="ng_challenge_line">Design any map. The bot picks its side. Can you win?</p>
-                    <button type="button" class="primary_button ng_start" id="ng_start" hidden>Start</button>
+                    <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
+                         chance and lead show all game. -->
+                    <blockquote class="ng_taunt" id="ng_taunt" hidden>
+                        <p>In order to prove your dominance, you must beat me at my hardest setting.</p>
+                        <p>I'll even let you design any map, take back any move, and see my thought process during the entire game, because I have nothing to hide.</p>
+                        <p>I bet you still can't beat me.</p>
+                        <p>My one condition is I get to choose the starting side.</p>
+                        <footer>The bot, at Expert</footer>
+                    </blockquote>
+                    <button type="button" class="primary_button ng_start" id="ng_start" hidden>Accept the challenge</button>
                     </div>
                     <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
                     <div class="map_page" id="map_list" hidden>
@@ -288,7 +304,7 @@
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
-            <span class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></span>
+            <button type="button" class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></button>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>
 

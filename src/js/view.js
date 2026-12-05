@@ -62,6 +62,7 @@ class View {
         };
         document.getElementById("give_up_keep").onclick = () => this.controller.declineGiveUp();
         this.button.undo.onclick = () => {
+            if (this.gameCompetitive) return;
             this.button.undo.disabled = true;
             this.button.redo.disabled = true;
             this.button.aiDo.disabled = true;
@@ -73,6 +74,7 @@ class View {
             this.controller.undo();
         };
         this.button.redo.onclick = () => {
+            if (this.gameCompetitive) return;
             this.button.redo.disabled = true;
             this.button.undo.disabled = true;
             this.button.aiDo.disabled = true;
@@ -138,28 +140,41 @@ class View {
         }
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
-        // Beat the bot is a mode you pick, then start (his ask, 2026-12-05: "maybe have it confirm before playing... if
-        // you click beat the bot, it locks it to Expert"). Version C picks a side first and starts every game the same way.
+        // White and Black start a game at once. Beat the bot is a mode you pick, then accept (his ask, 2026-12-05: "maybe
+        // have it confirm before playing... if you click beat the bot, it locks it to Expert"). The taunt shows only
+        // after the tap, since the challenge is a surprise.
         this.challenge = false;
-        this.pickedSide = "white";
-        const version = () => document.documentElement.dataset.ngv || "A";
-        const playSide = humanFirst => {
-            if (version() === "C") {
-                this.pickedSide = humanFirst ? "white" : "black";
-                this.setChallenge(false);
-            } else this.startNewGame(humanFirst, this.numOfMCTSSimulations);
+        document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
+        document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
+        const pick = document.getElementById("play_bot_picks");
+        pick.onclick = () => {
+            this.setChallenge(!this.challenge);
+            pick.classList.remove("fresh");
+            // On a phone the taunt and Accept land below the fold, so bring them up.
+            if (this.challenge) this.startButton.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+            try { localStorage.setItem("quoridorChallengeSeen", "1"); } catch (e) { /* storage blocked */ }
         };
-        document.getElementById("play_first").onclick = () => playSide(true);
-        document.getElementById("play_second").onclick = () => playSide(false);
-        document.getElementById("play_bot_picks").onclick = () => this.setChallenge(version() === "C" || !this.challenge);
-        for (const b of document.querySelectorAll("#ng_mode button")) b.onclick = () => this.setChallenge(b.dataset.mode === "challenge");
+        try { if (!localStorage.getItem("quoridorChallengeSeen")) pick.classList.add("fresh"); } catch (e) { /* storage blocked */ }
         this.startButton = document.getElementById("ng_start");
-        this.startButton.onclick = () => {
-            if (this.challenge) this.botPicksSide();
-            else this.startNewGame(this.pickedSide === "white", this.numOfMCTSSimulations);
+        this.startButton.onclick = () => this.botPicksSide();
+        // Casual (takebacks, the bot's read on show) or Competitive (neither until the game ends). His ask, 2026-12-05.
+        try { this.competitive = localStorage.getItem("quoridorRules") === "competitive"; } catch (e) { this.competitive = false; }
+        for (const b of document.querySelectorAll("#ng_rules_pick button")) {
+            b.onclick = () => {
+                this.competitive = b.dataset.rules === "competitive";
+                try { localStorage.setItem("quoridorRules", this.competitive ? "competitive" : "casual"); } catch (e) { /* storage blocked */ }
+                this.renderRules();
+            };
+        }
+        this.renderRules();
+        // In Casual, tapping the win chance hides or shows it, and the choice is kept for later games.
+        try { this.evalHidden = localStorage.getItem("quoridorEvalHidden") === "1"; } catch (e) { this.evalHidden = false; }
+        document.getElementById("win_chance").onclick = () => {
+            if (this.gameCompetitive && this.game?.winner === null) return;
+            this.evalHidden = !this.evalHidden;
+            try { localStorage.setItem("quoridorEvalHidden", this.evalHidden ? "1" : "0"); } catch (e) { /* storage blocked */ }
+            this._renderWinChance();
         };
-        // Comparison build: B shows his other name for it (2026-12-05: "maybe something like Challenge the bot").
-        if (version() === "B") for (const el of document.querySelectorAll(".ng_challenge_name")) el.textContent = "Challenge the bot";
         this.setChallenge(false);
 
         this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
@@ -385,6 +400,12 @@ class View {
         // Counts and head start are White's and Black's; the controller turns the counts into yours and the bot's.
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side,
             View.humanHeadStart(this.headStart, side));
+        // Beat the bot always plays Casual, since the taunt promises takebacks and its thought process.
+        this.setCompetitive(!botPick && this.competitive);
+        if (this.gameCompetitive && this.controller.recorder?.rec) {
+            this.controller.recorder.rec.competitive = true;
+            this.controller.recorder.save();
+        }
         // The bot's pick shows in the status line for the first moves, so it isn't lost under "Your turn".
         this.botPickNote = botPick ? "Beat the bot: it picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
         if (botPick && this.controller.recorder?.rec) {
@@ -443,7 +464,7 @@ class View {
             button.disabled = false;
             this.startNewGame(best.humanFirst, this.numOfMCTSSimulations,
                 {botChance: 1 - best.humanChance, options: results, symmetric});
-        })().catch(() => { button.disabled = false; this.renderStart(); });
+        })().catch(() => { button.disabled = false; label.textContent = "Accept the challenge"; });
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
@@ -453,6 +474,7 @@ class View {
         this.resultShownAt = null;
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
         this.humanFirst = record.humanFirst;
+        this.setCompetitive(!!record.competitive);
         this.controller.resumeGame(record);
     }
 
@@ -661,29 +683,30 @@ class View {
 
     setChallenge(on) {
         this.challenge = on;
-        const box = this.htmlNewGameBox;
-        box.classList.toggle("challenge", on);
-        for (const b of document.querySelectorAll("#ng_mode button")) {
-            const selected = (b.dataset.mode === "challenge") === on;
-            b.classList.toggle("selected", selected);
-            b.setAttribute("aria-pressed", selected);
-        }
+        this.htmlNewGameBox.classList.toggle("challenge", on);
         const pick = document.getElementById("play_bot_picks");
         pick.classList.toggle("selected", on);
         pick.setAttribute("aria-pressed", on);
-        for (const [id, side] of [["play_first", "white"], ["play_second", "black"]]) {
-            const b = document.getElementById(id), selected = !on && this.pickedSide === side;
-            b.classList.toggle("picked", selected);
-        }
+        document.getElementById("ng_taunt").hidden = !on;
+        this.startButton.hidden = !on;
+        if (!this.startButton.disabled) this.startButton.textContent = "Accept the challenge";
         this.renderLevel();
-        this.renderStart();
     }
 
-    // One Start button: always in version C, and for Beat the bot in A and B.
-    renderStart() {
-        const v = document.documentElement.dataset.ngv || "A";
-        this.startButton.hidden = !(this.challenge || v === "C");
-        this.startButton.textContent = this.challenge ? (v === "B" ? "Start the challenge" : "Start: the bot picks its side") : this.pickedSide === "white" ? "Play as White" : "Play as Black";
+    renderRules() {
+        for (const b of document.querySelectorAll("#ng_rules_pick button")) {
+            const selected = (b.dataset.rules === "competitive") === this.competitive;
+            b.classList.toggle("selected", selected);
+            b.setAttribute("aria-pressed", selected);
+        }
+        document.getElementById("ng_rules_hint").textContent = this.competitive
+            ? "No takebacks. The bot's read stays hidden until the end." : "";
+    }
+
+    // A Competitive game hides Undo, Redo and the win chance until it ends; the record still keeps every estimate.
+    setCompetitive(on) {
+        this.gameCompetitive = on;
+        document.body.classList.toggle("competitive", on);
     }
 
     // A game on the board that hasn't ended, even before its first move.
@@ -981,6 +1004,17 @@ class View {
             if (typeof chances[k] === "number") chance = chances[k];
         }
         el.classList.remove("hidden");
+        const live = this.game.winner === null;
+        el.classList.toggle("off", live && (this.gameCompetitive || this.evalHidden));
+        if (live && this.gameCompetitive) {
+            el.textContent = "";
+            return;
+        }
+        if (live && this.evalHidden) {
+            el.textContent = "Show win %";
+            el.title = "Show the bot's estimate of your chance to win";
+            return;
+        }
         // Short enough for one line beside his name (his screenshot, 2026-12-04: it wrapped to three); the title says it
         // in full.
         const lead = this._lead(chance), race = View.raceLead(this.game);
@@ -989,7 +1023,7 @@ class View {
         el.textContent = chance === null ? short : short ? short + " · " + percent : percent + " to win";
         el.title = (lead ? "Lead with fences counted: " + lead : race === null ? ""
             : "Race if both just walk: " + View.raceLabel(this.game).replace("Race: ", "")) +
-            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent);
+            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent) + (live ? " · tap to hide" : "");
     }
 
     // The lead in moves with fences counted (QAnalysis.lead), worked out while it is his turn so it never slows the
@@ -1196,7 +1230,7 @@ class View {
     }
 
     enableUndoRedoButtonIfNecessary() {
-        if (this.gameClosed()) return;
+        if (this.gameClosed() || this.gameCompetitive) return;
         const gameHistory = this.controller.gameHistory;
         if (gameHistory !== null && gameHistory.length > 2) {
             this.button.undo.disabled = false;

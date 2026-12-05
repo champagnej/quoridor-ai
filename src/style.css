@@ -1157,39 +1157,64 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_lock { font-weight: 400; }
 #new_game_main .ng_level .field_label { margin-bottom: 0; }
 
-/* Beat the bot: the app's challenge (his ask, 2026-12-05: "make the beat the bot button look cooler"). It is a mode:
-   the level locks at Expert, and one Start button begins (his ask: "it locks it to Expert"). */
+/* Beat the bot: the app's challenge (his ask, 2026-12-05: "something sorta dramatic... but don't make it take too much
+   away from White/Black"). A card under the colors; tap it and the colors step aside for the bot's taunt and Accept.
+   Comparison build: html[data-ngstyle] 1 (quiet), 2 (dashed card, default) or 3 (boss fight). */
 .ng_icon { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .ng_icon .fill { fill: currentColor; }
-.ng_mode, .ng_challenge_line { display: none; }
-.ng_start { width: 100%; height: 52px; margin-top: 10px; font-size: 16px; }
+.ng_start { width: 100%; height: 52px; margin-top: 10px; font-size: 16px; scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .ng_start[hidden] { display: none; }
 .ng_start:disabled { opacity: 0.7; }
-/* A: White and Black start at once; Beat the bot is its own card under them, outlined like a challenge. */
-#play_bot_picks { grid-column: 1 / -1; height: auto; min-height: 56px; padding: 10px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); }
+#play_bot_picks { grid-column: 1 / -1; height: auto; min-height: 56px; padding: 10px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); text-align: left; }
 #play_bot_picks .ng_icon { color: var(--accent); width: 26px; height: 26px; }
-#play_bot_picks > span { display: block; }
+#play_bot_picks > span:not(.ng_close) { display: block; flex: 1; }
+#play_bot_picks .ng_close { display: none; font-size: 22px; line-height: 1; color: var(--muted); }
+#play_bot_picks.selected .ng_close { display: block; }
 #play_bot_picks.selected { border-style: solid; background: color-mix(in srgb, var(--accent) 14%, transparent); }
-/* The bot picks the color, so White and Black step aside until Beat the bot is tapped off. */
-.challenge :is(#play_first, #play_second) { display: none; }
-/* B: Play | Beat the bot as two tabs on top; in the challenge tab one Start button replaces the colors. */
-:root[data-ngv="B"] .ng_mode { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
-:root[data-ngv="B"] .ng_mode button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-:root[data-ngv="B"] .ng_mode .ng_icon { width: 18px; height: 18px; }
-:root[data-ngv="B"] #play_bot_picks { display: none; }
-:root[data-ngv="B"] .challenge .ng_challenge_line { display: block; }
-:root[data-ngv="B"] .challenge .side_picker { display: none; }
-:root[data-ngv="B"] .ng_head { display: none; }
-/* C: pick White, Black or Bot picks, then one Start button for every game. */
-:root[data-ngv="C"] .side_picker { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-:root[data-ngv="C"] :is(#play_first, #play_second, #play_bot_picks) { flex-direction: column; justify-content: center; gap: 4px; height: 64px; padding: 0 6px; text-align: center; background: var(--surface-2); color: var(--text); border: 0; }
-:root[data-ngv="C"] .side_button small { display: none; }
-:root[data-ngv="C"] #play_bot_picks { border: 1.5px dashed var(--accent); }
-:root[data-ngv="C"] #play_bot_picks { grid-column: auto; min-height: 0; padding: 0 6px; }
-:root[data-ngv="C"] .side_button:is(.picked, .selected) { box-shadow: 0 0 0 2px var(--accent); }
-:root[data-ngv="C"] #play_bot_picks.selected { border-style: solid; }
-:root[data-ngv="C"] .challenge :is(#play_first, #play_second) { display: flex; }
-:root[data-ngv="C"] .challenge .ng_challenge_line { display: block; }
+.challenge :is(#play_first, #play_second), .challenge .ng_rules { display: none; }
+/* The taunt, in the bot's voice. */
+.ng_taunt { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 13px; line-height: 1.4; }
+.ng_taunt p { margin: 0 0 4px; }
+.ng_taunt footer { font-size: 12px; color: var(--muted); }
+.ng_taunt footer::before { content: "— "; }
+/* 1: quiet. A plain row, like a link with a target on it. */
+:root[data-ngstyle="1"] #play_bot_picks { min-height: 44px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+:root[data-ngstyle="1"] #play_bot_picks .ng_icon { width: 20px; height: 20px; }
+:root[data-ngstyle="1"] #play_bot_picks.selected { background: none; }
+:root[data-ngstyle="1"] .ng_taunt { border: 0; background: none; padding: 0 4px; font-style: italic; color: var(--muted); }
+/* 3: boss fight. A dark slab with a glowing edge; the taunt reads line by line. */
+:root[data-ngstyle="3"] #play_bot_picks { min-height: 64px; border: 1.5px solid var(--accent); background: linear-gradient(135deg, #1b0f0a, #2a1408 60%, #3a1a08); color: #f6ead8;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root[data-ngstyle="3"] #play_bot_picks .ng_challenge_name { font-size: 17px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+:root[data-ngstyle="3"] #play_bot_picks small { color: #e3b98a; }
+:root[data-ngstyle="3"] #play_bot_picks .ng_icon { width: 30px; height: 30px; color: #ff9a3c; }
+:root[data-ngstyle="3"] #play_bot_picks .ng_close { color: #e3b98a; }
+:root[data-ngstyle="3"] .ng_taunt { border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 10px; background: #140b07; color: #f6ead8; }
+:root[data-ngstyle="3"] .ng_taunt footer { color: #e3b98a; }
+@media (prefers-reduced-motion: no-preference) {
+    /* Until the first tap, the card breathes a little so it gets noticed (his ask: "make it likely that the player will tap it"). */
+    :root:not([data-ngstyle="1"]) #play_bot_picks.fresh { animation: ng_glow 2.4s ease-in-out infinite; }
+    :root[data-ngstyle="3"] #play_bot_picks.fresh .ng_icon { animation: ng_spin 6s linear infinite; }
+    :root[data-ngstyle="3"] .challenge .ng_taunt p, :root[data-ngstyle="3"] .challenge .ng_taunt footer { animation: ng_line 0.5s ease-out backwards; }
+    :root[data-ngstyle="3"] .challenge .ng_taunt p:nth-child(2) { animation-delay: 0.5s; }
+    :root[data-ngstyle="3"] .challenge .ng_taunt p:nth-child(3) { animation-delay: 1.2s; }
+    :root[data-ngstyle="3"] .challenge .ng_taunt p:nth-child(4) { animation-delay: 1.8s; }
+    :root[data-ngstyle="3"] .challenge .ng_taunt footer { animation-delay: 2.3s; }
+}
+@keyframes ng_glow { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 40%, transparent); } }
+@keyframes ng_spin { to { transform: rotate(360deg); } }
+@keyframes ng_line { from { opacity: 0; transform: translateY(4px); } }
+/* Casual | Competitive: one small row; the hint says what Competitive turns off. */
+.ng_rules .field_row { align-items: center; margin-top: 12px; }
+#new_game_main .ng_rules .field_label { margin: 0; }
+.ng_rules_pick { grid-template-columns: 1fr 1fr; width: min(220px, 60%); padding: 2px; }
+.ng_rules_pick button { height: 28px; font-size: 13px; }
+.ng_rules .ng_hint { margin: 4px 0 0; }
+.ng_rules .ng_hint:empty { display: none; }
+/* A Competitive game: no Undo or Redo, and the win chance stays hidden until the game ends. */
+body.competitive :is(#undo_button, #redo_button) { display: none; }
+.win_chance { border: 0; font: inherit; font-size: 13px; cursor: pointer; }
+.win_chance.off { background: none; color: var(--muted); text-decoration: underline dotted; }
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }
