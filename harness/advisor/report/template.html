@@ -26,6 +26,7 @@ p { margin: 0; }
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .tabs button, .nav button { font: 600 0.9rem var(--sans); border: 1px solid var(--line); background: var(--panel); color: var(--fg);
   border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.tabs.games button { font-weight: 400; font-size: 0.85rem; padding: 4px 10px; }
 .tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 .viewer { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -59,7 +60,8 @@ svg.board { width: 100%; max-width: 520px; height: auto; display: block; }
     <div id="intro"></div>
   </header>
 
-  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tabs" role="tablist" id="groups"></div>
+  <div class="tabs games" role="tablist" id="tabs"></div>
 
   <section class="viewer">
     <div class="boardbox">
@@ -81,21 +83,35 @@ svg.board { width: 100%; max-width: 520px; height: auto; display: block; }
 <script>
 const DATA = /*DATA*/null;
 const INTRO = /*INTRO*/"";
+DATA.forEach(g => g.plies.forEach((m, i) => { m.before = i ? g.plies[i - 1].after : g.start; }));
 let game = 0, ply = 0;
 const $ = id => document.getElementById(id);
 const L = "abcdefghijklmnopqrs";
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 $("intro").innerHTML = INTRO;
-DATA.forEach((g, i) => {
+// Two rows of buttons: board sizes, then the games on that size.
+const GROUPS = [...new Set(DATA.map(g => g.group))];
+GROUPS.forEach(name => {
   const b = document.createElement("button");
-  b.textContent = g.label; b.setAttribute("role", "tab"); b.id = "tab" + i;
-  b.onclick = () => { game = i; ply = 0; draw(); };
-  $("tabs").appendChild(b);
+  b.textContent = name; b.setAttribute("role", "tab");
+  b.onclick = () => { game = DATA.findIndex(g => g.group === name); ply = 0; draw(); };
+  $("groups").appendChild(b);
 });
-function sideName(p) { return p === 0 ? "Blue" : "Orange"; }
+function gameTabs() {
+  const tabs = $("tabs"); tabs.innerHTML = "";
+  DATA.forEach((g, i) => {
+    if (g.group !== DATA[game].group) return;
+    const b = document.createElement("button");
+    b.textContent = g.label; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", i === game);
+    b.onclick = () => { game = i; ply = 0; draw(); };
+    tabs.appendChild(b);
+  });
+}
+function sideName(p) { const g = DATA[game]; return (p === 0 ? "Blue" : "Orange") + (g.players ? " (" + g.players[p] + ")" : ""); }
 function draw() {
   const g = DATA[game], n = g.plies.length;
-  [...$("tabs").children].forEach((b, i) => b.setAttribute("aria-selected", i === game));
+  [...$("groups").children].forEach((b, i) => b.setAttribute("aria-selected", GROUPS[i] === g.group));
+  gameTabs();
   $("slider").max = n; $("slider").value = ply;
   $("plyno").textContent = ply === 0 ? "start" : "ply " + ply + "/" + n;
   const {rows, cols, goals} = g.start, S = 40, P = 26, W = cols * S + P, H = rows * S + P;
@@ -123,17 +139,17 @@ function draw() {
   $("board").innerHTML = svg;
   const note = $("note");
   if (ply === 0) {
-    note.innerHTML = `<div class="movehead"><span class="mv">Start</span></div><p class="explain"><b>How it went.</b> ${esc(g.summary)}</p><p class="explain">${esc(g.startNote)}</p>` + statBlock(g.start, null);
+    note.innerHTML = `<div class="movehead"><span class="mv">Start</span></div><p class="explain"><b>How it went.</b> ${esc(g.summary)}</p>${g.startNote ? `<p class="explain">${esc(g.startNote)}</p>` : ""}` + statBlock(g.start, null);
     return;
   }
   const m = g.plies[ply - 1], who = m.mover;
   const lines = m.top.map((l, i) => `<div>${i === 0 ? "<b>" : ""}${esc(l.moves.join(" "))}${i === 0 ? "</b>" : ""} · ${l.win}% · ${l.visits.toLocaleString()} looks</div>`).join("");
-  note.innerHTML = `<div class="movehead"><span class="mv">${esc(m.move)}</span><span class="who ${who ? "b" : "a"}">${sideName(who)}</span><span>reads its chances at <b>${m.read}%</b></span></div>
-    <p class="explain">${esc(m.note || "")}</p>
+  note.innerHTML = `<div class="movehead"><span class="mv">${esc(m.move)}</span><span class="who ${who ? "b" : "a"}">${sideName(who)}</span>${m.read === null || m.read === undefined ? "" : `<span>reads its chances at <b>${m.read}%</b></span>`}</div>
+    ${m.note ? `<p class="explain">${esc(m.note)}</p>` : ""}
     
     ${m.weird ? `<p class="flagged"><b>Worth a look.</b> ${esc(m.weird)}</p>` : ""}
     ${statBlock(m.after, m.before)}
-    <div><div class="stats"><div><span class="k">Its top 3 choices, with the line it expected</span></div></div><div class="lines">${lines}</div></div>`;
+    ${m.top.length ? `<div><div class="stats"><div><span class="k">Its top 3 choices, with the line it expected</span></div></div><div class="lines">${lines}</div></div>` : ""}`;
 }
 function statBlock(a, b) {
   const d = (x, y) => (y === undefined || y === null || x === y ? "" : ` (${x > y ? "+" : ""}${x - y})`);

@@ -180,10 +180,23 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | region leaf 0.5 / 1 | vs 0.17.50, 26 starts | 12/26, 12/26 |
 | 12/5 | seal cost alone, `sealK` 1 / 2 | vs 0.17.50, 26 starts | 13/26 at weight 1, weight 2 lower |
 | 12/5 | **seal cost + region** (`sealK` 1, `regionK` 0.5), shipped as 0.17.51 | vs 0.17.50, 26 starts | **16/26**: 8/12 on 11×11 20-23 (3 pairs won, 1 lost), 4/8 on 11×11 ∞ (every game went to the seat), 4/6 on 9×9 ∞ |
-| 12/5 | 0.17.51 on bigger boards | vs 0.17.50, 13×13, 15×15, 19×19 ∞, 4 starts × 2 seats each | running |
+| 12/5 | 0.17.51 on bigger boards | vs 0.17.50, 13×13, 15×15, 19×19 ∞, 4 starts × 2 seats each, 1 s a move | 13×13 5/8, 15×15 3/8, 19×19 4/8: no clear gain yet. Margins were 3 to 92 steps, and 5 of the 19×19 games hit the 300-move cap |
+| 12/5 | `sealK` 2 alone, `regionK` 1 alone | vs 0.17.51, same big-board starts | 2/8 and 1/8 on 13×13, 1/8 and 4/8 on 15×15. Stopped before 19×19 |
+| 12/5 | both doubled, `sealK` 2 and `regionK` 1 | vs 0.17.51, big boards and the 26 starts | 6/8 on 13×13, 2/8 on 15×15, 9/26 on the 26 starts. Not shipped |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
+
+**What the 24 big-board games show** (0.17.51 vs 0.17.50, 13×13 to 19×19, `harness/advisor/report/from-duel.js`):
+
+- The side whose region first dropped under half the board won 20 of 24. The 4 exceptions were all within 5 steps.
+  This is his idea holding on boards he hasn't played yet.
+- 0.17.51 sealed first in 16 games and won 12 of them. When 0.17.50 sealed first, 0.17.51 won 0 of 8. In 6 of the 12
+  start pairs the same color won both games, so the start often decides who can seal first.
+- At 1 s a move, the first read of 90% or more came by move 14 in every game, often with routes 1 to 4 steps apart,
+  and it was right in only 15 of 24. At full strength (32,000 looks a move) the 15×15 self-play game had no 90% read
+  until move 114 of 120. So the overconfidence comes from thin search on a big board, which is also what his phone
+  gets on 19×19. A flatter win-chance curve (`evalScale` 0.3 instead of 0.55) is the next test.
 
 ## 7. Open problems and next steps
 

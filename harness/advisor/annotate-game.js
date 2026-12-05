@@ -8,7 +8,9 @@
 const fs = require("fs");
 const L = require("./t-lib.js"), {B} = L, {Bot} = require("../../src/js/bot.js");
 const [id, out, itArg = "32000", fenceArg] = process.argv.slice(2);
-const g = L.loadId(id), s = B.state(g.positions[0]);
+// "@path/to/record.json" loads a generated start (harness/advisor/synth-size.js) instead of a saved game.
+const g = id.startsWith("@") ? B.load(require("path").resolve(id.slice(1))) : L.loadId(id);
+const s = B.state(id.startsWith("@") ? g.positions.at(-1) : g.positions[0]);
 if (fenceArg) s.wallsLeft.set([Number(fenceArg), Number(fenceArg)]);
 const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const EXPERT = {earlyStop: 0, marginPlay: 1, waitingPlay: 1, openingMoves: 0, scoreWeight: 0.2, scoreScale: 4};
