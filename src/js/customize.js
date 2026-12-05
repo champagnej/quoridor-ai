@@ -69,7 +69,7 @@ class Customize {
         for (const p of Customize.PRESETS) {
             const b = document.createElement("button"), selected = p === preset && edits === 0;
             b.type = "button";
-            b.className = "look_preset";
+            b.className = "look_preset" + (p.look.theme === "light" ? " light" : "");
             b.classList.toggle("selected", selected);
             b.setAttribute("aria-pressed", selected);
             b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
@@ -226,7 +226,7 @@ Customize.IMPLIED = {
     dark: {board: "maple", pieces: "ivory", pieceStyle: "raised", goals: "honey", fences: "amber"},
     light: {board: "paper", pieces: "ink", pieceStyle: "outlined", goals: "cream", fences: "terracotta"},
 };
-// Presets: whole looks made of the parts below, each passing readable() (his ask, 2026-12-05). The first two are
+// Presets: whole looks made of the parts below, each passing readable() (his ask, 2026-12-05). Maple and Paper are
 // the old Dark and Light defaults. He kept four of the first five (12/5: "Gallery i think we can drop") and asked for
 // Walnut in its place.
 Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences"];
@@ -236,12 +236,13 @@ Customize.PRESETS = [
     // Maple's look on the darker wood (his ask, 2026-12-05: "a player may reasonably prefer maple vs walnut").
     {key: "walnut", name: "Walnut", note: "Walnut squares, amber fences",
         look: {theme: "dark", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
-    {key: "paper", name: "Paper", note: "Ink on warm paper",
-        look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
     {key: "night", name: "Night", note: "Slate and navy, crimson fences",
         look: {theme: "dark", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
     {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
         look: {theme: "dark", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "honey", fences: "amber"}},
+    // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
+    {key: "paper", name: "Paper", note: "Ink on warm paper",
+        look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
 ];
 Customize.FIELDS = [
     {key: "theme", options: [["dark", "Dark"], ["light", "Light"]]},

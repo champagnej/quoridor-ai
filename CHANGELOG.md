@@ -5,9 +5,9 @@ The version shows in the app's About box. Every version stays in git history, an
 
 ## 0.17.74 (2026-12-05)
 
-- **Theme presets.** The Theme page opens with five whole looks to pick with one tap: Maple, Walnut, Paper, Night and
-  Card table. Each sets the mode, pieces, board, goal rows and fences together. Every part can still be changed under
-  Fine-tune, and an edited preset shows as, for example, "Night, edited".
+- **Theme presets.** The Theme page opens with five whole looks to pick with one tap: Maple, Walnut, Night, Card table
+  and Paper, the light one. Each sets the mode, pieces, board, goal rows and fences together. Every part can still be
+  changed under Fine-tune, and an edited preset shows as, for example, "Night, edited".
 
 ## 0.17.73 (2026-12-05)
 
