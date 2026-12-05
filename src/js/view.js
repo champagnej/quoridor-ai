@@ -196,9 +196,9 @@ class View {
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
         this.pages = new Pages(this);
-        // The rail: Play, Theme, About, and Zen while a game is on (his call, 2026-12-05: "you either are playing a game or
-        // starting a new one"). Play shows the game in progress, or New game when there is none. One game at a time: a
-        // new one starts after this one ends (Abort early on, Resign later).
+        // The rail: Play, Theme, About, and Zen while a game is on (his calls, 2026-12-05: "you either are playing a game or
+        // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
+        // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
         const rail = document.querySelector(".rail");
         if (rail) rail.onclick = (e) => {
             let go = e.target.closest("button[data-go]")?.dataset.go;

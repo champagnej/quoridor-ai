@@ -3,6 +3,31 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.77 (2026-12-05)
+
+- **A cleaner side bar.** It is Play, Theme and About, plus Zen while a game is on. Play shows your game, or New game
+  when there isn't one, so the separate New button and the greyed-out buttons are gone. One game at a time: to start
+  over, Abort or Resign first. Closing About goes back to where you were.
+
+## 0.17.76 (2026-12-05)
+
+- **Pick the background.** Theme > Fine-tune has Background in place of Mode: charcoal, dark blue, black or light.
+  Light is the old light mode. A dark preset keeps the dark background you picked.
+
+## 0.17.75 (2026-12-05)
+
+- **Theme presets.** The Theme page opens with five whole looks to pick with one tap: Maple, Walnut, Night, Card table
+  and Paper, the light one. Each sets the mode, pieces, board, goal rows and fences together. Every part can still be
+  changed under Fine-tune, and an edited preset shows as, for example, "Night, edited".
+
+## 0.17.74 (2026-12-05)
+
+- **On 19×19 and 18×18 with more than 10 fences each, the bot plays the seal race.** In your center wins (mfme and
+  4sz9) its attack fences became the walls of your seal, and it never sealed its own half. Now each side is scored
+  by the fences it still needs to wall its open room off, plus 2 steps for every turn the other side is sealed first.
+  The search also looks at fences that wall the route an attack would push you into, like your hr11. In 4sz9 it no
+  longer plays vm9 at move 17 or hp8 at move 21. Games with 10 fences or fewer are unchanged. Bot 0.17.74.
+
 ## 0.17.73 (2026-12-05)
 
 - **Look is now Theme.** The side bar's button, its page title and the Settings button all say Theme.

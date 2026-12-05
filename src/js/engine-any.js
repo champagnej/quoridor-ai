@@ -648,6 +648,57 @@ class State {
         return best === Infinity ? first : best;
     }
 
+    // His seal race (2026-12-05, 19x19 center games mfme and 4sz9: "literally every move 17-33 were mistakes"). The
+    // fewest fences p needs to wall its own route off, so no fence can lengthen it: a tube. Each square on the route
+    // needs its open side edges walled (all but the way in and the way out), about 2 edges a fence. A longer route
+    // along walls and the board edge can need fewer (his 4sz9 tube: route 19 -> 43, sealed with 6.5 fences left).
+    // Cost = steps + lambda x edges, so with lambda 3 walls count first. Dial's buckets over (square, way in): edge
+    // costs are 1, 4, 7 or 10. Returns {fences, steps, edges}, or null when no goal is reachable. With `out`, marks the
+    // tube's squares (out[v] = 1).
+    tubeCost(p, lambda = 3, out = null) {
+        const {cols, cells} = this.shape, open = this.open, N = cells * 5;
+        let L = this.tubeBuf;
+        if (!L || L.N !== N) {
+            L = this.tubeBuf = {N, cost: new Int32Array(N), edges: new Int16Array(N), steps: new Int16Array(N), from: new Int32Array(N),
+                done: new Uint8Array(N), buckets: Array.from({length: 3 * lambda + 2}, () => new Int32Array(N)), lens: new Int32Array(3 * lambda + 2)};
+        }
+        const {cost, edges, steps, from, done, buckets, lens} = L, B = buckets.length;
+        if (B < 3 * lambda + 2) throw new RangeError("tubeCost: lambda changed");
+        cost.fill(0x3fffffff); done.fill(0); lens.fill(0);
+        const delta = [-cols, cols, -1, 1], start = this.pos[p], k0 = start * 5 + 4;
+        cost[k0] = 0; edges[k0] = 0; steps[k0] = 0; from[k0] = -1;
+        buckets[0][lens[0]++] = k0;
+        let at = 0, pending = 1, found = -1;
+        while (pending > 0) {
+            const b = at % B;
+            if (lens[b] === 0) { at++; continue; }
+            const k = buckets[b][--lens[b]];
+            pending--;
+            if (done[k] || cost[k] !== at) continue;
+            done[k] = 1;
+            const u = (k / 5) | 0, din = k - u * 5;
+            if (this.isGoal(p, u)) { found = k; break; }
+            const bits = open[u], back = din === 4 ? 0 : 1 << (din ^ 1);   // directions pair as 0/1 (up/down), 2/3 (left/right)
+            for (let d = 0; d < 4; d++) {
+                if (!(bits & (1 << d))) continue;
+                const v = u + delta[d];
+                // Walls this square needs: its open edges other than the way in and the way out.
+                let w = 0, rest = bits & ~(1 << d) & ~back;
+                while (rest) { rest &= rest - 1; w++; }
+                const kv = v * 5 + d, cv = at + 1 + lambda * w;
+                if (cv < cost[kv]) {
+                    cost[kv] = cv; edges[kv] = edges[k] + w; steps[kv] = steps[k] + 1; from[kv] = k;
+                    const bv = cv % B;
+                    buckets[bv][lens[bv]++] = kv;
+                    pending++;
+                }
+            }
+        }
+        if (found < 0) return null;
+        if (out) for (let k = found; k >= 0; k = from[k]) out[(k / 5) | 0] = 1;
+        return {fences: edges[found] / 2, steps: steps[found], edges: edges[found]};
+    }
+
     // The box (Fable 5.2, 2026-12-05, his 19x19 game o6fm: "it didn't try to box itself in too much"). The squares A
     // of p's region that p's own fences should wall off: off p's route, each worth `rate` of exposure removed, while
     // each open edge between A and the rest of the region costs `price` to close (a fence closes two). The best A is

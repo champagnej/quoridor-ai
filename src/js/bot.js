@@ -70,6 +70,17 @@ const DEFAULTS = {
     boxPrior: 1,          // ...prior credit per box step a fence takes off: its own box edges closed, minus his
     boxRate: 0,           // ...steps he can make of a square inside a room along the route (0 = regionRate, the old rule). o6fm 113-143: 28 steps from a 48-square room
     bigMarginRoom: 0,     // ...1: the finish margin (scoreWeight) also counts the open-room balance, so a lost position still tells a seal from a walk
+    sealRace: 4,          // 18x18 and 19x19 with many fences: a side's open-room exposure is worth at most what sealing it
+                          // costs that side (State.tubeCost: fences to wall its route off, plus the extra walk). His center
+                          // games mfme and 4sz9 (12/5): the bot's fences cut his sealing cost (vm9, hp8, ho9) and never its
+                          // own, and he mazed its open half. Astra's design (12/5). 0 = off
+    sealRaceMinFences: 10, // ...weight 0 at this many fences in the smaller stock, full at 20 more (10-fence games unchanged)
+    sealRaceShare: 0.25,  // sealRace 2: the race. The side behind keeps its exposure, the side ahead loses it, over a lead
+                          // of this share of the fences both still need (a 1-fence lead counts more near the end)
+    sealRaceLambda: 3,    // ...State.tubeCost: one wall edge costs this many steps when choosing the tube (walls first)
+    sealRaceBox: [35, 75], // sealRace 3: a side's seal cost is the lesser of its tube and its box (State.boxCut at this rate and price, x100), 0 once nothing is worth walling off
+    sealRaceRate: 2,      // sealRace 4: steps the side that seals first adds to the other per turn it is ahead (o6fm: he added 32 steps with 16 fences)
+    sealRaceAttacks: 3,   // ...and the search also keeps fences beside each side's tube after the other side's this many biggest route attacks (his hr11, 4sz9)
     lockedRace: 1,        // 18x18 and 19x19: when no single fence or setup can lengthen either route, the fences in hand change
                           // nothing, so the leaf scores it as a pure race (raceScale, as with no fences left). o6fm 143-239:
                           // 8 behind with nothing to change read 1.6% a leaf, 2.6% at the root (0 = off)
@@ -647,6 +658,53 @@ class Bot {
         return bestMove;
     }
 
+    // Side p's tube (State.tubeCost: fences, steps) and its seal cost: the tube's fences, or with sealRace 3 the lesser of
+    // that and its box (0 once nothing is worth walling off). Cached per fence layout and pawn square, since many leaves
+    // differ only in pawn steps (the box costs ~0.1-0.25 ms on 19x19). Null when p can't reach a goal.
+    _sealCost(s, p) {
+        const o = this.o;
+        s.distanceMap(p);
+        const L = s.layout, key = p * s.shape.cells + s.pos[p];
+        const cache = this.sealCache || (this.sealCache = new WeakMap());
+        let m = cache.get(L);
+        if (!m) cache.set(L, m = new Map());
+        if (m.has(key)) return m.get(key);
+        const t = s.tubeCost(p, o.sealRaceLambda);
+        let v = null;
+        if (t) {
+            let seal = t.fences;
+            if (o.sealRace >= 3) { const b = s.boxCut(p, o.sealRaceBox[0], o.sealRaceBox[1]); seal = Math.min(seal, b ? b.n / 2 : 0); }
+            v = {fences: t.fences, steps: t.steps, seal};
+        }
+        m.set(key, v);
+        return v;
+    }
+
+    // Marks side p's tube (State.tubeCost) after each of the other side's sealRaceAttacks fences that lengthen p's route
+    // the most.
+    _markTubesAfterAttacks(s, p, mark) {
+        const o = this.o, n = s.fences.length, gains = [];
+        // Only a fence that cuts one of p's shortest routes can lengthen it.
+        const cuts = this.attackCutBuf && this.attackCutBuf.length === n ? this.attackCutBuf : (this.attackCutBuf = new Uint8Array(n));
+        cuts.fill(0);
+        s.markAllPaths(p, cuts, s.buildDistanceMap(p));
+        const d0 = s.buildDistanceMap(p)[s.pos[p]];
+        for (let f = 0; f < n; f++) {
+            if (s.fences[f] || !(cuts[f] & (1 << p))) continue;
+            const before = s.closeFence(f);
+            const d = s.buildDistanceMap(p)[s.pos[p]];
+            const legal = d < 32767 && d > d0 && s.buildDistanceMap(p ^ 1)[s.pos[p ^ 1]] < 32767;
+            s.restoreFence(f, before);
+            if (legal) gains.push([d - d0, f]);
+        }
+        gains.sort((a, b) => b[0] - a[0]);
+        for (let i = 0; i < gains.length && i < o.sealRaceAttacks; i++) {
+            const f = gains[i][1], before = s.closeFence(f);
+            s.tubeCost(p, o.sealRaceLambda, mark);
+            s.restoreFence(f, before);
+        }
+    }
+
     topLines(k = 3, depth = 6) {
         const pool = this.lastSearchPool;
         // Another bot can overwrite a shared pool on its next search.
@@ -772,6 +830,19 @@ class Bot {
         const fenceGate = rootState.generic && (rootState.H0 > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
         // The box for each side, once per move (18x18 and 19x19): the leaf, the prior and the fence list use it.
         this.setBoxes(fenceGate && o.boxPrice > 0 && rootState.shape.cells >= o.bigMinCells ? rootState : null);
+        // Seal race: keep the fences beside both sides' tubes (State.tubeCost) in the pruned list. Its own tube's side
+        // walls and the fences that block his tube sit off both shortest routes (4sz9: vj2 at move 21).
+        this.sealKeep = null;
+        if (fenceGate && o.sealRace > 0 && rootState.shape.cells >= o.bigMinCells &&
+            Math.min(rootState.wallsLeft[0], rootState.wallsLeft[1]) > o.sealRaceMinFences) {
+            const mark = new Uint8Array(rootState.shape.cells);
+            rootState.tubeCost(0, o.sealRaceLambda, mark);
+            rootState.tubeCost(1, o.sealRaceLambda, mark);
+            // His hr11 (4sz9 move 18): a fence off both routes that walls the tube the bot's biggest attack (hn9, +8)
+            // would push his route into. The pruned list never had it, so the search never saw his answer to vm9.
+            for (let p = 0; p < 2 && o.sealRaceAttacks > 0; p++) this._markTubesAfterAttacks(rootState, p, mark);
+            this.sealKeep = mark;
+        }
         const boxOn = this.boxes !== null && o.boxPrior > 0;
         const parryOn = fenceGate && o.blockParry > 0;
         const robustOn = o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells;
@@ -1547,8 +1618,20 @@ class Bot {
                 keep = s.markBlockRoutes([att[0].fence, att[1].fence]);
             }
             // Fable 5.2 (2026-12-05): box fences sit off both routes, so the pruned list never had them.
-            if (prune && this.boxKeep) {
-                if (keep) { for (let i = 0; i < keep.length; i++) keep[i] |= this.boxKeep[i]; } else keep = this.boxKeep;
+            if (prune && (this.sealKeep || this.boxKeep)) {
+                const cells = s.shape.cells;
+                const buf = this.keepBuf && this.keepBuf.length === cells ? this.keepBuf : (this.keepBuf = new Uint8Array(cells));
+                if (keep) buf.set(keep); else buf.fill(0);
+                keep = buf;
+                if (this.sealKeep) {
+                    for (let i = 0; i < cells; i++) keep[i] |= this.sealKeep[i];
+                    // One move deep the root's marks are stale: after vm9 (4sz9 move 17) only his tube after hn9 held hr11.
+                    if (s.turn - this.searchRootTurn === 1) {
+                        s.tubeCost(t, this.o.sealRaceLambda, keep);
+                        this._markTubesAfterAttacks(s, t, keep);
+                    }
+                }
+                if (this.boxKeep) for (let i = 0; i < cells; i++) keep[i] |= this.boxKeep[i];
             }
             const candidates = s.wallCandidates(prune, keep), distances = this.fenceDists;
             const cost = s.wallsLeft[t] > 20 ? 1 : this.o.wallWeight;
@@ -2094,7 +2177,44 @@ class Bot {
                 }
                 return Math.min(e, w);
             };
-            const e0 = ex(0, r0, w1, open0), e1 = ex(1, r1, w0, open1);
+            let e0 = ex(0, r0, w1, open0), e1 = ex(1, r1, w0, open1);
+            // The seal race (his center games mfme and 4sz9; Astra, 12/5): an open room is worth at most what it costs
+            // its owner to wall its route off (tube fences plus the extra steps of the tube's route), so each fence
+            // that cuts his sealing cost hands him that much, and each one that cuts mine is worth as much.
+            const g = big && o.sealRace > 0 ? Math.max(0, Math.min(1, (Math.min(w0, w1) - o.sealRaceMinFences) / 20)) : 0;
+            if (g > 0 && (e0 > 0 || e1 > 0)) {
+                const t0 = this._sealCost(s, 0), t1 = this._sealCost(s, 1);
+                if (o.sealRace === 4 && t0 && t1) {
+                    // sealRace 4, the race as a cost in steps (12/5): a side pays the fences it still needs to seal (each
+                    // a turn not walked), plus sealRaceRate steps for each turn the other side is sealed first and free to
+                    // build a maze in its room. Linear, so every fence of the lead counts. Mode 3's curve flattened past a
+                    // 5-fence lead: in a bot-vs-bot game it read 99% at move 65 while 1.5 fences from sealed, never closed
+                    // them, and lost by 58.
+                    const lead0 = t1.seal - t0.seal + ((s.turn & 1) === 0 ? 0.5 : -0.5);
+                    const c0 = t0.seal > w0 ? e0 : t0.seal + o.sealRaceRate * Math.max(0, -lead0);
+                    const c1 = t1.seal > w1 ? e1 : t1.seal + o.sealRaceRate * Math.max(0, lead0);
+                    e0 = (1 - g) * e0 + g * Math.min(e0, c0);
+                    e1 = (1 - g) * e1 + g * Math.min(e1, c1);
+                } else if (o.sealRace >= 2 && t0 && t1) {
+                    // sealRace 2, the race: whoever seals first spends its free moves wrecking the other's half-built
+                    // seal (4sz9: he finished at 6.5 fences while the bot sat at 10.5). Lead in fences, half a fence to
+                    // the side to move, over a scale that shrinks as both get close to sealed.
+                    // sealRace 3: the tube walls every opening along a route, but he only had to cut his big room off.
+                    // In 4sz9 his box went 11.5 -> 7 fences with the bot's hp8 (move 21) and 1 by move 33 (vq3, region
+                    // 181 -> 48), while his tube still read 6.5.
+                    const f0 = t0.seal, f1 = t1.seal;
+                    const lead0 = f1 - f0 + ((s.turn & 1) === 0 ? 0.5 : -0.5);
+                    const k = Math.max(1, o.sealRaceShare * (f0 + f1));
+                    e0 *= 1 - g + g * Math.min(1, 2 / (1 + Math.exp(lead0 / k)));
+                    e1 *= 1 - g + g * Math.min(1, 2 / (1 + Math.exp(-lead0 / k)));
+                } else {
+                    const sealed = (p, e, w, t) => {
+                        if (!t || t.fences > w || e <= 0) return e;
+                        return e - g * Math.max(0, e - (t.fences + Math.max(0, t.steps - s.dist(p))));
+                    };
+                    e0 = sealed(0, e0, w0, t0); e1 = sealed(1, e1, w1, t1);
+                }
+            }
             v += weight * (e1 - e0);
             // How far the race can still swing: what each side's fences can still add to the other's walk.
             this.leafSwing = e0 + e1;
