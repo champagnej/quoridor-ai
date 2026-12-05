@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.53 (2026-12-05)
+
+- **The flatter win-chance curve from 0.17.52 now applies only from 15×15 up.** On 13×13 it made the bot seal its
+  own region later, and it won only 2 of 8 against 0.17.51 there. On 15×15 and 19×19 it won 5 of 8 each, because the
+  side that's behind keeps fighting instead of walking. 11×11 and 13×13 now play exactly like 0.17.51, and 7×7 and
+  9×9 with 20 fences or fewer are unchanged as before. Bot 0.17.53.
+
 ## 0.17.52 (2026-12-05)
 
 - **On big boards, a small lead no longer reads as a sure win.** On 19×19 with about 90 fences each, the bot read
