@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.32 (2026-12-04)
+
+- **Analysis arrows like lichess.** Start, Back, Forward and End are arrows, not words. Nothing on the page
+  shifts when the summary, a hovered map or a map tab changes. The bot is unchanged (0.17.31).
+
 ## 0.17.31 (2026-12-04)
 
 - **Expert counts what fences in hand can still do (bot 0.17.31).** With 20 fences or fewer, it now adds up how
