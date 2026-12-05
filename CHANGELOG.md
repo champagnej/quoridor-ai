@@ -3,6 +3,17 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.67 (2026-12-05)
+
+- **Abort a game you started by mistake.** Until your third move, the Resign button reads Abort (tap twice, like
+  Resign). The game is dropped instead of lost: it doesn't count as a loss or a resignation, and the Games list shows
+  it as Aborted. New game opens right away.
+- **No old games left in progress.** Each time the app opens, any unfinished game other than the one it picks back up
+  is closed as aborted, so the Games list has no stale Continue buttons. Your old 12/4 games show as Aborted.
+- **Edit your maps.** Your own maps have an Edit button, in My maps and in Public. The editor's title reads "Edit"
+  and the map's name, and Save writes over the map, so its public copy updates under the same entry. A link you shared
+  before an edit still opens the old version, since the link holds the map itself.
+
 ## 0.17.66 (2026-12-05)
 
 - **Beat the bot picks its side in about a second when it's easy.** On a map that looks the same from both ends, with

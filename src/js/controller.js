@@ -20,7 +20,7 @@ class Controller {
         this.giveUp = null;       // null, "offered" (the bot offers to give up) or "declined" (no more offers this game)
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
-        if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeOldUnfinished();
+        if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeStale();
         this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
         if (!aiDevelopMode) this.view.measureDeviceSpeed();
     }
@@ -214,6 +214,28 @@ class Controller {
         this.view.render();
     }
 
+    // Abort (his ask, 2026-12-05: "if i accidentally start a match then want to leave, i should have the option... just
+    // so i don't accidentally start a game, realize it's the wrong type, then have to resign"). Against the bot only,
+    // and only before your third move (canAbort). The game is dropped, not lost, and New game opens.
+    canAbort() {
+        if (this.aiDevelopMode || !this.recorder?.rec || this.game === null || this.game.winner !== null) return false;
+        return this.recorder.rec.moves.filter(m => m.by === "human").length < Controller.ABORT_BEFORE;
+    }
+
+    abort() {
+        if (!this.canAbort()) return;
+        if (this.worker !== null) this.worker.terminate();
+        this.worker = null;
+        this.aiThinking = false;
+        this.recorder.abort();
+        this.recorder.rec = null;
+        this.game = null;
+        this.gameHistory = null;
+        this.gameHistoryTrashCan = null;
+        this.giveUp = null;
+        this.view.gameAborted();
+    }
+
     // The bot gives up (his ask, 2026-12-04: "when the bot is clearly lost, it can say something like it gives up...
     // as long as the bot doesn't resign till it thinks they're fully lost"). Only Expert offers, since its estimate
     // is the one he trusts, and only when it is fully lost: its exact solver proved the loss, or it gave itself under
@@ -265,6 +287,8 @@ class Controller {
     }    
 }
 
+// You can abort until you have made this many moves.
+Controller.ABORT_BEFORE = 3;
 // The bot offers to give up below a 1% win chance on 3 of its moves in a row (or a proven loss).
 Controller.GIVE_UP_CHANCE = 0.01; // 3% in 0.17.64 only. A dead-lost 19x19 race read 2.6% because the leaf scored it on the
 // soft curve meant for races fences can still swing. 0.17.65 scores a locked race as a pure race (0.0% at o6fm 143), so

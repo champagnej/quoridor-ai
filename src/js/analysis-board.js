@@ -122,7 +122,7 @@ class AnalysisBoard {
             button.type = "button";
             const started = new Date(record.started);
             const when = started.toLocaleDateString() + " " + started.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
-            const result = record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
+            const result = record.aborted ? "Aborted" : record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : "Unfinished";
             const first = [when, this.levelName(record), result];
             if (record.headStart) first.push(View.headStartLabel(record.headStart));

@@ -43,12 +43,14 @@ class View {
         this.button.resign.disabled = true;
         this.button.aiDo.disabled = true;
 
-        // Press twice to resign: the first press turns the button red, no popup (his ask, 2026-12-03).
-        View.pressTwice(this.button.resign, "Tap again", () => {
+        // Press twice to resign: the first press turns the button red, no popup (his ask, 2026-12-03). Early in a game
+        // the same button reads Abort and drops the game instead (render sets which).
+        this.disarmResign = View.pressTwice(this.button.resign, "Tap again", () => {
             View.removePreviousFadeInoutBox();
             View.cancelPawnClick();
             View.cancelWallShadows();
-            this.controller.resign();
+            if (this.button.resign.dataset.label === "Abort") this.controller.abort();
+            else this.controller.resign();
         });
         // The bot's offer to give up: one tap either way, and the board stays playable meanwhile.
         this.giveUpOffer = document.getElementById("give_up_offer");
@@ -316,11 +318,11 @@ class View {
     // It replaces confirm() popups, which some installed apps never show (his report, 2026-12-03).
     static pressTwice(button, armedLabel, action) {
         let timer = null;
-        const label = button.textContent;
+        button.dataset.label = button.textContent;  // the label to show when not armed; callers may change it
         const disarm = () => {
             clearTimeout(timer);
             timer = null;
-            button.textContent = label;
+            button.textContent = button.dataset.label;
             button.classList.remove("armed");
         };
         button.addEventListener("click", () => {
@@ -607,6 +609,16 @@ class View {
         return this.controller.resigned || this.controller.botResigned;
     }
 
+    // After Abort: an empty board under New game, as when the app opens.
+    gameAborted() {
+        this.game = null;
+        this.giveUpOffer.hidden = true;
+        this.adjustProgressBar(0);
+        this.renderBoard();
+        this.printMessage("Game aborted");
+        this.showNewGameBox();
+    }
+
     showNewGameBox() {
         const inProgress = this.gameInProgress();
         document.getElementById("new_game_warning").classList.toggle("hidden", !inProgress);
@@ -817,6 +829,11 @@ class View {
         // A resigned game is over for good: no undo, redo or second resign.
         const resigned = this.gameClosed();
         this.button.resign.disabled = resigned || this.game.winner !== null || this.aiDevelopMode;
+        const label = this.controller.canAbort() ? "Abort" : "Resign";
+        if (this.button.resign.dataset.label !== label) {
+            this.disarmResign();
+            this.button.resign.dataset.label = this.button.resign.textContent = label;
+        }
         if (this.controller.gameHistory.length > 2 && !resigned) {
             this.button.undo.disabled = false;
         } else {
