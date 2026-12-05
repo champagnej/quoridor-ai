@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.59 (2026-12-05)
+
+- **On big boards, a bot that is sure it's winning now lengthens your path before you can box yourself in.** In your
+  next 13×13 game it walked every move from your 37 to 53 while you walked to your sealing spot. It counted your open
+  side as steps it already had, so a real fence on your path scored almost nothing. Now your open side no longer
+  counts when it picks among winning moves. What counts is what it has done to your route plus what its next fence
+  would add (on an open board one fence adds nothing, but hf3 then ve2 adds 4), against its own route plus what your
+  fences can still add to it. At each of those moves it now plays a fence that sets up a longer path for you or makes
+  your seal cost more. 7×7 and 9×9 with 20 fences or fewer are unchanged. Bot 0.17.59.
+
 ## 0.17.58 (2026-12-05)
 
 - **On big boards, a bot that is sure it's winning now makes its lead safe instead of walking.** In your 13×13 win it

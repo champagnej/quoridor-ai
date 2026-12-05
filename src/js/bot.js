@@ -1232,13 +1232,21 @@ class Bot {
         // His catch (2026-12-05, his 13x13 win dkn8): with unlimited fences every move read 99-100%, so "most steps
         // gained" picked a walk each time. At ply 17 ve13 would have sealed its corridor (what his fences could add
         // to its walk: 55 -> 12 steps, forced-walk race behind 6 -> ahead 47), and it stepped to h13 instead. On the
-        // region-gate boards, progress is the leaf's full balance after the move: routes, what each side's fences
-        // can still add (region exposure) and seal cost. 7x7 and 9x9 with 20 or fewer fences keep the step count.
+        // region-gate boards, progress is the balance after the move: routes, what each side's fences can still add,
+        // and seal cost. 7x7 and 9x9 with 20 or fewer fences keep the step count.
+        // 0.17.59 (his 13x13 game zvr1, moves 37-53: "it absolutely needed to extend my path like i did to it", "it
+        // doesn't actually matter if the bot never actually extends my path"): his open region is a promise, not
+        // steps, so it no longer counts here. What counts for the mover is what it has done to his route plus what
+        // its next fence would add (on an open board no single fence adds a step, but hf3 then ve2 adds 4), against
+        // its own route plus what his fences can still add to it.
         const regionGate = this.o.balanceProgress && rootState.generic &&
             (rootState.shape.cells > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
         const balance = st => {
-            const v = st.dist(1) - st.dist(0) + this.regionBalance(st, st.wallsLeft[0], st.wallsLeft[1]);
-            return t === 0 ? v : -v;
+            const o = this.o;
+            const mine = Math.min(o.regionRate * Math.max(0, st.regionSize(t) - st.dist(t)), st.wallsLeft[op]);
+            const next = st.wallsLeft[t] > 0 ? st.attackability(false)[op].biggest : 0;
+            return st.dist(op) + next - st.dist(t) - o.regionK * mine +
+                o.sealK * (Math.min(st.sealCost(op), st.wallsLeft[t]) - Math.min(st.sealCost(t), st.wallsLeft[op]));
         };
         let base = 0;
         if (regionGate) { tmp.copyFrom(rootState); base = balance(tmp); }

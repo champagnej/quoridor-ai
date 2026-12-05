@@ -36,6 +36,40 @@ for (const ply of [16, 18]) {
     });
 }
 
+// His 13x13 game zvr1 (2026-12-05, the bot won but he says it got lucky): from his move 37 to 53 the bot walked every
+// move while he walked to his sealing spot and boxed himself in (region 131 -> 27). His words: "it absolutely needed to
+// extend my path like i did to it", "a fence that would specifically increase my path length", "it needs to prioritize
+// extending my path before i can box myself in". On that open board no single fence adds a step, so each test asks for
+// a fence that, with the bot's best next fence, adds 2 or more steps to his route, or raises his seal cost. Move 25
+// (d12) is his too. His 53 (positions[52]) is left out: after his seal the bot reads 59%, and this rule only ranks
+// near-sure moves.
+const zvr1 = replay(require("../harness/map-set/positions/13-center-zvr1-bot-won.json"), Game).map(game => Any.State.fromOriginal(game));
+
+function extendsHim(state, move) {
+    const after = state.clone();
+    after.play(move);
+    const route = state.dist(1);
+    if (after.dist(1) > route || after.sealCost(1) > state.sealCost(1)) return true;
+    for (let k = after.H0; k < after.numMoves; k++) {
+        if (!after.canPlay(k)) continue;
+        const next = after.clone();
+        next.turn++;  // the bot's next fence, as if he passed
+        next.play(k);
+        if (next.dist(1) >= route + 2) return true;
+    }
+    return false;
+}
+
+for (const ply of [24, 36, 38, 40, 42, 44, 46, 48, 50]) {
+    test(`his 13x13 game zvr1: at his move ${ply + 1} the bot fences to extend his path instead of walking`, () => {
+        const state = zvr1[ply];
+        assert.equal(state.toMove, 0);
+        const move = seededBot().chooseMove(state.clone());
+        assert.ok(move >= state.H0, "a fence, not a step");
+        assert.ok(extendsHim(state, move), "the fence sets up no longer path for him and leaves his seal cost");
+    });
+}
+
 test("dkn8 ply 17 still walks with the old progress rule (the test catches the bug)", () => {
     const state = positions[16];
     const move = seededBot({ balanceProgress: 0 }).chooseMove(state.clone());
