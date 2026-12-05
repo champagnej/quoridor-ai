@@ -182,7 +182,10 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | **seal cost + region** (`sealK` 1, `regionK` 0.5), shipped as 0.17.51 | vs 0.17.50, 26 starts | **16/26**: 8/12 on 11×11 20-23 (3 pairs won, 1 lost), 4/8 on 11×11 ∞ (every game went to the seat), 4/6 on 9×9 ∞ |
 | 12/5 | 0.17.51 on bigger boards | vs 0.17.50, 13×13, 15×15, 19×19 ∞, 4 starts × 2 seats each, 1 s a move | 13×13 5/8, 15×15 3/8, 19×19 4/8: no clear gain yet. Margins were 3 to 92 steps, and 5 of the 19×19 games hit the 300-move cap |
 | 12/5 | `sealK` 2 alone, `regionK` 1 alone | vs 0.17.51, same big-board starts | 2/8 and 1/8 on 13×13, 1/8 and 4/8 on 15×15. Stopped before 19×19 |
-| 12/5 | both doubled, `sealK` 2 and `regionK` 1 | vs 0.17.51, big boards and the 26 starts | 6/8 on 13×13, 2/8 on 15×15, 9/26 on the 26 starts. Not shipped |
+| 12/5 | both doubled, `sealK` 2 and `regionK` 1 | vs 0.17.51, big boards and the 26 starts | 6/8 on 13×13, 2/8 on 15×15, 4/8 on 19×19, 9/26 on the 26 starts. Not shipped |
+| 12/5 | flatter win-chance curve, `evalScale` 0.3 (was 0.55) | vs 0.17.51, 15×15 and 19×19 | 4/8 and 4/8. On 19×19 every start went to the same color both times |
+| 12/5 | much flatter curve, `evalScale` 0.1 | vs 0.17.51, 19×19 | **5/8**, losses by 2 to 5 steps, wins by 41 to 83. Won both colors from one start, a first on 19×19 tonight |
+| 12/5 | **swing-scaled curve**: slope `evalScale × 40 / (40 + swing)`, swing = both sides' region exposure, shipped as 0.17.52 (3:15 AM) | vs 0.17.51, 19×19 and the 26 starts | **5/8** on 19×19, won both colors from one start. 13/26 on the 26 starts, every pair split by color. same.js 48/48 on 7×7 and 9×9 at 20 fences or fewer |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
