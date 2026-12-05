@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.55 (2026-12-05)
+
+- **The pick rule from 0.17.54 now applies from 11×11 up.** A move with at least half the looks of the most-searched
+  one that reads at least 5 points higher gets played instead. Against 0.17.54 it won 6 of 8 on 13×13, winning both
+  colors from two starts, and 10 of 20 on your 11×11 starts. 7×7 and 9×9 are unchanged. Bot 0.17.55.
+
 ## 0.17.54 (2026-12-05)
 
 - **From 15×15 up, the bot no longer plays a worse move just because it looked at it more.** The bot plays the move

@@ -64,7 +64,7 @@ const DEFAULTS = {
     sealK: 1,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off). With regionK 0.5: 16/26 vs 0.17.50
     robustPick: 0.05,     // boards of robustMinCells+: a root move with robustShare of the top visits that reads this much higher is played instead (0 = off). 10/16 vs 0.17.53 on 15x15+19x19
     robustShare: 0.5,
-    robustMinCells: 225,
+    robustMinCells: 121,  // ...from 11x11 (0.17.55: 6/8 on 13x13, 10/20 on his 11x11 starts vs 0.17.54)
     swingMinCells: 225,   // ...on boards with at least this many cells (15x15)
     swingScale: 40,       // same gate: the leaf's slope is evalScale * swingScale / (swingScale + swing), swing = both sides' region exposure (0 = off). 5/8 on 19x19, 13/26 on 11x11-9x9 vs 0.17.51
     regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
