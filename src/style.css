@@ -867,7 +867,11 @@ dialog.map_dialog {
 .analysis_mark { margin-left: 4px; font-weight: 700; color: var(--danger); }
 #analysis_moves button[aria-current] .analysis_mark { color: inherit; }
 .analysis_mark.bot { color: var(--muted); font-weight: 400; }
-.analysis_ghost { pointer-events: none; }
+/* Analysis: the step dots show only while he has picked the pawn to move (his ask, 2026-12-04). */
+.analyzing #board_table:not(.pawn_picked) div.pawn.shadow { display: none; }
+.analyzing #board_table:not(.pawn_picked) td.pawn_move { cursor: default; }
+.analyzing #board_table td:has(> div.pawn:not(.shadow)) { cursor: pointer; touch-action: none; }
+#board_table div.pawn.dragging { z-index: 5; }
 
 /* ---------- About ---------- */
 .fade_box.sheet { position: fixed; z-index: -1; background: var(--scrim); }
@@ -1054,18 +1058,21 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #about_box[data-tab="info"] .about_section:is([data-tab="rules"], [data-tab="info"]) { display: block; }
 
 /* ---------- Analysis: the board, the lead, the buttons always; the rest in panes ---------- */
-.an_tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0 4px; }
-.an_tabs button { font-size: 12px; }
+.an_tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 4px; }
+.an_tabs button { font-size: 13px; }
 .an_pane h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .an_toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
 .an_pane #analysis_lines { width: auto; max-height: none; }
 .an_pane #analysis_moves { max-height: none; }
 .an_panes { min-height: 0; scrollbar-gutter: stable; }
 .an_pane, .an_pane h3 { display: none; }
-#analysis_panel[data-pane="graph"] .an_pane[data-pane="graph"],
-#analysis_panel[data-pane="moves"] .an_pane[data-pane="moves"],
-#analysis_panel[data-pane="lines"] .an_pane[data-pane="lines"],
-#analysis_panel[data-pane="accuracy"] .an_pane[data-pane="accuracy"] { display: block; padding-top: 4px; }
+#analysis_panel[data-pane="moves"] .an_pane[data-pane="moves"] { display: block; padding-top: 4px; }
+/* The Analysis tab stacks the graph, best lines and accuracy, without headings: the graph has its axis, the toggles
+   and the report's "Accuracy" say the rest (his ask, 2026-12-04: two tabs, not four). */
+#analysis_panel[data-pane="analysis"]:not(.replay_only) .an_pane:is([data-pane="graph"], [data-pane="lines"], [data-pane="accuracy"]) { display: block; }
+#analysis_panel[data-pane="analysis"] #analysis_graph { margin-top: 0; }
+#analysis_panel[data-pane="analysis"] .an_toggles { margin: 2px 0 4px; }
+#analysis_panel[data-pane="analysis"] #analysis_report { margin: 2px 0 0; }
 /* A game that can only be replayed has just its moves. */
 #analysis_panel.replay_only .an_tabs { display: none; }
 #analysis_panel.replay_only .an_panes { display: block; }
@@ -1088,7 +1095,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 
     /* :has(#analysis_panel) only lifts this over the phone rule that resets the rows for New game and Analysis. */
     .app.analyzing:has(#analysis_panel) {
-        --board-table-side-length: min(92vw, calc(100svh - 440px));
+        /* 500, not 440: the Analysis tab holds the graph, best lines and accuracy at once (2026-12-04). */
+        --board-table-side-length: min(92vw, calc(100svh - 500px));
         height: 100svh;
         padding-bottom: calc(76px + env(safe-area-inset-bottom));
         grid-template-areas: "opp" "board" "you" "controls";
@@ -1097,6 +1105,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     .analyzing #analysis_panel:not([hidden]) { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
     .analyzing .an_panes { flex: 1 1 0; overflow: auto; }
     .analyzing #analysis_graph { max-height: none; }
+    /* A phone's Analysis tab fits all three, so "Analysis complete" goes once the report is there. */
+    .analyzing #analysis_panel[data-pane="analysis"] #analysis_progress.done { display: none; }
+    .analyzing #analysis_panel[data-pane="analysis"] #analysis_live { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ---------- computer ---------- */

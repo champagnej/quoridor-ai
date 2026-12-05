@@ -1,7 +1,7 @@
 "use strict";
 
-// Less crowded pages (his round 3 picks, 2026-12-04): About has three tabs, and Analysis shows one pane at a time under
-// tabs. Only what is shown changes here: no game, bot or map logic.
+// Less crowded pages (his round 3 picks, 2026-12-04): About has three tabs, and Analysis has two tabs (Analysis and
+// Moves). Only what is shown changes here: no game, bot or map logic.
 class Pages {
     constructor(view) {
         this.view = view;
@@ -14,7 +14,7 @@ class Pages {
         // Analysis.
         this.panel = document.getElementById("analysis_panel");
         for (const b of this.panel.querySelectorAll(".an_tabs button")) b.onclick = () => this.showPane(b.dataset.pane);
-        let pane = "graph";
+        let pane = "analysis";
         try { pane = localStorage.getItem("quoridorPane") || pane; } catch (e) { /* storage blocked */ }
         this.showPane(pane);
 
@@ -46,8 +46,10 @@ class Pages {
         this.about.querySelector(".card").scrollTop = 0;
     }
 
+    // Two tabs since 2026-12-04: the old Graph, Best lines and Accuracy tabs (and saved picks of them) open Analysis.
     showPane(pane) {
-        if (!this.panel.querySelector(`.an_pane[data-pane="${pane}"]`)) pane = "graph";
+        if (["graph", "lines", "accuracy"].includes(pane)) pane = "analysis";
+        if (!this.panel.querySelector(`.an_tabs button[data-pane="${pane}"]`)) pane = "analysis";
         this.panel.dataset.pane = pane;
         for (const b of this.panel.querySelectorAll(".an_tabs button")) {
             b.classList.toggle("selected", b.dataset.pane === pane);
