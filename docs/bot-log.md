@@ -79,6 +79,9 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 
 ## What we learned (newest first)
 
+- **His read on 0.17.42 (12/4 ~11 PM):** "the current bot on 9x9 is very good at cutting me off." Keep that: any new
+  bot must still beat him on 7×7 and 9×9 (his acceptance rule), and 11×11 is where it must improve.
+
 - **Why the original bot was strong:** on 9×9 with far-row goals it judges positions with a net trained by self-play
   on exactly that game. Any other goal or size switches to the any-size engine, which judges with a handwritten
   formula. His fix (12/4): train a net for exactly 7×7 center with 10 fences overnight, then use it to teach the
