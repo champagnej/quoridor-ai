@@ -1121,7 +1121,10 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #analysis_panel.replay_only :is(.an_tabs, .an_more) { display: none; }
 #analysis_panel.replay_only .an_panes { display: block; }
 #analysis_panel.replay_only .an_pane { display: none; }
-#analysis_panel.replay_only .an_pane[data-pane="moves"] { display: block; }
+#analysis_panel.replay_only .an_pane:is([data-pane="moves"], [data-pane="accuracy"]) { display: block; }
+#analysis_panel.replay_only .an_pane[data-pane="accuracy"] { order: -1; }
+#analysis_panel.replay_only .an_pane[data-pane="accuracy"] h3 { display: none; }
+#analysis_panel.replay_only .an_panes { display: flex; flex-direction: column; }
 
 /* ---------- phone ---------- */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
