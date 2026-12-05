@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.42 (2026-12-04)
+
+- **Backup-route change rolled back.** You beat 0.17.41 on 9×9 (xtwr, by 2) and found the earlier bot stronger
+  there, so the bot plays like 0.17.40 again, with the undo fix kept. Bot 0.17.42.
+
 ## 0.17.41 (2026-12-04)
 
 - **The bot looks for fences that cut a backup route.** Your lesson from 11×11 game 4cid: hj7 cut the route the bot

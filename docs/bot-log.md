@@ -34,6 +34,7 @@ on branch `any-net`. The 11×11 score never picks the teacher, so it stays an ho
 | 0.17.39 | about 9:20 PM | The 0.17.38 check also runs in its last-ditch "delay his finish" mode, which had skipped it (his va3j, ply 45 at 4%). | At va3j ply 47 the old bot placed empty fences at 3-4% (va7, hh9). The new one steps toward its goal. |
 | 0.17.40 | about 9:55 PM | Plain UCT at the root on other boards, so a move with a tiny prior still gets searched. Fresh, full search (no tree reuse, no early stop) for the first 12 plies. From his lb7x undo test: vb6 had prior 0.001 vs hb5 0.68 and stayed at 1,172 visits through 90,000 searches. | Undo path replayed: old bot hb5 6 of 6, new bot vb6 every time. Strength even: 19 of 38 on his 7×7 starts, about even on 9×9. |
 | 0.17.41 | about 10:15 PM | Prior credit (3 steps) for a fence that cuts the other side's backup route: the route it takes once its best single block is closed. Only in the first 2 plies below the search root. From his 4cid lesson (hj7). | At 4cid ply 7 it no longer plays vb7 (81%); reads 62% and picks he2. Bot-vs-bot: 2 of 6 on 11×11. The all-depth version lost (15/33, 9/20, 1/8) and was dropped. Shipped for him to test. |
+| 0.17.42 | about 10:45 PM | Rolled back 0.17.41 (backup credit off). Same play as 0.17.40. | His call after beating 0.17.41 on 9×9 (xtwr): "i think the old bot was better... i couldn't beat the old bot on 9x9". |
 
 Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.17.19.
 
@@ -71,6 +72,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 9:00 PM | lb7x | 9×9 center | 20 | 0.17.38 | his undo test | 21 | "i did the undo trick, and it places here": vb6 the first time, hb5 after undo. "It shouldn't ever play the horizontal move". Led to 0.17.40 |
 | 9:11 PM | 4cid | 11×11 center | 20 | 0.17.39 | he won (in progress when logged) | 29 | Ply 7 vb7 at 81%, his hj7 then 0%, his ve7 took its route 11 to 25. His lesson: hj7 is "very much not a quiet move", it cuts a path. It closed the bot's backup route, raising one fence's threat from 2 to 12 |
 | 9:32 PM | 8ol8 | 11×11 center | 20 | 0.17.41 | he won by 3 | 4 | "beat it on 11x11". Closest 11×11 yet (fykf by 24, h2p9 by 11). The bot read 92% at ply 5, then his hf5 (no route change) dropped it to 51%. His vf11 at ply 10 (no route change) dropped it to 25%. The same kind of setup move as hj7 |
+| 9:45 PM | xtwr | 9×9 center | 15 | 0.17.41 | he won by 2 | 13 | "i beat your new bot on 9x9... i think the old bot was better". Led to the 0.17.42 rollback |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.

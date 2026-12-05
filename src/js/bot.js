@@ -50,7 +50,7 @@ const DEFAULTS = {
     policy: 2,            // exploration strength for detour-weighted move priors (0 = plain UCT)
     rootUct: 1,           // other sizes: plain UCT at the root, so a quiet setup fence with a tiny prior still gets looked at
     priorMix: 0,          // other sizes: share of each move's prior spread evenly over all moves (0 = priors as computed)
-    backupCut: 3,         // other sizes: prior credit, in steps, for a fence that cuts the other side's backup route
+    backupCut: 0,         // other sizes: prior credit, in steps, for a fence that cuts the other side's backup route
     backupDepth: 2,       // ...only in nodes this many plies below the search root (0 = root only)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
