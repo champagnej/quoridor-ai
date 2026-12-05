@@ -1,0 +1,72 @@
+# Bot log: what we changed, and how it did against Jason
+
+One place for every bot change, the test numbers behind it, and his games and words against it. Add a row to each
+table as new bots ship and new games come in. Game ids are the 4 letters in `games/remote/<date>-<id>--*.json`.
+
+## Bot versions
+
+| Bot | Live (ET, 2026-12-04) | What changed | Bot-vs-bot test before shipping |
+|---|---|---|---|
+| 0.17.19 | before 2 PM | Baseline for the day. | n/a |
+| 0.17.29 | about 7:45 PM | Two fixes to how it values fences on boards other than 9×9. Fences in hand no longer count for more than the same fence placed. Spare fences count for nothing once the other route is sealed. | Beat 0.17.19 8 of 12 on 7×7 center with 10 fences. |
+| 0.17.31 | about 8:25 PM | Counts what each side's fences in hand can still add to the other's route: the gap between a route now and its worst case. Works at any board size. | Beat 0.17.29 19 of 30 from 15 positions of his 7×7 games, and never lost a position from both seats. |
+
+Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.17.19.
+
+## His games (2026-12-04)
+
+| Time (ET) | Game | Board | Fences | Bot | Result | Undos | His words |
+|---|---|---|---|---|---|---|---|
+| 5:12 PM | szd2 | 19×19 his map | ∞ | 0.17.19 | he won by 18 | 17 | "quite tough... i still beat it by such a high margin" |
+| 5:16 PM | a7tn | 19×19 his map | ∞ | 0.17.19 | he won by 49 | 19 | |
+| 5:33 PM | zp0g | 15×15 his map | ∞ | 0.17.19 | he won by 22 | 8 | "it still lost badly lol" |
+| 5:51 PM | omn2 | 13×13 center | ∞ | 0.17.19 | he won by 17 | 4 | "i like how the bot played... it didn't give up even when it thought it was dead lost... still easy" |
+| 6:00 PM | g555 | 9×9 center | ∞ | 0.17.19 | he won by 9 | 12 | "a bit harder on 9x9, but still felt easy" |
+| 6:08 PM | 2xbe | 9×9 center | 15 | 0.17.19 | **bot won by 5** | 9 | "played noticably better... it beat me lol" |
+| 6:12 PM | h2p9 | 11×11 center | 20 | 0.17.19 | he won by 11 | 40 | "medium difficulty... i was able to figure it out after a bit" |
+| 6:24 PM | pxzu | 9×9 center | 20 | 0.17.19 | he won by 4 | 5 | "pretty easy" |
+| 6:33 PM | l6p8 | 9×9 center | 15 | 0.17.19 | he won by 20 | 1 | "it thought it was winning... then it played some strange moves" |
+| 6:38 PM | d77t | 7×7 center | 15 | 0.17.19 | **bot won by 2** | 11 | "just barely lost... i don't think it played perfect" |
+| 6:52 PM | 451a | 7×7 center | 15 | 0.17.19 | he won by 2 | 21 | "it plays well though... surprised i'm able to beat it on a 7x7 board" |
+| 7:13 PM | f4jl | 7×7 center | 10 | 0.17.19 | he won by 9 | 12 | "beat 7x7 with 10 fences by 9 steps" |
+| 7:42 PM | lqnh | 7×7 center | 10 | 0.17.19 | he won by 9 | 0 | "really easy" |
+| 7:52 PM | vgq2 | 7×7 center | 10 | 0.17.29 | he won by 9 | 0 | "still super easy... wasn't even close at all" |
+| 8:15 PM | 2s4p | 7×7 center | 10 | 0.17.29 | he won by 9 | 0 | "it didn't play the strategy we talked about" |
+| 8:22 PM | 2y5l | 7×7 center | 10 | 0.17.29 | **bot won by 4** | 10 | "it actually learned to block kinda well" |
+| 8:27 PM | ldsh | 7×7 center | 10 | 0.17.31 | he won by 3 | 17 | "i just beat it" |
+| 8:31 PM | llsh | 7×7 center | 10 | 0.17.31 | he won by 2 | 0 | "this one was kinda easy ngl" |
+
+**Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
+0.17.31 he won by 3 and by 2.
+
+## What we learned (newest first)
+
+- **0.17.31 fixed the opening, not the middle game.** Its first move now blocks the side of the center that faces
+  him. But in both games it rated itself ahead at about 85% around ply 10-12, then fell to about 20% within two
+  moves. With the new term turned off it makes the same picks with the same numbers, and 5× more search doesn't help
+  either. So it's a blind spot in how the bot judges positions.
+- **Which side to pick is not the problem.** With the new bot playing itself from the start, the side that moves
+  first won all 6 games.
+- **More thinking time doesn't fix it.** At 50× the normal search (about 20 s a move) it still missed his cup until
+  the cup was built.
+- **His plan (7×7 center):** "narrow the path around the goal and bring it as close to me as possible". Three
+  fences make a cup that opens toward him, so his route can't be lengthened. Then he walls the bot as it walks
+  around, and walks in. "The distance to the goal has a low upper bound" for him and a much higher one for the bot.
+- **The counter exists.** In 2y5l the bot closed the center's side facing him early, and he lost even with 10 undos.
+- **The 9×9 learned net** was trained only on far-row goals. On center maps it places pointless back-row fences.
+  That needs retraining on center goals (not started).
+
+## Tried and not shipped
+
+| Idea | Result |
+|---|---|
+| Price only the biggest single fence cut | Won 4 of 8 against 0.17.29, no better |
+| Fence potential at price 0.45 or 0.8 | 17 and 16 of 30; 0.6 was best and shipped |
+| 10× and 50× more search | Same mistakes, just slower |
+
+## In progress
+
+- **A learned evaluation that works at any board size** (branch `any-net`). It's trained by self-play on 7×7
+  center first, and tested on his positions: ldsh plies 10-14, llsh plies 10-14, vgq2 plies 2-12 and 2y5l plies 4-10.
+- **Puzzle set from his games, and a sparring bot that plays his cup plan** (branch `spar-7x7`).
+- **Solver fixes** (9×9 endgame solver, waiting-game fence legality): done on `win-calibration`, not yet merged.
