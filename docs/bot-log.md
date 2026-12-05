@@ -85,6 +85,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 12/5 ~12:50 AM | 4p0z | 9×9 center | ∞ | 0.17.43 | bot won, he resigned (bot first, 31 plies, bot 4 ahead) | 1 | Bot read 61% → 87% and held it |
 | 12/5 ~12:55 AM | j4zt | 9×9 center | ∞ | 0.17.43 | he won (he moved first, 39 plies, by 6) | 5 | Bot read 39% from its first move, then slid to 0%. Pair = draw (each won moving first). So unlimited fences alone don't break the bot on 9×9; the 11×11 collapse is the board size plus the threat-and-answer blind spot |
 | 12/5 ~1:00 AM | ffhs | 9×11 center (9 wide, 11 tall) | ∞ | 0.17.43 | he won by 2 (bot first, 54 plies) | 3 | No single blunder: the bot's read slid 62% → 35% over plies 0-24. Every one of his fences was in the search's list (blockKeep), so not the pruning bug. Biggest drops: his he10 (46 → 36), and after the bot's vf9 at 57% his pawn step f1 → 38. Size grid at ∞, bot first: 9×9 bot wins, 9×11 he wins, 11×11 he wins |
+| 12/5 ~1:10 AM | 65vv | 9×11 center | ∞ | 0.17.43 | he won, bot resigned (bot first, 25 plies, routes 32 vs 21) | 2 | Same first 8 plies as ffhs (the bot never varies). He switched at ply 9 to ve11, then ve9, hd8, vc7, vc5, vc3: a cage around the bot's pawn after it stepped into open ground (e10, e9). Read 45% → 35% → 18% → 8% → 0%. "it wasn't close" |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
