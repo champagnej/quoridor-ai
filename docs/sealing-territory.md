@@ -38,6 +38,23 @@ He won all of them.
   me right", and ha4 "locks in my path for good". "you pose a threat, and i respond, much like in chess."
 - 12/5 ~1:45 AM, the idea this document is about: "a measure with something along the lines of how many squares can
   the bot be forced to travel... and the bot should want to minimize that number... like a territory metric."
+- 12/5 (dkn8, 13×13): "you don't need to calculate all the way to the goal when there's only a 1 block gap... you
+  just need to get to the single block cutoff point before me". At ply 17, ve13 closes the board and g11 is "the
+  critical square". The race that matters is to the cutoff square, not to the goal.
+- 12/5 (dkn8): "you had a big lead, and you made several blunders that kept giving it away". A lead that is never
+  cashed in with fences is not a lead.
+- 12/5 (zvr1): "it absolutely needed to extend my path like i did to it", "it needs to prioritize extending my path
+  before i can box myself in". Once he seals, the bot's fences on his old open side are worth nothing.
+- 12/5 (9bfy): "something like vd13 would've been better here... potentially followed by vd11". A seal can take two
+  fences, and the first one alone looks worse.
+- 12/5 (9bfy): "it could've gone vg2 like at any point pretty much before i moved", "vg2, hf3, hd3 would've been a
+  good plan", "or even vg2, hf2, hd2". Box a pawn that hasn't moved: shut the side toward its gate first, then each
+  roof fence makes it walk away and back (4 steps each). The board edge is the floor of the box for free.
+- 12/5 (a941, esnw, 15×15): he did the same to the bot. It sat on its start square while he built a roof over it and
+  closed the sides. "I think you lost it on ply 13... you should've maybe considered something like vg12".
+- 12/5 (pyb0, 17×17): "27 hp8 was a mistake... that was a wasted move in a game where tempo is everything", "31 hj13
+  is fine because that helps to box the bot in".
+- 12/5 (qm9c, 19×19): "the goal is for you to beat me on 19x19 both sides".
 
 ## 3. What we tried, in order
 
@@ -196,6 +213,9 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | **0.17.56**: swing curve only from 300 cells, 18×18 and 19×19 (4:57 AM) | | 19×19 keeps three 5/8 results. 15×15 is 0.17.51 plus the pick rule |
 | 12/5 | **0.17.57**: two pick-rule fixes from Astra's review (5:55 AM) | | The early stop now keeps searching while a clearly better move could still reach half the leader's visits. Challengers are all measured against the leader, so child order no longer matters. Unit tests in `tests/robust-pick.test.js`. vs 0.17.56 on the held-out starts at 1 s: 13×13 4/8, 15×15 4/8, 19×19 3/8, every pair split by color but one, so no measurable change |
 | 12/5 | `sealCap` 2 (not kept): each side's region credit capped at 2 steps per fence it still needs to seal | | Fixes the 13×13 game where Blue read 100% for 40 moves and never fenced (s13-0-0): from move 22, live Blue lost 2 of 2 placing 2 fences, capped Blue won 2 of 2 placing 20-25. But vs 0.17.57 at 1 s it won 11 of 30 (13×13 3/8 and 3/8, 15×15 3/8, 19×19 2/6, stopped early). It weakens the opening seal race |
+| 12/5 | **0.17.58 / 0.17.59** `balanceProgress`: near-sure moves on region-gate boards ranked by the balance after the move (his route + the bot's best next fence - own route - own exposure + seal-cost difference), not steps gained | his flagged positions: dkn8 ply 17 and 19 (ve13), zvr1 moves 25 and 37-51 | All pass (tests/seal-corridor.test.js). Bot-vs-bot vs 0.17.57 (`balanceProgress` 0): 13×13 3/8 and 2/8, 15×15 3/8, 19×19 3 of the first 6. Kept: against him it fixed every spot he flagged, and bot-vs-bot can't play his strategy |
+| 12/5 | **0.17.60** swing curve from 13×13 (`swingMinCells` 169, was 300) | his 15×15 wins a941 and esnw, where the bot read 99.9% on its start square while he boxed it | esnw ply 13: ve12, forced-walk race +15 (vk7 in the game: 0, his vg12: +15). a941 ply 11: vc12 -1 (hb11 in the game: -15). The race measure itself was unstable here: at caps 16 and 24 vk7 still led, only cap 40 showed the box. Match vs 0.17.59 queued (it went the other way bot-vs-bot at 0.17.53/0.17.56) |
+| 12/5 | one-step dodge check (not kept): re-score the best 8 near-sure moves with the bot's next fence counted after his best one-step answer | 9bfy moves 20-28, his vg2 box | It played hk13, not vg2. At move 20 another fence already adds 4 without vg2, so one move ahead can't see why vg2 first is better. What vg2 buys is the whole three-fence box |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -231,6 +251,15 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    and won. 0.17.57 does the same in that position. Capping the credit fixed the game but lost the opening seal race
    (11 of 30). A fix has to keep the early incentive to seal, for example by capping only once the side has sealed,
    or by not letting `preferProgress` walk when the lead is mostly region credit.
+
+7. **Box the pawn that hasn't moved (his vg2 plan, 9bfy).** The value is a plan of three or more fences, each roof
+   fence worth 4 while he stays inside, and it ends the moment he steps out. Neither a one-move look nor the static
+   forced walk (pawns frozen) ranks vg2 above hf3 or hk13. It needs a look that moves his pawn between fences.
+8. **The two-fence self-seal (9bfy ply 25, todo test).** vd13 then vd11 seals the bot's corridor (race +30), but vd13
+   alone scores +15, below hb10's +24.
+9. **19×19 when he moves first (qm9c, 0.17.60 lost).** A wall race on rows 10 and 11 that the bot mirrored, then broke
+   at moves 9 and 15. At 14 his seal cost was 3 to its 5, its va11 cut his to 2, and his vb12 at 20 sealed him and
+   added 8 to its route. It sealed only at 29. Astra is diagnosing it (`log/astra-19/`).
 
 ## 8. Files
 
