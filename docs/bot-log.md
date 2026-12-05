@@ -60,7 +60,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 7:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
 | 8:05 PM | eay5 | 7×7 center | 10 | 0.17.35 | **bot won** | 7 | "it beat me", "this bot plays better!" |
 | 8:07 PM | f3yc | 7×7 center | 10 | 0.17.35 | **bot won** (he stopped 3 steps behind) | 2 | "it beat me a second time" |
-| 8:31 PM | wz1h | 7×7 center, he moved first | 10 | 0.17.36 | he won by 4 | 0 | "i wasn't even playing close to perfect". The bot slipped at plies 10, 12 and 14 (e7, f7, va3): it walked when it needed to fence. At 10× the time it picks a fence at ply 12 (vb2) |
+| 8:31 PM | wz1h | 7×7 center, he moved first | 10 | 0.17.36 | he won by 4 | 0 | "i wasn't even playing close to perfect". The bot slipped at plies 10, 12 and 14 (e7, f7, va3): it walked when it needed to fence. At 10× the time it picks a fence at ply 12 (vb2). His read: ha7 at ply 8 lost it. Playouts (Expert both sides, 6 each): Black won 2 of 6 from plies 2, 4 and 6, then 0 of 6 after his vc7 whatever it played at ply 8 (ha7 lost by 3-4, d6 by 3-9, vd7 by 2-3). So the turn was more likely his vc7 at ply 7, with ha7 a wasted tempo on top. On my PC the bot picks d6 there, not ha7 |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
