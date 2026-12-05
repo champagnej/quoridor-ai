@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.63 (2026-12-05)
+
+- **On 19×19 (and 18×18) the bot reads the game more honestly.** In your o6fm win it read 65% for itself at move 89 while
+  you were clearly ahead. It now reads about 8% there. Two changes did it. Open space in a half counts at full weight on
+  these boards, not half. And a half the size of the whole region no longer counts as "one fence from sealed". At moves
+  45 to 52 it thought its wide open half needed 1 fence to seal, when it really needed 7 to 11. Smaller boards are
+  unchanged. Bot 0.17.63.
+
 ## 0.17.62 (2026-12-05)
 
 - **On 11×11 and 9×9 the bot is back to how 0.17.57 picked among winning moves.** The 0.17.59 rule (when it's sure it's

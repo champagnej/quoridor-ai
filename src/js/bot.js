@@ -62,6 +62,11 @@ const DEFAULTS = {
     regionK: 0.5,         // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off; docs/sealing-territory.md)
     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
     sealK: 1,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off). With regionK 0.5: 16/26 vs 0.17.50
+    bigMinCells: 300,     // 18x18 and 19x19 (0.17.63, his 19x19 games qm9c and o6fm):
+    bigRegionK: 1,        // ...regionK there. At 0.5 it read 65% at o6fm move 88 while losing (12% at 1), and he said "it thought i was down when i was pretty clearly winning"
+    sealPrior: 0,         // ...prior credit, in steps, for each fence that lowers the mover's own seal cost, times the exposure each seal fence removes (0 = off). At 0.5 on o6fm it changed 1 move of 9 and cost ~15% more time per move: the leaf still credits a half-built wall 1 step per fence (sealK)
+    sealPriorVisits: 64,  // ...given once a node has this many visits
+    sealMinCut: 0.1,      // ...a seal corridor must leave out this share of the region to count (o6fm: its whole half read as one fence from sealed)
     robustPick: 0.05,     // boards of robustMinCells+: a root move with robustShare of the top visits that reads this much higher is played instead (0 = off). 10/16 vs 0.17.53 on 15x15+19x19
     robustShare: 0.5,
     robustMinCells: 121,  // ...from 11x11 (0.17.55: 6/8 on 13x13, 10/20 on his 11x11 starts vs 0.17.54)
@@ -745,11 +750,13 @@ class Bot {
         this.searchRootTurn = rootState.turn;
         this.blockParried = new Set();
         this.regionPrimed = new Set();
+        this.sealPrimed = new Set();
         // Fable 5.2's second note (2026-12-05): his answers (vf4, ve11, ha4) change no route when played, so they get
         // a prior near 0.007 and almost no visits. Two fixes, both only where he beats the bot with fences: boards
         // over 81 cells, or both sides holding more than 20 fences (26zg, 9x9 unlimited). 7x7 and 9x9 with 20 fences
         // or fewer stay exactly as they were.
         const fenceGate = rootState.generic && (rootState.H0 > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
+        const sealOn = fenceGate && o.sealPrior > 0 && rootState.shape.cells >= o.bigMinCells;
         const parryOn = fenceGate && o.blockParry > 0;
         const robustOn = o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells;
         // Fence history: per side and fence, how much better than its node's average the fence scored wherever it was
@@ -840,6 +847,7 @@ class Bot {
                 }
                 let best;
                 if (fenceGate && o.regionPrior > 0 && nN[node] >= o.regionPriorVisits && !this.regionPrimed.has(node) && s.wallsLeft[s.toMove] > 0) this.regionPriors(pool, node, s);
+                if (sealOn && nN[node] >= o.sealPriorVisits && !this.sealPrimed.has(node) && s.wallsLeft[s.toMove] > 0) this.sealPriors(pool, node, s);
                 if (parryOn && nN[node] >= o.blockParryVisits && !this.blockParried.has(node) && s.wallsLeft[s.toMove] > 0) this.blockParryPriors(pool, node, s);
                 if (o.policy > 0 && !(depth === 0 && rootUct)) {
                     const scale = o.policy * Math.sqrt(nN[node] + 1);
@@ -1248,8 +1256,8 @@ class Bot {
             const o = this.o;
             const mine = Math.min(o.regionRate * Math.max(0, st.regionSize(t) - st.dist(t)), st.wallsLeft[op]);
             const next = st.wallsLeft[t] > 0 ? st.attackability(false)[op].biggest : 0;
-            return st.dist(op) + next - st.dist(t) - o.regionK * mine +
-                o.sealK * (Math.min(st.sealCost(op), st.wallsLeft[t]) - Math.min(st.sealCost(t), st.wallsLeft[op]));
+            return st.dist(op) + next - st.dist(t) - this.regionWeight(st) * mine +
+                o.sealK * (Math.min(this.seal(st, op), st.wallsLeft[t]) - Math.min(this.seal(st, t), st.wallsLeft[op]));
         };
         let base = 0;
         if (regionGate) { tmp.copyFrom(rootState); base = balance(tmp); }
@@ -1635,6 +1643,48 @@ class Bot {
         if (sum > 0) for (let i = first; i < end; i++) pool.nPrior[i] /= sum;
     }
 
+    regionWeight(s) {
+        return s.shape.cells >= this.o.bigMinCells ? this.o.bigRegionK : this.o.regionK;
+    }
+
+    seal(s, p) {
+        return s.sealCost(p, s.shape.cells >= this.o.bigMinCells ? this.o.sealMinCut : 0);
+    }
+
+    // Seal-cost credit (his ask, 2026-12-05, 19x19 game o6fm: "main ones being it didn't try to box itself in too
+    // much"). Its half stayed open (173 squares, route 67) while he cut his own side down to 115 with fences that
+    // closed narrow spots. On an open half no single fence cuts much (4-8 squares at moves 60-90), so the region only
+    // drops when the last piece of a wall lands and the search never got there. Each of the mover's fences gets prior
+    // credit for every fence it takes off its own seal cost, worth the exposure one seal fence removes (exposure /
+    // seal cost), minus the same for lowering his. Runs once per node, at sealPriorVisits visits.
+    sealPriors(pool, node, s) {
+        this.sealPrimed.add(node);
+        const o = this.o, t = s.toMove, op = t ^ 1, first = pool.nFirst[node], end = first + pool.nLen[node];
+        const c = this.sealScratch || (this.sealScratch = s.clone());
+        c.copyFrom(s);
+        c.layout = null;
+        const H0 = c.H0, w = this.regionWeight(s);
+        const seal0 = [this.seal(c, 0), this.seal(c, 1)];
+        const share = p => {
+            const exposure = Math.min(o.regionRate * Math.max(0, c.regionSize(p) - c.dist(p)), s.wallsLeft[p ^ 1]);
+            return seal0[p] > 0 ? w * exposure / seal0[p] : 0;
+        };
+        const mine = share(t), theirs = share(op);
+        if (mine === 0 && theirs === 0) return;
+        let sum = 0;
+        for (let i = first; i < end; i++) {
+            const move = pool.nMove[i];
+            if (move >= H0) {
+                const id = move - H0, before = c.closeFence(id);
+                const gain = mine * (seal0[t] - this.seal(c, t)) - theirs * (seal0[op] - this.seal(c, op));
+                c.restoreFence(id, before);
+                if (gain !== 0) pool.nPrior[i] *= this.movePrior(o.sealPrior * gain, 0) / this.movePrior(0, 0);
+            }
+            sum += pool.nPrior[i];
+        }
+        if (sum > 0) for (let i = first; i < end; i++) pool.nPrior[i] /= sum;
+    }
+
     movePrior(delta, cost, slope = 1.6) {
         return Math.exp(Math.max(-5, Math.min(5, slope * (delta - cost))));
     }
@@ -1959,13 +2009,13 @@ class Bot {
         if (o.regionK > 0) {
             const ex = (p, w) => Math.min(o.regionRate * Math.max(0, s.regionSize(p) - s.dist(p)), w);
             const e0 = ex(0, w1), e1 = ex(1, w0);
-            v += o.regionK * (e1 - e0);
+            v += this.regionWeight(s) * (e1 - e0);
             // How far the race can still swing: what each side's fences can still add to the other's walk.
             this.leafSwing = e0 + e1;
         }
         // Seal race: the side nearer to closing its corridor seals first; only counts while the other side has
         // fences to make an open region expensive.
-        if (o.sealK > 0) v += o.sealK * (Math.min(s.sealCost(1), w0) - Math.min(s.sealCost(0), w1));
+        if (o.sealK > 0) v += o.sealK * (Math.min(this.seal(s, 1), w0) - Math.min(this.seal(s, 0), w1));
         return v;
     }
 
