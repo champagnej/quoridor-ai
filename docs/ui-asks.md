@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Presets bring their background: "make walnut preset black", "night should have blue", "card table could be dark blue as well" | shipped v0.17.78 | none |
 | Rail: "this needs to be fixed... look cleaner" (no greyed Play/Zen) | shipped v0.17.77 | none |
 | Play/New merge: "you either are playing a game or starting a new one" | shipped v0.17.77 | none |
 | Theme presets: "have like a presets" + keep Fine-tune | shipped v0.17.75 | none |
@@ -24,9 +25,9 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 | Theme rename: "instead of look, maybe theme?" | shipped v0.17.73 | none |
 | Shorter About credits | shipped v0.17.72 | none |
 | Versions list collapse | shipped v0.17.71 | none |
-| New game rework: map bar Standard / Center / Custom maps, Size and Handicap buttons, one Starting fences slider, level slider, White/Black fences | waiting on his pick | Comparison page https://claude.ai/artifact/VUZFL1SbxUN9A5okpvjKqJ, branch new-game |
-| Beat / Challenge the bot: "something sorta dramatic... don't take too much away from White/Black"; locks Expert; taunt behind the tap; a surprise that never blocks standard play | building | Add subtle-to-dramatic button takes and the taunt to the New game page |
-| Taunt copy: "In order to prove your dominance... My one condition is I get to choose the starting side" | building | Check each claim is true (any map, takebacks, thought process all game) |
-| Casual vs Competitive: no takebacks or evaluation in Competitive; eval on/off switch in Casual | open | Fold into the New game build; challenge stays casual |
+| New game rework: map bar Standard / Center / Custom maps, Size and Handicap buttons, one Starting fences slider, level slider, White/Black fences | built, layout A | Ships with the challenge style pick, branch new-game |
+| Beat / Challenge the bot: "something sorta dramatic... don't take too much away from White/Black"; locks Expert; taunt behind the tap; a surprise that never blocks standard play | waiting on his pick | Style 1/2/3 and name on https://claude.ai/artifact/VUZFL1SbxUN9A5okpvjKqJ |
+| Taunt copy: "In order to prove your dominance... My one condition is I get to choose the starting side" | built | Claims checked true; shows after the tap, above Accept |
+| Casual vs Competitive: no takebacks or evaluation in Competitive; eval on/off switch in Casual | waiting on his pick | Built: Rules row; tap the win chance to hide it in Casual; challenge always Casual |
 | Guest profiles part 1: "Guest12345", change the name anytime, tester links set it | open | Build after New game; parts 2-3 (accounts) later |
 | First-visit fixes (how-to-play card, fence tap targets, More options, pip labels, editor hints) | waiting on his pick | One build or 2-3 versions? |
