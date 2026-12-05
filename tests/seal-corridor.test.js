@@ -162,3 +162,19 @@ test("his 19x19 win o6fm: once nothing can lengthen his route, the bot reads its
         assert.ok(bot.lastStats.winRate <= 0.05, `move ${ply + 1}: read ${(100 * bot.lastStats.winRate).toFixed(1)}%`);
     }
 });
+
+test("his 19x19 win o6fm: dead lost by move 147, it reads about 0% and offers to give up", () => {
+    // His ask (12/5): "it should've very clearly realized it was dead lost.. by like ply 146 or so". From move 143 no
+    // single fence or setup changes either route. The bot needs 96-97 steps and he needs 87-89, so it can only lose
+    // unless he stops walking. 0.17.64 read 2.7% here, the floor of the soft curve meant for races fences can still swing.
+    // A locked race now scores as a pure race. Under 1% on 3 moves in a row is the give-up offer.
+    for (const ply of [142, 144, 146]) {
+        const state = o6fm[ply], [a0, a1] = state.attackability(true);
+        assert.equal(state.toMove, 0);
+        assert.equal(a0.count + a0.setups + a1.count + a1.setups, 0, `move ${ply + 1}: a fence can still change a route`);
+        assert.ok(state.dist(0) - state.dist(1) >= 8);
+        const bot = seededBot();
+        bot.chooseMove(state.clone());
+        assert.ok(bot.lastStats.winRate < 0.001, `move ${ply + 1}: read ${(100 * bot.lastStats.winRate).toFixed(2)}%`);
+    }
+});

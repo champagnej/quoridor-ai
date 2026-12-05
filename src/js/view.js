@@ -655,10 +655,14 @@ class View {
                 const a = document.createElement("a");
                 a.href = v.path;
                 a.textContent = "v" + v.version + (i === 0 ? " (this one)" : "");
-                a.title = v.date;
+                a.title = v.date + (v.notes && v.notes.length ? " · " + v.notes[0] : "");
                 if (i === 0) a.className = "current";
                 return a;
             }));
+            // His ask (2026-12-05): "make sure you're on the version that has X". The newest version's headlines.
+            const now = document.getElementById("versions_now"), notes = list[0].notes || [];
+            now.textContent = notes.length ? "This one (v" + list[0].version + "): " + notes.join(" ") : "";
+            now.hidden = !notes.length;
             document.getElementById("versions_section").hidden = false;
         }).catch(() => { /* offline or local: no list */ });
     }
