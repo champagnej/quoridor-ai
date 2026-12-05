@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.62 (2026-12-05)
+
+- **On 11×11 and 9×9 the bot is back to how 0.17.57 picked among winning moves.** The 0.17.59 rule (when it's sure it's
+  winning, play the move that most improves the balance, not the one that gains the most steps) came from your 13×13
+  games, and it stays on 13×13 and up. Bot against bot it won only 7 of 20 games from your 11×11 starts against
+  0.17.57, the version that beat you twice on 11×11 this morning. Bot 0.17.62.
+
 ## 0.17.61 (2026-12-05)
 
 - **The app now tells you when a new version is ready, even if you never close it.** All your games this afternoon
