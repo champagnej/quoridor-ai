@@ -317,7 +317,24 @@ function leadWords(lead, chance, long) {
     return long ? "You're " + n + (n === 1 ? " move " : " moves ") + word : n + " " + word;
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead};
+// Position links, #game=9qmm&ply=8 (2026-12-05): the code is the last part of a saved record's id.
+function parseLink(hash) {
+    if (!hash.startsWith("#game=")) return null;
+    const params = new URLSearchParams(hash.slice(1)), code = (params.get("game") || "").trim().toLowerCase();
+    const ply = Number.parseInt(params.get("ply"), 10);
+    return code ? {code, ply: ply >= 0 ? ply : 0} : null;
+}
+
+function linkCode(record) {
+    return String(record.id).split("-").pop();
+}
+
+// The whole id works too.
+function findGame(games, code) {
+    return Object.values(games).find(g => g.id === code || linkCode(g) === code) || null;
+}
+
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

@@ -727,14 +727,17 @@ class View {
     }
 
     printImpossibleWallMessage() {
+        View.printNote("There must remain at least one path to the goal for each pawn.");
+    }
+
+    // A short note over the board that fades by itself.
+    static printNote(text, id = "note_message_box") {
         View.removePreviousFadeInoutBox();
         const box = document.createElement("div");
-        box.classList.add("fade_box")
-        box.classList.add("inout");
-        box.id = "note_message_box";
-        box.innerHTML = "There must remain at least one path to the goal for each pawn.";
-        const boardTableContainer = document.getElementById("board_table_container");
-        boardTableContainer.appendChild(box);
+        box.classList.add("fade_box", "inout");
+        box.id = id;
+        box.textContent = text;
+        document.getElementById("board_table_container").appendChild(box);
     }
 
     // The analysis board takes moves played on the board for its own side lines (his ask, 2026-12-04: lichess-style

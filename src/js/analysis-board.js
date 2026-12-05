@@ -62,12 +62,48 @@ class AnalysisBoard {
             e.preventDefault();
             this.step(e.key === "ArrowLeft" ? -1 : 1);
         });
+        this.copyLink = document.getElementById("analysis_copy_link");
+        this.copyLink.onclick = () => this.copyPositionLink();
+        window.addEventListener("hashchange", () => this.openLink());
         this.graph.onclick = e => {
             if (!this.quick.length) return;
             const rect = this.graph.getBoundingClientRect();
             const x = (e.clientX - rect.left) * 320 / rect.width;
             this.jump(Math.min(this.quick.length - 1, Math.round((x - 36) * this.moves.length / 276)));
         };
+    }
+
+    // Position links (his ask, 2026-12-05: "can you link the positions so i can get to them easily?"): #game=9qmm&ply=8
+    // opens that saved game here at ply 8. The code is the last part of the record's id; the whole id works too. Games
+    // live in this browser only (the server takes games in but has no way to read them back), so a game played on
+    // another device is not found. Like the map links, the hash is cleared once read. QAnalysis reads the link.
+    openLink() {
+        const link = QAnalysis.parseLink(location.hash);
+        if (!link) return;
+        history.replaceState(history.state, "", location.pathname + location.search);
+        const record = QAnalysis.findGame(GameRecorder.savedGames(), link.code);
+        if (!record || !record.moves.length) {
+            View.printNote("Game " + link.code + " is not saved on this device.", "link_message_box");
+            return;
+        }
+        if (this.positions) this.close();
+        this.open(record, this.aboutButton);
+        if (this.positions) this.jump(link.ply);
+    }
+
+    // The link names the game's own position; a side line he is exploring isn't saved, so it links to where it left
+    // the game.
+    async copyPositionLink() {
+        const link = location.origin + location.pathname + "#game=" + QAnalysis.linkCode(this.record) + "&ply=" + this.ply;
+        try {
+            await navigator.clipboard.writeText(link);
+            this.copyLink.textContent = "Link copied";
+            clearTimeout(this.copyTimer);
+            this.copyTimer = setTimeout(() => { this.copyLink.textContent = "Copy link"; }, 2000);
+        } catch (e) {
+            // Clipboard access can be blocked, for example on a phone using a local HTTP server.
+            prompt("Copy this link", link);
+        }
     }
 
     levelName(record) {
@@ -141,6 +177,7 @@ class AnalysisBoard {
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("analyzing");
         this.panel.classList.toggle("replay_only", !this.canAnalyze);
+        this.copyLink.hidden = !record.id;
         this.panel.hidden = false;
         view.gameLevel = this.levelName(record);
         document.getElementById("analysis_curve").removeAttribute("points");

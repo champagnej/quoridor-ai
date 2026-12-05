@@ -744,6 +744,7 @@ dialog.map_dialog {
     animation-name: fade_inout;
 }
 #note_message_box { animation-duration: 3s; }
+#link_message_box { animation-duration: 5s; }
 #game_result_message_box { animation-duration: 4s; }
 @keyframes fade_inout {
     0%   { visibility: visible; z-index: 10; opacity: 0; }
@@ -787,6 +788,7 @@ dialog.map_dialog {
 #analysis_panel { grid-area: controls; align-self: start; min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); }
 .analysis_header, .analysis_summary { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
 #analysis_ply { margin-right: auto; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#analysis_copy_link { margin: 0; padding: 4px 0; font-size: 13px; }
 .analysis_nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px 0 12px; }
 .analysis_nav button { display: grid; place-items: center; height: 44px; padding: 0 2px; }
 .analysis_nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

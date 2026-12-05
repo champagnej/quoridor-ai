@@ -305,6 +305,7 @@
         <section id="analysis_panel" aria-label="Game analysis" hidden>
             <div class="analysis_header">
                 <strong id="analysis_ply"></strong>
+                <button type="button" class="text_button" id="analysis_copy_link">Copy link</button>
             </div>
             <button type="button" class="secondary_button" id="analysis_return" hidden>Back to the game's moves</button>
             <div class="analysis_nav" aria-label="Replay controls">
@@ -507,6 +508,8 @@
             const latest = Object.values(GameRecorder.savedGames()).sort((a, b) => b.started.localeCompare(a.started))[0];
             if (latest && !latest.result && !latest.resigned && latest.moves.length) controller.view.resumeGame(latest);
         } catch (e) { /* start as usual */ }
+        // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.
+        if (controller.view.analysis) controller.view.analysis.openLink();
         if (aiDevelopMode) {
             const uctConstInput = document.getElementById("uctConst");
             const rolloutNumInput = document.getElementById("rollout_num");
