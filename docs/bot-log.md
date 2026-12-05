@@ -82,6 +82,8 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 12/5 ~12:20 AM | zben | 11×11 center | 25 | 0.17.43 | he won, bot resigned (bot first, 71 plies) | 2 | Same first 14 plies as xo7z. Ply 16 ve4 at 84%, his vf4 → 39%. Then f10 stepped the bot off its sealed route (exposure 0 → +8, +14 after his ve11). "i think the first 25 fence one i played was a fluke" |
 | 12/5 ~12:25 AM | py97 | 11×11 center | 23 | 0.17.43 | he won, bot resigned (bot first, 29 plies) | 2 | Same line: ve4 83%, vf4, f10 39%. Replaying ply 16 at 15 to ∞ fences: ve4 at 83-88% every time, and after vf4 the bot reads ~40% at every count. So the trap is not about >20 fences |
 | 12/5 ~12:30 AM | cylf | 11×11 center | 20 | 0.17.43 | he won, bot resigned (bot first, 67 plies) | 0 | His box opening again. Bot read 59% → 29% after his vd11 (ply 13), 75% → 53% after vf4 (ply 17), → 8% after ha4 (ply 19). 300k searches (10×) still plays ve4 at 75-79%, and fair-look search 1-2 plies deep didn't help either, so it's the score, not compute. Rung 3 not passed after all. His words: "maybe that rung wasn't solid", "maybe its easier when you know the trick" |
+| 12/5 ~12:50 AM | 4p0z | 9×9 center | ∞ | 0.17.43 | bot won, he resigned (bot first, 31 plies, bot 4 ahead) | 1 | Bot read 61% → 87% and held it |
+| 12/5 ~12:55 AM | j4zt | 9×9 center | ∞ | 0.17.43 | he won (he moved first, 39 plies, by 6) | 5 | Bot read 39% from its first move, then slid to 0%. Pair = draw (each won moving first). So unlimited fences alone don't break the bot on 9×9; the 11×11 collapse is the board size plus the threat-and-answer blind spot |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
