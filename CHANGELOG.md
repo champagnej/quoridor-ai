@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.78 (2026-12-05)
+
+- **Presets bring their background.** Walnut picks the black background, Night and Card table pick dark blue, and
+  Maple uses charcoal. You can still change it under Fine-tune, and the preset stays picked.
+
 ## 0.17.77 (2026-12-05)
 
 - **A cleaner side bar.** It is Play, Theme and About, plus Zen while a game is on. Play shows your game, or New game

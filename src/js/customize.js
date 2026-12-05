@@ -40,12 +40,12 @@ class Customize {
         return edits === 0 ? preset.name : edits <= 2 ? preset.name + ", edited" : "Custom";
     }
 
-    // A dark preset keeps a dark blue or black background you picked: the background is the page, the preset the board.
+    // A preset brings its own background (Walnut black, Night and Card table dark blue: his ask, 2026-12-05). Fine-tune can change it,
+    // and the preset still counts as picked, since match() only checks light or dark.
     applyPreset(p) {
         for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
         this.save();
-        const now = this.current().theme;
-        this.set("theme", Customize.mode(p.look.theme) === Customize.mode(now) ? now : p.look.theme);
+        this.set("theme", p.look.theme);
     }
 
     static mode(theme) { return theme === "light" ? "light" : "dark"; }
@@ -74,7 +74,7 @@ class Customize {
         for (const p of Customize.PRESETS) {
             const b = document.createElement("button"), selected = p === preset && edits === 0;
             b.type = "button";
-            b.className = "look_preset" + (p.look.theme === "light" ? " light" : "");
+            b.className = "look_preset " + p.look.theme;
             b.classList.toggle("selected", selected);
             b.setAttribute("aria-pressed", selected);
             b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
@@ -242,11 +242,11 @@ Customize.PRESETS = [
         look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
     // Maple's look on the darker wood (his ask, 2026-12-05: "a player may reasonably prefer maple vs walnut").
     {key: "walnut", name: "Walnut", note: "Walnut squares, amber fences",
-        look: {theme: "dark", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
+        look: {theme: "black", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
     {key: "night", name: "Night", note: "Slate and navy, crimson fences",
-        look: {theme: "dark", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
+        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
     {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
-        look: {theme: "dark", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "honey", fences: "amber"}},
+        look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "honey", fences: "amber"}},
     // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
     {key: "paper", name: "Paper", note: "Ink on warm paper",
         look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
