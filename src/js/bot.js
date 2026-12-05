@@ -62,6 +62,7 @@ const DEFAULTS = {
     regionK: 0.5,         // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off; docs/sealing-territory.md)
     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
     sealK: 1,             // same gate (in the leaf): steps per fence of difference in seal cost (0 = off). With regionK 0.5: 16/26 vs 0.17.50
+    swingMinCells: 225,   // ...on boards with at least this many cells (15x15)
     swingScale: 40,       // same gate: the leaf's slope is evalScale * swingScale / (swingScale + swing), swing = both sides' region exposure (0 = off). 5/8 on 19x19, 13/26 on 11x11-9x9 vs 0.17.51
     regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
     regionPriorVisits: 50, // ...given once a node has this many visits
@@ -1924,7 +1925,8 @@ class Bot {
         } else if (attack !== null) {
             // A lead counts for less while the race can still swing a lot (19x19 with ~90 fences each). Without
             // this the side a few steps behind reads 0%, sees every move as equal and stops fighting (12/5).
-            const k = o.swingScale > 0 ? o.evalScale * o.swingScale / (o.swingScale + this.leafSwing) : o.evalScale;
+            // Only from 15x15 up: on 13x13 the flat curve sealed later and lost 2/8 twice (0.17.53).
+            const k = o.swingScale > 0 && s.shape.cells >= o.swingMinCells ? o.evalScale * o.swingScale / (o.swingScale + this.leafSwing) : o.evalScale;
             v = 1 / (1 + Math.exp(-k * (diff + o.tempo + (t === 0 ? attack : -attack))));
         } else {
             const dw = Math.min(s.wallsLeft[t], 10) - Math.min(s.wallsLeft[t ^ 1], 10);  // odds games can go past 10
