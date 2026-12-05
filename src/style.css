@@ -711,6 +711,7 @@ button.button.hidden, input.hidden { display: none; }
 #analysis_progress { color: var(--muted); margin-bottom: 6px; }
 #analysis_report { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
 #analysis_report > span:first-child { color: var(--muted); }
+.analysis_mark.miss { color: var(--muted); }
 #analysis_report .link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 #analysis_live { font-size: 13px; color: var(--accent); }
 #analysis_graph {

@@ -159,22 +159,41 @@ function turningPoints(positions, moves) {
 // a move as good as the best one (within NEAR_BEST) hands its chance back unchanged, and any other move can only
 // have been as good or worse for whoever played it. So a best move never drops, and drops land on real mistakes.
 // results[i] is {humanChance, bestMove, lines} or missing; moves[i] is {by, move}, played from position i.
-const NEAR_BEST = 0.02;
+// A best move only hands back a chance within JUMP of its own. A bigger change means the search's own pick was wrong,
+// so that drop stays on the move (his 7x7 game, 2026-12-04: every move was the search's pick, so his final win was
+// handed back to move 1 and the graph read 99% from the start, while a fresh search there said 35%).
+const NEAR_BEST = 0.02, JUMP = 0.15;
+const nearBestMove = (result, move) => {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const top = result.lines?.[0], line = result.lines?.find(l => same(l.moves[0], move));
+    return same(result.bestMove, move) || !!(top && line && Math.abs(line.humanChance - top.humanChance) <= NEAR_BEST);
+};
 function settle(results, moves) {
     const chances = results.map(result => result ? result.humanChance : undefined);
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     for (let i = chances.length - 2; i >= 0; i--) {
         const result = results[i], after = chances[i + 1];
         // A proven verdict is the truth at that ply, so hindsight never overrides it.
         if (!result || after === undefined || !moves[i] || result.solved) continue;
         const {by, move} = moves[i];
-        const top = result.lines?.[0], line = result.lines?.find(l => same(l.moves[0], move));
-        const nearBest = same(result.bestMove, move) ||
-            (top && line && Math.abs(line.humanChance - top.humanChance) <= NEAR_BEST);
-        if (nearBest) chances[i] = after;
+        if (nearBestMove(result, move) && Math.abs(after - chances[i]) <= JUMP) chances[i] = after;
+        // Otherwise the mover could have done at least as well as what was played, so only that bound carries back.
         else chances[i] = by === "human" ? Math.max(chances[i], after) : Math.min(chances[i], after);
     }
     return chances;
+}
+
+// Search misses: moves that were the search's own pick (or within NEAR_BEST of it), yet the settled chance after
+// them, which carries the deeper searches of later positions, is more than JUMP worse for the mover. These are blind
+// spots of the bot's search, the bugs he hunts, so they are marked even though the move matched the best move (his
+// ask, 2026-12-04). They are where settle() refuses to hand a chance back. Returns the drop in points, or 0.
+function misses(results, moves) {
+    const chances = settle(results, moves);
+    return moves.map(({by, move}, i) => {
+        const result = results[i], after = chances[i + 1];
+        if (!result || after === undefined || result.solved || !nearBestMove(result, move)) return 0;
+        const drop = (by === "human" ? result.humanChance - after : after - result.humanChance) * 100;
+        return drop > JUMP * 100 ? drop : 0;
+    });
 }
 
 // backward goes from the last position to the first, like analysis usually does (his words, 2026-12-04: "analysis
@@ -298,7 +317,7 @@ function leadWords(lead, chance, long) {
     return long ? "You're " + n + (n === 1 ? " move " : " moves ") + word : n + " " + word;
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, report, turningPoints, leadSide, leadWords, analyze, deepen, lead};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);
