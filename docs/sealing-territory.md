@@ -195,6 +195,7 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | held-out check: 0.17.55 vs 0.17.51 on 4 fresh starts per size (seed 9), never used for tuning | 13×13, 15×15, 19×19 | 3/8, **2/8**, 5/8. **In all 24 games the side that sealed first won.** On 15×15, 0.17.51 sealed first in 6 of 8. So the flat curve slows sealing on 13×13 and 15×15 |
 | 12/5 | **0.17.56**: swing curve only from 300 cells, 18×18 and 19×19 (4:57 AM) | | 19×19 keeps three 5/8 results. 15×15 is 0.17.51 plus the pick rule |
 | 12/5 | **0.17.57**: two pick-rule fixes from Astra's review (5:55 AM) | | The early stop now keeps searching while a clearly better move could still reach half the leader's visits. Challengers are all measured against the leader, so child order no longer matters. Unit tests in `tests/robust-pick.test.js`. vs 0.17.56 on the held-out starts at 1 s: 13×13 4/8, 15×15 4/8, 19×19 3/8, every pair split by color but one, so no measurable change |
+| 12/5 | `sealCap` 2 (not kept): each side's region credit capped at 2 steps per fence it still needs to seal | | Fixes the 13×13 game where Blue read 100% for 40 moves and never fenced (s13-0-0): from move 22, live Blue lost 2 of 2 placing 2 fences, capped Blue won 2 of 2 placing 20-25. But vs 0.17.57 at 1 s it won 11 of 30 (13×13 3/8 and 3/8, 15×15 3/8, 19×19 2/6, stopped early). It weakens the opening seal race |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -224,6 +225,12 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    slope is applied to the race after it. When the rollout moves the pawns a lot, the slope belongs to a position the
    leaf no longer scores. It only matters on 18×18 and 19×19, where the swing curve is on. A fix would recompute the
    exposure after the rollout, at the cost of a second region pass per leaf.
+6. **A sure-looking lead that is only region credit (his catch, 12/5).** In s13-0-0 Blue read 100% from move 10 to 62
+   while a step behind on route. Orange's open region (127 squares) counted as steps Blue could force, but Orange could
+   close it with 4 fences, and at 100% every move scored alike, so `preferProgress` walked. Orange sealed at move 63
+   and won. 0.17.57 does the same in that position. Capping the credit fixed the game but lost the opening seal race
+   (11 of 30). A fix has to keep the early incentive to seal, for example by capping only once the side has sealed,
+   or by not letting `preferProgress` walk when the lead is mostly region credit.
 
 ## 8. Files
 
