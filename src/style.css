@@ -913,7 +913,7 @@ dialog.map_dialog {
 .saved_game_row { display: grid; grid-template-columns: 1fr auto; }
 #saved_games_list button {
     min-height: 40px;
-    padding: 0 8px;
+    padding: 4px 8px;
     border: 0;
     border-bottom: 1px solid var(--line);
     border-radius: 0;
@@ -922,6 +922,9 @@ dialog.map_dialog {
     font-size: 13px;
 }
 #saved_games_list button:disabled { cursor: default; color: var(--muted); }
+#saved_games_list .game_title, #saved_games_list .game_details { display: block; }
+#saved_games_list .game_details { font-size: 12px; color: var(--muted); }
+#saved_games_list .game_code { font-family: ui-monospace, Consolas, monospace; }
 #saved_games_list button.continue { font-weight: 600; color: var(--accent); }
 [data-theme="light"] #saved_games_list button.continue { color: var(--text); }
 #versions_list { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }

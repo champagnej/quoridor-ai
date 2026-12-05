@@ -118,19 +118,36 @@ class AnalysisBoard {
         for (const record of games) {
             const button = document.createElement("button");
             button.type = "button";
-            const date = new Date(record.started).toLocaleDateString();
+            const started = new Date(record.started);
+            const when = started.toLocaleDateString() + " " + started.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
             const result = record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : "Unfinished";
-            button.textContent = date + " · " + this.levelName(record) + " · " + result;
-            if (record.headStart) button.textContent += " · " + View.headStartLabel(record.headStart);
-            if (record.botPick) button.textContent += " · Beat the bot";
+            const first = [when, this.levelName(record), result];
+            if (record.headStart) first.push(View.headStartLabel(record.headStart));
+            if (record.botPick) first.push("Beat the bot");
+            // Second line: the board, the fences when they aren't the board's own, and the code a position link uses
+            // (his ask, 2026-12-05: "how do i see which one is called").
+            let board;
+            try { board = QAnalysis.boardLabel(record); } catch (e) { board = {board: "", fences: ""}; }
+            const second = [board.board, board.fences].filter(Boolean).join(" · ");
+            const code = record.id ? QAnalysis.linkCode(record) : "";
+            const line = (cls, text) => {
+                const span = document.createElement("span");
+                span.className = cls;
+                span.textContent = text;
+                return span;
+            };
+            const details = line("game_details", second);
+            if (code) details.append(second ? " · " : "", line("game_code", code));
+            button.append(line("game_title", first.join(" · ")), details);
+            button.setAttribute("aria-label", first.join(", ") + (second ? ", " + second.replaceAll(" · ", ", ") : "") + (code ? ", game " + code : ""));
             button.onclick = () => this.open(record, this.aboutButton);
             if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
             const resume = document.createElement("button");
             resume.type = "button";
             resume.className = "continue";
             resume.textContent = "Continue";
-            resume.setAttribute("aria-label", "Continue " + button.textContent);
+            resume.setAttribute("aria-label", "Continue " + button.getAttribute("aria-label"));
             resume.onclick = () => {
                 try { this.view.resumeGame(record); } catch (e) { alert("This saved game could not be continued."); }
             };

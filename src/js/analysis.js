@@ -334,7 +334,19 @@ function findGame(games, code) {
     return Object.values(games).find(g => g.id === code || linkCode(g) === code) || null;
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame};
+// A saved game's board and fences for the Games list (his ask, 2026-12-05: "how do i see which one is called"):
+// "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
+function boardLabel(record) {
+    const map = recordMap(record), size = map ? map.size : 9, width = map ? map.width || map.size : 9;
+    const name = map ? String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "") : "Standard";
+    const own = map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : {human: 10, bot: 10};
+    const f = record.fences || own, count = n => n >= 100 ? "∞" : String(n);
+    const fences = f.human === own.human && f.bot === own.bot ? ""
+        : (f.human === f.bot ? count(f.human) : count(f.human) + "/" + count(f.bot)) + " fences";
+    return {board: name + " " + width + "×" + size, fences};
+}
+
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);
