@@ -7,50 +7,59 @@ table as new bots ship and new games come in. Game ids are the 4 letters in `gam
 
 | Rung | Setup | Status |
 |---|---|---|
-| 1 | 7×7 center, 10 fences | **Passed** 12/4 ~9:30 PM, his call: "the 7x7 control the center with 10 fences can reliably beat me now" (bot 0.17.35) |
+| 1 | 7×7 center, 10 fences | **Passed** 12/4 ~8:30 PM, his call: "the 7x7 control the center with 10 fences can reliably beat me now" (bot 0.17.35) |
 | 2 | 9×9 center, 15 fences | **Passed** 12/4, his call: "the 9x9 one can also" (bot 0.17.36) |
 | 3 | 11×11 center, 20 fences | Open: he won fykf by 24 with a two-fence shut-out (hj7 then vc6) |
 
+**How we score a rung (his rule, 12/4):** play in pairs with colors swapped. The bot wins both games: it strictly
+beats him. One each: a "draw". The ladder is like a proof by induction: 7×7 is the simplest case, and the point is
+how well the method carries as the map grows. So nets train on the small map and are tested on the next rung up,
+which they never train on.
+
+**Generalization test (started 12/4, 8:40 PM):** every net from the overnight 7×7 loop also plays Expert on 11×11
+center with 20 fences, from his games fykf and h2p9, each start from both seats. Results: `train-any/loop/test11.log`
+on branch `any-net`. The 11×11 score never picks the teacher, so it stays an honest test.
+
 ## Bot versions
 
-| Bot | Live (ET, 2026-12-04) | What changed | Bot-vs-bot test before shipping |
+| Bot | Live (CT, 2026-12-04) | What changed | Bot-vs-bot test before shipping |
 |---|---|---|---|
-| 0.17.19 | before 2 PM | Baseline for the day. | n/a |
-| 0.17.29 | about 7:45 PM | Two fixes to how it values fences on boards other than 9×9. Fences in hand no longer count for more than the same fence placed. Spare fences count for nothing once the other route is sealed. | Beat 0.17.19 8 of 12 on 7×7 center with 10 fences. |
-| 0.17.31 | about 8:25 PM | Counts what each side's fences in hand can still add to the other's route: the gap between a route now and its worst case. Works at any board size. | Beat 0.17.29 19 of 30 from 15 positions of his 7×7 games, and never lost a position from both seats. |
-| 0.17.34 | about 8:55 PM | Never plays a fence that changes no route and nothing either side's fences can still do (a pass). From his game llsh. | 33 of 72 against 0.17.31 from 36 positions of his games: about even. Kept, since it removes moves that look broken. |
-| 0.17.35 | about 9:15 PM | Values fences much less on other sizes: a spare fence 0.6 of a step (was 1.8), fence potential 0.3 (was 0.6). It read 80-90% while 3 steps behind. | 10 of 10 against 0.17.34 from his blunder positions (e5ys plies 6, 8, 12; ldsh plies 8, 10). 72-game check running. |
-| 0.17.36 | about 9:25 PM | 9×9 maps with their own goal squares (Control the center) use the any-size bot instead of the far-row net. | None yet. His ask: "can you make this bot play me on a 9x9?" |
+| 0.17.19 | before 1 PM | Baseline for the day. | n/a |
+| 0.17.29 | about 6:45 PM | Two fixes to how it values fences on boards other than 9×9. Fences in hand no longer count for more than the same fence placed. Spare fences count for nothing once the other route is sealed. | Beat 0.17.19 8 of 12 on 7×7 center with 10 fences. |
+| 0.17.31 | about 7:25 PM | Counts what each side's fences in hand can still add to the other's route: the gap between a route now and its worst case. Works at any board size. | Beat 0.17.29 19 of 30 from 15 positions of his 7×7 games, and never lost a position from both seats. |
+| 0.17.34 | about 7:55 PM | Never plays a fence that changes no route and nothing either side's fences can still do (a pass). From his game llsh. | 33 of 72 against 0.17.31 from 36 positions of his games: about even. Kept, since it removes moves that look broken. |
+| 0.17.35 | about 8:15 PM | Values fences much less on other sizes: a spare fence 0.6 of a step (was 1.8), fence potential 0.3 (was 0.6). It read 80-90% while 3 steps behind. | 10 of 10 against 0.17.34 from his blunder positions (e5ys plies 6, 8, 12; ldsh plies 8, 10). 72-game check running. |
+| 0.17.36 | about 8:25 PM | 9×9 maps with their own goal squares (Control the center) use the any-size bot instead of the far-row net. | None yet. His ask: "can you make this bot play me on a 9x9?" |
 
-Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.17.19.
+Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.17.19.
 
 ## His games (2026-12-04)
 
-| Time (ET) | Game | Board | Fences | Bot | Result | Undos | His words |
+| Time (CT) | Game | Board | Fences | Bot | Result | Undos | His words |
 |---|---|---|---|---|---|---|---|
-| 5:12 PM | szd2 | 19×19 his map | ∞ | 0.17.19 | he won by 18 | 17 | "quite tough... i still beat it by such a high margin" |
-| 5:16 PM | a7tn | 19×19 his map | ∞ | 0.17.19 | he won by 49 | 19 | |
-| 5:33 PM | zp0g | 15×15 his map | ∞ | 0.17.19 | he won by 22 | 8 | "it still lost badly lol" |
-| 5:51 PM | omn2 | 13×13 center | ∞ | 0.17.19 | he won by 17 | 4 | "i like how the bot played... it didn't give up even when it thought it was dead lost... still easy" |
-| 6:00 PM | g555 | 9×9 center | ∞ | 0.17.19 | he won by 9 | 12 | "a bit harder on 9x9, but still felt easy" |
-| 6:08 PM | 2xbe | 9×9 center | 15 | 0.17.19 | **bot won by 5** | 9 | "played noticably better... it beat me lol" |
-| 6:12 PM | h2p9 | 11×11 center | 20 | 0.17.19 | he won by 11 | 40 | "medium difficulty... i was able to figure it out after a bit" |
-| 6:24 PM | pxzu | 9×9 center | 20 | 0.17.19 | he won by 4 | 5 | "pretty easy" |
-| 6:33 PM | l6p8 | 9×9 center | 15 | 0.17.19 | he won by 20 | 1 | "it thought it was winning... then it played some strange moves" |
-| 6:38 PM | d77t | 7×7 center | 15 | 0.17.19 | **bot won by 2** | 11 | "just barely lost... i don't think it played perfect" |
-| 6:52 PM | 451a | 7×7 center | 15 | 0.17.19 | he won by 2 | 21 | "it plays well though... surprised i'm able to beat it on a 7x7 board" |
-| 7:13 PM | f4jl | 7×7 center | 10 | 0.17.19 | he won by 9 | 12 | "beat 7x7 with 10 fences by 9 steps" |
-| 7:42 PM | lqnh | 7×7 center | 10 | 0.17.19 | he won by 9 | 0 | "really easy" |
-| 7:52 PM | vgq2 | 7×7 center | 10 | 0.17.29 | he won by 9 | 0 | "still super easy... wasn't even close at all" |
-| 8:15 PM | 2s4p | 7×7 center | 10 | 0.17.29 | he won by 9 | 0 | "it didn't play the strategy we talked about" |
-| 8:22 PM | 2y5l | 7×7 center | 10 | 0.17.29 | **bot won by 4** | 10 | "it actually learned to block kinda well" |
-| 8:27 PM | ldsh | 7×7 center | 10 | 0.17.31 | he won by 3 | 17 | "i just beat it" |
-| 8:31 PM | llsh | 7×7 center | 10 | 0.17.31 | he won by 2 | 0 | "this one was kinda easy ngl" |
-| 8:53 PM | lwat | 7×7 center | 10 | 0.17.31 | he won | 5 | |
-| 8:55 PM | 9k4t | 7×7 center | 10 | 0.17.34 | **bot won** | 0 | |
-| 8:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
-| 9:05 PM | eay5 | 7×7 center | 10 | 0.17.35 | **bot won** | 7 | "it beat me", "this bot plays better!" |
-| 9:07 PM | f3yc | 7×7 center | 10 | 0.17.35 | **bot won** (he stopped 3 steps behind) | 2 | "it beat me a second time" |
+| 4:12 PM | szd2 | 19×19 his map | ∞ | 0.17.19 | he won by 18 | 17 | "quite tough... i still beat it by such a high margin" |
+| 4:16 PM | a7tn | 19×19 his map | ∞ | 0.17.19 | he won by 49 | 19 | |
+| 4:33 PM | zp0g | 15×15 his map | ∞ | 0.17.19 | he won by 22 | 8 | "it still lost badly lol" |
+| 4:51 PM | omn2 | 13×13 center | ∞ | 0.17.19 | he won by 17 | 4 | "i like how the bot played... it didn't give up even when it thought it was dead lost... still easy" |
+| 5:00 PM | g555 | 9×9 center | ∞ | 0.17.19 | he won by 9 | 12 | "a bit harder on 9x9, but still felt easy" |
+| 5:08 PM | 2xbe | 9×9 center | 15 | 0.17.19 | **bot won by 5** | 9 | "played noticably better... it beat me lol" |
+| 5:12 PM | h2p9 | 11×11 center | 20 | 0.17.19 | he won by 11 | 40 | "medium difficulty... i was able to figure it out after a bit" |
+| 5:24 PM | pxzu | 9×9 center | 20 | 0.17.19 | he won by 4 | 5 | "pretty easy" |
+| 5:33 PM | l6p8 | 9×9 center | 15 | 0.17.19 | he won by 20 | 1 | "it thought it was winning... then it played some strange moves" |
+| 5:38 PM | d77t | 7×7 center | 15 | 0.17.19 | **bot won by 2** | 11 | "just barely lost... i don't think it played perfect" |
+| 5:52 PM | 451a | 7×7 center | 15 | 0.17.19 | he won by 2 | 21 | "it plays well though... surprised i'm able to beat it on a 7x7 board" |
+| 6:13 PM | f4jl | 7×7 center | 10 | 0.17.19 | he won by 9 | 12 | "beat 7x7 with 10 fences by 9 steps" |
+| 6:42 PM | lqnh | 7×7 center | 10 | 0.17.19 | he won by 9 | 0 | "really easy" |
+| 6:52 PM | vgq2 | 7×7 center | 10 | 0.17.29 | he won by 9 | 0 | "still super easy... wasn't even close at all" |
+| 7:15 PM | 2s4p | 7×7 center | 10 | 0.17.29 | he won by 9 | 0 | "it didn't play the strategy we talked about" |
+| 7:22 PM | 2y5l | 7×7 center | 10 | 0.17.29 | **bot won by 4** | 10 | "it actually learned to block kinda well" |
+| 7:27 PM | ldsh | 7×7 center | 10 | 0.17.31 | he won by 3 | 17 | "i just beat it" |
+| 7:31 PM | llsh | 7×7 center | 10 | 0.17.31 | he won by 2 | 0 | "this one was kinda easy ngl" |
+| 7:53 PM | lwat | 7×7 center | 10 | 0.17.31 | he won | 5 | |
+| 7:55 PM | 9k4t | 7×7 center | 10 | 0.17.34 | **bot won** | 0 | |
+| 7:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
+| 8:05 PM | eay5 | 7×7 center | 10 | 0.17.35 | **bot won** | 7 | "it beat me", "this bot plays better!" |
+| 8:07 PM | f3yc | 7×7 center | 10 | 0.17.35 | **bot won** (he stopped 3 steps behind) | 2 | "it beat me a second time" |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
