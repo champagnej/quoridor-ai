@@ -62,7 +62,6 @@
             <button type="button" class="back_button" id="analysis_exit">Back to play</button>
             <div class="brand">Quoridor</div>
             <div class="topbar_actions">
-                <button type="button" id="restart_button" class="nav_button">New game</button>
                 <button type="button" id="about_button" class="icon_button" aria-label="About and your games">?</button>
             </div>
         </header>
@@ -71,7 +70,6 @@
         <nav class="rail" aria-label="Main">
             <div class="rail_brand" aria-hidden="true">Q</div>
             <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
-            <button type="button" data-go="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Theme</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16.2v.1"/></svg>About</button>
             <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
@@ -101,7 +99,6 @@
         </div>
             <div class="fade_box in setup_box" id="new_game_box">
                 <div class="card">
-                    <button type="button" class="close hidden" id="new_game_back" aria-label="Back to the game">&times;</button>
                     <div id="new_game_main">
                     <div class="ng_head">
                         <h2>New game</h2>

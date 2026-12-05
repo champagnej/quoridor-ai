@@ -124,17 +124,6 @@ class View {
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
         document.getElementById("play_bot_picks").onclick = () => this.botPicksSide();
-        // The card's × or a tap outside it returns to the game (12/03: on a phone the old bottom button was off screen).
-        const backToGame = () => {
-            this.htmlNewGameBox.classList.add("hidden");
-            // The board was showing the chosen map; put the game back on it.
-            this.game = this.controller.game;
-            if (this.game) this.render();
-            this.enableUndoRedoButtonIfNecessary();
-        };
-        document.getElementById("new_game_back").onclick = backToGame;
-        this.htmlNewGameBox.onclick = (e) => { if (e.target === this.htmlNewGameBox && this.game !== null) backToGame(); };
-        document.getElementById("restart_button").onclick = () => this.showNewGameBox();
 
         this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
 
@@ -155,8 +144,12 @@ class View {
 
         // About sheet, with the saved games and the export button.
         document.getElementById("about_button").onclick = () => this.showAbout();
-        document.getElementById("about_close_button").onclick = () => this.htmlAboutBox.classList.add("hidden");
-        this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) this.htmlAboutBox.classList.add("hidden"); };
+        const closeAbout = () => {
+            this.htmlAboutBox.classList.add("hidden");
+            if (this.aboutFromNewGame && !this.gameOn()) this.showNewGameBox();
+        };
+        document.getElementById("about_close_button").onclick = closeAbout;
+        this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) closeAbout(); };
         document.getElementById("export_games_button").onclick = () => GameRecorder.exportAll();
         // Sending games (his ask, 2026-12-01): on by default, like the local server always was.
         const share = document.getElementById("share_games");
@@ -166,7 +159,9 @@ class View {
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
         this.pages = new Pages(this);
-        // Version B: the rail's places. Play goes back to the board from New game, Customize or About.
+        // The rail: Play, Theme, About, and Zen while a game is on (his calls, 2026-12-05: "you either are playing a game or
+        // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
+        // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
         const rail = document.querySelector(".rail");
         if (rail) rail.onclick = (e) => {
             let go = e.target.closest("button[data-go]")?.dataset.go;
@@ -177,30 +172,25 @@ class View {
                 go = "play";
             }
             this.mapEditor.leave();
-            // Round 3: the rail stays in Analysis too, and any place in it leaves Analysis first (Play only does that).
+            // The rail stays in Analysis too, and any place in it leaves Analysis first.
             if (this.analysis?.positions) {
                 document.getElementById("analysis_exit").click();
                 if (go === "play") return;
             }
-            const inAbout = !this.htmlAboutBox.classList.contains("hidden");
             this.htmlAboutBox.classList.add("hidden");
-            // About is a page now: with no game to go back to, Play goes back to New game.
-            if (go === "play" && inAbout && this.game === null) {
-                this.showNewGameBox();
-                return;
-            }
             const customizing = !this.customize.box.classList.contains("hidden");
             if (go === "look") {
                 if (!customizing) this.showCustomize();
                 return;
             }
             if (customizing) this.closeCustomize();
-            if (go === "new") this.showNewGameBox();
-            else if (go === "about") this.showAbout();
-            else {
-                const back = document.getElementById("new_game_back");
-                if (!this.htmlNewGameBox.classList.contains("hidden") && !back.classList.contains("hidden")) back.click();
-            }
+            if (go === "about") this.showAbout();
+            else if (this.gameOn()) {
+                this.htmlNewGameBox.classList.add("hidden");
+                this.htmlResultBox.classList.add("hidden");
+                this.game = this.controller.game;
+                this.render();
+            } else if (this.htmlNewGameBox.classList.contains("hidden")) this.showNewGameBox();
         };
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
@@ -607,6 +597,11 @@ class View {
         this.previewMap();
     }
 
+    // A game on the board that hasn't ended, even before its first move.
+    gameOn() {
+        return this.game !== null && this.game !== undefined && this.game.winner === null && !this.gameClosed();
+    }
+
     gameInProgress() {
         return this.game !== null && this.game.winner === null && !this.gameClosed()
             && this.controller.gameHistory.length > 1;
@@ -627,10 +622,15 @@ class View {
         this.showNewGameBox();
     }
 
+    // Zen shows only while a game is on (his ask, 2026-12-05: "remove play/zen as options when it never applies").
+    renderRail() {
+        document.querySelector(".app")?.classList.toggle("game_on", this.gameOn());
+    }
+
     showNewGameBox() {
+        this.renderRail();
         const inProgress = this.gameInProgress();
         document.getElementById("new_game_warning").classList.toggle("hidden", !inProgress);
-        document.getElementById("new_game_back").classList.toggle("hidden", this.game === null);
         this.mapEditor?.closeList();
         this.button.undo.disabled = true;
         this.button.redo.disabled = true;
@@ -674,6 +674,9 @@ class View {
         if (this.analysis) this.analysis.showSavedGames();
         this.showVersions();
         // About is part of the page now (round 3), in the same place as New game and Customize.
+        // Closing About goes back to where you were: New game, or the board (his ask, 2026-12-05).
+        this.aboutFromNewGame = !this.htmlNewGameBox.classList.contains("hidden") || this.game === null
+            || (!this.customize.box.classList.contains("hidden") && this.customizeFromNewGame);
         for (const box of [this.htmlNewGameBox, this.customize.box, this.htmlResultBox]) box.classList.add("hidden");
         this.mapEditor?.closeList();
         this.htmlAboutBox.classList.remove("hidden");
@@ -707,6 +710,7 @@ class View {
     }
 
     showResult(humanWon) {
+        this.renderRail();
         const level = this.gameLevel;
         const rec = this.controller.recorder && this.controller.recorder.rec;
         // Maps and head starts show the margin too (his ask, 2026-12-03); odds games still stay out of the averages.
@@ -807,6 +811,7 @@ class View {
     }
 
     render() {
+        this.renderRail();
         this.renderBoard();
         this._renderWinChance();
         if (this.game.winner !== null) {

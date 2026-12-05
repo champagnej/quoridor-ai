@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.77 (2026-12-05)
+
+- **A cleaner side bar.** It is Play, Theme and About, plus Zen while a game is on. Play shows your game, or New game
+  when there isn't one, so the separate New button and the greyed-out buttons are gone. One game at a time: to start
+  over, Abort or Resign first. Closing About goes back to where you were.
+
 ## 0.17.76 (2026-12-05)
 
 - **Pick the background.** Theme > Fine-tune has Background in place of Mode: charcoal, dark blue, black or light.
