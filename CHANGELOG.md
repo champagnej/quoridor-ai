@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.66 (2026-12-05)
+
+- **Beat the bot picks its side in about a second when it's easy.** On a map that looks the same from both ends, with
+  equal fences and no head start, it only decides who moves first, and a close call goes to moving first. On other
+  maps it takes one quick look at every setup at once, and looks longer only when no setup is clearly best. On your
+  Test for bot map it took about 1 s, where it used to run four long searches in a row (about 20 s on 19×19).
+- **A map's starting fences now go with its side.** When the bot picks the other end of the map, each player gets the
+  fence count of the side they play, so an uneven map can be balanced with fences. The bot counts this when it picks.
+
 ## 0.17.65 (2026-12-05)
 
 - **A dead-lost race reads 0%, so the bot gives up at 1% again.** From move 143 of your o6fm win, no fence by either side
