@@ -29,6 +29,7 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
+            try { const v = localStorage.getItem("quoridorLookV"); if (/^[ABC]$/.test(v || "")) document.documentElement.dataset.lookv = v; } catch (e) { /* storage blocked */ }
         })();
     </script>
 
@@ -187,19 +188,29 @@
         <div class="fade_box in setup_box customize_box hidden" id="customize_box" role="region" aria-labelledby="customize_title">
             <div class="card">
                 <h2 id="customize_title">Theme</h2>
+                <!-- Presets on top, the parts below under Fine-tune (his ask, 2026-12-05). Comparison build: html[data-lookv]
+                     A, B or C lays these out three ways. -->
+                <div class="look_tabs segmented" id="look_tabs" role="group" aria-label="Show">
+                    <button type="button" data-pane="presets">Presets</button>
+                    <button type="button" data-pane="fine">Fine-tune</button>
+                </div>
+                <div id="look_presets" role="group" aria-label="Presets"></div>
+                <button type="button" class="look_fine_toggle" id="look_fine_toggle" aria-expanded="false" aria-controls="look_fine"></button>
+                <div id="look_fine">
                 <div class="look_pair">
                     <div><div class="field_label">Mode</div><div class="segmented" id="look_theme" role="group" aria-label="Mode"></div></div>
                     <div><div class="field_label">Pieces</div><div class="segmented" id="look_pieceStyle" role="group" aria-label="Piece style"></div></div>
                 </div>
-                <div class="field_label">Board <span class="look_name" data-look-name="board"></span></div>
-                <div class="swatches" id="look_board" role="group" aria-label="Board"></div>
-                <div class="field_label">Piece colors <span class="look_name" data-look-name="pieces"></span></div>
-                <div class="swatches" id="look_pieces" role="group" aria-label="Piece colors"></div>
-                <div class="field_label">Goal rows <span class="look_name" data-look-name="goals"></span></div>
-                <div class="swatches" id="look_goals" role="group" aria-label="Goal rows"></div>
-                <div class="field_label">Your fences <span class="look_name" data-look-name="fences"></span></div>
-                <div class="swatches" id="look_fences" role="group" aria-label="Fence color"></div>
+                <div class="look_part" data-part="board"><div class="field_label">Board <span class="look_name" data-look-name="board"></span></div>
+                <div class="swatches" id="look_board" role="group" aria-label="Board"></div></div>
+                <div class="look_part" data-part="pieces"><div class="field_label">Piece colors <span class="look_name" data-look-name="pieces"></span></div>
+                <div class="swatches" id="look_pieces" role="group" aria-label="Piece colors"></div></div>
+                <div class="look_part" data-part="goals"><div class="field_label">Goal rows <span class="look_name" data-look-name="goals"></span></div>
+                <div class="swatches" id="look_goals" role="group" aria-label="Goal rows"></div></div>
+                <div class="look_part" data-part="fences"><div class="field_label">Your fences <span class="look_name" data-look-name="fences"></span></div>
+                <div class="swatches" id="look_fences" role="group" aria-label="Fence color"></div></div>
                 <p class="look_note" id="look_note" hidden>Crossed out: it would hide a pawn, a goal row or the fences.</p>
+                </div>
                 <div class="card_actions">
                     <button type="button" class="secondary_button" id="look_reset">Reset to default</button>
                     <button type="button" class="primary_button" id="look_done">Done</button>

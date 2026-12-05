@@ -12,7 +12,130 @@ class Customize {
         this.note = document.getElementById("look_note");
         document.getElementById("look_done").onclick = () => view.closeCustomize();
         document.getElementById("look_reset").onclick = () => this.reset();
+        // Presets (his ask, 2026-12-05: "have like a presets... and then give the player to tune anything specifically
+        // about those presets only if it bothers them"). The parts stay under Fine-tune ("i do like the board layouts").
+        this.fineOpen = false;
+        this.pane = "presets";
+        this.fineToggle = document.getElementById("look_fine_toggle");
+        this.fineToggle.onclick = () => {
+            this.fineOpen = !this.fineOpen;
+            this.render();
+        };
+        for (const b of document.querySelectorAll("#look_tabs button")) b.onclick = () => {
+            this.pane = b.dataset.pane;
+            this.render();
+        };
+        // Version C: each part is one row that opens its swatches.
+        for (const part of document.querySelectorAll(".look_part")) {
+            part.querySelector(".field_label").onclick = () => {
+                if (this.version !== "C") return;
+                const open = !part.classList.contains("open");
+                for (const other of document.querySelectorAll(".look_part")) other.classList.remove("open");
+                part.classList.toggle("open", open);
+            };
+        }
     }
+
+    // Comparison build: which of the three sheet layouts (html[data-lookv], localStorage quoridorLookV).
+    get version() { return this.root.dataset.lookv || "A"; }
+
+    // The preset this look is, or the nearest one and how many parts differ from it.
+    match() {
+        const now = this.current();
+        let preset = null, edits = Infinity;
+        for (const p of Customize.PRESETS) {
+            const d = Customize.LOOK_KEYS.filter(k => p.look[k] !== now[k]).length;
+            if (d < edits) [preset, edits] = [p, d];
+        }
+        return {preset, edits};
+    }
+
+    label() {
+        const {preset, edits} = this.match();
+        return edits === 0 ? preset.name : edits <= 2 ? preset.name + ", edited" : "Custom";
+    }
+
+    applyPreset(p) {
+        for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
+        this.save();
+        this.set("theme", p.look.theme);
+    }
+
+    // A small picture of a preset: goal rows, squares, both pawns and one of your fences, in its own colors.
+    static miniBoard(c) {
+        const step = 20, rects = [];
+        for (let r = 0; r < 5; r++) {
+            for (let col = 0; col < 5; col++) {
+                const fill = r === 0 ? c["goal-light"] : r === 4 ? c["goal-dark"] : c.cell;
+                rects.push(`<rect x="${4 + col * step}" y="${4 + r * step}" width="16" height="16" rx="1.5" fill="${fill}"/>`);
+            }
+        }
+        const ring = c.outlined === "1" ? ` stroke="${c["pawn-ring"]}" stroke-width="1.4"` : "";
+        return `<svg class="look_mini" viewBox="0 0 104 104" aria-hidden="true"><rect width="104" height="104" rx="6" fill="${c.groove}"/>`
+            + rects.join("") + `<rect x="24" y="40.5" width="36" height="3" rx="1" fill="${c.wall}"/>`
+            + `<circle cx="52" cy="32" r="6" fill="${c["pawn-dark"]}"/><circle cx="32" cy="72" r="6" fill="${c["pawn-light"]}"${ring}/></svg>`;
+    }
+
+    renderPresets() {
+        const box = document.getElementById("look_presets"), {preset, edits} = this.match(), v = this.version;
+        box.replaceChildren();
+        this.box.dataset.pane = this.pane;
+        this.box.classList.toggle("fine_open", this.fineOpen);
+        for (const b of document.querySelectorAll("#look_tabs button")) {
+            const on = b.dataset.pane === this.pane;
+            b.classList.toggle("selected", on);
+            b.setAttribute("aria-pressed", on);
+        }
+        this.fineToggle.textContent = (this.fineOpen ? "Hide fine-tune" : "Fine-tune") + (edits ? " · " + this.label() : "");
+        this.fineToggle.setAttribute("aria-expanded", this.fineOpen);
+        if (v === "C") {
+            // One preset at a time; the real board beside it is the preview.
+            const list = Customize.PRESETS, i = list.indexOf(preset), go = d => this.applyPreset(list[(i + d + list.length) % list.length]);
+            const row = document.createElement("div");
+            row.className = "look_stepper";
+            row.innerHTML = `<button type="button" class="look_arrow" aria-label="Previous preset">‹</button>`
+                + `<div class="look_stepper_text"><span class="look_preset_name"></span><span class="look_preset_note"></span></div>`
+                + `<button type="button" class="look_arrow" aria-label="Next preset">›</button>`;
+            row.querySelector(".look_preset_name").textContent = this.label();
+            row.querySelector(".look_preset_note").textContent = preset.note;
+            const [prev, next] = row.querySelectorAll(".look_arrow");
+            prev.onclick = () => go(-1);
+            next.onclick = () => go(1);
+            const dots = document.createElement("div");
+            dots.className = "look_dots";
+            for (const p of list) {
+                const d = document.createElement("button");
+                d.type = "button";
+                d.setAttribute("aria-label", p.name);
+                d.classList.toggle("selected", p === preset);
+                const c = this.probe(p.look);
+                d.innerHTML = `<i style="background:${c.cell};box-shadow:0 0 0 3px ${c.groove}, inset 0 -5px 0 ${c.wall}"></i>`;
+                d.onclick = () => this.applyPreset(p);
+                dots.appendChild(d);
+            }
+            box.append(row, dots);
+            return;
+        }
+        for (const p of Customize.PRESETS) {
+            const b = document.createElement("button"), selected = p === preset && edits === 0;
+            b.type = "button";
+            b.className = "look_preset";
+            b.classList.toggle("selected", selected);
+            b.setAttribute("aria-pressed", selected);
+            b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`
+                + (v === "B" ? `<span class="look_preset_note"></span>` : "");
+            b.querySelector(".look_preset_name").textContent = p.name + (p === preset && edits && edits <= 2 ? ", edited" : "");
+            if (v === "B") b.querySelector(".look_preset_note").textContent = p.note + (p.look.theme === "light" ? " · light page" : "");
+            b.onclick = () => this.applyPreset(p);
+            box.appendChild(b);
+        }
+    }
+
+    render() {
+        this.renderParts();
+        this.renderPresets();
+    }
+
 
     // What each choice is now: a saved preset, or the one the theme implies.
     current() {
@@ -77,7 +200,7 @@ class Customize {
         return lightOk && darkOk && pawnsDiffer && goalsOk && fencesOk;
     }
 
-    render() {
+    renderParts() {
         const now = this.current();
         let blocked = false;
         for (const field of Customize.FIELDS) {
@@ -155,6 +278,21 @@ Customize.IMPLIED = {
     dark: {board: "maple", pieces: "ivory", pieceStyle: "raised", goals: "honey", fences: "amber"},
     light: {board: "paper", pieces: "ink", pieceStyle: "outlined", goals: "cream", fences: "terracotta"},
 };
+// Presets: whole looks made of the parts below, each passing readable() (his ask, 2026-12-05). The first two are
+// today's Dark and Light defaults.
+Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences"];
+Customize.PRESETS = [
+    {key: "tabletop", name: "Tabletop", note: "Maple and walnut, amber fences",
+        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
+    {key: "paper", name: "Paper", note: "Ink on warm paper",
+        look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
+    {key: "night", name: "Night", note: "Slate and navy, crimson fences",
+        look: {theme: "dark", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
+    {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
+        look: {theme: "dark", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "honey", fences: "amber"}},
+    {key: "gallery", name: "Gallery", note: "Stone, rose and cobalt",
+        look: {theme: "light", pieceStyle: "outlined", board: "stone", pieces: "ruby", goals: "rose", fences: "cobalt"}},
+];
 Customize.FIELDS = [
     {key: "theme", options: [["dark", "Dark"], ["light", "Light"]]},
     {key: "pieceStyle", options: [["raised", "Raised"], ["outlined", "Outlined"]]},
