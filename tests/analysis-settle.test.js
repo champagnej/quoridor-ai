@@ -27,6 +27,15 @@ test("another move keeps the drop where it was played, or lifts the earlier chan
     assert.deepEqual(settle([at(0.5, step(1, 4)), at(0.2)], bot), [0.2, 0.2]);
 });
 
+test("a best move with a big swing keeps its own chance, and counts as a search miss", () => {
+    const {misses} = require("../src/js/analysis.js");
+    // His 7x7 game: every move was the search's pick, and the bot's pick turned 35% into a win for him.
+    const moves = [{by: "human", move: step(6, 3)}, {by: "bot", move: step(1, 3)}];
+    const results = [at(0.36, step(6, 3)), at(0.35, step(1, 3)), at(0.95, step(5, 3))];
+    assert.deepEqual(settle(results, moves), [0.35, 0.35, 0.95]);
+    assert.deepEqual(misses(results, moves).map(Math.round), [0, 60]);
+});
+
 test("missing results are left alone", () => {
     const moves = [{by: "human", move: step(7, 4)}, {by: "bot", move: step(1, 4)}];
     assert.deepEqual(settle([at(0.7, step(7, 4)), undefined, at(0.5)], moves), [0.7, undefined, 0.5]);

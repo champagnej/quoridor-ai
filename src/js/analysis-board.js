@@ -463,11 +463,15 @@ class AnalysisBoard {
         this.chances = QAnalysis.settle(results, this.moves);
         this.losses = QAnalysis.losses(results, this.moves);
         this.marks = this.losses.map(QAnalysis.lossMark);
+        this.misses = QAnalysis.misses(results, this.moves);
         this.moves.forEach((move, i) => {
             const mark = this.moveButtons.get(this.main[i + 1])?.lastElementChild;
             if (!mark) return;
-            mark.textContent = this.marks[i];
-            mark.title = {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[this.marks[i]] || "";
+            const miss = !this.marks[i] && this.misses[i];
+            mark.textContent = miss ? "\u2691" : this.marks[i];
+            mark.classList.toggle("miss", !!miss);
+            mark.title = miss ? "Search miss: this was the search's own pick, but the next search says it lost " +
+                Math.round(this.misses[i]) + " points" : {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[this.marks[i]] || "";
         });
         this.renderReport();
         document.getElementById("analysis_curve").setAttribute("points", this.chances.flatMap((chance, i) =>
@@ -483,7 +487,9 @@ class AnalysisBoard {
             if (!side.moves) return null;
             const marks = Object.entries(side.marks).filter(([, n]) => n).map(([mark, n]) => n + mark).join(" ");
             const span = document.createElement("span");
-            span.textContent = name + " " + Math.round(side.accuracy) + "%" + (marks ? " · " + marks : "");
+            const missed = this.moves.filter((m, i) => m.by === (name === "You" ? "human" : "bot") && this.misses?.[i]).length;
+            span.textContent = name + " " + Math.round(side.accuracy) + "%" + (marks ? " · " + marks : "") +
+                (missed ? " · " + missed + "\u2691" : "");
             span.title = name + ": accuracy " + Math.round(side.accuracy) + "% over " + side.moves + " moves, " +
                 Math.round(side.lost) + " points of win chance lost in all" + (side.worst ? ", most at move " +
                 side.worst.ply + " (" + Math.round(side.worst.drop) + " points)" : "");

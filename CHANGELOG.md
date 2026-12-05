@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.28 (2026-12-04)
+
+- **The analysis graph no longer copies the result back to move 1.** A best move used to hand back the chance after it
+  however big the change, so a game where every move was the search's pick read 99% from the start. Now only changes
+  up to 15 points are smoothed. A bigger one stays on the move and is flagged ⚑, a search miss: the search's own
+  pick that a later, deeper look says lost those points. The accuracy line counts them per side.
+
 ## 0.17.27 (2026-12-04)
 
 - **Touch and mouse each work their own way.** On a touchscreen laptop, a mouse click moves at once and a finger tap

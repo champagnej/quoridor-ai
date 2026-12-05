@@ -812,6 +812,8 @@ dialog.map_dialog {
 #analysis_progress { color: var(--muted); margin: 4px 0 8px; }
 #analysis_report { display: flex; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 8px; }
 #analysis_report > span:first-child { color: var(--muted); }
+/* A search miss (0.17.28): flagged, but quieter than a mistake. */
+.analysis_mark.miss { color: var(--muted); }
 #analysis_report .link { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 #analysis_report .link:hover { text-decoration-color: var(--text); }
 #analysis_live { color: var(--muted); }
