@@ -159,6 +159,7 @@ class View {
         if (rail) rail.onclick = (e) => {
             const go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
+            this.mapEditor.leave();
             // Round 3: the rail stays in Analysis too, and any place in it leaves Analysis first (Play only does that).
             if (this.analysis?.positions) {
                 document.getElementById("analysis_exit").click();

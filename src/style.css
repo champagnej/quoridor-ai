@@ -602,6 +602,7 @@ dialog.map_dialog {
     box-shadow: none;
     color: var(--text);
     text-align: left;
+    z-index: 20;  /* under the rail, which stays on every page */
 }
 /* A game mode row: the picture spans both lines, the size sliders sit under the name (0.17.26). */
 .map_list_row.mode_row { grid-template-areas: "thumb name actions" "thumb size size"; }
@@ -647,6 +648,9 @@ dialog.map_dialog {
 /* On a phone the whole editor fits one screen: the name is the title, the switches are small, both fence counts
    share a row. */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    /* The editor ends where the tab bar starts, so the rail stays on screen (his ask, 2026-12-04). */
+    dialog.map_dialog { bottom: calc(60px + max(6px, env(safe-area-inset-bottom))); height: auto; }
+    #map_editor_board { --board-table-side-length: min(calc(100cqw - 12px), calc(100svh - 520px), 440px); }
     .map_dialog h2 { height: 36px; margin-bottom: 4px; }
     .map_name_label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .map_editor_options { margin: 8px 0; }
@@ -670,20 +674,35 @@ dialog.map_dialog {
 #map_editor_board[data-tool="fence"] .wall_slot::after { content: ""; position: absolute; inset: -2px 1px; z-index: 1; cursor: pointer; }
 #map_editor_board[data-tool="fence"] .row .wall_slot::after { inset: 1px -2px; }
 
-/* On a wide screen the editor is laid out like New game: the board on the left at the play size, the tools beside it. */
+/* On a computer the editor keeps the one frame of every page (his ask, 2026-12-04): the rail stays on the left, the
+   board sits in the same square slot as the game board, and the tools take the panel on the right. */
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
     dialog.map_dialog[open] {
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px);
+        inset: 0 0 0 84px;
+        width: auto;
         display: grid;
-        grid-template-columns: auto 340px;
+        grid-template-columns: var(--board-table-side-length) 340px;
         grid-auto-rows: min-content;
         justify-content: center;
-        align-content: center;
+        align-content: start;
         column-gap: 32px;
-        padding: 24px;
+        padding: 24px 0;
     }
+    .map_dialog::backdrop { background: transparent; }
     .map_dialog > * { grid-column: 2; }
-    .map_dialog .map_board_box { container-type: normal; grid-column: 1; grid-row: 1 / span 20; align-self: center; margin: 0; padding: 0; }
-    #map_editor_board { --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 440px), 760px); }
+    .map_dialog .map_board_box {
+        container-type: normal;
+        display: grid;
+        place-items: center;
+        grid-column: 1;
+        grid-row: 1 / span 20;
+        width: var(--board-table-side-length);
+        height: var(--board-table-side-length);
+        margin: 0;
+        padding: 0;
+    }
+    #map_editor_board { --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px); margin: 0; }
 }
 
 /* short messages over the board ("There must remain a path...") */
@@ -977,9 +996,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     .rail_brand { display: grid; place-items: center; height: 44px; margin-bottom: 12px; font-size: 22px; font-weight: 700; color: var(--text); }
     .rail button { height: 60px; font-size: 12px; }
     .app:not(.analyzing) {
-        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 300px - 96px), 900px);
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px);
         padding-left: 84px;
-        grid-template-columns: var(--board-width) 300px;
+        grid-template-columns: var(--board-table-side-length) 340px;
         grid-template-rows: auto auto auto auto 1fr;
         grid-template-areas:
             "board opp"
@@ -997,67 +1016,29 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     .app:not(.analyzing):has(> #result_box:not(.hidden)) {
         grid-template-areas: "board opp" "board you" "board result" "board result" "board .";
     }
+    /* One frame (his ask, 2026-12-04: "choose one layout"): New game, the map list, Look and About keep Play's board
+       size, rows and position, so moving between them never shifts the board or the panel. */
     .app:not(.analyzing):has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) {
-        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 760px);
-        grid-template-columns: var(--board-width) 340px;
-        grid-template-rows: auto;
-        grid-template-areas: "board setup";
-        align-items: center;
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px);
+        grid-template-rows: auto auto auto auto 1fr;
+        grid-template-areas: "board setup" "board setup" "board setup" "board setup" "board setup";
+        align-items: start;
     }
     .app.analyzing { padding-left: 0; }
 }
 
 /* =====================================================================================================================
-   Round 3 (2026-12-04), built on B: the rail on every screen, Analysis included. New game uses C's band under the
-   board on a computer, Customize is A's page, and About is a page in the same place as New game. New game, About and
+   Round 3 (2026-12-04), built on B: the rail on every screen, Analysis included. On a computer every page is the same
+   frame, the board on the left and one panel on the right; Customize is A's page and About is a page like New game. New game, About and
    Analysis keep what matters on screen and fold or tab the rest (his round 3 picks, js/pages.js).
    ===================================================================================================================== */
 /* The rail replaces the top bar everywhere: in Analysis, Play is the way back. */
 .app .topbar { display: none; }
 .analyzing .rail { display: flex; }
 
-/* ---------- rows: a label on the left, its value on the right, a chevron ---------- */
-.ng_row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 48px;
-    padding: 0 4px;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
-    text-align: left;
-}
-.ng_row span { flex: none; }
-.ng_row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; text-align: right; color: var(--muted); }
-.ng_row::after {
-    content: "";
-    flex: none;
-    width: 7px;
-    height: 7px;
-    margin: 0 4px 4px 2px;
-    border-right: 2px solid var(--muted);
-    border-bottom: 2px solid var(--muted);
-    transform: rotate(45deg);
-    transition: transform 0.15s;
-}
-.open > .ng_row::after { margin: 4px 4px 0 2px; transform: rotate(225deg); }
-@media (hover: hover) {
-    .ng_row:hover { background: var(--surface-2); }
-}
-
 /* ---------- New game ---------- */
 .ng_head h2 + .warning { margin-top: 2px; }
 #new_game_main .field_label:first-child { margin-top: 12px; }
-.ng_options { margin-top: 12px; }
-.ng_options > .ng_row { border-top: 1px solid var(--line); }
-.ng_options:not(.open) > .ng_fold { display: none; }
-.ng_options .ng_fold { padding-bottom: 4px; }
 
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
@@ -1096,8 +1077,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 
 /* ---------- phone ---------- */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 500px), 320px); }
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(.ng_options.open) { --board-table-side-length: min(80vw, calc(100svh - 640px), 320px); }
+    .app:not(.analyzing):has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 580px), 320px); }
     /* About needs no board on a phone. */
     .app:has(> #about_box:not(.hidden)) { grid-template-areas: "setup"; }
     .app:has(> #about_box:not(.hidden)) #board_table_container { display: none; }
@@ -1119,47 +1099,20 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 
 /* ---------- computer ---------- */
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
-    /* New game: C's layout, a smaller board above one wide band of three columns. The map list, Customize and About
-       keep B's panel beside the board. */
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]) {
-        --board-table-side-length: min(calc(100svh - 330px), calc(100vw - 84px - 96px), 520px);
-        grid-template-columns: min(calc(100vw - 84px - 64px), 960px);
-        grid-template-rows: auto auto;
-        grid-template-areas: "board" "setup";
-        align-content: center;
-        row-gap: 20px;
-    }
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]):has(.ng_options.open) {
-        --board-table-side-length: min(calc(100svh - 440px), calc(100vw - 84px - 96px), 520px);
-    }
-    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#map_list[hidden]) #board_table_container { justify-self: center; }
-    /* An open Options row lays its sliders out two a row. */
-    .ng_options .fence_picker { grid-template-columns: 1fr 1fr; column-gap: 24px; }
-    .ng_options .fence_slider .stepper_label { flex-basis: 72px; }
-    #new_game_main #play_bot_picks { justify-content: flex-start; height: 52px; }
-    #new_game_main #play_bot_picks span { flex-direction: column; gap: 0; align-items: flex-start; }
-    #new_game_main:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
-    .ng_head { grid-column: 1 / -1; }
-    /* The two pawns and Beat the bot stack in the last column. */
-    #new_game_main .side_picker { grid-column: 3; grid-row: 2 / span 3; grid-template-columns: 1fr; margin-top: 12px; }
-    #new_game_main #play_bot_picks { grid-column: auto; }
-    /* Version 1: level and map side by side, Options under them. */
-    .ng_level { grid-column: 1; grid-row: 2; }
-    .ng_map { grid-column: 2; grid-row: 2; }
-    .ng_options { grid-column: 1 / span 2; grid-row: 3; }
 
     #saved_games_list { max-height: calc(100svh - 330px); }
 
     /* Analysis: the rail, the board, and one column with the players, the buttons and the panes. */
     .app.analyzing:has(#analysis_panel) {
-        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 320px - 96px), 900px);
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px);
         padding-left: 84px;
-        grid-template-columns: var(--board-width) 320px;
+        grid-template-columns: var(--board-table-side-length) 340px;
         grid-template-rows: auto auto minmax(0, 1fr);
         grid-template-areas: "board opp" "board you" "board controls";
         align-content: center;
         column-gap: 32px;
     }
+    .app.analyzing > #board_table_container { justify-self: center; }
     .app.analyzing .player_panel { height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface); }
     [data-theme="light"] .app.analyzing .player_panel { border: 1px solid var(--line); background: none; }
     .analyzing #analysis_panel:not([hidden]) { display: flex; flex-direction: column; align-self: stretch; min-height: 0; border-top: 0; }
@@ -1176,9 +1129,13 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     height: var(--board-table-side-length);
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
-    .app:not(.analyzing):has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) {
-        grid-template-columns: var(--board-table-side-length) 340px;
-        align-items: start;
+    /* One frame on a computer (his ask, 2026-12-04: "choose one layout"): every page keeps the board the same size in
+       the same square slot on the left, and only the panel on the right changes. */
+    .app:not(.analyzing) > #board_table_container {
+        display: grid;
+        place-items: center;
+        width: var(--board-table-side-length);
+        height: var(--board-table-side-length);
     }
     /* The panel starts at the board's top edge, and the map list fills the board's height with its own scroll, so
        the tabs, Back and New map stay in place whichever tab is open (his ask, 2026-12-04). */
