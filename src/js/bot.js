@@ -276,6 +276,21 @@ function attackPressure(path, walls) {
 
 const now = (typeof performance !== "undefined" && performance.now) ? () => performance.now() : () => Date.now();
 
+// The pick rule (0.17.54): among root children with at least `share` of the leader's visits, the one reading highest
+// replaces the leader if it reads at least `margin` more. Every challenger is measured against the leader, so the
+// order of the children doesn't matter (Astra, 12/5: the old loop raised the bar after each switch).
+function robustChoice(nN, nW, first, len, leader, margin, share) {
+    const top = nN[leader], bar = nW[leader] / top + margin;
+    let pick = leader, best = -Infinity;
+    for (let i = first; i < first + len; i++) {
+        const ni = nN[i];
+        if (i === leader || ni <= 0 || ni < share * top) continue;
+        const mean = nW[i] / ni;
+        if (mean >= bar && mean > best) { pick = i; best = mean; }
+    }
+    return pick;
+}
+
 class Bot {
     constructor(opts = {}) {
         this.o = Object.assign({}, DEFAULTS, opts);
@@ -580,13 +595,8 @@ class Bot {
         }
         // A move nearly as explored as the most-visited one but clearly better takes its place. At g15 ply 37 (15x15)
         // hf10 had 27,105 visits at 50.9% and ha14 24,885 at 63.5%, and a search 6 times longer agreed with ha14.
-        if (o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells) {
-            const top = nN[bestIdx];
-            let bestMean = nW[bestIdx] / top;
-            for (let i = rFirst; i < rFirst + rLen; i++) {
-                const ni = nN[i];
-                if (ni >= o.robustShare * top && ni > 0 && nW[i] / ni >= bestMean + o.robustPick) { bestIdx = i; bestMean = nW[i] / ni; }
-            }
+        if (o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells && nN[bestIdx] > 0) {
+            bestIdx = robustChoice(nN, nW, rFirst, rLen, bestIdx, o.robustPick, o.robustShare);
         }
         const delaying = pool.score?.delaySide === rootState.toMove;
         const best = delaying
@@ -739,6 +749,7 @@ class Bot {
         // or fewer stay exactly as they were.
         const fenceGate = rootState.generic && (rootState.H0 > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
         const parryOn = fenceGate && o.blockParry > 0;
+        const robustOn = o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells;
         // Fence history: per side and fence, how much better than its node's average the fence scored wherever it was
         // tried in this search, added to its value in selection like histK extra visits (a chess engine's history
         // table). A fence that refutes one move usually refutes its siblings too, since fences stay put.
@@ -789,14 +800,23 @@ class Bot {
                 }
                 if (earlyStop && !delaying && iters >= 64) {
                     // Stop once the runner-up could not catch the leader even if it got every search left.
-                    let n1 = 0, n2 = 0;
+                    let n1 = 0, n2 = 0, lead = -1;
                     for (let i = nFirst[rootId], end = i + nLen[rootId]; i < end; i++) {
                         const n = nN[i];
-                        if (n > n1) { n2 = n1; n1 = n; } else if (n > n2) n2 = n;
+                        if (n > n1) { n2 = n1; n1 = n; lead = i; } else if (n > n2) n2 = n;
                     }
                     const rate = iters / Math.max(1e-3, t - tStart);
                     const left = Math.min(maxIters - iters, rate * (hardDeadline - t), Math.max(rate * (deadline - t), minIters - iters));
-                    if (n1 - n2 > left) break;
+                    let stop = n1 - n2 > left;
+                    // With the pick rule, a clearly better move only needs robustShare of the leader's visits to win,
+                    // so keep searching while one could still get there (Astra, 12/5).
+                    if (stop && robustOn) {
+                        const bar = nW[lead] / n1 + o.robustPick;
+                        for (let i = nFirst[rootId], end = i + nLen[rootId]; i < end; i++) {
+                            if (i !== lead && nN[i] > 0 && nW[i] / nN[i] >= bar && nN[i] + left >= o.robustShare * n1) { stop = false; break; }
+                        }
+                    }
+                    if (stop) break;
                 }
             }
             iters++;
@@ -2004,7 +2024,7 @@ class Bot {
     }
 }
 
-const api = { Bot, DEFAULTS };
+const api = { Bot, DEFAULTS, robustChoice };
 root.QBot = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 

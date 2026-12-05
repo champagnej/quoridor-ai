@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.57 (2026-12-05)
+
+- **Two fixes to the pick rule, found by an outside review.** The search used to stop early once the most-searched
+  move could no longer be passed, even when another move was on track to replace it under the pick rule. It now keeps
+  searching while such a move could still qualify. The rule also used to depend on the order the moves were listed in.
+  It now compares every move to the most-searched one and plays the best that qualifies. 7×7 and 9×9 are unchanged.
+  Bot 0.17.57.
+
 ## 0.17.56 (2026-12-05)
 
 - **The flatter win-chance curve now applies only on 18×18 and 19×19.** On fresh 15×15 starts the bot sealed its own
