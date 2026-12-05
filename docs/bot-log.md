@@ -40,6 +40,7 @@ Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.
 | 8:53 PM | lwat | 7×7 center | 10 | 0.17.31 | he won | 5 | |
 | 8:55 PM | 9k4t | 7×7 center | 10 | 0.17.34 | **bot won** | 0 | |
 | 8:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
+| 9:05 PM | eay5 | 7×7 center | 10 | 0.17.35 | **bot won** | 7 | "it beat me", "this bot plays better!" |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
