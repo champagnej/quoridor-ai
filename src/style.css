@@ -298,11 +298,11 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .win_chance { padding: 2px 10px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .win_chance.hidden, .win_chance:empty { display: none; }
 .walls_left { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-/* Pips are the fences left. The number only shows for unlimited fences and for none. */
+/* Pips are the fences left. The number only shows for unlimited fences, for none, and past 20 (a typed count). */
 .wall_pips { display: flex; gap: 3px; }
 .wall_pips i { display: block; width: 4px; height: 16px; border-radius: 1px; background: var(--wall); }
 span.wall_num { display: none; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.walls_left:is([data-left="unlimited"], [data-left="0"]) span.wall_num { display: inline; }
+.walls_left:is([data-left="unlimited"], [data-left="many"], [data-left="0"]) span.wall_num { display: inline; }
 
 /* ---------- board ---------- */
 #board_table_container { position: relative; width: var(--board-table-side-length); height: var(--board-height); }
@@ -479,6 +479,22 @@ button.button.hidden, input.hidden { display: none; }
 .stepper output { min-width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fence_slider .stepper_label { flex: 0 0 84px; }
 .fence_slider input { flex: 1; min-width: 0; margin: 0; }
+/* Tap the fence number to type one, 0 to 99 (his ask, 2026-12-04). A dotted underline says it can be typed in. */
+.fence_slider output[role="button"] { cursor: text; text-decoration: underline dotted var(--muted); text-underline-offset: 4px; }
+.fence_slider input.fence_type {
+    flex: 0 0 40px;
+    height: 30px;
+    padding: 0 4px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;  /* 16px keeps a phone from zooming in on the field */
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
 #head_start output { min-width: 56px; white-space: nowrap; }
 
 /* Starting a game: two pawns, then Beat the bot as the third way in. */

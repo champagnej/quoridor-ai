@@ -88,10 +88,11 @@ class View {
             document.getElementById(id).onclick = () => this.selectLevel(id);
         }
         // Starting fences for odds games (TODO 10, 2026-12-03): 0-20 each, or unlimited (stored as 100, shown as ∞).
+        // Tapping the number types any count up to 99 (his ask, 2026-12-04), to find where the bot breaks down past 20.
         this.standardFences = {human: 10, bot: 10};
         try {
             const saved = (localStorage.getItem("quoridorFences") || "").split(",").map(Number);
-            if (saved.length === 2 && saved.every(n => View.FENCE_STEPS.includes(n))) this.standardFences = {human: saved[0], bot: saved[1]};
+            if (saved.length === 2 && saved.every(View.validFences)) this.standardFences = {human: saved[0], bot: saved[1]};
         } catch (e) { /* storage blocked */ }
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
@@ -404,7 +405,13 @@ class View {
         return n > 0 ? "You +" + n : n < 0 ? "Bot +" + -n : "Even";
     }
 
-    static fenceLabel(n) { return n > 20 ? "∞" : String(n); }
+    // Unlimited is a start of 100 that counts down like any other, so ∞ follows the side's starting count: a side
+    // that started at 30 shows 30, 29, ..., and one that started unlimited stays ∞ after it places fences.
+    static fenceLabel(n, start = n) { return start >= View.UNLIMITED_FENCES ? "∞" : String(n); }
+
+    static validFences(n) {
+        return Number.isInteger(n) && n >= 0 && (n <= View.MAX_TYPED_FENCES || n === View.UNLIMITED_FENCES);
+    }
 
     // Your lead in moves if both pawns just walk their shortest paths from here: the steps the loser still needs when
     // the winner arrives (his ask, 2026-12-04: "4 moves behind kinda tells me more"). Fences are left out, so it is
@@ -435,16 +442,60 @@ class View {
     }
 
     // Fence sliders (his ask, 2026-12-03): 0 to 20, then ∞ at the far right.
+    // Tapping the number types a count instead (his ask, 2026-12-04: "if i click on this number i can type in whatever
+    // reasonable number i want"), 0 to 99, so he can step the bot from 20 fences toward unlimited.
     static wireFenceSlider(box, onChange) {
-        const input = box.querySelector("input");
-        input.oninput = () => onChange(View.FENCE_STEPS[Number(input.value)]);
+        const slider = box.querySelector("input[type=range]"), output = box.querySelector("output");
+        slider.oninput = () => onChange(View.FENCE_STEPS[Number(slider.value)]);
+        output.tabIndex = 0;
+        output.title = "Type a number, 0 to " + View.MAX_TYPED_FENCES;
+        output.setAttribute("role", "button");
+        const edit = () => {
+            if (box.querySelector(".fence_type")) return;
+            const count = Number(box.dataset.count), field = document.createElement("input");
+            Object.assign(field, {type: "text", inputMode: "numeric", className: "fence_type", maxLength: 2,
+                value: count >= View.UNLIMITED_FENCES ? "" : String(count)});
+            field.setAttribute("aria-label", slider.getAttribute("aria-label") + ", 0 to " + View.MAX_TYPED_FENCES);
+            field.oninput = () => { field.value = field.value.replace(/\D/g, ""); };
+            let done = false;
+            const finish = keep => {
+                if (done) return;
+                done = true;
+                const text = field.value, n = Number(text);
+                field.remove();
+                output.hidden = false;
+                if (keep && text !== "" && Number.isInteger(n) && n <= View.MAX_TYPED_FENCES) onChange(n);
+            };
+            field.onkeydown = e => {
+                if (e.key !== "Enter" && e.key !== "Escape") return;
+                e.preventDefault();
+                e.stopPropagation();  // Escape leaves the field, not the map editor
+                finish(e.key === "Enter");
+                output.focus();
+            };
+            field.onblur = () => finish(true);
+            output.hidden = true;
+            output.after(field);
+            field.focus();
+            field.select();
+        };
+        output.onclick = edit;
+        output.onkeydown = e => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                edit();
+            }
+        };
     }
 
     static renderFenceStepper(box, count) {
-        const input = box.querySelector("input"), label = View.fenceLabel(count);
+        const slider = box.querySelector("input[type=range]"), label = View.fenceLabel(count);
+        const unlimited = count >= View.UNLIMITED_FENCES;
+        box.dataset.count = count;
         box.querySelector("output").textContent = label;
-        input.value = count > 20 ? View.FENCE_STEPS.length - 1 : count;
-        input.setAttribute("aria-valuetext", count > 20 ? "unlimited" : label);
+        // A typed count past 20 rests the slider on 20, its last number; the far right stays ∞ only.
+        slider.value = unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20);
+        slider.setAttribute("aria-valuetext", unlimited ? "unlimited" : label);
     }
 
     setFences(who, count) {
@@ -506,13 +557,15 @@ class View {
         document.getElementById("win_chance").classList.add("hidden");
     }
 
-    // One fence count per player: the number, and pips for up to 20 fences left (each version shows one of them).
-    static renderFenceCount(num, left) {
-        num.textContent = View.fenceLabel(left);
+    // One fence count per player: pips for up to 20 fences left, the number past that (a typed 30) and ∞ for a side
+    // that started unlimited. start is that side's starting count.
+    static renderFenceCount(num, left, start = left) {
+        const unlimited = start >= View.UNLIMITED_FENCES;
+        num.textContent = View.fenceLabel(left, start);
         const box = num.parentElement;
-        box.dataset.left = left > 20 ? "unlimited" : left;
-        box.setAttribute("aria-label", (left > 20 ? "Unlimited" : left) + (left === 1 ? " fence left" : " fences left"));
-        box.querySelector(".wall_pips").innerHTML = left > 20 ? "" : "<i></i>".repeat(left);
+        box.dataset.left = unlimited ? "unlimited" : left > 20 ? "many" : left;
+        box.setAttribute("aria-label", (unlimited ? "Unlimited" : left) + (left === 1 ? " fence left" : " fences left"));
+        box.querySelector(".wall_pips").innerHTML = unlimited || left > 20 ? "" : "<i></i>".repeat(left);
     }
 
     selectLevel(id) {
@@ -809,7 +862,9 @@ class View {
     _renderNumberOfLeftWalls() {
         for (const i of [0, 1]) {
             const left = this.game ? this.game.board.pawns[i].numberOfLeftWalls : 10;
-            View.renderFenceCount(this.htmlWallNum["pawn" + i], left);  // odds games can have up to 20, or unlimited
+            // The game's first position (Analysis has its own) says whether this side started unlimited.
+            const first = (this.analysis?.positions ?? this.controller.gameHistory)?.[0];
+            View.renderFenceCount(this.htmlWallNum["pawn" + i], left, first ? first.board.pawns[i].numberOfLeftWalls : left);
         }
     }
 
@@ -1090,5 +1145,7 @@ class View {
     }
 }
 
-// Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞).
-View.FENCE_STEPS = [...Array(21).keys(), 100];
+// Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞). Typing reaches 0-99.
+View.UNLIMITED_FENCES = 100;
+View.MAX_TYPED_FENCES = 99;
+View.FENCE_STEPS = [...Array(21).keys(), View.UNLIMITED_FENCES];
