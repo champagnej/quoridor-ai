@@ -409,7 +409,7 @@ class MapEditor {
     // spring. A quick flick moves one map however short it is; a slow drag moves only past halfway.
     wireCarousel() {
         const box = document.getElementById("map_carousel"), strip = document.getElementById("map_strip"), GAP = 24;
-        let drag = null, anim = 0, x = 0;
+        let drag = null, anim = 0, x = 0, going = 0;
         const span = () => box.clientWidth + GAP;
         const place = to => {
             x = to;
@@ -421,8 +421,19 @@ class MapEditor {
         };
         // Photos' rubber band: the further past the end, the less it gives.
         const band = (dx, d) => Math.sign(dx) * (1 - 1 / (Math.abs(dx) * 0.55 / d + 1)) * d;
-        const settle = (dir, v = 0) => {  // dir: 1 = previous map, -1 = next, 0 = stay
+        // A slide still on its way to another map lands there at once, so the next one starts from it.
+        const land = () => {
             cancelAnimationFrame(anim);
+            anim = 0;
+            if (!going) return;
+            const {list, i} = ends(), dir = going;
+            going = 0;
+            place(x - dir * span());
+            this.pickAt(list, i - dir);
+        };
+        const settle = (dir, v = 0) => {  // dir: 1 = previous map, -1 = next, 0 = stay
+            land();
+            going = dir;
             const goal = dir * span(), k = 210, c = 2 * Math.sqrt(k) * 0.9;
             let vel = v * 1000, last = performance.now();
             if (matchMedia("(prefers-reduced-motion: reduce)").matches) x = goal;
@@ -436,6 +447,7 @@ class MapEditor {
                     return;
                 }
                 anim = 0;
+                going = 0;
                 const {list, i} = ends();
                 place(0);
                 if (dir) this.pickAt(list, i - dir);
@@ -444,8 +456,7 @@ class MapEditor {
         };
         box.onpointerdown = e => {
             if (e.button !== 0) return;
-            cancelAnimationFrame(anim);
-            anim = 0;
+            land();
             drag = {id: e.pointerId, x0: e.clientX, base: x, moved: false, samples: [[e.timeStamp, e.clientX]]};
         };
         box.onpointermove = e => {
@@ -471,12 +482,19 @@ class MapEditor {
         };
         box.onpointerup = release(false);
         box.onpointercancel = release(true);
-        box.onkeydown = e => {
-            const dir = {ArrowLeft: 1, ArrowRight: -1}[e.key], {prev, next} = ends();
-            if (!dir) return;
+        // Left and Right go through the maps whenever the panel shows (his ask, 2026-12-05: "left right arrow keys should
+        // go left and right on these maps"), except in a text field, on a slider that uses them, in the editor, or while
+        // a game is being reviewed (its arrows step through moves).
+        document.addEventListener("keydown", e => {
+            const dir = {ArrowLeft: 1, ArrowRight: -1}[e.key];
+            if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+            const panel = document.getElementById("map_custom");
+            if (panel.hidden || !panel.offsetParent || this.editor.open || this.view.analysis?.positions) return;
+            if (e.target.closest?.("input, textarea, select, [contenteditable], .slide_track, dialog")) return;
             e.preventDefault();
+            const {prev, next} = ends();
             if (dir > 0 ? prev : next) settle(dir);
-        };
+        });
     }
 
     // The dots drag like the sliders (his ask, 2026-12-05: "i should be able to drag these to a different map"): the

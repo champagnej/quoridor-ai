@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.93 (2026-12-05)
+
+- **Arrow keys browse Custom maps.** While the panel shows, Left and Right slide to the previous or next map, the
+  same as a swipe, unless you're typing in a field or on a slider. Quick presses each move one map.
+
 ## 0.17.92 (2026-12-05)
 
 - **Theme cards are back.** The five preset cards with their mini boards return exactly as before 0.17.86; only the
