@@ -773,14 +773,13 @@ class MapEditor {
             input.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
             const show = () => this.showSize(size);
             show();
-            input.oninput = () => {
-                const n = Number(input.value);
+            View.smoothRange(input, n => {
                 if (dim === "wh") size.w = size.h = n;
                 else size[dim] = n;
                 show();
                 this.view.previewMap();
-            };
-            input.onchange = () => this.persist();
+            });
+            input.addEventListener("change", () => this.persist());
             if (name.textContent) box.append(name);
             box.append(input);
             parts.push(box);

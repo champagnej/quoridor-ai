@@ -15,8 +15,9 @@ class Customize {
         // Presets (his ask, 2026-12-05: "have like a presets... and then give the player to tune anything specifically
         // about those presets only if it bothers them"). The parts stay under Fine-tune ("i do like the board layouts").
         // He picked this layout, mini boards with Fine-tune folded under them, from three (12/5: "A is by far the cleanest").
-        // The presets are one sliding row like New game's (his ask, 2026-12-05: "make it consistent with the new game
-        // page"). Dragging along it tries each one on the whole page; letting go keeps it. The board is the preview.
+        // The cards slide like New game's rows (his ask, 2026-12-05: "i want the sliding function, but i liked what the
+        // cards showed"): the outline moves card to card, dragging along them tries each on the whole page, and letting
+        // go keeps it. The cards themselves are as before.
         const names = Customize.PRESETS.map(p => p.name);
         this.presetTrack = new SlideTrack(document.getElementById("look_presets"), names, i => {
             if (this.trying && i === this.trying.from) this.restore(this.trying.look);  // dragged back to where it was
@@ -28,6 +29,8 @@ class Customize {
             if (i === this.trying.from) this.restore(this.trying.look, false);
             else this.tryPreset(Customize.PRESETS[i]);
         });
+        this.presetTrack.el.classList.add("look_track");
+        this.presetTrack.buttons.forEach((b, i) => b.classList.add("look_preset", Customize.PRESETS[i].look.theme));
         this.fineOpen = false;
         this.fineToggle = document.getElementById("look_fine_toggle");
         this.fineToggle.onclick = () => {
@@ -63,6 +66,21 @@ class Customize {
     }
 
     static mode(theme) { return theme === "light" ? "light" : "dark"; }
+
+    // A small picture of a preset: goal rows, squares, both pawns and one of your fences, in its own colors.
+    static miniBoard(c) {
+        const step = 20, rects = [];
+        for (let r = 0; r < 5; r++) {
+            for (let col = 0; col < 5; col++) {
+                const fill = r === 0 ? c["goal-light"] : r === 4 ? c["goal-dark"] : c.cell;
+                rects.push(`<rect x="${4 + col * step}" y="${4 + r * step}" width="16" height="16" rx="1.5" fill="${fill}"/>`);
+            }
+        }
+        const ring = c.outlined === "1" ? ` stroke="${c["pawn-ring"]}" stroke-width="1.4"` : "";
+        return `<svg class="look_mini" viewBox="0 0 104 104" aria-hidden="true"><rect width="104" height="104" rx="6" fill="${c.groove}"/>`
+            + rects.join("") + `<rect x="24" y="40.5" width="36" height="3" rx="1" fill="${c.wall}"/>`
+            + `<circle cx="52" cy="32" r="6" fill="${c["pawn-dark"]}"/><circle cx="32" cy="72" r="6" fill="${c["pawn-light"]}"${ring}/></svg>`;
+    }
 
     // The look as it is now, to put back after a drag that ends where it started.
     snapshot() {
@@ -100,7 +118,15 @@ class Customize {
         this.box.classList.toggle("fine_open", this.fineOpen);
         this.fineToggle.textContent = (this.fineOpen ? "Hide fine-tune" : "Fine-tune") + (edits ? " · " + this.label() : "");
         this.fineToggle.setAttribute("aria-expanded", this.fineOpen);
-        if (!this.presetTrack.drag) this.presetTrack.set(Customize.PRESETS.indexOf(preset));
+        Customize.PRESETS.forEach((p, i) => {
+            const b = this.presetTrack.buttons[i];
+            b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
+            b.querySelector(".look_preset_name").textContent = p.name + (p === preset && edits && edits <= 2 ? ", edited" : "");
+        });
+        // The outline shows only on an unedited preset, as before.
+        const at = Customize.PRESETS.indexOf(preset);
+        this.presetTrack.el.classList.toggle("no_pick", at < 0 || edits > 0);
+        if (!this.presetTrack.drag) this.presetTrack.set(Math.max(0, at));
     }
 
     render() {

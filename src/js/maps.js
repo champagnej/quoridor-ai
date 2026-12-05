@@ -249,7 +249,7 @@ const STARTERS = [
 const SAMPLES = STARTERS.filter(m => m.name === "Corner run");
 const RETIRED = STARTERS.filter(m => m.name !== "Corner run");
 
-const EVEN_SIZES = [6, 8, 10, 12, 14, 16, 18];  // Escape: a middle of four squares
+const EVEN_SIZES = [8, 10, 12, 14, 16, 18];  // Escape: a middle of four squares, 8x8 to 18x18 (his range, 2026-12-05)
 
 const api = {VERSION, SIZES, EVEN_SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, symmetric, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES, escapeMap};
 root.QMaps = api;

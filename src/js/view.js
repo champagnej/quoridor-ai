@@ -132,11 +132,11 @@ class View {
             }, n => this.setFences(who, n), () => this.renderFencePicker());
         }
         this.headStartInput = document.getElementById("head_start_value");
-        this.headStartInput.oninput = () => {
-            this.headStart = Number(this.headStartInput.value);
+        View.smoothRange(this.headStartInput, () => {
+            this.headStart = Number(this.headStartInput.dataset.value);
             try { localStorage.setItem("quoridorColorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
             this.renderFencePicker();
-        };
+        });
         for (const row of document.querySelectorAll(".ng_setting")) View.wireSettingRow(row);
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
@@ -530,7 +530,7 @@ class View {
     // reasonable number i want"), 0 to 99, so he can step the bot from 20 fences toward unlimited.
     static wireFenceSlider(box, onChange) {
         const slider = box.querySelector("input[type=range]"), output = box.querySelector("output");
-        slider.oninput = () => onChange(View.FENCE_STEPS[Number(slider.value)]);
+        View.smoothRange(slider, i => onChange(View.FENCE_STEPS[i]));
         if (!output) return;  // New game types its counts in the value column instead
         output.tabIndex = 0;
         output.title = "Type a number, 0 to " + View.MAX_TYPED_FENCES;
@@ -580,7 +580,7 @@ class View {
         const output = box.querySelector("output");
         if (output) output.textContent = label;
         // A typed count past 20 rests the slider on 20, its last number; the far right stays ∞ only.
-        slider.value = unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20);
+        View.setRange(slider, unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20));
         slider.setAttribute("aria-valuetext", unlimited ? "unlimited" : label);
     }
 
@@ -600,12 +600,54 @@ class View {
         View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(black));
         const label = View.colorHeadStartLabel(this.headStart);
         document.getElementById("ng_head_value").textContent = label;
-        this.headStartInput.value = this.headStart;
+        View.setRange(this.headStartInput, this.headStart);
         this.headStartInput.setAttribute("aria-valuetext", label);
         // Odds and map games stay out of ratings; said on the value, not as a line of its own.
         const map = this.mapEditor.map, odds = this.headStart || white !== 10 || black !== 10;
         document.getElementById("ng_fences_typed").title = map ? "Map game, not rated" : odds ? "Odds game, not rated" : "";
         this.previewMap();
+    }
+
+    // A slider whose thumb glides with the pointer while its value moves in whole steps (his bug, 2026-12-05: "it'll
+    // switch rapidly between even and black +1 if you're in the middle... it doesn't feel smooth"). The value changes
+    // only once the thumb is well past halfway to the next step, so a shaky hand at a boundary doesn't flip it back and
+    // forth; letting go snaps the thumb onto the value. onValue gets the new value; input.dataset.value holds it.
+    static smoothRange(input, onValue) {
+        const step = Number(input.step) || 1, min = Number(input.min), max = Number(input.max);
+        input.step = "any";
+        input.dataset.step = step;
+        input.dataset.value = input.value;
+        const send = v => {
+            if (v === Number(input.dataset.value)) return;
+            input.dataset.value = v;
+            onValue(v);
+        };
+        input.addEventListener("input", () => {
+            const at = (Number(input.value) - min) / step, now = (Number(input.dataset.value) - min) / step;
+            if (Math.abs(at - now) >= 0.65) send(min + Math.round(at) * step);
+        });
+        const snap = () => {
+            delete input.dataset.held;
+            input.value = input.dataset.value;
+        };
+        input.addEventListener("pointerdown", () => { input.dataset.held = "1"; });
+        input.addEventListener("change", snap);
+        input.addEventListener("pointerup", snap);
+        input.addEventListener("pointercancel", snap);
+        input.addEventListener("keydown", e => {
+            const dir = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            const v = Math.max(min, Math.min(max, Number(input.dataset.value) + dir * step));
+            input.value = v;
+            send(v);
+        });
+    }
+
+    // Sets a smooth slider's value, leaving the thumb alone while it is held.
+    static setRange(input, v) {
+        input.dataset.value = v;
+        if (!input.dataset.held) input.value = v;
     }
 
     // A number typed in a New game value column. Each keystroke that makes a usable value applies it, so the slider

@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.92 (2026-12-05)
+
+- **Theme cards are back.** The five preset cards with their mini boards return exactly as before 0.17.86; only the
+  sliding stays. The amber outline slides card to card, dragging along them previews each theme live, and tapping a
+  card still picks it.
+- **Smoother sliders.** Head start, Fences and Size thumbs now glide with your finger, and the value only changes
+  once the thumb is well past halfway, so it no longer flickers between Even and Black +1 in the middle. Head
+  start's value keeps one width, so the slider doesn't shift under you.
+- **Escape sizes run 8×8 to 18×18** in steps of 2.
+
 ## 0.17.91 (2026-12-05)
 
 - **Custom maps swipe like photos.** Drag the map sideways and the next one slides in beside it. It follows your

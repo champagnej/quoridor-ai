@@ -16,6 +16,9 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Theme revert: "i want the sliding function, but i liked what the cards showed" | shipped v0.17.92 | none |
+| Head start glitch: "switch rapidly between even and black +1 if you're in the middle" | shipped v0.17.92 | none |
+| Escape sizes: "have escape go down to 8x8", "increments of 2, up to 18x18" | shipped v0.17.92 | none |
 | Custom maps carousel: "should feel like the iphone photos app" | shipped v0.17.91 | none |
 | Map thumbnail "between the name of the map and the dot slider thing" | shipped v0.17.91 | none |
 | Dots: "have these dots have the same slider feel as the other stuff" | shipped v0.17.91 | none |
@@ -23,7 +26,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 | Escape mode: "the players start out in the center and need to reach the edge" | shipped v0.17.89 | bot strength is the coordinator's |
 | "how do you make a new map in map editor???" | shipped v0.17.88 | none (+ New map always, Edit on your own maps) |
 | Size/Fences: "type the numbers in on the right column, don't put those numbers there twice" | shipped v0.17.87 | none |
-| Theme presets as a slider "to make it consistent with the new game page" | shipped v0.17.86 | none (the board above is the live preview) |
+| Theme presets as a slider "to make it consistent with the new game page" | shipped v0.17.86, cards restored v0.17.92 | none |
 | "make casual/competitive a slider similar to the others" | shipped v0.17.85 | none |
 | "Size, Fences, Head start... 3 lines, each expanding as you hover", "if you click one, it stays expanded", "slide it without having to click" | shipped v0.17.84 | none |
 | Custom maps panel: "shows one map... click left/right", dots, My maps/Public below, "open map editor", drag "reflect in the maps" | shipped v0.17.83 | none (0.17.84 folds the fence sliders into the Fences line) |
