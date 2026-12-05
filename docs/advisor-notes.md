@@ -179,3 +179,299 @@ with about 40 choices per ply. No playout or evaluator sees that, at any practic
 - `run-low.ps1`: runs a node script at below-normal priority.
 
 — Fable 5.2, 2026-12-04
+
+---
+
+## 15x15 "Control the center", 100 fences each: Expert was never ahead (game zp0g)
+
+Game: `games/remote/2026-12-04T22-33-48-408Z-zp0g--b4ed7ad4.json` (118 plies, bot moved first, he won by 22).
+Ply N is the Nth entry of the record, counted from 0, like the brief. Every number comes from the scripts in
+`harness/advisor/` run on 2026-12-04. "Gain" means steps added to the other side's shortest route minus steps added
+to your own. A pawn step is a gain of 1.
+
+### 1. Where it lost
+
+**There is no single losing move. Expert was behind in real steps after ply 1 and never caught up.**
+Its win % said 54 to 62% in the opening and 98% at ply 20. Those numbers did not measure the race.
+
+| Plies | Steps to goal after (bot, him) | What happened |
+|---|---|---|
+| 0 to 12 | 18, 9 | **The opening lost it.** Seven bot moves gained -1 step in total. He gained 8 and the bot added 3 to its own route. |
+| 14 to 22 | 26, 23 | The bot's best stretch: hg5 +2, he5 +4, hc5 +4. He answered in kind (hk6 +2, hi6 +2, then hc6 +4). |
+| 20 to 21 | 26, 19 | he5 gained 4 and threatened vd5, worth 20. He parried with vh6. Not a bot mistake. |
+| 24 to 44 | 41, 25 | **The drift.** Eight bot fences gained 0 and three moves were pawn steps, while a +2 or +4 fence was on the board every turn. He added 11. |
+
+The opening moves, one by one (`cost19.js`):
+- Ply 0, vg9: gained 0. It also made his reply hh9 worth 4 steps instead of 2. A fence under the goal (hh8, hg8) gained 2.
+- Ply 2, hi3: gained 0. hh8 gained 4.
+- Ply 4, hi10: **a fence across its own route.** Its distance went from 11 to 13. hh8 or hg3 gained 4.
+- Ply 6, hg2: gained 2. hh8 or hg3 gained 4.
+- Ply 8, hj7 and ply 10, vh4: gained 0. hh8 gained 4 at ply 8.
+- Ply 12, i15: **a pawn step away from the goal.** Its distance went from 17 to 18.
+
+Ply 20 is the move he asked about. he5 was a good move. It gained 4 and set up vd5, which would have sent him the
+long way round for 20 more steps. Of his 317 legal fences, 3 stop it (`threat19.js`). vh6 is one. It works by closing
+the other way in, so vd5 would shut the goal off from both pawns, which the rules forbid. The 98% was the search
+betting he would miss that. Even at 98% the bot was 7 real steps behind (26 against 19).
+
+From ply 30 to ply 44 the fences vc4 and ve4 each gained 4, every turn. The bot never played them. It played vk15,
+vk13, vk11 around its own pawn, three pawn steps and two more quiet fences. He closed that chance at ply 45 with vc2.
+
+How sure:
+- That these moves gained what the table says: certain. It is counting steps.
+- That the opening was the losing stretch: fairly sure. Nothing proves a 9-step deficit is lost with 100 fences
+  each. But the bot never got closer than 7, and I found no bot move after ply 13 that changes that.
+- That vc4 or ve4 was better than what it played from ply 30: sure. It would not have saved the game from 11 behind.
+
+### 2. Same weakness as the 19x19 game
+
+Yes. It is one term in Expert's evaluation, and it shows up in both games in the same three ways.
+
+The term is `reserveBalance` in `src/js/bot.js` (with `attackPressure` and `State.attackability`). It was added on
+2026-12-04 at 00:19 and 03:53, so the bot would stop "building your tunnel for you". When both sides have more than
+20 fences, it counts the steps a single fence could add along each route ("cuttable steps") and turns the difference
+into a bonus. The bonus is far bigger than the race itself. `evalparts.js` prints the two parts:
+
+| Position | Real lead | Bonus from the term | Evaluation says |
+|---|---|---|---|
+| 15x15 ply 4, after hi10 (blocks itself) | 6 behind | +27.9 steps | 100% |
+| 15x15 ply 4, after hg3 (gains 4) | level | -4.0 steps | 8% |
+| 15x15 ply 12, as played | 8 behind | +13.9 steps | 97% |
+| 15x15 ply 30, after vk15 (gains 0) | 11 behind | +22.1 steps | 99.7% |
+| 15x15 ply 30, after vc4 (gains 4) | 7 behind | +4.8 steps | 19% |
+| 19x19 ply 0, after hj15 (blocks itself) | 2 behind | +25.5 steps | 100% |
+| 19x19 ply 26, after i19 (as played) | 3 behind | +27.1 steps | 100% |
+| 19x19 ply 26, after vb3 (gains 4) | level | 0 | 43% |
+
+The three ways it goes wrong:
+1. **A threat is worth more than the same fence placed.** Placing a fence adds real steps but removes cuttable
+   steps, and the bonus drops by more than the steps gained. So the bot keeps the threat and never uses it.
+2. **Blocking itself looks like protection.** A fence across its own route leaves fewer places to cut, so its own
+   cuttable steps fall to 0 and the bonus jumps.
+3. **Open ground counts as safe.** The term only counts places where one fence blocks a narrow spot. A route across
+   open ground has none, so it reads as 0 cuttable. That is exactly where he builds long walls, 4 steps a fence.
+
+The search cannot correct this, because every position it looks at is scored by the same term. The win % shown
+to him is that same score.
+
+Check that the term is the cause: a copy of Expert at 30,000 searches a move plays the game's own move at all six
+plies I tried (15x15 plies 0, 4, 12, 30 and 19x19 plies 0, 26), with the same win % to within 2 points. The same
+search with the term switched off (`plain` in `players19.js`) picks a fence that gains steps at all eight 15x15
+plies I tried (0, 2, 4, 8, 12, 24, 30, 34).
+
+### 3. The fix to try first
+
+**Make the term obey one rule: a gain in hand is never scored below the same gain threatened.** In practice:
+- Price a cuttable step below a real step (it still costs a move to collect, and he can answer it).
+- Never let a fence on its own route raise the bot's score.
+- Then test it against the shipped Expert on these two maps from both seats, and on the positions the term was
+  built for (`tests/delay.test.js`, `tests/engine-any.test.js`, `7-corner-run-one-sided.json`), so the tunnel fix
+  is not lost.
+
+Switching the term off is the quickest version of this fix and the first thing to measure. Match results for it
+are in the 19x19 note below. A simple player that only takes the best one-move fence is **not** the answer: it lost
+both test games to Expert on the 19x19 map by 40 steps (`out/duel-greedy-expert.txt`).
+
+About undos: he tried moves, watched the win % jump to 85 to 100%, and took them back. So a plan that needs him to
+miss one reply will not work against him. The ply 20 trap cost the bot about six quiet moves to build and he
+defused it with one fence. Moves that gain real steps hold up against undos, and traps do not. The win % stays on.
+
+— Fable 5.2, 2026-12-04
+
+---
+
+## Open 19x19, 100 fences each: where Expert lost and why (game a7tn)
+
+Game: `games/remote/2026-12-04T22-16-47-807Z-a7tn--b4ed7ad4.json` (200 plies, bot moved first, he won by 49).
+Both goals are the center square j10. Ply N is the Nth entry of the record, counted from 0. "Gain" means steps
+added to the other side's shortest route minus steps added to your own. A pawn step gains 1.
+Read the 15x15 note above first. It has the cause, and this game is the same cause on a bigger board.
+
+### 1. Where it went wrong
+
+**Three stages. The game was out of reach by ply 23, and plies 26 to 52 turned a loss into a rout.**
+
+| Ply | Bot move | Steps after (bot, him) | What it did | Better | How sure |
+|---|---|---|---|---|---|
+| 0 | hj15 | 11, 9 | A fence across its own route. Cost 2 steps. | hi10 or hj10 (gain 2), or a step | Certain it lost 2 steps. |
+| 2, 4 | vg11, vi10 | 13, 9 | Gained 0 twice. vi10 closed the goal's west door itself. | hi10, hj10 (gain 2) | Fairly sure |
+| 5 (his) | vj10 | 17, 9 | He closed the east door. The only way in now faced his side. Bot 8 behind. | | |
+| 6, 8 | vi2, vj4 | 17, 9 | Gained 0 twice. At ply 8 hi8, hi7, hj3 and hj2 each gained 4. | any of those | Fairly sure |
+| 10, 12 | hi4, hg4 | 17, 17 | Good. 4 steps each. | | |
+| 14 | vg6 | 21, 17 | **Biggest single loss.** Gained 0 with he4 (gain 4) on the board, and made his reply hg7 worth 8 instead of 4. | he4 | Sure. Cost 8 steps by a two-move count. |
+| 16 to 24 | he4, hc4, vb5, hb6, va7 | 39, 35 | Good stretch: 4, 4, 4, 2, 4. He matched it. | vb3 at ply 22 (4, not 2) | |
+| 23 (his) | hb9 | 39, 31 | **He sealed his own route.** From here fences could add about 20 steps to his own part of the route and about 270 to the bot's (`sealed19.js`). | | Judgment, see below |
+| 26 to 52 | i19, vi19, va5, vh16, hd3, i18, hb17, he5, hg3, hg15, vi17, hf17, vf15, vm14 | 63, 35 | **Fourteen moves, none used the fence worth 4.** Twelve fences gained 0 and two were pawn steps. A fence worth 4 (vb3, vc3 and others in the strip under its own wall) was on the board every one of those turns. He added 24 steps. | vb3 or vc3, each turn | Certain about the counts |
+
+After ply 52 the bot did take fences worth 2, but his lead was 28 steps by then. He finished 49 ahead.
+
+How sure about the big picture:
+- The step counts are exact (`gains19.js`, `cost19.js`).
+- "Out of reach by ply 23" is a judgment from structure, not a proof. After his hb9 his route ran through a
+  sealed tube and a 3-row strip. The bot's route still crossed the whole open top half. The game then went the way
+  that predicts: by ply 61 he had added 40 steps to the bot, and the bot had added 6 to him.
+- I could not build a judge stronger than Expert for the opening. My simple fence-gain player lost to Expert 2 of 2
+  on this map by 40 steps (`out/duel-greedy-expert.txt`). So "better" in the table for plies 0 to 8 means "gains
+  more steps now", which is weaker evidence than a proof.
+- Nothing here was exact reasoning with locked routes. The routes never locked until the game was long decided.
+
+### 2. Why it goes wrong on an open board with many fences
+
+It is the fence-reserve term described in the 15x15 note (`reserveBalance` in `src/js/bot.js`). On this board:
+
+| Position | Real lead | Bonus from the term | Evaluation says |
+|---|---|---|---|
+| Ply 0, after hj15 (blocks itself) | 2 behind | +25.5 steps | 100% |
+| Ply 0, after a step (j18) | 1 ahead | +2.4 steps | 83% |
+| Ply 0, after hi10 (gains 2) | 2 ahead | -20.5 steps | 0% |
+| Ply 26, after i19 (as played) | 3 behind | +27.1 steps | 100% |
+| Ply 26, after vb3 (gains 4) | level | 0 | 43% |
+| Ply 28, after vi19 (as played) | 3 behind | +27.0 steps | 100% |
+| Ply 28, after vb3 (gains 4) | 1 ahead | -12.0 steps | 0.2% |
+
+Ply 14 is the one move these numbers do not explain. The score after he4 (42%) was higher than after vg6. The
+search chose vg6 anyway, and I did not trace why.
+
+What the brief's guesses come to:
+- *A value net that only knows 9x9.* No. Boards other than 9x9 use no net at all. The score is hand-written.
+- *A search too shallow.* No. The fence it missed 14 times is one move deep and the search looks at it. A copy of
+  Expert at 30,000 searches plays the same i19 with the same 44.6% the game recorded.
+- *The wrong idea of what a fence is worth.* Yes. A fence it could place is priced above a fence it has placed.
+- *Poor long-range planning.* Partly. The term has the right idea (a sealed route is safe) but measures it wrong.
+  It only counts places where one fence blocks a narrow spot. Open ground has none, so it counts as safe. At ply 26
+  it read the bot's own route as "0 steps cuttable". He then added 40 steps to that route.
+
+What he did to win, in order:
+1. **Took the door.** vj10 at ply 5 left one way into the goal, on his side.
+2. **Walled one side of his lane** (vj8, vj6, vj2), so the bot had to come round the west.
+3. **Put his wall high** (vh8, hg7, he7, hc7 on row 7). The bot's wall sat low, on row 4. So his detour ran through
+   a 3-row strip at the bottom, and the bot's ran through the open top half.
+4. **Sealed himself in** with hb9 at ply 23.
+5. **Built a snake in the open** from ply 27: va12 to va18, vb19, vc18, hg18, vh14, hi14, hk14, vl17, hm18, ho19.
+   Most of those gained 4 steps each. The bot went from 39 steps to 79.
+
+His rule is simple: a fence that gains 4 gets played, and his own route stays where fences cannot reach it.
+
+### 3. What to build, ranked by value per effort
+
+1. **Repair the term so a gain in hand never scores below the same gain threatened** (small). Switching it off is
+   the first version to measure. On the 15x15 map the search without it beat Expert 2 of 2 at 30,000 searches a
+   side, one game per seat (leads of 10 and 35 steps, `out/duel15-plain-expert.txt`). It is not a strong player:
+   the games ran 222 and 267 plies. I did not finish the same match on the 19x19 map. The command is
+   `node harness/advisor/duel19.js <19x19 game> plain:30000 expert:30000 1`, about 25 minutes a game.
+   Tests that would prove it:
+   - Positions: at 19x19 plies 0, 14, 26, 28 and 15x15 plies 4, 12, 30 the move must not lose steps, and at ply 26
+     onward it must be a fence that gains 4. The `bench-elo` set already has plies 20 to 40 of this game.
+   - Matches against the shipped Expert on both maps, both seats.
+   - The tunnel positions the term was built for (`tests/delay.test.js`, `tests/engine-any.test.js`,
+     `harness/map-set/positions/7-corner-run-one-sided.json`) must still pass, or be replaced on purpose.
+2. **Measure exposure by rooms and tubes** (medium). `exposure19.js` is a prototype. It splits the board into
+   must-pass cells (a tube) and open rooms. A tube cannot be lengthened. A room of n cells can stretch a route to
+   at most n - 1 steps. A room both sides cross the same way cancels out. In this game it shows the turn exactly:
+   after ply 22 it reads bot +273, him +313. After his hb9 at ply 23 it reads bot +271, him +24. Expert's own
+   win % at that moment was 53%. It is an upper bound and I checked it on this one game only. Price it well below
+   a real step, so placing a gaining fence always raises the score.
+   Test: on his six games on this map, does it name the winner by ply 25, and does a bot using it beat step 1's bot.
+3. **Fix the win % by fixing step 1** (free). Above 20 fences a side, the win % is mostly this bonus. The
+   `win-calibration` work should check this term before fitting anything.
+4. **Train a value net for big boards with many fences** (large). Only after 1 and 2, so the training games are
+   not played by a bot that hoards.
+
+Two things not to do:
+- A player that only takes the best one-move fence. It lost 2 of 2 to Expert by 40 steps on this map.
+- Judge the `maze-bot` branch yet. Its `reserveBalance` still calls the same `attackPressure`, so its planners
+  sit on top of the same faulty score. Fix the term first, then rerun its matches.
+
+### 4. For Jason, in plain words
+
+Expert did not lose this game in one move. It lost it in three stages. In the first five moves it put a fence
+across its own path and placed two more that did nothing, and you closed the last side door to the goal. After that
+the only way in faced you, and it was 8 steps behind. In the middle it fought back well and matched your wall fence
+for fence, except on move 14, where its fence gained nothing and made your next one worth 8 steps instead of 4.
+Then on move 23 you sealed your own route. From there your part of the route had room for only about 20 more
+steps of detour, while its own route still crossed the whole open top half of the board. From move 26 it had a fence worth 4 steps
+available every turn for 14 turns and never played it, while you built a snake around its pawn at 4 steps a fence.
+The cause is one rule in how it scores positions, added the night before this game. That rule treats a fence it
+could place as worth more than a fence it has placed, so it kept saving them. The same rule thinks open ground is
+safe and that blocking itself is protection. On an open 19x19 board with 100 fences each that is backwards. Open
+ground is where long walls get built, and you built them.
+
+### Scripts added (`harness/advisor/`)
+
+- `big.js`: shared loader and board printer for any board size. `show19.js`, `paths19.js`: move list and boards.
+- `gains19.js`: what each move gained against the best fence on the board. `cost19.js`: the same, plus what the
+  move handed the other side. `threat19.js`: threats and the replies that stop them.
+- `evalparts.js`: Expert's leaf score split into the real lead and the reserve bonus.
+- `players19.js`, `duel19.js`, `pick19.js`, `judge19.js`: test players (`expert:N`, `plain:N` with the term off,
+  `greedy`) and matches on a saved game's map. These use the any-size engine with no net, so they are right for
+  every board except 9x9.
+- `exposure19.js`, `sealed19.js`: rooms and tubes. `potential19.js`: greedy fence potential with pawns standing still.
+- `nine.js`, `duel9.js`: the same checks for 9x9 games, with the fast engine and the value net the app uses there.
+
+— Fable 5.2, 2026-12-04
+
+---
+
+## 9x9 and 11x11 "Control the center" with 20 fences each: empty fences and a win % that ignores the race
+
+Games: `games/remote/2026-12-04T23-24-20-388Z-pxzu--b4ed7ad4.json` (9x9, he won by 4) and
+`games/remote/2026-12-04T23-12-54-169Z-h2p9--b4ed7ad4.json` (11x11). The reserve term is off in both (20 fences).
+
+**One thing to know first: a 9x9 game is not played by the same code as the bigger boards.** On 9x9 the app uses
+the fast engine and the learned value net, on custom maps too (`worker.js`). `duel19.js` and `big.js` use the
+any-size engine with no net. So an Expert-against-Expert run through `duel19.js` on a 9x9 game tests a different
+bot from the one he played. `nine.js` and `duel9.js` use the real 9x9 setup.
+
+### 1. Why Expert places fences that do nothing (9x9)
+
+**It is the value net's judgment. It is not the move priors, the rollout, a tie-break or the fence-count term.**
+
+What I ran (`nine.js`, 60,000 searches):
+- A copy of Expert with the net plays hb4 at ply 12, ve9 at ply 20 and vg9 at ply 26, like the game. At ply 18 it
+  plays ve9 where the game had vc9. The two had 29% and 24% of the searches and the same value.
+- Each time the search values the empty fence 4 to 5 points above the best forward step: 91 against 86, 84
+  against 79, 86 against 82, 80 against 75. That is a small but steady preference, so it is not a tie-break.
+- The same search with the net swapped for the plain race count picks a pawn step at all four plies.
+- The net alone, with no search, scores 8 to 20 empty fences above the best step at plies 12, 18 and 20.
+- The fence-count term (`wallWeight`) is not used on 9x9 at all. The net replaces it.
+- "A fence is free above 10 in hand" is not the reason either. The net only sees up to 10 fences a side. I made
+  each fence past 10 count for its owner and the copy still played hb4 at ply 12.
+
+Why the net does this is a guess: it was trained on standard games, with the goal on the far row and at most 10
+fences a side. On a center-goal map its inputs look like nothing it has seen. The bot's back row is the other
+side's goal row in a standard game, where late fences are normal. That may be why row 9 attracts them.
+
+Is it a defensive idea that step counting misses? I found no sign of one. The eight empty fences (hb4, hc2, vc9,
+ve9, vg9, ve7, ha2, vb9) changed neither route. The bot was 8 steps ahead at ply 12 and lost by 4, so eight wasted
+moves is about the whole margin. He walked a sealed 20-step route meanwhile, and placed seven fences worth 2 each
+in front of the bot's pawn as it came through open ground.
+
+### 2. Is it the same bug as the 11x11 game?
+
+Not the same code, but the same family: **a score built for standard games misprices fences on these maps.**
+
+The 11x11 game is the clean case (`potential19.js`). At plies 26, 30, 40 and 48 no fence on the board could add 2 steps to
+either route. So it was a plain race, and the bot was 3 steps behind. It still showed 63 to 78%. The no-net score
+credits 1.8 steps for each spare fence, counting up to 10 a side. The bot held 12 against his 7, so it booked
+3 fences, or 5.4 steps, for fences that could do nothing.
+
+### 3. The fix to try first
+
+**For the any-size boards: a fence in hand is worth what it can still add.** When no fence can add 2 steps to the
+other side's route, spare fences count as 0 and the score is the race. Test: 11x11 plies 26 to 48 of that game must
+read under 15% for the bot. Then check plies 20 to 26, where it went from 2 ahead to 3 behind, for a better move.
+
+**For 9x9 I have no fix that tested well, and I would not ship a quick patch.** Three quick ones against the
+Expert copy at 30,000 searches on this map (`duel9.js`):
+- A forward step replaces an empty fence when the step is within 8 points: won as the first mover and lost as
+  the second, from the start and from ply 12. No change.
+- Count fences past 10: the same. No change.
+- Drop the net for the race count: won 1 of 4.
+
+These matches are a weak test. The games repeat exactly, so each is one game per seat. And Expert against
+Expert does not play his plan, which is to seal his own route, hold his fences, then block the pawn late. From ply
+12 the bot's seat won all four games between the Expert copies, with the empty fences. So the real fix is to train the net
+on this kind of game: center goals and 20 fences in the "Learn map" data. The test that matters is a sparring
+player that plays his plan from ply 12 of this game, where the bot has to turn an 8-step lead into a win.
+
+— Fable 5.2, 2026-12-04

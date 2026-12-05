@@ -7,7 +7,7 @@ table as new bots ship and new games come in. Game ids are the 4 letters in `gam
 
 | Rung | Setup | Status |
 |---|---|---|
-| 1 | 7×7 center, 10 fences | **Passed** 12/4 ~8:30 PM, his call: "the 7x7 control the center with 10 fences can reliably beat me now" (bot 0.17.35) |
+| 1 | 7×7 center, 10 fences | **Competitive** (bot 0.17.36). He called it passed at ~8:30 PM. Then under his pair rule it was a draw: the bot won by 2 with him second, and he won wz1h by 4 moving first. His words: "your bot isn't perfect, but it is competitive with me at the 7x7 size" |
 | 2 | 9×9 center, 15 fences | **Passed** 12/4, his call: "the 9x9 one can also" (bot 0.17.36) |
 | 3 | 11×11 center, 20 fences | Open: he won fykf by 24 with a two-fence shut-out (hj7 then vc6) |
 
@@ -60,6 +60,7 @@ Only two bot changes went live on 12/4. Every game before 6:52 PM was against 0.
 | 7:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
 | 8:05 PM | eay5 | 7×7 center | 10 | 0.17.35 | **bot won** | 7 | "it beat me", "this bot plays better!" |
 | 8:07 PM | f3yc | 7×7 center | 10 | 0.17.35 | **bot won** (he stopped 3 steps behind) | 2 | "it beat me a second time" |
+| 8:31 PM | wz1h | 7×7 center, he moved first | 10 | 0.17.36 | he won by 4 | 0 | "i wasn't even playing close to perfect". The bot slipped at plies 10, 12 and 14 (e7, f7, va3): it walked when it needed to fence. At 10× the time it picks a fence at ply 12 (vb2) |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
