@@ -1,0 +1,204 @@
+# Sealing territory: teaching the bot Jason's unlimited-fence strategy
+
+Started 2026-12-05. This is the design record for the ladder's rungs 4 and 5 (11×11 and then 19×19 with unlimited
+fences). It says what we tried, in order, why each step followed from the last, and what the numbers showed,
+failures included. Bot versions and their match results also live in `docs/bot-log.md`.
+
+**Status (2026-12-05, about 3:30 AM CT):** the measures below explain his wins clearly, and two of them are in the
+code behind options that are off by default (`regionK`, `sealK`, `regionPrior`). The live bot, 0.17.50, does not
+use them yet. Section 6 has the latest test results.
+
+## 1. The problem
+
+Jason beats the bot on 11×11 "control the center" once both sides have many fences. He won every 11×11 game with
+unlimited fences that he played on 12/4 and 12/5 (9qmm, qsji, gv3u, 7pei), plus 9×9 and 9×11 unlimited games
+(26zg, j4zt, 65vv, ffhs). He also won 11×11 at 20, 23 and 25 fences with one repeatable line (cylf, py97, zben).
+The bot is deterministic, so a line that beats it once beats it every time.
+
+The bot's own read shows what is wrong. After his decisive move in each game it still gave itself 23-46%, and a few
+moves later it often read itself higher:
+
+| Game | His key move (ply) | Bot's read of its own chances around it |
+|---|---|---|
+| 9qmm | ha7 (8), ve4 (10) | 48% before, then 23%, 37%, 43% |
+| qsji | hi7 (10) | 41%, 38%, 30% |
+| 65vv | hg7 (8) | 45%, 45%, 35% |
+| j4zt | hg6 (7) | 31%, 29%, 36% |
+
+He won all of them.
+
+## 2. His strategy, in his words
+
+- 12/4: "sealing your route caps your upper bound"; "especially as the maps get larger, sealing territory becomes even
+  more important... that's how you generalize to larger maps... that's my bet at least."
+- 12/5 (9qmm): "he7, vf6, hc7, ha7. All these moves have the same purpose: form a barrier. ha7 just finishes the
+  job." vf6 was "a bit less committal", played "only cause you gave me time".
+- 12/5 (9×11, 9×9): "the map was divided in 2 parts, and i was able to more effectively lengthen the bots path."
+- 12/5 (cylf): vf4 and vf2 "challenge your moves... if i didn't play those moves, you could extend my path by forcing
+  me right", and ha4 "locks in my path for good". "you pose a threat, and i respond, much like in chess."
+- 12/5 ~2:30 AM, the idea this document is about: "a measure with something along the lines of how many squares can
+  the bot be forced to travel... and the bot should want to minimize that number... like a territory metric."
+
+## 3. What we tried, in order
+
+### 3.1 Territory in the leaf score, 3 fences deep (12/4, off)
+The first try at his "upper bound" idea. For each side: its route after the other side drops up to 3 greedy single
+fences, net of their cost, added to the leaf score (`territory`, branch `territory`).
+**Result:** it lost 12 of 34 at equal time and ran about 3 times slower. Across 13,461 positions of 11×11 bot games
+it predicted nothing the existing fence terms didn't already predict.
+**Why it failed, seen later (3.5):** 3 fences is far too short. His seal changes his worst case from about 93 squares
+to 21, and that only shows up 10-40 fences deep.
+
+### 3.2 The bot can't see his answers (12/4-12/5, shipped)
+Fable and Astra both traced his wins at 20-25 fences to visit counts. His answers (vf4, ve11, ha4) change no route
+when played, so they got a prior near 0.007 and almost no search. Three fixes shipped: a keep-list so pruning stops
+dropping his fences (0.17.43), Astra's parry prior (0.17.47), and Fable's block-parry prior plus fence history
+(0.17.49, 18 of 26 against 0.17.47). These made the bot read his answers better. On the surprise test (23 positions
+where his move dropped the bot's read by 15+ points), the bot's average miss fell from 9.0 to 7.2 points. They did
+not teach it to seal.
+
+### 3.3 Bot-vs-bot games found a filter that threw away barrier moves (12/5, shipped 0.17.50)
+He asked for annotated bot-vs-bot games. Reading them showed the bot often played a move with far fewer looks than
+its top choice. The cause was a filter applied after the search, `noPassFences`, which replaced any fence that
+changed no route and no threat. It came from his 7×7 game on 12/4, where a winning bot placed a useless fence. But
+the first piece of a barrier also changes nothing yet. At ply 3 of one game the search gave hh6 27,042 of 32,000
+looks at 84%, and the filter played ve7 at 70%. Two moves later the bot played hh6 anyway and read 89%. In the
+unlimited game it swapped vb9 at 55% for a pawn step at 41%, and that side lost by one step. That happened 13 times
+in two games. **Fix:** the filter only breaks near-ties now (`passTol` 0.05). Against the old rule it won 16 of 26
+from his 7×7/9×9 starts and 12 of 26 on the bigger boards.
+
+### 3.4 His forced-walk idea, first test: single fences only (inconclusive)
+`harness/advisor/forced.js`. Forced walk = a pawn's route after the other side keeps dropping its best single fence
+until no single fence adds a step. In the 10 surprise positions where the bot expected a different move from his,
+his move scored better on (bot's forced walk - his) 3 times, worse 3 times, and tied 4 times. The greedy stops too
+early: a zigzag needs pairs of fences, and the first fence of a pair adds nothing alone.
+
+### 3.5 Pairs and tempo (his idea holds up)
+`forced-lib.js`, `forced2.js`, `forced-rank.js`, `forced-trace.js`. Each step takes the better of the best single
+fence or the best pair. It runs until nothing adds a step or the fences run out. **Race with tempo** = each side's
+route plus the most net steps the other side's fences can still add (steps added minus fences spent), compared
+between the two sides.
+- In the same 10 positions, his move beat the bot's expected move on the race 8 times and lost 2.
+- Ranking every legal move (100-180 per position) by the race put his real move **#1 in 11 of his 23 decisive
+  positions**. His median rank was the top 5%. That includes ha7, ha8, ha4, vc2, hf5 and vf4 twice. The misses
+  are mostly the early pieces of a barrier: hc7 ranks 160th (see 3.7).
+- Traced through his games, each win has one move of his that collapses his own forced walk. In 9qmm, ha7 took it
+  from 93 to 21 (race -1 to +32) without changing his route of 13. Others: qsji hi7 (89 to 27), gv3u ha8 (85 to 20),
+  65vv/ffhs hg7 (75 to 25), j4zt hg6 (66 to 18), 7pei hj6 (73 to 25).
+
+This is too slow for the search (about 40 ms per side per position).
+
+### 3.6 Region: a fast, exact version of "how far can you be forced to walk"
+His framing pointed at the fast version: "in an open region that number can approach the region's size, in a sealed
+corridor it's just the corridor's length." A pawn can only be forced through squares that lie on some simple path
+(no square twice) from it to its goal. The other side can never force it into a dead-end pocket, because a shortest
+route never enters one.
+
+Graph theory gives those squares directly. Join every goal square to an extra node T, and add one more edge from
+the pawn to T. The squares on a simple pawn-to-goal path are then exactly the squares in the biconnected block
+(Tarjan) that holds the extra edge. A square on such a path closes a cycle through that edge, and the converse holds too. `State.regionSize(p)` in
+`engine-any.js` does this in O(cells), about 8 µs per side on 11×11. Its count is an upper bound on the forced
+walk, and it matched the test version on all 844 positions checked.
+
+**When did each side's region first drop under half the board?**
+
+| Game | Board, fences | Winner | His region by ply | Bot's region by ply |
+|---|---|---|---|---|
+| 9qmm | 11×11 ∞ | him | 10 | 59 |
+| qsji | 11×11 ∞ | him | 10 | 81 |
+| gv3u | 11×11 ∞ | him | 12 | 31 |
+| 7pei | 11×11 ∞ | him | 20 | never |
+| 65vv | 9×11 ∞ | him | 8 | never |
+| ffhs | 9×11 ∞ | him | 8 | 17 |
+| j4zt | 9×9 ∞ | him | 7 | 18 |
+| 26zg | 9×9 ∞ | him | 16 | 23 |
+| py97 | 11×11, 23 | him | 18 | never |
+| zben | 11×11, 25 | him | 18 | 33 |
+| cylf | 11×11, 20 | him | 18 | 21 |
+| 6a73 | 11×11, 20 | bot | 32 | 27 |
+| xo7z | 11×11, 25 | bot | 24 | 31 |
+
+He sealed first in all 11 of his wins. In 6a73 the bot sealed first and won. xo7z is the one game where he sealed
+first and lost. In 9qmm his region went 121 → 34 at ply 10 (ve4 closed the last gap after ha7), and the bot's
+stayed at 91. In the 20-25 fence games his "parry" and "lock" are region cuts: vf4 took it from 65 to 40, and ha4
+or hc5 from 40 to 20-27.
+
+**Region as a leaf term** (`regionK`, exposure = regionRate × (region - route), capped by the other side's fences).
+It reads his positions right. One move after his seal in 9qmm, the bot reads itself at 0-2% instead of 32-37%. On
+the surprise test the average miss went from 7.2 to 6.1 points, and 19 of 23 of his moves were seen coming instead
+of 18. **But it did not win games:** 12 of 26 against 0.17.50 at both weight 0.5 and weight 1.
+
+Two reasons, from a replayed loss:
+1. **A seal only counts once its last piece lands.** The first pieces of a barrier score nothing, so the search can't
+   find the plan. This is his half-built wall, the gap the overnight work also named.
+2. **The old bot never builds a maze in an open region.** So being open costs nothing in bot-vs-bot games, and
+   sealing early just spends moves. Only a player who mazes the open side, which is him, tests this.
+
+The replay also showed the region bot's own fence (hb4) cutting the other side's region from 53 to 28. Fences
+dropped in the other side's territory often seal it for them, as he noted on 12/4.
+
+### 3.7 Seal cost: a measure that moves with each piece
+`State.sealCost(p)`: take the corridor of squares within k extra steps of a shortest route (distance from the pawn
+plus distance to the goal ≤ route + k). Count the open edges leaving it. The fences needed to close it are about
+half that. Seal cost is the cheapest result over k = 0, 2, 4, 6. Cost is about 2.5 µs per side.
+
+It tracks his barrier piece by piece:
+- 9qmm: his seal cost was 7, then 7 after he7, 5 after vf6, 4 after hc7, and 2 after ha7. The bot's stayed at 7-9.
+- 65vv: 6, 5 after he7, 4 after vd6, 2 after vd4, 1 after hg7. The bot's stayed at 5-9.
+
+His "less committal" vf6 is real progress on this measure (7 to 5). Seal cost is a leaf option, `sealK`: steps per
+fence of difference between the two sides' seal costs, capped by the other side's fences.
+
+## 4. Definitions in one place
+
+| Measure | Meaning | Code | Cost |
+|---|---|---|---|
+| Route | Shortest path to the goal | `dist(p)` | 1.5 µs |
+| Best block | Steps the other side's best single fence adds now | `t-lib.js bestBlock` | slow |
+| Forced walk | Route after the other side keeps fencing (single fences or pairs) until nothing adds a step | `forced-lib.js` | ~40 ms |
+| Race with tempo | Route + most net steps the other side's fences can still add, compared between sides | `forced-lib.js` | ~80 ms |
+| Region | Squares on some simple path to the goal, an upper bound on the forced walk | `regionSize(p)` | ~8 µs |
+| Seal cost | Fences still needed to close a tight corridor around the route | `sealCost(p)` | ~2.5 µs |
+
+Both fast measures are O(cells), so they carry to 19×19 (361 cells) at roughly 3 times the cost.
+
+## 5. Is this new?
+
+**Unchecked.** Sealing and territory are known strategic ideas in Quoridor. We have not yet looked for a published
+bot that measures them this way (simple-path region via biconnected blocks, plus seal cost) or plays the strategy
+well. Before claiming novelty, search the Quoridor AI literature and open-source bots.
+
+## 6. Results log (newest last)
+
+| Date | Change | Test | Result |
+|---|---|---|---|
+| 12/4 | territory leaf, 3 fences | equal time vs 0.17.43 | 12/34, about 3× slower |
+| 12/5 | 0.17.49 block-parry + history | vs 0.17.47, 26 starts | 18/26 |
+| 12/5 | Astra's `answer` prior | vs 0.17.49 | stacked 14/26, alone 11/26 (not shipped) |
+| 12/5 | `terrPrior` 0.5 | vs 0.17.49 | 5/12 (stopped) |
+| 12/5 | 0.17.50 pass-fence fix | vs old rule | 16/26 on 7×7/9×9, 12/26 big boards |
+| 12/5 | region leaf 0.5 / 1 | vs 0.17.50, 26 starts | 12/26, 12/26 |
+| 12/5 | seal cost (`sealK`) | vs 0.17.50 | running |
+
+The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
+and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
+
+## 7. Open problems and next steps
+
+1. **The sparring partner.** Bot-vs-bot can't test this, because neither bot mazes an open region. Candidates: the
+   `tg` player in `duel-opts.js` (one-ply territory greedy), or a scripted opponent that seals first and then mazes.
+   His games stay the real test ("i'm the real test").
+2. **The half-built wall in the search.** Seal cost gives the leaf a gradient. The search may still need a prior that
+   credits fences lowering the mover's seal cost, like `regionPrior` does for region.
+3. **Tempo.** Sealing costs moves. The value of sealing depends on how many fences the other side holds and how
+   open its own region is. Region and seal cost should probably be combined into one race estimate, not two terms.
+4. **19×19.** Re-run the region and seal-cost traces on 19×19 games once he plays some. Watch the cost per search step.
+
+## 8. Files
+
+- `src/js/engine-any.js`: `regionSize`, `sealCost`.
+- `src/js/bot.js`: `regionBalance` (leaf), `regionPriors`, options `regionK`, `regionRate`, `sealK`, `regionPrior`,
+  `passTol`.
+- `harness/advisor/`: `forced.js` (3.4), `forced-lib.js`, `forced2.js`, `forced-rank.js`, `forced-trace.js` (3.5),
+  `region.js` (3.6, test version), `sealcost.js` (3.7, test version), `annotate-game.js` (bot-vs-bot games with the
+  numbers for every move), `surprise.js`, `same.js`, `duel-opts.js`.
