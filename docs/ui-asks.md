@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Escape mode: "the players start out in the center and need to reach the edge" | shipped v0.17.89 | bot strength is the coordinator's |
 | "how do you make a new map in map editor???" | shipped v0.17.88 | none (+ New map always, Edit on your own maps) |
 | Size/Fences: "type the numbers in on the right column, don't put those numbers there twice" | shipped v0.17.87 | none |
 | Theme presets as a slider "to make it consistent with the new game page" | shipped v0.17.86 | none (the board above is the live preview) |

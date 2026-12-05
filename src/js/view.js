@@ -107,12 +107,15 @@ class View {
         // shown as ∞); tapping a number types any count up to 99 (his ask, 2026-12-04).
         // Saved settings from before were yours and the bot's: an equal pair carries over, an odds pair goes back to even.
         this.standardFences = {human: 10, bot: 10};
+        this.escapeFences = {human: View.UNLIMITED_FENCES, bot: View.UNLIMITED_FENCES};  // Escape starts unlimited (his pick)
         this.headStart = 0;  // > 0: White's extra moves, < 0: Black's
         try {
             const saved = (localStorage.getItem("quoridorColorFences") || "").split(",").map(Number);
             const old = (localStorage.getItem("quoridorFences") || "").split(",").map(Number);
             if (saved.length === 2 && saved.every(View.validFences)) this.standardFences = {human: saved[0], bot: saved[1]};
             else if (old.length === 2 && old.every(View.validFences) && old[0] === old[1]) this.standardFences = {human: old[0], bot: old[0]};
+            const escape = (localStorage.getItem("quoridorEscapeFences") || "").split(",").map(Number);
+            if (escape.length === 2 && escape.every(View.validFences)) this.escapeFences = {human: escape[0], bot: escape[1]};
             const head = Number(localStorage.getItem("quoridorColorHeadStart"));
             if (Number.isInteger(head) && Math.abs(head) <= 4) this.headStart = head;
         } catch (e) { /* storage blocked */ }
@@ -584,7 +587,8 @@ class View {
     setFences(who, count, render = true) {
         this.fences[who] = count;
         if (!this.mapEditor.customMap) {
-            try { localStorage.setItem("quoridorColorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
+            const key = this.mapEditor.modeKey() === "escape" ? "quoridorEscapeFences" : "quoridorColorFences";
+            try { localStorage.setItem(key, this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
         }
         if (render) this.renderFencePicker();
     }

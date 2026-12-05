@@ -3,6 +3,12 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.89 (2026-12-05)
+
+- **New game mode: Escape.** Both pawns start next to each other in the middle, and the first to reach any edge
+  wins. It starts at 18×18 with unlimited fences; Size (5 to 19, even sizes too) and Fences still change it, and
+  Escape remembers its own fences. The Map row is now Standard | Center | Escape | Custom.
+
 ## 0.17.88 (2026-12-05)
 
 - **New map is easy to find again.** Custom maps has a "+ New map" button, and an "Edit" button beside it when

@@ -98,7 +98,7 @@ class MapEditor {
         // Game modes (his ask, 2026-12-04: "instead of default it could be gamemodes, so standard, control the center,
         // etc.. and then you can change the width/height of each"). Each mode keeps its own size; nothing is saved
         // as a map. Standard at 9x9 is the classic board on the classic engine.
-        this.modes = {standard: {w: 9, h: 9}, center: {w: 9, h: 9}};
+        this.modes = {standard: {w: 9, h: 9}, center: {w: 9, h: 9}, escape: {w: 18, h: 18}};
         try {
             const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
             if (Array.isArray(stored.saved)) {
@@ -114,7 +114,8 @@ class MapEditor {
             if (stored.publicPick && !QMaps.problem(stored.publicPick)) this.publicPick = QMaps.clean(stored.publicPick);
             for (const key of Object.keys(this.modes)) {
                 const size = stored.modes?.[key];
-                if (QMaps.SIZES.includes(size?.w) && QMaps.SIZES.includes(size?.h))
+                const sizes = MapEditor.MODES.find(m => m.key === key).sizes;
+                if (sizes.includes(size?.w) && sizes.includes(size?.h))
                     this.modes[key] = {w: size.w, h: size.h, split: !!size.split || size.w !== size.h};
             }
         } catch (e) { /* storage blocked */ }
@@ -150,14 +151,14 @@ class MapEditor {
         window.addEventListener("pointerup", endStroke);
         window.addEventListener("pointercancel", endStroke);
 
-        // Map is a row like Bot level: Standard, Center, Custom maps. While it is dragged the board shows each one
+        // Map is a row like Bot level: the game modes, then Custom maps. While it is dragged the board shows each one
         // (his ask, 2026-12-05: "i like how it drags from standard/center, but make it reflect in the maps").
-        this.slider = new SlideTrack(document.getElementById("map_slider"), ["Standard", "Center", "Custom maps"], at => {
-            if (at === 0) this.select(null);
-            else if (at === 1) this.select("mode-center");
+        const modes = MapEditor.MODES, custom = modes.length;
+        this.slider = new SlideTrack(document.getElementById("map_slider"), [...modes.map(m => m.label), "Custom"], at => {
+            if (at < custom) this.select(modes[at].id);
             else if (!this.customMap) this.openCustom();
         }, at => this.view.previewMap(at === this.slider.at ? undefined
-            : at === 0 ? this.modeMap("standard") : at === 1 ? this.modeMap("center") : this.customMap || this.firstCustom()));
+            : at < custom ? this.modeMap(modes[at].key) : this.customMap || this.firstCustom()));
         // The Custom maps panel.
         try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
@@ -182,7 +183,7 @@ class MapEditor {
         for (const dim of ["w", "h"]) {
             View.wireTypedNumber(document.getElementById("ng_size_" + dim), (text, done) => {
                 if (!/^\d+$/.test(text)) return null;
-                const n = Number(text), sizes = QMaps.SIZES;
+                const n = Number(text), sizes = MapEditor.MODES.find(m => m.key === this.sizeKey)?.sizes ?? QMaps.SIZES;
                 if (sizes.includes(n)) return n;
                 if (!done) return null;  // "1" on the way to "13"
                 return sizes.find(size => size >= n) ?? sizes.at(-1);  // an even or out-of-range size goes up to the next one
@@ -263,6 +264,7 @@ class MapEditor {
     modeMap(key) {
         const {w, h} = this.modes[key], size = w + "×" + h;
         if (key === "standard") return w === 9 && h === 9 ? null : QMaps.clean({name: "Standard " + size, size: h, width: w});
+        if (key === "escape") return QMaps.escapeMap(w, h);
         const center = [(h - 1) / 2, (w - 1) / 2];
         return QMaps.clean({name: "Control the center " + size, size: h, width: w, goals: {bottom: [center], top: [center]}});
     }
@@ -274,7 +276,16 @@ class MapEditor {
 
     // The map a new game is played on: a custom map, or the picked game mode at its size (null = classic 9x9).
     get map() {
-        return this.customMap || this.modeMap(this.choice === "mode-center" ? "center" : "standard");
+        return this.customMap || this.modeMap(this.modeKey());
+    }
+
+    // The picked game mode's key, when no custom map is picked.
+    modeKey() {
+        return MapEditor.MODES.find(m => m.id && m.id === this.choice)?.key ?? "standard";
+    }
+
+    modeIndex() {
+        return this.customMap ? MapEditor.MODES.length : MapEditor.MODES.findIndex(m => m.key === this.modeKey());
     }
 
     // Custom maps for the panel: My maps, or the built-in maps then everyone's public ones.
@@ -471,23 +482,23 @@ class MapEditor {
     select(id) {
         this.choice = id;
         const saved = this.customMap;
-        if (!saved && id !== "mode-center") this.choice = null;
+        if (!saved && !MapEditor.MODES.some(m => m.id && m.id === id)) this.choice = null;
         // Standard | Center | Custom maps on New game itself (his ask, 2026-12-05: "merge 'Game modes' to the maps bar"),
         // with each mode's size beside Size. Custom maps opens its panel under the row.
-        const picked = saved ? "custom" : this.choice === "mode-center" ? "center" : "standard";
+        const picked = saved ? "custom" : this.modeKey();
         if (this.savedMap) {
             this.lastCustom = this.choice;
             this.tab = "mine";
             try { localStorage.setItem("quoridorLastMap", this.choice); } catch (e) { /* storage blocked */ }
         }
-        this.renderSlider(picked === "custom" ? 2 : picked === "center" ? 1 : 0);
+        this.renderSlider(this.modeIndex());
         this.renderSize(picked === "custom" ? null : picked);
-        // A saved map brings its own fence counts; game modes use his usual starting fences.
+        // A saved map brings its own fence counts; Escape starts unlimited; the other modes use his usual starting fences.
         if (saved) {
             const {walls} = saved;
             this.view.fences = {human: walls.bottom, bot: walls.top};
         } else {
-            this.view.fences = this.view.standardFences;
+            this.view.fences = picked === "escape" ? this.view.escapeFences : this.view.standardFences;
         }
         this.view.renderFencePicker();
         this.renderCustom();
@@ -503,7 +514,7 @@ class MapEditor {
     renderSize(key) {
         const rule = document.getElementById("map_rule");
         this.sizeRow.hidden = !key;  // a custom map brings its own size
-        rule.textContent = key === "center" ? "First to the center square wins" : "";
+        rule.textContent = key && key !== "standard" ? MapEditor.MODES.find(m => m.key === key).rule : "";
         if (!key) {
             this.sizeRow.closeSetting?.();
             return;
@@ -604,8 +615,9 @@ class MapEditor {
     }
 
     static MODES = [
-        {id: null, key: "standard", name: "Standard", rule: "First to the far side wins"},
-        {id: "mode-center", key: "center", name: "Control the center", rule: "First to the center square wins"},
+        {id: null, key: "standard", label: "Standard", name: "Standard", rule: "First to the far side wins", sizes: QMaps.SIZES},
+        {id: "mode-center", key: "center", label: "Center", name: "Control the center", rule: "First to the center square wins", sizes: QMaps.SIZES},
+        {id: "mode-escape", key: "escape", label: "Escape", name: "Escape", rule: "First to any edge wins", sizes: QMaps.ALL_SIZES},
     ];
 
     // One size slider, 5x5 to 19x19 (his ask, 2026-12-04: "have a slider going from 5x5-19x19, then have an option to
@@ -620,7 +632,7 @@ class MapEditor {
             box.className = "ng_size_slider";
             name.className = "ng_size_dim";
             name.textContent = dim === "wh" ? "" : label[0];
-            Object.assign(input, {type: "range", min: QMaps.SIZES[0], max: QMaps.SIZES.at(-1), step: 2,
+            Object.assign(input, {type: "range", min: mode.sizes[0], max: mode.sizes.at(-1), step: mode.sizes[1] - mode.sizes[0],
                 value: dim === "h" ? size.h : size.w});
             input.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
             const show = () => this.showSize(size);
@@ -657,7 +669,7 @@ class MapEditor {
     closeList() {
         this.list.hidden = true;
         this.main.hidden = false;
-        this.renderSlider(this.customMap ? 2 : this.choice === "mode-center" ? 1 : 0);  // Back without a pick
+        this.renderSlider(this.modeIndex());  // Back without a pick
     }
 
     // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
