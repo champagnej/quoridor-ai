@@ -942,7 +942,7 @@ button.armed, button.armed:hover { background: var(--danger) !important; color: 
 body:has(#about_box:not(.hidden)) .rail button { color: var(--muted); background: none; }
 body:has(#about_box:not(.hidden)) .rail [data-go="about"] { color: var(--text); background: var(--surface-2); }
 /* No game yet: nothing to go back to. */
-.app:has(#new_game_back.hidden):has(> #new_game_box:not(.hidden)) .rail [data-go="play"] { opacity: 0.35; pointer-events: none; }
+.app:has(#new_game_back.hidden):has(> #new_game_box:not(.hidden)) .rail :is([data-go="play"], [data-go="zen"]) { opacity: 0.35; pointer-events: none; }
 /* The rail replaces the header's buttons, New game's close button and About's link to Customize. */
 .app:not(.analyzing) .topbar { display: none; }
 .setup_box button.close { display: none; }
@@ -1078,6 +1078,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 /* ---------- phone ---------- */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app:not(.analyzing):has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 580px), 320px); }
+    /* The slow-phone note takes two lines, so the board gives them back (no page scroll). */
+    .app:not(.analyzing):has(> #new_game_box:not(.hidden)):has(#slow_device_note:not(.hidden)) { --board-table-side-length: min(80vw, calc(100svh - 630px), 320px); }
     /* About needs no board on a phone. */
     .app:has(> #about_box:not(.hidden)) { grid-template-areas: "setup"; }
     .app:has(> #about_box:not(.hidden)) #board_table_container { display: none; }
@@ -1150,4 +1152,44 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app:not(.analyzing):has(> #about_box:not(.hidden)) > #board_table_container,
     .app:not(.analyzing):has(#map_list:not([hidden])) > #board_table_container { display: none; }
+}
+
+/* ---------- Zen (his ask, 2026-12-04): while you play, just the board and the two scoreboards ----------
+   The rail, the status line and Undo/Redo/Resign hide; the win chance stays (his rule: never hide it). Confirm stays
+   for touch moves. Any other page, Analysis or the end of a game brings everything back. */
+.zen_exit { display: none; }
+html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box, #result_box):not(.hidden))) :is(.rail, #message_box, .controls .main_row) { display: none; }
+html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box, #result_box):not(.hidden))) > .zen_exit {
+    position: fixed;
+    z-index: 30;
+    left: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 18px;
+    background: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+.zen_exit svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) {
+    .zen_exit:hover { color: var(--text); }
+}
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box, #result_box):not(.hidden))) {
+        --board-table-side-length: min(94vw, calc(100svh - 230px), 720px);
+        padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box, #result_box):not(.hidden))) {
+        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 280px - 96px), 1000px);
+        padding-left: 0;
+        grid-template-columns: var(--board-table-side-length) 280px;
+    }
 }

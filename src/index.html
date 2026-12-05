@@ -72,6 +72,8 @@
             <button type="button" data-go="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Look</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16.2v.1"/></svg>About</button>
+            <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
+            <button type="button" data-go="zen" title="Zen: just the board (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Zen</button>
         </nav>
 
         <div class="player_panel top">
@@ -276,6 +278,7 @@
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>
 
+        <button type="button" class="zen_exit" id="zen_exit" title="Leave Zen (Z or Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Leave Zen</button>
         <div id="message_box">Choose a level to start<div id="progress_bar" style="width:0%;"></div></div>
 
         <div class="controls">

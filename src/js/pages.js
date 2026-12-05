@@ -17,6 +17,24 @@ class Pages {
         let pane = "graph";
         try { pane = localStorage.getItem("quoridorPane") || pane; } catch (e) { /* storage blocked */ }
         this.showPane(pane);
+
+        // Zen: just the board and the scoreboards while you play (his ask, 2026-12-04). It stays on for later games
+        // until you leave it. Any other page, or the end of a game, brings the rail back.
+        let zen = false;
+        try { zen = localStorage.getItem("quoridorZen") === "1"; } catch (e) { /* storage blocked */ }
+        this.setZen(zen);
+        document.getElementById("zen_exit").onclick = () => this.setZen(false);
+        document.addEventListener("keydown", e => {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, dialog")) return;
+            if (e.key === "z" || e.key === "Z") this.setZen(!this.zen);
+            else if (e.key === "Escape" && this.zen) this.setZen(false);
+        });
+    }
+
+    setZen(on) {
+        this.zen = on;
+        document.documentElement.classList.toggle("zen", on);
+        try { localStorage.setItem("quoridorZen", on ? "1" : "0"); } catch (e) { /* storage blocked */ }
     }
 
     showAboutTab(tab) {
