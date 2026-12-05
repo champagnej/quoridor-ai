@@ -98,8 +98,8 @@ class View {
         try { savedLevel = localStorage.getItem("quoridorLevel"); } catch (e) { /* storage blocked */ }
         // One slider from Novice to Expert (his ask, 2026-12-05: "can bot level be a clean looking slider?").
         this.levelIds = Object.keys(this.levelOptions);
-        this.levelInput = document.getElementById("level_value");
-        this.levelInput.oninput = () => this.selectLevel(this.levelIds[Number(this.levelInput.value)]);
+        this.levelTrack = new SlideTrack(document.getElementById("level_track"), this.levelIds.map(id => this.levelOptions[id][0]),
+            i => this.selectLevel(this.levelIds[i]));
         this.selectLevel(this.levelOptions[savedLevel] ? savedLevel : "good_level");
         // Starting fences and head start belong to a color, White or Black, like a map's (his ask, 2026-12-05: "can you
         // make it White/Black to match?"). this.fences is {human: White's count, bot: Black's}, the shape a map's
@@ -140,7 +140,7 @@ class View {
         }
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
-        // White and Black start a game at once. Beat the bot is a mode you pick, then accept (his ask, 2026-12-05: "maybe
+        // White and Black start a game at once. Challenge the bot is a mode you pick, then accept (his ask, 2026-12-05: "maybe
         // have it confirm before playing... if you click beat the bot, it locks it to Expert"). The taunt shows only
         // after the tap, since the challenge is a surprise.
         this.challenge = false;
@@ -392,7 +392,7 @@ class View {
         this.htmlNewGameBox.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
-        // Beat the bot always plays Expert, whatever level is picked (his call, 2026-12-04: "yeah it should always play
+        // Challenge the bot always plays Expert, whatever level is picked (his call, 2026-12-04: "yeah it should always play
         // expert"), so every win there is a real result against the strongest bot.
         if (botPick) [this.gameLevel, numOfMCTSSimulations] = this.levelOptions.expert_level;
         else this.gameLevel = this.aiLevel;
@@ -400,14 +400,14 @@ class View {
         // Counts and head start are White's and Black's; the controller turns the counts into yours and the bot's.
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side,
             View.humanHeadStart(this.headStart, side));
-        // Beat the bot always plays Casual, since the taunt promises takebacks and its thought process.
+        // Challenge the bot always plays Casual, since the taunt promises takebacks and its thought process.
         this.setCompetitive(!botPick && this.competitive);
         if (this.gameCompetitive && this.controller.recorder?.rec) {
             this.controller.recorder.rec.competitive = true;
             this.controller.recorder.save();
         }
         // The bot's pick shows in the status line for the first moves, so it isn't lost under "Your turn".
-        this.botPickNote = botPick ? "Beat the bot: it picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
+        this.botPickNote = botPick ? "Challenge the bot: it picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
         if (botPick && this.controller.recorder?.rec) {
             this.controller.recorder.rec.botPick = botPick;
             this.controller.recorder.save();
@@ -669,15 +669,12 @@ class View {
         this.previewMap();
     }
 
-    // The slider shows Expert, locked, while Beat the bot is on; the picked level comes back when it's off.
+    // The challenge slides the level to Expert and greys out the rest (his ask, 2026-12-05: "it should slide from
+    // whatever difficulty you're at to expert, then grey the other levels out"); the picked level comes back when it's off.
     renderLevel() {
-        const id = this.challenge ? "expert_level" : this.levelId, i = this.levelIds.indexOf(id), name = this.levelOptions[id][0];
-        this.levelInput.value = i;
-        this.levelInput.disabled = this.challenge;
-        this.levelInput.setAttribute("aria-valuetext", name);
-        const bubble = document.getElementById("level_bubble");
-        bubble.textContent = name;
-        bubble.style.setProperty("--at", i / (this.levelIds.length - 1));
+        const expert = this.levelIds.length - 1;
+        if (this.challenge) this.levelTrack.set(expert, this.levelIds.slice(0, expert).map((_, i) => i));
+        else this.levelTrack.set(this.levelIds.indexOf(this.levelId));
         document.getElementById("level_lock").hidden = !this.challenge;
     }
 
@@ -773,11 +770,11 @@ class View {
     }
 
     showAbout() {
-        // Beat the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
+        // Challenge the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
         const beat = Object.values(GameRecorder.savedGames()).filter(r => r.botPick && r.result);
         const won = beat.filter(r => r.result === "human" && !r.resigned).length;
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved()
-            + (beat.length ? " Beat the bot: you won " + won + " of " + beat.length + "." : "");
+            + (beat.length ? " Challenge the bot: you won " + won + " of " + beat.length + "." : "");
         const player = GameRecorder.player();
         document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8)
             + (player ? ", and the name " + player + " from your tester link" : "");

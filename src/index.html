@@ -106,11 +106,7 @@
                     <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one"). -->
                     <div class="ng_group ng_level">
                         <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
-                        <div class="level_slider" id="level_slider">
-                            <input type="range" id="level_value" min="0" max="4" step="1" value="2" aria-labelledby="level_label">
-                            <output class="level_bubble" for="level_value" id="level_bubble">Good</output>
-                        </div>
-                        <div class="level_ends" aria-hidden="true"><span>Novice</span><span>Expert</span></div>
+                        <div id="level_track" aria-labelledby="level_label"></div>
                         <p class="device_note hidden" id="slow_device_note"></p>
                     </div>
                     <div class="ng_group ng_map">
@@ -121,11 +117,7 @@
                         </div>
                         <!-- Game modes on one slider, like Bot level (his asks, 2026-12-05: "merge 'Game modes' to the maps
                              bar", "map should be the slider as well, with the gamemodes"). -->
-                        <div class="level_slider" id="map_slider">
-                            <input type="range" id="map_value" min="0" max="2" step="1" value="0" aria-labelledby="map_label">
-                            <output class="level_bubble" for="map_value" id="map_bubble">Standard</output>
-                        </div>
-                        <div class="level_ends" aria-hidden="true"><span>Standard</span><span>Center</span><span>Custom maps</span></div>
+                        <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
                         <div class="ng_fold" id="ng_size" hidden></div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
@@ -158,7 +150,7 @@
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
                         <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05). -->
-                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Beat the bot</span><small>Think you can win?</small></span><span class="ng_close" aria-hidden="true">×</span></button>
+                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Challenge the bot</span><small>Think you can win?</small></span><span class="ng_close" aria-hidden="true">×</span></button>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->

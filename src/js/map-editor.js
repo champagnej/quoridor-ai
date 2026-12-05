@@ -1,5 +1,87 @@
 "use strict";
 
+// A row of choices with a highlight that slides between them: Bot level and Map on New game (his ask, 2026-12-05: "the
+// bot slider should show all the levels, and you slide to highlight one of them"). Tap a label or drag along the row;
+// it snaps to the nearest one. Arrow keys move it too. Blocked choices are greyed and skipped.
+class SlideTrack {
+    constructor(el, labels, onPick) {
+        this.el = el;
+        this.onPick = onPick;
+        this.at = 0;
+        this.blocked = new Set();
+        el.classList.add("slide_track");
+        el.setAttribute("role", "radiogroup");
+        el.style.setProperty("--n", labels.length);
+        this.pill = document.createElement("span");
+        this.pill.className = "slide_pill";
+        this.pill.setAttribute("aria-hidden", "true");
+        el.replaceChildren(this.pill);
+        this.buttons = labels.map((text, i) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.setAttribute("role", "radio");
+            b.textContent = text;
+            // Pointer taps go through the drag below; this is Enter or Space.
+            b.onclick = e => { if (e.detail === 0) this.pick(i); };
+            b.onkeydown = e => {
+                const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+                if (!step) return;
+                e.preventDefault();
+                for (let j = this.at + step; j >= 0 && j < labels.length; j += step) {
+                    if (!this.blocked.has(j)) { this.pick(j); this.buttons[j].focus(); break; }
+                }
+            };
+            el.appendChild(b);
+            return b;
+        });
+        el.onpointerdown = e => {
+            if (e.button !== 0 || this.blocked.size >= labels.length - 1) return;
+            this.drag = {from: this.at};
+            this.show(this.indexAt(e));
+            try { el.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
+        };
+        el.onpointermove = e => { if (this.drag) this.show(this.indexAt(e)); };
+        el.onpointerup = () => {
+            if (!this.drag) return;
+            this.drag = null;
+            this.pick(this.shown);
+        };
+        el.onpointercancel = () => { if (this.drag) { this.show(this.drag.from); this.drag = null; } };
+    }
+
+    // The nearest choice under the pointer that isn't blocked.
+    indexAt(e) {
+        const box = this.el.getBoundingClientRect(), n = this.buttons.length;
+        const want = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - box.left) / box.width * n)));
+        let best = this.shown ?? this.at;
+        for (let i = 0; i < n; i++) if (!this.blocked.has(i) && Math.abs(i - want) < Math.abs(best - want)) best = i;
+        return this.blocked.has(want) ? best : want;
+    }
+
+    show(i) {
+        this.shown = i;
+        this.el.style.setProperty("--at", i);
+        this.buttons.forEach((b, j) => {
+            b.classList.toggle("selected", j === i);
+            b.setAttribute("aria-checked", j === i);
+            b.tabIndex = j === i ? 0 : -1;
+        });
+    }
+
+    set(i, blocked = []) {
+        this.at = i;
+        this.blocked = new Set(blocked);
+        this.buttons.forEach((b, j) => { b.disabled = this.blocked.has(j); });
+        this.show(i);
+    }
+
+    pick(i) {
+        if (this.blocked.has(i)) return;
+        this.set(i, [...this.blocked]);
+        this.onPick(i);
+    }
+}
+
 class MapEditor {
     constructor(view) {
         this.view = view;
@@ -64,15 +146,13 @@ class MapEditor {
         // Map is a slider like Bot level: Standard, Center, Custom maps. The bubble follows a drag, and letting go picks.
         // Custom maps plays the last map picked, or opens the list; the Map button beside Size changes it.
         this.pick.onclick = () => this.showList();
-        this.slider = document.getElementById("map_value");
-        this.slider.oninput = () => this.renderSlider(Number(this.slider.value));
-        this.slider.onchange = () => {
-            const at = Number(this.slider.value);
+        this.slider = new SlideTrack(document.getElementById("map_slider"), ["Standard", "Center", "Custom maps"], at => {
             if (at === 0) this.select(null);
             else if (at === 1) this.select("mode-center");
+            else if (this.savedMap) this.showList();  // Custom maps again: pick another
             else if (this.saved.some(entry => entry.id === this.lastCustom)) this.select(this.lastCustom);
             else this.showList();
-        };
+        });
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
         document.getElementById("map_new").onclick = () => this.edit();
@@ -269,11 +349,7 @@ class MapEditor {
     }
 
     renderSlider(at) {
-        this.slider.value = at;
-        const name = ["Standard", "Center", "Custom"][at], bubble = document.getElementById("map_bubble");
-        bubble.textContent = name;
-        bubble.style.setProperty("--at", at / 2);
-        this.slider.setAttribute("aria-valuetext", at === 2 && this.savedMap ? "Custom map: " + this.savedMap.name : name);
+        this.slider.set(at);
     }
 
     // Size and Square for the picked game mode, folded under New game's Size button. A custom map brings its own size.
@@ -631,19 +707,19 @@ class MapEditor {
         this.returnToList = false;
         this.closeList();
         this.editor.close();
-        this.slider.focus();
+        this.slider.buttons[2].focus();
         return true;
     }
 
     importLink() {
         const status = document.getElementById("map_import_status");
-        // A Beat the bot link (#beat, for his video, 2026-12-04: "you click on the link and then it takes you to the
+        // A Challenge the bot link (#beat, for his video, 2026-12-04: "you click on the link and then it takes you to the
         // page where you design a map to beat the bot") opens the map editor on a blank map. Saving it comes back to
         // New game with the map picked, and the note says what to tap next. The note stays until a game starts.
         if (location.hash === "#beat") {
             history.replaceState(history.state, "", location.pathname + location.search);
             this.view.showNewGameBox();
-            status.textContent = "Beat the bot: design a map, save it, then tap Beat the bot below.";
+            status.textContent = "Challenge the bot: design a map, save it, then tap Challenge the bot below.";
             clearTimeout(this.importNotice);
             this.edit();
             return;

@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.81 (2026-12-05)
+
+- **Bot level and Map show every choice.** Each is one row with a highlight that slides to the one you pick. Tap a
+  label or drag along the row.
+- **Beat the bot is now Challenge the bot.** Tapping it slides the level to Expert and greys out the others. Tap it
+  again to go back to your level. The card lights up on hover.
+
 ## 0.17.80 (2026-12-05)
 
 - **Moss goal rows.** A new green goal color, now Card table's default, so the goals match the felt.

@@ -16,6 +16,9 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Bot level "should show all the levels, and you slide to highlight one"; Map the same | shipped v0.17.81 | none |
+| Challenge card: "highlight when you hover", "slide... to expert, then grey the other levels out" | shipped v0.17.81 | none |
+| "i prefer challenge the bot over beat the bot" | shipped v0.17.81 | none |
 | "Bot level NEEDS to be a slider", "finish the other ui changes relating to this" | shipped v0.17.79 | none |
 | Card table goal squares "a bit more greenish to match" the felt | shipped v0.17.80 | none |
 | Presets bring their background: "make walnut preset black", "night should have blue", "card table could be dark blue as well" | shipped v0.17.78 | none |
@@ -28,7 +31,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 | Shorter About credits | shipped v0.17.72 | none |
 | Versions list collapse | shipped v0.17.71 | none |
 | New game rework: map bar Standard / Center / Custom maps, Size and Handicap buttons, one Starting fences slider, level slider, White/Black fences | shipped v0.17.79 | Map is a slider too ("map should be the slider as well") |
-| Beat / Challenge the bot: "something sorta dramatic... don't take too much away from White/Black"; locks Expert; taunt behind the tap; a surprise that never blocks standard play | shipped v0.17.79 | Style 2 (dashed card) and "Beat the bot" picked for him; swap on his word |
+| Challenge the bot (renamed from Beat the bot, his pick): "something sorta dramatic... don't take too much away from White/Black"; locks Expert; taunt behind the tap; a surprise that never blocks standard play | shipped v0.17.79 | Style 2 (dashed card), his pick |
 | Taunt copy: "In order to prove your dominance... My one condition is I get to choose the starting side" | shipped v0.17.79 | none |
 | Casual vs Competitive: no takebacks or evaluation in Competitive; eval on/off switch in Casual | shipped v0.17.79 | none |
 | Guest profiles part 1: "Guest12345", change the name anytime, tester links set it | open | Build after New game; parts 2-3 (accounts) later |
