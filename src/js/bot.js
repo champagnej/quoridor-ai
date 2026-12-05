@@ -36,6 +36,7 @@ const DEFAULTS = {
     scoreWallWeight: null, // steps a spare fence adds to the score margin: null = wallWeight, or 0 once clearly behind
     scoreLostBelow: 0.03, // ...clearly behind = the bot's own win chance on its last move was below this
     delayBelow: 0.03,     // use the delay tie-break when this search puts our chances below 3%
+    noPassFences: 1,      // other sizes: never play a fence that changes no route and no fence threat (preferProgress)
     noEmptyWallsBelow: 0, // below this win chance, a fence that adds nothing to the opponent's path gives way (0: off)
     c: 0.2,               // UCT constant inside the sqrt, as in the original
     rolloutPlies: 2,      // play out near-term jumps before estimating the race
@@ -1051,7 +1052,30 @@ class Bot {
     // to a step, and a wall worth 2+ steps replaces a step. Below that, the search's walls stand, and only a pawn
     // move that doesn't go forward is swapped for a forward one. Without that step rule a winning or losing bot
     // wanders back and forth and a human catches up (Jason's game, 2026-11-28).
+    // A fence that changes neither route now nor what either side's fences can still do to them is a pass.
+    passFence(s, move) {
+        const tmp = (this.passState = this.passState || new s.constructor());
+        tmp.copyFrom(s);
+        tmp.play(move);
+        if (tmp.dist(0) !== s.dist(0) || tmp.dist(1) !== s.dist(1)) return false;
+        const before = s.attackability(true), after = tmp.attackability(true);
+        return [0, 1].every(p => before[p].count === after[p].count && before[p].steps === after[p].steps &&
+            Math.abs(before[p].setups - after[p].setups) < 1e-9);
+    }
+
     preferProgress(root, rootState, best) {
+        // His catch (2026-12-04, 7x7 center, ply 12): sure it was winning, the bot put a fence behind its own pawn
+        // that changed nothing for either side. A pass gives way to the most searched move that does something.
+        // Exact waiting games, where a pass can be the point, are solved before the search (waiting.js).
+        if (rootState.generic && this.o.noPassFences && best.move >= rootState.H0 && this.passFence(rootState, best.move)) {
+            let alt = null;
+            for (const ch of root.children) {
+                if (ch === best || ch.n === 0 || (alt && ch.n <= alt.n)) continue;
+                if (ch.move >= rootState.H0 && this.passFence(rootState, ch.move)) continue;
+                alt = ch;
+            }
+            if (alt) best = alt;
+        }
         const t = rootState.turn & 1, op = 1 - t;
         const map = rootState.distMap(t, this.map0);
         const here = map[rootState.pos[t]];
