@@ -3,6 +3,13 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.44 (2026-12-04)
+
+- **Maps screen fixed.** Hovering or picking a tall map (like Soccer) shrank the board's column, so the board slid
+  under the map list and the board's squares showed through the rows. The board now stays put on the left, with
+  the list on its own panel. On shorter windows, the page also no longer jumps up and down as you move between
+  square and tall maps. Bot unchanged (0.17.43).
+
 ## 0.17.43 (2026-12-04)
 
 - **The bot can now see your quiet territory moves on boards bigger than 9×9.** To save time, it only looked at
