@@ -1,0 +1,47 @@
+# UI asks
+
+Every open UI ask, one line each: his words (short), status, next step. Newest day first. Kept by the UI thread so
+it's easy to pick back up from a phone. Status is one of: open, building, waiting on his pick, shipped vX.
+
+## How he wants the UI (his principles, 2026-12-04/05)
+
+- **Easy first, then uncluttered:** "as long as the user is able to do the things he wants easily, the secondary goal
+  is to minimize clutter". Never hide something a player uses often just to empty a screen.
+- **Minimal wins:** "the worst way to design a ui is to have it feel overengineered".
+- **Effort by page value:** the board and New game first, then the map editor, then Theme, then About.
+- **Design questions get 2-3 versions** on a comparison page with Pick buttons, unless he says move fast.
+- **No duplicate controls.** **Never hide the bot's win %** by default (his bug-catching tool).
+
+## 2026-12-05
+
+| Ask (his words, short) | Status | Next step |
+|---|---|---|
+| Escape mode: "the players start out in the center and need to reach the edge" | shipped v0.17.89 | bot strength is the coordinator's |
+| "how do you make a new map in map editor???" | shipped v0.17.88 | none (+ New map always, Edit on your own maps) |
+| Size/Fences: "type the numbers in on the right column, don't put those numbers there twice" | shipped v0.17.87 | none |
+| Theme presets as a slider "to make it consistent with the new game page" | shipped v0.17.86 | none (the board above is the live preview) |
+| "make casual/competitive a slider similar to the others" | shipped v0.17.85 | none |
+| "Size, Fences, Head start... 3 lines, each expanding as you hover", "if you click one, it stays expanded", "slide it without having to click" | shipped v0.17.84 | none |
+| Custom maps panel: "shows one map... click left/right", dots, My maps/Public below, "open map editor", drag "reflect in the maps" | shipped v0.17.83 | none (0.17.84 folds the fence sliders into the Fences line) |
+| Size: "the slider should appear where the size is.. maybe size can move left and a slider appears" | shipped v0.17.82 | Handicap keeps its fold (three sliders) unless he wants it matched |
+| Sliders "need changing still... ALL the ranks, and a slider goes between them" | waiting on his pick | 0.17.81 already shows all ranks; coordinator is showing him designs |
+| Bot level "should show all the levels, and you slide to highlight one"; Map the same | shipped v0.17.81 | none |
+| Challenge card: "highlight when you hover", "slide... to expert, then grey the other levels out" | shipped v0.17.81 | none |
+| "i prefer challenge the bot over beat the bot" | shipped v0.17.81 | none |
+| "Bot level NEEDS to be a slider", "finish the other ui changes relating to this" | shipped v0.17.79 | none |
+| Card table goal squares "a bit more greenish to match" the felt | shipped v0.17.80 | none |
+| Presets bring their background: "make walnut preset black", "night should have blue", "card table could be dark blue as well" | shipped v0.17.78 | none |
+| Rail: "this needs to be fixed... look cleaner" (no greyed Play/Zen) | shipped v0.17.77 | none |
+| Play/New merge: "you either are playing a game or starting a new one" | shipped v0.17.77 | none |
+| Theme presets: "have like a presets" + keep Fine-tune | shipped v0.17.75 | none |
+| Walnut preset, Paper last and light: "a player may reasonably prefer maple vs walnut" | shipped v0.17.75 | none |
+| Background color: "the light one, dark blue, black" | shipped v0.17.76 | none |
+| Theme rename: "instead of look, maybe theme?" | shipped v0.17.73 | none |
+| Shorter About credits | shipped v0.17.72 | none |
+| Versions list collapse | shipped v0.17.71 | none |
+| New game rework: map bar Standard / Center / Custom maps, Size and Handicap buttons, one Starting fences slider, level slider, White/Black fences | shipped v0.17.79 | Map is a slider too ("map should be the slider as well") |
+| Challenge the bot (renamed from Beat the bot, his pick): "something sorta dramatic... don't take too much away from White/Black"; locks Expert; taunt behind the tap; a surprise that never blocks standard play | shipped v0.17.79 | Style 2 (dashed card), his pick |
+| Taunt copy: "In order to prove your dominance... My one condition is I get to choose the starting side" | shipped v0.17.79 | none |
+| Casual vs Competitive: no takebacks or evaluation in Competitive; eval on/off switch in Casual | shipped v0.17.79 | none |
+| Guest profiles part 1: "Guest12345", change the name anytime, tester links set it | open | Build after New game; parts 2-3 (accounts) later |
+| First-visit fixes (how-to-play card, fence tap targets, More options, pip labels, editor hints) | waiting on his pick | One build or 2-3 versions? |

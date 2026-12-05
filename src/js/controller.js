@@ -102,9 +102,10 @@ class Controller {
         this.giveUp = null;
         this.setNewWorker();
         this.map = map ? (side === 2 ? QMaps.rotate(map) : QMaps.clean(map)) : null;
-        // A map's fence counts belong to its sides (bottom, top), so playing side 2 swaps them, as QMaps.rotate does for
-        // the map's own counts (his ask, 2026-12-05: an asymmetric map balanced by giving one side more fences).
-        if (this.map && fences && side === 2) fences = {human: fences.bot, bot: fences.human};
+        // Fence counts come per color, White's as human and Black's as bot, so playing Black (side 2) swaps them, as
+        // QMaps.rotate does for a map's own counts (his asks, 2026-12-05: an asymmetric map balanced by giving one side
+        // more fences; New game's counts are White's and Black's too).
+        if (fences && side === 2) fences = {human: fences.bot, bot: fences.human};
         if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
         this.game = new Game(isHumanPlayerFirst, false, fences, this.map, headStart);
         this.gameHistory = [];

@@ -62,6 +62,7 @@ class View {
         };
         document.getElementById("give_up_keep").onclick = () => this.controller.declineGiveUp();
         this.button.undo.onclick = () => {
+            if (this.gameCompetitive) return;
             this.button.undo.disabled = true;
             this.button.redo.disabled = true;
             this.button.aiDo.disabled = true;
@@ -73,6 +74,7 @@ class View {
             this.controller.undo();
         };
         this.button.redo.onclick = () => {
+            if (this.gameCompetitive) return;
             this.button.redo.disabled = true;
             this.button.undo.disabled = true;
             this.button.aiDo.disabled = true;
@@ -94,47 +96,85 @@ class View {
         };
         let savedLevel = null;
         try { savedLevel = localStorage.getItem("quoridorLevel"); } catch (e) { /* storage blocked */ }
+        // One slider from Novice to Expert (his ask, 2026-12-05: "can bot level be a clean looking slider?").
+        this.levelIds = Object.keys(this.levelOptions);
+        this.levelTrack = new SlideTrack(document.getElementById("level_track"), this.levelIds.map(id => this.levelOptions[id][0]),
+            i => this.selectLevel(this.levelIds[i]));
         this.selectLevel(this.levelOptions[savedLevel] ? savedLevel : "good_level");
-        for (const id of Object.keys(this.levelOptions)) {
-            document.getElementById(id).onclick = () => this.selectLevel(id);
-        }
-        // Starting fences for odds games (TODO 10, 2026-12-03): 0-20 each, or unlimited (stored as 100, shown as ∞).
-        // Tapping the number types any count up to 99 (his ask, 2026-12-04), to find where the bot breaks down past 20.
+        // Starting fences and head start belong to a color, White or Black, like a map's (his ask, 2026-12-05: "can you
+        // make it White/Black to match?"). this.fences is {human: White's count, bot: Black's}, the shape a map's
+        // counts already had; startNewGame turns it into yours and the bot's. 0-20 each, or unlimited (stored as 100,
+        // shown as ∞); tapping a number types any count up to 99 (his ask, 2026-12-04).
+        // Saved settings from before were yours and the bot's: an equal pair carries over, an odds pair goes back to even.
         this.standardFences = {human: 10, bot: 10};
+        this.escapeFences = {human: View.UNLIMITED_FENCES, bot: View.UNLIMITED_FENCES};  // Escape starts unlimited (his pick)
+        this.headStart = 0;  // > 0: White's extra moves, < 0: Black's
         try {
-            const saved = (localStorage.getItem("quoridorFences") || "").split(",").map(Number);
+            const saved = (localStorage.getItem("quoridorColorFences") || "").split(",").map(Number);
+            const old = (localStorage.getItem("quoridorFences") || "").split(",").map(Number);
             if (saved.length === 2 && saved.every(View.validFences)) this.standardFences = {human: saved[0], bot: saved[1]};
+            else if (old.length === 2 && old.every(View.validFences) && old[0] === old[1]) this.standardFences = {human: old[0], bot: old[0]};
+            const escape = (localStorage.getItem("quoridorEscapeFences") || "").split(",").map(Number);
+            if (escape.length === 2 && escape.every(View.validFences)) this.escapeFences = {human: escape[0], bot: escape[1]};
+            const head = Number(localStorage.getItem("quoridorColorHeadStart"));
+            if (Number.isInteger(head) && Math.abs(head) <= 4) this.headStart = head;
         } catch (e) { /* storage blocked */ }
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
         }
-        this.headStart = 0;
-        try {
-            const saved = Number(localStorage.getItem("quoridorHeadStart"));
-            if (Number.isInteger(saved) && Math.abs(saved) <= 4) this.headStart = saved;
-        } catch (e) { /* storage blocked */ }
+        // Typed counts: a number up to 99, or ∞, "u" or anything bigger for unlimited.
+        for (const [id, who] of [["ng_fences_w", "human"], ["ng_fences_b", "bot"]]) {
+            View.wireTypedNumber(document.getElementById(id), text => {
+                if (/^(∞|u|unl\w*)$/i.test(text)) return View.UNLIMITED_FENCES;
+                if (!/^\d+$/.test(text)) return null;
+                const n = Number(text);
+                return n > View.MAX_TYPED_FENCES ? View.UNLIMITED_FENCES : n;
+            }, n => this.setFences(who, n), () => this.renderFencePicker());
+        }
         this.headStartInput = document.getElementById("head_start_value");
         this.headStartInput.oninput = () => {
             this.headStart = Number(this.headStartInput.value);
-            try { localStorage.setItem("quoridorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
+            try { localStorage.setItem("quoridorColorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
             this.renderFencePicker();
         };
+        for (const row of document.querySelectorAll(".ng_setting")) View.wireSettingRow(row);
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
+        // White and Black start a game at once. Challenge the bot is a mode you pick, then accept (his ask, 2026-12-05: "maybe
+        // have it confirm before playing... if you click beat the bot, it locks it to Expert"). The taunt shows only
+        // after the tap, since the challenge is a surprise.
+        this.challenge = false;
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
-        document.getElementById("play_bot_picks").onclick = () => this.botPicksSide();
-        // The card's × or a tap outside it returns to the game (12/03: on a phone the old bottom button was off screen).
-        const backToGame = () => {
-            this.htmlNewGameBox.classList.add("hidden");
-            // The board was showing the chosen map; put the game back on it.
-            this.game = this.controller.game;
-            if (this.game) this.render();
-            this.enableUndoRedoButtonIfNecessary();
+        const pick = document.getElementById("play_bot_picks");
+        pick.onclick = () => {
+            this.setChallenge(!this.challenge);
+            pick.classList.remove("fresh");
+            // On a phone the taunt and Accept land below the fold, so bring them up.
+            if (this.challenge) this.startButton.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+            try { localStorage.setItem("quoridorChallengeSeen", "1"); } catch (e) { /* storage blocked */ }
         };
-        document.getElementById("new_game_back").onclick = backToGame;
-        this.htmlNewGameBox.onclick = (e) => { if (e.target === this.htmlNewGameBox && this.game !== null) backToGame(); };
-        document.getElementById("restart_button").onclick = () => this.showNewGameBox();
+        try { if (!localStorage.getItem("quoridorChallengeSeen")) pick.classList.add("fresh"); } catch (e) { /* storage blocked */ }
+        this.startButton = document.getElementById("ng_start");
+        this.startButton.onclick = () => this.botPicksSide();
+        // Casual (takebacks, the bot's read on show) or Competitive (neither until the game ends). His ask, 2026-12-05.
+        try { this.competitive = localStorage.getItem("quoridorRules") === "competitive"; } catch (e) { this.competitive = false; }
+        // The same sliding control as Bot level and Map (his ask, 2026-12-05: "for consistency").
+        this.rulesTrack = new SlideTrack(document.getElementById("ng_rules_pick"), ["Casual", "Competitive"], i => {
+            this.competitive = i === 1;
+            try { localStorage.setItem("quoridorRules", this.competitive ? "competitive" : "casual"); } catch (e) { /* storage blocked */ }
+            this.renderRules();
+        });
+        this.renderRules();
+        // In Casual, tapping the win chance hides or shows it, and the choice is kept for later games.
+        try { this.evalHidden = localStorage.getItem("quoridorEvalHidden") === "1"; } catch (e) { this.evalHidden = false; }
+        document.getElementById("win_chance").onclick = () => {
+            if (this.gameCompetitive && this.game?.winner === null) return;
+            this.evalHidden = !this.evalHidden;
+            try { localStorage.setItem("quoridorEvalHidden", this.evalHidden ? "1" : "0"); } catch (e) { /* storage blocked */ }
+            this._renderWinChance();
+        };
+        this.setChallenge(false);
 
         this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
 
@@ -155,8 +195,12 @@ class View {
 
         // About sheet, with the saved games and the export button.
         document.getElementById("about_button").onclick = () => this.showAbout();
-        document.getElementById("about_close_button").onclick = () => this.htmlAboutBox.classList.add("hidden");
-        this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) this.htmlAboutBox.classList.add("hidden"); };
+        const closeAbout = () => {
+            this.htmlAboutBox.classList.add("hidden");
+            if (this.aboutFromNewGame && !this.gameOn()) this.showNewGameBox();
+        };
+        document.getElementById("about_close_button").onclick = closeAbout;
+        this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) closeAbout(); };
         document.getElementById("export_games_button").onclick = () => GameRecorder.exportAll();
         // Sending games (his ask, 2026-12-01): on by default, like the local server always was.
         const share = document.getElementById("share_games");
@@ -166,7 +210,9 @@ class View {
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
         this.pages = new Pages(this);
-        // Version B: the rail's places. Play goes back to the board from New game, Customize or About.
+        // The rail: Play, Theme, About, and Zen while a game is on (his calls, 2026-12-05: "you either are playing a game or
+        // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
+        // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
         const rail = document.querySelector(".rail");
         if (rail) rail.onclick = (e) => {
             let go = e.target.closest("button[data-go]")?.dataset.go;
@@ -177,30 +223,25 @@ class View {
                 go = "play";
             }
             this.mapEditor.leave();
-            // Round 3: the rail stays in Analysis too, and any place in it leaves Analysis first (Play only does that).
+            // The rail stays in Analysis too, and any place in it leaves Analysis first.
             if (this.analysis?.positions) {
                 document.getElementById("analysis_exit").click();
                 if (go === "play") return;
             }
-            const inAbout = !this.htmlAboutBox.classList.contains("hidden");
             this.htmlAboutBox.classList.add("hidden");
-            // About is a page now: with no game to go back to, Play goes back to New game.
-            if (go === "play" && inAbout && this.game === null) {
-                this.showNewGameBox();
-                return;
-            }
             const customizing = !this.customize.box.classList.contains("hidden");
             if (go === "look") {
                 if (!customizing) this.showCustomize();
                 return;
             }
             if (customizing) this.closeCustomize();
-            if (go === "new") this.showNewGameBox();
-            else if (go === "about") this.showAbout();
-            else {
-                const back = document.getElementById("new_game_back");
-                if (!this.htmlNewGameBox.classList.contains("hidden") && !back.classList.contains("hidden")) back.click();
-            }
+            if (go === "about") this.showAbout();
+            else if (this.gameOn()) {
+                this.htmlNewGameBox.classList.add("hidden");
+                this.htmlResultBox.classList.add("hidden");
+                this.game = this.controller.game;
+                this.render();
+            } else if (this.htmlNewGameBox.classList.contains("hidden")) this.showNewGameBox();
         };
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
@@ -346,17 +387,26 @@ class View {
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, botPick = null) {
         const side = isHumanPlayerFirst ? 1 : 2;
         if (this.gameInProgress()) this.controller.resign();
+        this.setChallenge(false);
         this.htmlNewGameBox.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
         this.resultShownAt = null;
-        // Beat the bot always plays Expert, whatever level is picked (his call, 2026-12-04: "yeah it should always play
+        // Challenge the bot always plays Expert, whatever level is picked (his call, 2026-12-04: "yeah it should always play
         // expert"), so every win there is a real result against the strongest bot.
         if (botPick) [this.gameLevel, numOfMCTSSimulations] = this.levelOptions.expert_level;
         else this.gameLevel = this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side, this.headStart);
+        // Counts and head start are White's and Black's; the controller turns the counts into yours and the bot's.
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side,
+            View.humanHeadStart(this.headStart, side));
+        // Challenge the bot always plays Casual, since the taunt promises takebacks and its thought process.
+        this.setCompetitive(!botPick && this.competitive);
+        if (this.gameCompetitive && this.controller.recorder?.rec) {
+            this.controller.recorder.rec.competitive = true;
+            this.controller.recorder.save();
+        }
         // The bot's pick shows in the status line for the first moves, so it isn't lost under "Your turn".
-        this.botPickNote = botPick ? "Beat the bot: it picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
+        this.botPickNote = botPick ? "Challenge the bot: it picked this side and thinks it wins " + Math.round(botPick.botChance * 100) + "%" : null;
         if (botPick && this.controller.recorder?.rec) {
             this.controller.recorder.rec.botPick = botPick;
             this.controller.recorder.save();
@@ -379,10 +429,11 @@ class View {
     // - Fence counts belong to the map's sides, so the side it picks carries that side's count (his ask, 12/5: "an
     //   asymmetric map can be balanced by giving one color more starting fences... the bot considers this offset").
     botPicksSide() {
-        const button = document.getElementById("play_bot_picks"), label = button.querySelector("small");
-        const map = this.mapEditor.map, f = this.fences, headStart = this.headStart;
-        const fencesFor = side => (map && side === 2 ? {human: f.bot, bot: f.human} : {human: f.human, bot: f.bot});
-        const symmetric = (!map || QMaps.symmetric(map)) && f.human === f.bot && !headStart;
+        const button = this.startButton, label = button;
+        const map = this.mapEditor.map, f = this.fences, colorHead = this.headStart;
+        // Each setup carries its color's fences and head start: White's as White, Black's as Black.
+        const fencesFor = side => (side === 2 ? {human: f.bot, bot: f.human} : {human: f.human, bot: f.bot});
+        const symmetric = (!map || QMaps.symmetric(map)) && f.human === f.bot && !colorHead;
         // Two setups: you play White (moves first) or Black (the map turned around, as startNewGame plays it).
         const options = [true, false].map(humanFirst => ({humanFirst, side: humanFirst ? 1 : 2}));
         document.getElementById("map_import_status").textContent = "";
@@ -394,26 +445,25 @@ class View {
             worker.onmessage = ({data}) => done(data.humanChance);
             worker.onerror = () => done(0.5);
             worker.postMessage({humanFirst: o.humanFirst, fences: fencesFor(o.side), map: map ? {map, side: o.side} : null,
-                headStart, moves: [], single: true, searches});
+                headStart: View.humanHeadStart(colorHead, o.side), moves: [], single: true, searches});
         })));
         const byChance = (x, y) => x.humanChance - y.humanChance || (y.humanFirst ? 0 : 1) - (x.humanFirst ? 0 : 1);
         (async () => {
-            label.textContent = "thinking…";
+            label.textContent = "The bot is picking its side…";
             const quick = (await look(options, QAnalysis.QUICK_SEARCHES)).sort(byChance);
             let results = quick, best = quick[0];
             const close = quick.filter(o => o.humanChance - best.humanChance < View.SIDE_PICK_CLOSE);
             if (symmetric && close.length > 1) {
                 best = close.find(o => !o.humanFirst) || best;  // the bot takes White
             } else if (close.length > 1) {
-                label.textContent = "a close call, thinking longer…";
+                label.textContent = "A close call, thinking longer…";
                 results = (await look(options, QAnalysis.DEEP_SEARCHES)).sort(byChance);
                 best = results[0];
             }
             button.disabled = false;
-            label.textContent = "Expert picks the side it thinks wins";
             this.startNewGame(best.humanFirst, this.numOfMCTSSimulations,
                 {botChance: 1 - best.humanChance, options: results, symmetric});
-        })().catch(() => { button.disabled = false; label.textContent = "Expert picks the side it thinks wins"; });
+        })().catch(() => { button.disabled = false; label.textContent = "Accept the challenge"; });
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
@@ -423,12 +473,21 @@ class View {
         this.resultShownAt = null;
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
         this.humanFirst = record.humanFirst;
+        this.setCompetitive(!!record.competitive);
         this.controller.resumeGame(record);
     }
 
+    // A saved game's head start, which is yours (> 0) or the bot's.
     static headStartLabel(n) {
         return n > 0 ? "You +" + n : n < 0 ? "Bot +" + -n : "Even";
     }
+
+    // New game's head start is White's (> 0) or Black's; the game gets it as yours or the bot's.
+    static colorHeadStartLabel(n) {
+        return n > 0 ? "White +" + n : n < 0 ? "Black +" + -n : "Even";
+    }
+
+    static humanHeadStart(colorHead, side) { return side === 2 ? -colorHead : colorHead; }
 
     // Unlimited is a start of 100 that counts down like any other, so ∞ follows the side's starting count: a side
     // that started at 30 shows 30, 29, ..., and one that started unlimited stays ∞ after it places fences.
@@ -472,6 +531,7 @@ class View {
     static wireFenceSlider(box, onChange) {
         const slider = box.querySelector("input[type=range]"), output = box.querySelector("output");
         slider.oninput = () => onChange(View.FENCE_STEPS[Number(slider.value)]);
+        if (!output) return;  // New game types its counts in the value column instead
         output.tabIndex = 0;
         output.title = "Type a number, 0 to " + View.MAX_TYPED_FENCES;
         output.setAttribute("role", "button");
@@ -517,37 +577,100 @@ class View {
         const slider = box.querySelector("input[type=range]"), label = View.fenceLabel(count);
         const unlimited = count >= View.UNLIMITED_FENCES;
         box.dataset.count = count;
-        box.querySelector("output").textContent = label;
+        const output = box.querySelector("output");
+        if (output) output.textContent = label;
         // A typed count past 20 rests the slider on 20, its last number; the far right stays ∞ only.
         slider.value = unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20);
         slider.setAttribute("aria-valuetext", unlimited ? "unlimited" : label);
     }
 
-    setFences(who, count) {
+    setFences(who, count, render = true) {
         this.fences[who] = count;
-        if (!this.mapEditor.savedMap) {
-            try { localStorage.setItem("quoridorFences", this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
+        if (!this.mapEditor.customMap) {
+            const key = this.mapEditor.modeKey() === "escape" ? "quoridorEscapeFences" : "quoridorColorFences";
+            try { localStorage.setItem(key, this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
         }
-        this.renderFencePicker();
+        if (render) this.renderFencePicker();
     }
 
     renderFencePicker() {
-        // With a map picked the counts are its pieces', White's and Black's; you get the one of the piece you play.
-        const byPiece = !!this.mapEditor.map;
-        for (const [who, piece, player] of [["human", "White", "you"], ["bot", "Black", "the bot"]]) {
-            const box = document.getElementById("fences_" + who);
-            View.renderFenceStepper(box, this.fences[who]);
-            box.querySelector(".stepper_label").textContent = byPiece ? piece : who === "human" ? "You" : "Bot";
-            box.querySelector("input").setAttribute("aria-label", "Starting fences for " + (byPiece ? piece : player));
-        }
-        const label = View.headStartLabel(this.headStart);
-        document.querySelector("#head_start output").textContent = label;
+        const {human: white, bot: black} = this.fences;
+        for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
+        View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(white));
+        View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(black));
+        const label = View.colorHeadStartLabel(this.headStart);
+        document.getElementById("ng_head_value").textContent = label;
         this.headStartInput.value = this.headStart;
         this.headStartInput.setAttribute("aria-valuetext", label);
-        const note = document.getElementById("odds_note"), map = this.mapEditor.map;
-        note.textContent = this.headStart || !map ? "odds game, not rated" : "map game, not rated";
-        note.classList.toggle("hidden", !map && !this.headStart && this.fences.human === 10 && this.fences.bot === 10);
+        // Odds and map games stay out of ratings; said on the value, not as a line of its own.
+        const map = this.mapEditor.map, odds = this.headStart || white !== 10 || black !== 10;
+        document.getElementById("ng_fences_typed").title = map ? "Map game, not rated" : odds ? "Odds game, not rated" : "";
         this.previewMap();
+    }
+
+    // A number typed in a New game value column. Each keystroke that makes a usable value applies it, so the slider
+    // and board follow; leaving the field (or Enter) shows the value as kept, and Escape puts the old one back.
+    static wireTypedNumber(input, parse, apply, render) {
+        let before = "";
+        input.onfocus = () => { before = input.value; input.select(); };
+        input.oninput = () => {
+            const n = parse(input.value.trim());
+            if (n !== null) apply(n);
+        };
+        input.onkeydown = e => {
+            if (e.key !== "Enter" && e.key !== "Escape") return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key === "Escape") {
+                input.value = before;
+                input.oninput();
+            }
+            input.blur();
+        };
+        input.onblur = () => {
+            const n = parse(input.value.trim(), true);
+            if (n !== null) apply(n);
+            render();
+        };
+    }
+
+    // Shows a value in a typed field, unless it is being typed in.
+    static showTyped(input, text) {
+        if (document.activeElement !== input) input.value = text;
+    }
+
+    // One of New game's Size, Fences and Head start lines. With a mouse, pointing at it opens it and its sliders work
+    // at once; leaving closes it after a moment, but not while a slider is held (his ask, 2026-12-05: "you should be
+    // able to slide it without having to click"). A click on its name or value keeps it open until the next click;
+    // on a touch screen that tap is the only way.
+    static wireSettingRow(row) {
+        const inline = row.querySelector(".ng_set_inline"), buttons = row.querySelectorAll(".ng_set_label, button.ng_set_value, .ng_set_toggle");
+        let pinned = false, held = false, timer = null;
+        const set = open => {
+            row.classList.toggle("open", open);
+            inline.inert = !open;
+            for (const b of buttons) b.setAttribute("aria-expanded", open);
+        };
+        row.closeSetting = () => { pinned = false; set(false); };
+        for (const b of buttons) b.onclick = () => { pinned = !pinned; set(pinned); };
+        // Typing a value opens the line and keeps it open, like a click.
+        row.addEventListener("focusin", e => {
+            if (!e.target.matches(".ng_num")) return;
+            pinned = true;
+            set(true);
+        });
+        if (!MapEditor.canHover()) return;
+        row.addEventListener("mouseenter", () => { clearTimeout(timer); set(true); });
+        row.addEventListener("mouseleave", () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => { if (!pinned && !held && !row.matches(":hover")) set(false); }, 450);
+        });
+        inline.addEventListener("pointerdown", () => { held = true; });
+        window.addEventListener("pointerup", () => {
+            if (!held) return;
+            held = false;
+            if (!row.matches(":hover")) row.dispatchEvent(new Event("mouseleave"));
+        });
     }
 
     // While the New game card is open (or before the first game), the board shows the map it will start on, with its
@@ -599,12 +722,49 @@ class View {
     }
 
     selectLevel(id) {
+        this.levelId = id;
         [this.aiLevel, this.numOfMCTSSimulations] = this.levelOptions[id];
-        for (const levelId of Object.keys(this.levelOptions)) {
-            document.getElementById(levelId).classList.toggle("selected", levelId === id);
-        }
+        this.renderLevel();
         try { localStorage.setItem("quoridorLevel", id); } catch (e) { /* storage blocked */ }
         this.previewMap();
+    }
+
+    // The challenge slides the level to Expert and greys out the rest (his ask, 2026-12-05: "it should slide from
+    // whatever difficulty you're at to expert, then grey the other levels out"); the picked level comes back when it's off.
+    renderLevel() {
+        const expert = this.levelIds.length - 1;
+        if (this.challenge) this.levelTrack.set(expert, this.levelIds.slice(0, expert).map((_, i) => i));
+        else this.levelTrack.set(this.levelIds.indexOf(this.levelId));
+        document.getElementById("level_lock").hidden = !this.challenge;
+    }
+
+    setChallenge(on) {
+        this.challenge = on;
+        this.htmlNewGameBox.classList.toggle("challenge", on);
+        const pick = document.getElementById("play_bot_picks");
+        pick.classList.toggle("selected", on);
+        pick.setAttribute("aria-pressed", on);
+        document.getElementById("ng_taunt").hidden = !on;
+        this.startButton.hidden = !on;
+        if (!this.startButton.disabled) this.startButton.textContent = "Accept the challenge";
+        this.renderLevel();
+    }
+
+    renderRules() {
+        this.rulesTrack.set(this.competitive ? 1 : 0);
+        document.getElementById("ng_rules_hint").textContent = this.competitive
+            ? "No takebacks. The bot's read stays hidden until the end." : "";
+    }
+
+    // A Competitive game hides Undo, Redo and the win chance until it ends; the record still keeps every estimate.
+    setCompetitive(on) {
+        this.gameCompetitive = on;
+        document.body.classList.toggle("competitive", on);
+    }
+
+    // A game on the board that hasn't ended, even before its first move.
+    gameOn() {
+        return this.game !== null && this.game !== undefined && this.game.winner === null && !this.gameClosed();
     }
 
     gameInProgress() {
@@ -627,10 +787,13 @@ class View {
         this.showNewGameBox();
     }
 
+    // Zen shows only while a game is on (his ask, 2026-12-05: "remove play/zen as options when it never applies").
+    renderRail() {
+        document.querySelector(".app")?.classList.toggle("game_on", this.gameOn());
+    }
+
     showNewGameBox() {
-        const inProgress = this.gameInProgress();
-        document.getElementById("new_game_warning").classList.toggle("hidden", !inProgress);
-        document.getElementById("new_game_back").classList.toggle("hidden", this.game === null);
+        this.renderRail();
         this.mapEditor?.closeList();
         this.button.undo.disabled = true;
         this.button.redo.disabled = true;
@@ -663,17 +826,20 @@ class View {
     }
 
     showAbout() {
-        // Beat the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
+        // Challenge the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
         const beat = Object.values(GameRecorder.savedGames()).filter(r => r.botPick && r.result);
         const won = beat.filter(r => r.result === "human" && !r.resigned).length;
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved()
-            + (beat.length ? " Beat the bot: you won " + won + " of " + beat.length + "." : "");
+            + (beat.length ? " Challenge the bot: you won " + won + " of " + beat.length + "." : "");
         const player = GameRecorder.player();
         document.getElementById("guest_id").textContent = "guest " + GameRecorder.guest().slice(0, 8)
             + (player ? ", and the name " + player + " from your tester link" : "");
         if (this.analysis) this.analysis.showSavedGames();
         this.showVersions();
         // About is part of the page now (round 3), in the same place as New game and Customize.
+        // Closing About goes back to where you were: New game, or the board (his ask, 2026-12-05).
+        this.aboutFromNewGame = !this.htmlNewGameBox.classList.contains("hidden") || this.game === null
+            || (!this.customize.box.classList.contains("hidden") && this.customizeFromNewGame);
         for (const box of [this.htmlNewGameBox, this.customize.box, this.htmlResultBox]) box.classList.add("hidden");
         this.mapEditor?.closeList();
         this.htmlAboutBox.classList.remove("hidden");
@@ -707,6 +873,7 @@ class View {
     }
 
     showResult(humanWon) {
+        this.renderRail();
         const level = this.gameLevel;
         const rec = this.controller.recorder && this.controller.recorder.rec;
         // Maps and head starts show the margin too (his ask, 2026-12-03); odds games still stay out of the averages.
@@ -807,6 +974,7 @@ class View {
     }
 
     render() {
+        this.renderRail();
         this.renderBoard();
         this._renderWinChance();
         if (this.game.winner !== null) {
@@ -889,6 +1057,17 @@ class View {
             if (typeof chances[k] === "number") chance = chances[k];
         }
         el.classList.remove("hidden");
+        const live = this.game.winner === null;
+        el.classList.toggle("off", live && (this.gameCompetitive || this.evalHidden));
+        if (live && this.gameCompetitive) {
+            el.textContent = "";
+            return;
+        }
+        if (live && this.evalHidden) {
+            el.textContent = "Show win %";
+            el.title = "Show the bot's estimate of your chance to win";
+            return;
+        }
         // Short enough for one line beside his name (his screenshot, 2026-12-04: it wrapped to three); the title says it
         // in full.
         const lead = this._lead(chance), race = View.raceLead(this.game);
@@ -897,7 +1076,7 @@ class View {
         el.textContent = chance === null ? short : short ? short + " · " + percent : percent + " to win";
         el.title = (lead ? "Lead with fences counted: " + lead : race === null ? ""
             : "Race if both just walk: " + View.raceLabel(this.game).replace("Race: ", "")) +
-            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent);
+            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent) + (live ? " · tap to hide" : "");
     }
 
     // The lead in moves with fences counted (QAnalysis.lead), worked out while it is his turn so it never slows the
@@ -1104,7 +1283,7 @@ class View {
     }
 
     enableUndoRedoButtonIfNecessary() {
-        if (this.gameClosed()) return;
+        if (this.gameClosed() || this.gameCompetitive) return;
         const gameHistory = this.controller.gameHistory;
         if (gameHistory !== null && gameHistory.length > 2) {
             this.button.undo.disabled = false;

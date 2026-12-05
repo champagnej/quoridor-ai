@@ -19,9 +19,11 @@
     <script>
         (function () {
             let theme = "dark";
-            try { if (localStorage.getItem("quoridorTheme") === "light") theme = "light"; } catch (e) { /* storage blocked */ }
+            // The background: charcoal ("dark"), dark blue, black or light (js/customize.js BACKGROUNDS).
+            const bars = {dark: "#151617", navy: "#0f1724", black: "#000000", light: "#f7f5f0"};
+            try { const saved = localStorage.getItem("quoridorTheme"); if (bars[saved]) theme = saved; } catch (e) { /* storage blocked */ }
             document.documentElement.dataset.theme = theme;
-            document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5f0" : "#151617";
+            document.querySelector('meta[name="theme-color"]').content = bars[theme];
             // Customize's board, pieces, goal rows and fences, on top of the theme (js/customize.js).
             try {
                 const look = JSON.parse(localStorage.getItem("quoridorLook") || "{}");
@@ -60,7 +62,6 @@
             <button type="button" class="back_button" id="analysis_exit">Back to play</button>
             <div class="brand">Quoridor</div>
             <div class="topbar_actions">
-                <button type="button" id="restart_button" class="nav_button">New game</button>
                 <button type="button" id="about_button" class="icon_button" aria-label="About and your games">?</button>
             </div>
         </header>
@@ -69,7 +70,6 @@
         <nav class="rail" aria-label="Main">
             <div class="rail_brand" aria-hidden="true">Q</div>
             <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
-            <button type="button" data-go="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Theme</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16.2v.1"/></svg>About</button>
             <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
@@ -99,55 +99,97 @@
         </div>
             <div class="fade_box in setup_box" id="new_game_box">
                 <div class="card">
-                    <button type="button" class="close hidden" id="new_game_back" aria-label="Back to the game">&times;</button>
                     <div id="new_game_main">
                     <div class="ng_head">
                         <h2>New game</h2>
-                        <p class="warning hidden" id="new_game_warning">Starting a new game resigns the one in progress.</p>
                     </div>
+                    <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one"). -->
                     <div class="ng_group ng_level">
-                    <div class="field_label">Bot level</div>
-                    <div class="segmented" id="level_picker">
-                        <button type="button" class="ai_level" id="novice_level">Novice</button>
-                        <button type="button" class="ai_level" id="average_level">Average</button>
-                        <button type="button" class="ai_level" id="good_level">Good</button>
-                        <button type="button" class="ai_level" id="strong_level">Strong</button>
-                        <button type="button" class="ai_level" id="expert_level">Expert</button>
-                    </div>
-                    <p class="device_note hidden" id="slow_device_note"></p>
+                        <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
+                        <div id="level_track" aria-labelledby="level_label"></div>
+                        <p class="device_note hidden" id="slow_device_note"></p>
                     </div>
                     <div class="ng_group ng_map">
-                    <div class="map_setup">
-                        <div class="map_choice">
-                            <div class="field_label" id="map_label">Map</div>
-                            <!-- Standard is always one tap away; the other button opens the map list (his ask, 2026-12-03). -->
-                            <div class="segmented" id="map_picker" role="group" aria-labelledby="map_label">
-                                <button type="button" id="map_standard">Standard</button>
-                                <button type="button" id="map_pick">Maps…</button>
+                        <div class="field_label" id="map_label">Map</div>
+                        <!-- Game modes on one slider, like Bot level (his asks, 2026-12-05: "merge 'Game modes' to the maps
+                             bar", "map should be the slider as well, with the gamemodes"). -->
+                        <div id="map_slider" aria-labelledby="map_label"></div>
+                        <p class="ng_hint" id="map_rule"></p>
+                        <!-- Custom maps: one map at a time on the board above, arrows and dots to browse, My maps or
+                             Public, and the editor one tap away (his ask, 2026-12-05: "it shows one map and the player can
+                             click left/right... have little dots... sorta like a slideshow"). -->
+                        <div class="map_custom" id="map_custom" hidden>
+                            <div class="map_browse" id="map_browse">
+                                <button type="button" class="map_arrow" id="map_prev" aria-label="Previous map">‹</button>
+                                <div class="map_browse_text"><b id="map_browse_name"></b><small id="map_browse_info"></small></div>
+                                <button type="button" class="map_arrow" id="map_next" aria-label="Next map">›</button>
+                            </div>
+                            <div class="map_dots" id="map_dots" role="group" aria-label="Jump to a map"></div>
+                            <div class="map_custom_foot">
+                                <div id="map_source" aria-label="Which maps"></div>
+                                <!-- New map is always here; Edit shows when the map is yours (his ask, 2026-12-05: "how do you make a new map in map editor???"). -->
+                                <div class="map_foot_actions"><button type="button" class="map_foot_button" id="map_edit" hidden>Edit</button><button type="button" class="map_foot_button" id="map_new">+ New map</button></div>
                             </div>
                         </div>
+                        <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
-                    <p class="map_import_status" id="map_import_status" role="status"></p>
+                    <!-- Size, Fences, Head start: three lines, each opening in place when pointed at or tapped, and
+                         staying open after a click until the next one (his ask, 2026-12-05: "3 lines... each expanding as you
+                         hover over them", "if you click one, it stays expanded till you click again"). -->
+                    <div class="ng_group ng_settings" id="ng_settings">
+                        <div class="ng_setting" id="set_size">
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_size">Size</button>
+                            <div class="ng_set_inline" id="ng_size" inert></div>
+                            <!-- The value column is the one place the numbers show, and they can be typed (his ask, 2026-12-05: "have the
+                                 player type the numbers in on the right column, don't put those numbers there twice"). -->
+                            <div class="ng_set_value ng_typed"><input class="ng_num" id="ng_size_w" type="text" inputmode="numeric" maxlength="2" value="9" aria-label="Board width, 5 to 19"><span>×</span><input class="ng_num" id="ng_size_h" type="text" inputmode="numeric" maxlength="2" value="9" aria-label="Board height, 5 to 19"><button type="button" class="ng_more ng_set_toggle" aria-expanded="false" aria-controls="ng_size" aria-label="Board size sliders"></button></div>
+                        </div>
+                        <!-- Fences and head start belong to a color, like the map editor's (his ask, 2026-12-05). -->
+                        <div class="ng_setting" id="set_fences">
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_fences">Fences</button>
+                            <div class="ng_set_inline" id="ng_fences" inert>
+                                <div class="stepper fence_slider" id="fences_human"><span class="stepper_label" title="White"><span class="swatch light"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"></div>
+                                <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label" title="Black"><span class="swatch dark"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"></div>
+                            </div>
+                            <div class="ng_set_value ng_typed" id="ng_fences_typed"><input class="ng_num" id="ng_fences_w" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for White, 0 to 99, or ∞"><span>/</span><input class="ng_num" id="ng_fences_b" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for Black, 0 to 99, or ∞"><button type="button" class="ng_more ng_set_toggle" aria-expanded="false" aria-controls="ng_fences" aria-label="Fence sliders"></button></div>
+                        </div>
+                        <div class="ng_setting" id="set_head">
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_head">Head start</button>
+                            <div class="ng_set_inline" id="ng_head" inert>
+                                <div class="stepper fence_slider" id="head_start"><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-label="Head start" aria-valuetext="Even"></div>
+                            </div>
+                            <button type="button" class="ng_more ng_set_value" aria-expanded="false" aria-controls="ng_head" aria-label="Head start"><b id="ng_head_value">Even</b></button>
+                        </div>
                     </div>
-                    <div class="ng_group ng_options">
-                    <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
-                    <div class="fence_picker">
-                        <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
-                        <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
-                        <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
+                    <!-- Casual is the default; Competitive turns off takebacks and the bot's read until the game ends (his ask, 2026-12-05). -->
+                    <div class="ng_group ng_rules" id="ng_rules">
+                        <div class="field_row">
+                            <div class="field_label" id="rules_label">Rules</div>
+                            <div class="ng_rules_pick" id="ng_rules_pick" aria-labelledby="rules_label"></div>
+                        </div>
+                        <p class="ng_hint" id="ng_rules_hint"></p>
                     </div>
-                    </div>
-                    <div class="side_picker" role="group" aria-label="Your pawn">
+                    <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
-                        <button type="button" class="side_button" id="play_bot_picks"><span>Beat the bot<small>Expert picks the side it thinks wins</small></span></button>
+                        <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05). -->
+                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Challenge the bot</span><small>Think you can win?</small></span><span class="ng_close" aria-hidden="true">×</span></button>
                     </div>
+                    <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
+                         chance and lead show all game. -->
+                    <blockquote class="ng_taunt" id="ng_taunt" hidden>
+                        <p>In order to prove your dominance, you must beat me at my hardest setting.</p>
+                        <p>I'll even let you design any map, take back any move, and see my thought process during the entire game, because I have nothing to hide.</p>
+                        <p>I bet you still can't beat me.</p>
+                        <p>My one condition is I get to choose the starting side.</p>
+                        <footer>The bot, at Expert</footer>
+                    </blockquote>
+                    <button type="button" class="primary_button ng_start" id="ng_start" hidden>Accept the challenge</button>
                     </div>
                     <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
                     <div class="map_page" id="map_list" hidden>
                         <h2 id="map_list_title">Maps</h2>
                         <div class="segmented" id="map_tabs" role="group" aria-label="Which maps">
-                            <button type="button" data-tab="modes">Game modes</button>
                             <button type="button" data-tab="mine">My maps</button>
                             <button type="button" data-tab="public">Public</button>
                         </div>
@@ -187,19 +229,24 @@
         <div class="fade_box in setup_box customize_box hidden" id="customize_box" role="region" aria-labelledby="customize_title">
             <div class="card">
                 <h2 id="customize_title">Theme</h2>
+                <!-- Presets on top, the parts below under Fine-tune (his ask and pick, 2026-12-05). -->
+                <div id="look_presets" aria-label="Presets"></div>
+                <button type="button" class="look_fine_toggle" id="look_fine_toggle" aria-expanded="false" aria-controls="look_fine"></button>
+                <div id="look_fine">
                 <div class="look_pair">
-                    <div><div class="field_label">Mode</div><div class="segmented" id="look_theme" role="group" aria-label="Mode"></div></div>
+                    <div><div class="field_label">Background</div><div class="swatches look_backgrounds" id="look_theme" role="group" aria-label="Background"></div></div>
                     <div><div class="field_label">Pieces</div><div class="segmented" id="look_pieceStyle" role="group" aria-label="Piece style"></div></div>
                 </div>
-                <div class="field_label">Board <span class="look_name" data-look-name="board"></span></div>
-                <div class="swatches" id="look_board" role="group" aria-label="Board"></div>
-                <div class="field_label">Piece colors <span class="look_name" data-look-name="pieces"></span></div>
-                <div class="swatches" id="look_pieces" role="group" aria-label="Piece colors"></div>
-                <div class="field_label">Goal rows <span class="look_name" data-look-name="goals"></span></div>
-                <div class="swatches" id="look_goals" role="group" aria-label="Goal rows"></div>
-                <div class="field_label">Your fences <span class="look_name" data-look-name="fences"></span></div>
-                <div class="swatches" id="look_fences" role="group" aria-label="Fence color"></div>
+                <div class="look_part" data-part="board"><div class="field_label">Board <span class="look_name" data-look-name="board"></span></div>
+                <div class="swatches" id="look_board" role="group" aria-label="Board"></div></div>
+                <div class="look_part" data-part="pieces"><div class="field_label">Piece colors <span class="look_name" data-look-name="pieces"></span></div>
+                <div class="swatches" id="look_pieces" role="group" aria-label="Piece colors"></div></div>
+                <div class="look_part" data-part="goals"><div class="field_label">Goal rows <span class="look_name" data-look-name="goals"></span></div>
+                <div class="swatches" id="look_goals" role="group" aria-label="Goal rows"></div></div>
+                <div class="look_part" data-part="fences"><div class="field_label">Your fences <span class="look_name" data-look-name="fences"></span></div>
+                <div class="swatches" id="look_fences" role="group" aria-label="Fence color"></div></div>
                 <p class="look_note" id="look_note" hidden>Crossed out: it would hide a pawn, a goal row or the fences.</p>
+                </div>
                 <div class="card_actions">
                     <button type="button" class="secondary_button" id="look_reset">Reset to default</button>
                     <button type="button" class="primary_button" id="look_done">Done</button>
@@ -272,7 +319,7 @@
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
-            <span class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></span>
+            <button type="button" class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></button>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>
 

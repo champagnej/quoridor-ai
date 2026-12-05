@@ -126,7 +126,7 @@ class AnalysisBoard {
                 : record.result === "bot" ? "Loss" : "Unfinished";
             const first = [when, this.levelName(record), result];
             if (record.headStart) first.push(View.headStartLabel(record.headStart));
-            if (record.botPick) first.push("Beat the bot");
+            if (record.botPick) first.push("Challenge the bot");
             // Second line: the board, the fences when they aren't the board's own, and the code a position link uses
             // (his ask, 2026-12-05: "how do i see which one is called").
             let board;

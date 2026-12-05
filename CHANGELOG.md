@@ -3,6 +3,93 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.89 (2026-12-05)
+
+- **New game mode: Escape.** Both pawns start next to each other in the middle, and the first to reach any edge
+  wins. It starts at 18×18 with unlimited fences; Size (5 to 19, even sizes too) and Fences still change it, and
+  Escape remembers its own fences. The Map row is now Standard | Center | Escape | Custom.
+
+## 0.17.88 (2026-12-05)
+
+- **New map is easy to find again.** Custom maps has a "+ New map" button, and an "Edit" button beside it when
+  the map shown is one of yours. "Open map editor" is gone.
+
+## 0.17.87 (2026-12-05)
+
+- **Type the numbers.** Size and Fences show their numbers once, in the value column on the right, and you can
+  type them there: width × height (with Square ticked, either one sets both), and White / Black fences, where ∞, "u"
+  or anything over 99 means unlimited. The small numbers beside each fence slider are gone.
+
+## 0.17.86 (2026-12-05)
+
+- **Theme presets slide.** Maple, Walnut, Night, Card table and Paper sit on one sliding row, like New game's.
+  Drag across it and the whole app takes on each theme as you pass it; let go to keep one.
+
+## 0.17.85 (2026-12-05)
+
+- **Rules slides too.** Casual | Competitive uses the same sliding row as Bot level and Map.
+
+## 0.17.84 (2026-12-05)
+
+- **Size, Fences, Head start.** Three short lines under Map, each with its value on the right (9×9, 10/10, Even). Point
+  at one and its sliders slide in, ready to drag. Click its name or value to keep it open until you click again. On a
+  phone, tap to open. Handicap and the separate Starting fences slider are gone.
+
+## 0.17.83 (2026-12-05)
+
+- **Custom maps without leaving New game.** Pick Custom maps and the board shows one map at a time. Use the arrows,
+  a swipe or the dots under it to browse, and switch between My maps and Public. "Open map editor" edits the map
+  shown if it's yours, or starts a new one.
+- **The board follows the Map row.** While you drag along Standard, Center and Custom maps, the board shows each one.
+
+## 0.17.82 (2026-12-05)
+
+- **Size opens in its row.** Tap Size and its slider slides in beside it, with Square and the size at the end. Tap Size
+  or the size again to close it.
+
+## 0.17.81 (2026-12-05)
+
+- **Bot level and Map show every choice.** Each is one row with a highlight that slides to the one you pick. Tap a
+  label or drag along the row.
+- **Beat the bot is now Challenge the bot.** Tapping it slides the level to Expert and greys out the others. Tap it
+  again to go back to your level. The card lights up on hover.
+
+## 0.17.80 (2026-12-05)
+
+- **Moss goal rows.** A new green goal color, now Card table's default, so the goals match the felt.
+
+## 0.17.79 (2026-12-05)
+
+- **New game, reworked.** Bot level is one slider, Novice to Expert, and Map is the same kind of slider: Standard,
+  Center (first to the center square wins) or Custom maps. Size folds under a button beside Map. One Starting fences
+  slider sets both colors, and Handicap folds out White, Black and head start. A custom map keeps its own counts.
+- **Rules: Casual or Competitive.** Casual is the default. Competitive has no Undo or Redo and hides the win chance
+  until the game ends. In Casual, tap the win chance to hide it, and tap "Show win %" to bring it back.
+- **Beat the bot** sits under White and Black. Tap it for the bot's challenge, then Accept. It locks the level at
+  Expert, and the bot picks its side.
+
+## 0.17.78 (2026-12-05)
+
+- **Presets bring their background.** Walnut picks the black background, Night and Card table pick dark blue, and
+  Maple uses charcoal. You can still change it under Fine-tune, and the preset stays picked.
+
+## 0.17.77 (2026-12-05)
+
+- **A cleaner side bar.** It is Play, Theme and About, plus Zen while a game is on. Play shows your game, or New game
+  when there isn't one, so the separate New button and the greyed-out buttons are gone. One game at a time: to start
+  over, Abort or Resign first. Closing About goes back to where you were.
+
+## 0.17.76 (2026-12-05)
+
+- **Pick the background.** Theme > Fine-tune has Background in place of Mode: charcoal, dark blue, black or light.
+  Light is the old light mode. A dark preset keeps the dark background you picked.
+
+## 0.17.75 (2026-12-05)
+
+- **Theme presets.** The Theme page opens with five whole looks to pick with one tap: Maple, Walnut, Night, Card table
+  and Paper, the light one. Each sets the mode, pieces, board, goal rows and fences together. Every part can still be
+  changed under Fine-tune, and an edited preset shows as, for example, "Night, edited".
+
 ## 0.17.74 (2026-12-05)
 
 - **On 19×19 and 18×18 with more than 10 fences each, the bot plays the seal race.** In your center wins (mfme and

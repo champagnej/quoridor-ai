@@ -55,6 +55,23 @@ function clean(map) {
     };
 }
 
+// Escape (his mode, 2026-12-05: "the players start out in the center and need to reach the edge"): every edge square
+// is a goal for both, and the pawns start diagonal neighbors through the middle. On each axis an even length n gives
+// n/2-1 and n/2; an odd one gives (n-1)/2-1 and (n-1)/2+1, leaving the center square between them. White (bottom)
+// takes the lower pair. 18x18 gives [8,8] and [9,9], like his "bot test 3".
+function escapeStarts(n) {
+    return n % 2 ? [(n - 1) / 2 - 1, (n - 1) / 2 + 1] : [n / 2 - 1, n / 2];
+}
+
+function escapeMap(width, size = width) {
+    const edge = [];
+    for (let r = 0; r < size; r++) for (let c = 0; c < width; c++)
+        if (r === 0 || c === 0 || r === size - 1 || c === width - 1) edge.push([r, c]);
+    const [r0, r1] = escapeStarts(size), [c0, c1] = escapeStarts(width);
+    return clean({name: "Escape " + width + "×" + size, size, width, goals: {bottom: edge, top: edge},
+        bottom: [r0, c0], top: [r1, c1], walls: {bottom: 100, top: 100}});
+}
+
 function rotate(map) {
     const m = clean(map), lastRow = m.size - 1, lastCol = (m.width ?? m.size) - 1;
     const turn = ([r, c]) => [lastRow - r, lastCol - c];
@@ -232,7 +249,9 @@ const STARTERS = [
 const SAMPLES = STARTERS.filter(m => m.name === "Corner run");
 const RETIRED = STARTERS.filter(m => m.name !== "Corner run");
 
-const api = {VERSION, SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, symmetric, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES};
+const ALL_SIZES = Array.from({length: MAX_SIZE - MIN_SIZE + 1}, (_, i) => MIN_SIZE + i);  // Escape needs no center square
+
+const api = {VERSION, SIZES, ALL_SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, symmetric, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES, escapeMap};
 root.QMaps = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 

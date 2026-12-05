@@ -1,11 +1,11 @@
 "use strict";
 /*
-* Every Beat the bot game a player won: the bug reports (his rule, 2026-12-04: "if anyone... can design a map that
+* Every Challenge the bot game a player won: the bug reports (his rule, 2026-12-04: "if anyone... can design a map that
 * beats the bot, that all turns into bug reports"). Reads games/remote (run harness/pull-games.js first) and games/.
 * Newest first: when, who, the map, the head start, what the bot thought at the start, and the file to analyze.
 *
 *   node harness/beat-the-bot-wins.js          wins only
-*   node harness/beat-the-bot-wins.js --all    every finished Beat the bot game
+*   node harness/beat-the-bot-wins.js --all    every finished Challenge the bot game
 */
 const fs = require("fs");
 const path = require("path");
@@ -33,7 +33,7 @@ for (const file of files) {
 }
 rows.sort((a, b) => b.when.localeCompare(a.when));
 const won = rows.filter(r => r.won).length;
-console.log(all ? `${rows.length} finished Beat the bot games, ${won} won by the player` : `${won} Beat the bot wins`);
+console.log(all ? `${rows.length} finished Challenge the bot games, ${won} won by the player` : `${won} Challenge the bot wins`);
 for (const r of rows) {
     console.log(`${r.when.slice(0, 16)}  ${r.won ? "WIN " : "loss"}  guest ${r.guest}  ${r.map}  head start ${r.headStart}`
         + `  bot thought ${r.botChance}  ${r.plies} plies  bot ${r.bot}  ${r.file}`);

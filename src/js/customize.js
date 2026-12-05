@@ -1,7 +1,7 @@
 "use strict";
 
-// Customize (his ask, 2026-12-04): dark or light mode, plus presets for the board, the pieces, the goal rows and the
-// fences on top of it. The colors live only in style.css (html[data-board=...] and so on). This class sets those
+// Theme (his asks, 2026-12-04/05): four presets up top, each a whole look, and Fine-tune below for dark or light mode,
+// the board, the pieces, the goal rows and the fences. The colors live only in style.css (html[data-board=...] and so on). This class sets those
 // attributes, saves them, and greys out any mix that would make a pawn, a goal row or the fences hard to see.
 // index.html applies the saved choices before the first paint. Nothing here touches the game, the bot or the maps.
 class Customize {
@@ -12,12 +12,108 @@ class Customize {
         this.note = document.getElementById("look_note");
         document.getElementById("look_done").onclick = () => view.closeCustomize();
         document.getElementById("look_reset").onclick = () => this.reset();
+        // Presets (his ask, 2026-12-05: "have like a presets... and then give the player to tune anything specifically
+        // about those presets only if it bothers them"). The parts stay under Fine-tune ("i do like the board layouts").
+        // He picked this layout, mini boards with Fine-tune folded under them, from three (12/5: "A is by far the cleanest").
+        // The presets are one sliding row like New game's (his ask, 2026-12-05: "make it consistent with the new game
+        // page"). Dragging along it tries each one on the whole page; letting go keeps it. The board is the preview.
+        const names = Customize.PRESETS.map(p => p.name);
+        this.presetTrack = new SlideTrack(document.getElementById("look_presets"), names, i => {
+            if (this.trying && i === this.trying.from) this.restore(this.trying.look);  // dragged back to where it was
+            else this.applyPreset(Customize.PRESETS[i]);
+            this.trying = null;
+        }, i => {
+            this.trying ??= {from: this.presetTrack.at, look: this.snapshot()};
+            this.fade();
+            if (i === this.trying.from) this.restore(this.trying.look, false);
+            else this.tryPreset(Customize.PRESETS[i]);
+        });
+        this.fineOpen = false;
+        this.fineToggle = document.getElementById("look_fine_toggle");
+        this.fineToggle.onclick = () => {
+            this.fineOpen = !this.fineOpen;
+            this.render();
+        };
     }
+
+    // The preset this look is, or the nearest one and how many parts differ from it.
+    match() {
+        const now = this.current();
+        let preset = null, edits = Infinity;
+        for (const p of Customize.PRESETS) {
+            const d = Customize.LOOK_KEYS.filter(k => k === "theme" ? Customize.mode(p.look.theme) !== Customize.mode(now.theme)
+                : p.look[k] !== now[k]).length;
+            if (d < edits) [preset, edits] = [p, d];
+        }
+        return {preset, edits};
+    }
+
+    label() {
+        const {preset, edits} = this.match();
+        return edits === 0 ? preset.name : edits <= 2 ? preset.name + ", edited" : "Custom";
+    }
+
+    // A preset brings its own background (Walnut black, Night and Card table dark blue: his ask, 2026-12-05). Fine-tune can change it,
+    // and the preset still counts as picked, since match() only checks light or dark.
+    applyPreset(p) {
+        this.fade();
+        for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
+        this.save();
+        this.set("theme", p.look.theme);
+    }
+
+    static mode(theme) { return theme === "light" ? "light" : "dark"; }
+
+    // The look as it is now, to put back after a drag that ends where it started.
+    snapshot() {
+        const look = {};
+        for (const k of Customize.LOOK_KEYS) look[k] = this.root.dataset[k];
+        return look;
+    }
+
+    restore(look, keep = true) {
+        for (const k of Customize.LOOK_KEYS) {
+            if (k === "theme") continue;
+            if (look[k]) this.root.dataset[k] = look[k];
+            else delete this.root.dataset[k];
+        }
+        if (keep) {
+            this.save();
+            this.set("theme", look.theme || "dark");
+        } else this.root.dataset.theme = look.theme || "dark";
+    }
+
+    // Shows a preset on the page without saving it.
+    tryPreset(p) {
+        for (const k of Customize.LOOK_KEYS) this.root.dataset[k] = p.look[k];
+    }
+
+    // A short cross-fade when the page changes theme mid-drag, so sliding onto Paper (light) doesn't flash.
+    fade() {
+        this.root.classList.add("theme_fade");
+        clearTimeout(this.fadeTimer);
+        this.fadeTimer = setTimeout(() => this.root.classList.remove("theme_fade"), 400);
+    }
+
+    renderPresets() {
+        const {preset, edits} = this.match();
+        this.box.classList.toggle("fine_open", this.fineOpen);
+        this.fineToggle.textContent = (this.fineOpen ? "Hide fine-tune" : "Fine-tune") + (edits ? " · " + this.label() : "");
+        this.fineToggle.setAttribute("aria-expanded", this.fineOpen);
+        if (!this.presetTrack.drag) this.presetTrack.set(Customize.PRESETS.indexOf(preset));
+    }
+
+    render() {
+        this.renderParts();
+        this.renderPresets();
+    }
+
 
     // What each choice is now: a saved preset, or the one the theme implies.
     current() {
-        const theme = this.root.dataset.theme === "light" ? "light" : "dark", state = {theme};
-        for (const {key} of Customize.FIELDS) if (key !== "theme") state[key] = this.root.dataset[key] || Customize.IMPLIED[theme][key];
+        const theme = Customize.BACKGROUNDS[this.root.dataset.theme] ? this.root.dataset.theme : "dark", state = {theme};
+        const mode = theme === "light" ? "light" : "dark";
+        for (const {key} of Customize.FIELDS) if (key !== "theme") state[key] = this.root.dataset[key] || Customize.IMPLIED[mode][key];
         return state;
     }
 
@@ -29,7 +125,7 @@ class Customize {
         for (const k of keys) old[k] = this.root.dataset[k];
         for (const k of keys) this.root.dataset[k] = state[k];
         const css = getComputedStyle(this.root), colors = {};
-        for (const name of ["groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
+        for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
             colors[name] = css.getPropertyValue("--" + name).trim();
         }
         for (const k of keys) {
@@ -77,7 +173,7 @@ class Customize {
         return lightOk && darkOk && pawnsDiffer && goalsOk && fencesOk;
     }
 
-    render() {
+    renderParts() {
         const now = this.current();
         let blocked = false;
         for (const field of Customize.FIELDS) {
@@ -117,6 +213,7 @@ class Customize {
             const ring = c.outlined === "1" ? `;box-shadow:inset 0 0 0 1.5px ${c["pawn-ring"]}` : "";
             return `<i style="background:${c["pawn-light"]}${ring}"></i><i style="background:${c["pawn-dark"]};box-shadow:0 0 0 1px ${c.cell}"></i>`;
         }
+        if (key === "theme") return `<i style="background:${c.bg}"></i>`;
         if (key === "goals") return `<i style="background:${c["goal-light"]}"></i><i style="background:${c["goal-dark"]}"></i>`;
         return `<i style="background:${c.wall};box-shadow:0 0 0 4px ${c.groove}"></i>`;
     }
@@ -124,7 +221,7 @@ class Customize {
     set(key, value) {
         if (key === "theme") {
             this.root.dataset.theme = value;
-            document.querySelector('meta[name="theme-color"]').content = value === "light" ? "#f7f5f0" : "#151617";
+            document.querySelector('meta[name="theme-color"]').content = Customize.BACKGROUNDS[value];
             try { localStorage.setItem("quoridorTheme", value); } catch (e) { /* storage blocked */ }
         } else {
             this.root.dataset[key] = value;
@@ -155,11 +252,33 @@ Customize.IMPLIED = {
     dark: {board: "maple", pieces: "ivory", pieceStyle: "raised", goals: "honey", fences: "amber"},
     light: {board: "paper", pieces: "ink", pieceStyle: "outlined", goals: "cream", fences: "terracotta"},
 };
+// Presets: whole looks made of the parts below, each passing readable() (his ask, 2026-12-05). Maple and Paper are
+// the old Dark and Light defaults. He kept four of the first five (12/5: "Gallery i think we can drop") and asked for
+// Walnut in its place.
+Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences"];
+Customize.PRESETS = [
+    {key: "maple", name: "Maple", note: "Maple squares, amber fences",
+        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
+    // Maple's look on the darker wood (his ask, 2026-12-05: "a player may reasonably prefer maple vs walnut").
+    {key: "walnut", name: "Walnut", note: "Walnut squares, amber fences",
+        look: {theme: "black", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
+    {key: "night", name: "Night", note: "Slate and navy, crimson fences",
+        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
+    {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
+        look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "moss", fences: "amber"}},
+    // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
+    {key: "paper", name: "Paper", note: "Ink on warm paper",
+        look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
+];
+// The page's background, which also picks dark or light text (his ask, 2026-12-05: "can you make an option to customize
+// the background? Like maybe the light one, dark blue, black"). "dark" is the charcoal the app always had. The colors
+// live in style.css; these are the phone's status bar colors (meta theme-color) to match.
+Customize.BACKGROUNDS = {dark: "#151617", navy: "#0f1724", black: "#000000", light: "#f7f5f0"};
 Customize.FIELDS = [
-    {key: "theme", options: [["dark", "Dark"], ["light", "Light"]]},
+    {key: "theme", swatch: true, options: [["dark", "Charcoal"], ["navy", "Dark blue"], ["black", "Black"], ["light", "Light"]]},
     {key: "pieceStyle", options: [["raised", "Raised"], ["outlined", "Outlined"]]},
     {key: "board", swatch: true, options: [["maple", "Maple"], ["walnut", "Walnut"], ["paper", "Paper"], ["slate", "Slate"], ["felt", "Felt"], ["stone", "Stone"]]},
     {key: "pieces", swatch: true, options: [["ivory", "Ivory and ebony"], ["ink", "White and ink"], ["ruby", "Cream and ruby"], ["navy", "Mist and navy"], ["jade", "Mist and jade"]]},
-    {key: "goals", swatch: true, options: [["honey", "Honey"], ["cream", "Cream"], ["rose", "Rose"], ["sky", "Sky"], ["mint", "Mint"]]},
+    {key: "goals", swatch: true, options: [["honey", "Honey"], ["cream", "Cream"], ["rose", "Rose"], ["sky", "Sky"], ["mint", "Mint"], ["moss", "Moss"]]},
     {key: "fences", swatch: true, options: [["amber", "Amber"], ["terracotta", "Terracotta"], ["ink", "Ink"], ["cobalt", "Cobalt"], ["crimson", "Crimson"], ["ivory", "Ivory"]]},
 ];
