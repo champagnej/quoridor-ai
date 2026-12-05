@@ -185,6 +185,23 @@ function fromHash(hash) {
     return map;
 }
 
+// A map that looks the same from both ends: turned 180 degrees, or flipped top to bottom, it maps each side's start
+// and goals onto the other's. Fence counts are left out (the caller compares them). Then side 2 is side 1 seen from
+// the other end, and only who moves first is a real choice (the bot's side pick, 2026-12-05).
+function symmetric(map) {
+    const m = clean(map), lastRow = m.size - 1;
+    const flipRow = ([r, c]) => [lastRow - r, c];
+    const flipped = {...m, fences: m.fences.map(([t, r, c]) => [t, lastRow - 1 - r, c]), barriers: m.barriers.map(flipRow),
+        goals: {bottom: m.goals.top.map(flipRow), top: m.goals.bottom.map(flipRow)}, bottom: flipRow(m.top), top: flipRow(m.bottom)};
+    const key = x => {
+        const n = clean({...x, walls: undefined, name: ""});
+        for (const list of [n.fences, n.barriers, n.goals.bottom, n.goals.top]) list.sort();
+        return JSON.stringify(n);
+    };
+    const own = key(m);
+    return key(rotate(m)) === own || key(flipped) === own;
+}
+
 // Placement order doesn't change a saved map.
 function findIdentical(maps, map) {
     const key = m => {
@@ -215,7 +232,7 @@ const STARTERS = [
 const SAMPLES = STARTERS.filter(m => m.name === "Corner run");
 const RETIRED = STARTERS.filter(m => m.name !== "Corner run");
 
-const api = {VERSION, SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES};
+const api = {VERSION, SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, symmetric, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES};
 root.QMaps = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 

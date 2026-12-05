@@ -361,43 +361,54 @@ class View {
 
     // The bot picks its side (his idea, 2026-12-04: "I design a map however I want... the bot looks and sees which side
     // wins, and then it'll play that side and then it'll make the winning moves... done means I can't design a map
-    // that will ever beat your bot"). It searches the start of all four setups (his pawn on either end of the map,
-    // moving first or second, with his fence and head-start settings) and gives him the one with his lowest chance.
-    // Games record botPick, so the ones he wins are easy to find and study.
+    // that will ever beat your bot"). It looks at the start of all four setups (his pawn on either end of the map,
+    // moving first or second, with the map's fence counts and his head-start setting) and gives him the one with his
+    // lowest chance. Games record botPick, so the ones he wins are easy to find and study.
+    // 0.17.66 (his ask, 12/5: "it should be able to spot when it's simple though and figure it out more quickly"):
+    // - A map that looks the same from both ends, with equal fences and no head start, only asks who moves first.
+    // - One quick look at every setup, all at once. A clear winner (every other setup SIDE_PICK_CLOSE worse) is picked.
+    //   Otherwise every setup gets a deep look, all at once. It took four deep looks in a row before (20 s on 19x19).
+    //   Deep looks only at the close ones weren't enough: on plain 19x19 the quick look gives moving first 62% and
+    //   the deep one 41%, so a close call between the two ends can hide a flip in move order.
+    // - On a symmetric map a close call goes to moving first, a free half step, with no deep look.
+    // - Fence counts belong to the map's sides, so the side it picks carries that side's count (his ask, 12/5: "an
+    //   asymmetric map can be balanced by giving one color more starting fences... the bot considers this offset").
     botPicksSide() {
         const button = document.getElementById("play_bot_picks"), label = button.querySelector("small");
-        const options = [[true, 1], [false, 1], [true, 2], [false, 2]], results = [];
-        const map = this.mapEditor.map;
+        const map = this.mapEditor.map, f = this.fences, headStart = this.headStart;
+        const fencesFor = side => (map && side === 2 ? {human: f.bot, bot: f.human} : {human: f.human, bot: f.bot});
+        const symmetric = (!map || QMaps.symmetric(map)) && f.human === f.bot && !headStart;
+        const options = [[true, 1], [false, 1], [true, 2], [false, 2]].filter(([, side]) => side === 1 || (map && !symmetric))
+            .map(([humanFirst, side]) => ({humanFirst, side}));
         document.getElementById("map_import_status").textContent = "";
         button.disabled = true;
-        const next = () => {
-            if (results.length === options.length) {
-                button.disabled = false;
-                label.textContent = "Expert picks the side it thinks wins";
-                const best = results.reduce((a, b) => (b.humanChance < a.humanChance ? b : a));
-                this.startNewGame(best.humanFirst, this.numOfMCTSSimulations, best.side,
-                    {botChance: 1 - best.humanChance, options: results});
-                return;
+        const look = (list, searches) => Promise.all(list.map(o => new Promise(resolve => {
+            let worker;
+            const done = humanChance => { if (worker) worker.terminate(); resolve({...o, humanChance}); };
+            try { worker = new Worker("js/analysis-worker.js"); } catch (e) { done(0.5); return; }
+            worker.onmessage = ({data}) => done(data.humanChance);
+            worker.onerror = () => done(0.5);
+            worker.postMessage({humanFirst: o.humanFirst, fences: fencesFor(o.side), map: map ? {map, side: o.side} : null,
+                headStart, moves: [], single: true, searches});
+        })));
+        const byChance = (x, y) => x.humanChance - y.humanChance || (y.humanFirst ? 0 : 1) - (x.humanFirst ? 0 : 1);
+        (async () => {
+            label.textContent = "thinking…";
+            const quick = (await look(options, QAnalysis.QUICK_SEARCHES)).sort(byChance);
+            let results = quick, best = quick[0];
+            const close = quick.filter(o => o.humanChance - best.humanChance < View.SIDE_PICK_CLOSE);
+            if (symmetric && close.length > 1) {
+                best = close.find(o => !o.humanFirst) || best;  // the bot moves first
+            } else if (close.length > 1) {
+                label.textContent = "a close call, thinking longer…";
+                results = (await look(options, QAnalysis.DEEP_SEARCHES)).sort(byChance);
+                best = results[0];
             }
-            const [humanFirst, side] = options[results.length];
-            label.textContent = "thinking… " + (results.length + 1) + "/" + options.length;
-            try {
-                const worker = new Worker("js/analysis-worker.js");
-                worker.onmessage = ({data}) => {
-                    results.push({humanFirst, side, humanChance: data.humanChance});
-                    next();
-                };
-                worker.onerror = () => {
-                    results.push({humanFirst, side, humanChance: 0.5});
-                    next();
-                };
-                worker.postMessage({humanFirst, fences: {...this.fences}, map: map ? {map, side} : null,
-                    headStart: this.headStart, moves: [], single: true});
-            } catch (e) {
-                button.disabled = false;
-            }
-        };
-        next();
+            button.disabled = false;
+            label.textContent = "Expert picks the side it thinks wins";
+            this.startNewGame(best.humanFirst, this.numOfMCTSSimulations, best.side,
+                {botChance: 1 - best.humanChance, options: results, symmetric});
+        })().catch(() => { button.disabled = false; label.textContent = "Expert picks the side it thinks wins"; });
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
@@ -1175,5 +1186,7 @@ class View {
 
 // Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞). Typing reaches 0-99.
 View.UNLIMITED_FENCES = 100;
+// The side pick looks again, longer, at setups within this much of the best one's chance (botPicksSide).
+View.SIDE_PICK_CLOSE = 0.05;
 View.MAX_TYPED_FENCES = 99;
 View.FENCE_STEPS = [...Array(21).keys(), View.UNLIMITED_FENCES];
