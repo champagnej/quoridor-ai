@@ -61,6 +61,8 @@ const DEFAULTS = {
     histK: 4,             // same gate: weight, in visits, of the fence history in selection (0 = off)
     regionK: 0,           // same gate (in the leaf): weight of the region balance, his forced-walk idea (0 = off)
     regionRate: 0.35,     // ...steps the other side can still force per square of region beyond the route
+    regionPrior: 0,       // same gate: prior credit, in steps, per step of exposure a fence takes off the mover's own region (0 = off)
+    regionPriorVisits: 50, // ...given once a node has this many visits
     parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
@@ -714,6 +716,7 @@ class Bot {
         const rootUct = rootState.generic && o.rootUct;
         this.searchRootTurn = rootState.turn;
         this.blockParried = new Set();
+        this.regionPrimed = new Set();
         // Fable 5.2's second note (2026-12-05): his answers (vf4, ve11, ha4) change no route when played, so they get
         // a prior near 0.007 and almost no visits. Two fixes, both only where he beats the bot with fences: boards
         // over 81 cells, or both sides holding more than 20 fences (26zg, 9x9 unlimited). 7x7 and 9x9 with 20 fences
@@ -798,6 +801,7 @@ class Bot {
                     }
                 }
                 let best;
+                if (fenceGate && o.regionPrior > 0 && nN[node] >= o.regionPriorVisits && !this.regionPrimed.has(node) && s.wallsLeft[s.toMove] > 0) this.regionPriors(pool, node, s);
                 if (parryOn && nN[node] >= o.blockParryVisits && !this.blockParried.has(node) && s.wallsLeft[s.toMove] > 0) this.blockParryPriors(pool, node, s);
                 if (o.policy > 0 && !(depth === 0 && rootUct)) {
                     const scale = o.policy * Math.sqrt(nN[node] + 1);
@@ -1534,6 +1538,35 @@ class Bot {
                     const delta = d[op] - there - (d[t] - here);
                     pool.nPrior[i] *= this.movePrior(delta + this.o.blockParry * (pG - after), cost, slope) / this.movePrior(delta, cost, slope);
                 }
+            }
+            sum += pool.nPrior[i];
+        }
+        if (sum > 0) for (let i = first; i < end; i++) pool.nPrior[i] /= sum;
+    }
+
+    // Sealing hint (his forced-walk idea, 2026-12-05): his ha7/ve4 (9qmm), hi7 (qsji), hg7 (65vv) changed no route,
+    // so they got almost no visits, yet each cut his own region by 60-90 squares. Each of the mover's fences gets prior
+    // credit regionPrior x (exposure it takes off its own region - exposure it takes off the other side's), exposure as
+    // in regionBalance. Runs once per node, at regionPriorVisits visits.
+    regionPriors(pool, node, s) {
+        this.regionPrimed.add(node);
+        const o = this.o, t = s.toMove, op = t ^ 1, first = pool.nFirst[node], end = first + pool.nLen[node];
+        const c = this.regionScratch || (this.regionScratch = s.clone());
+        c.copyFrom(s);
+        c.layout = null;
+        const cells = c.shape.cells, H0 = c.H0;
+        const buf = this.regionBuf && this.regionBuf.length === cells ? this.regionBuf : (this.regionBuf = new Int16Array(cells));
+        const ex = (p, w) => Math.min(o.regionRate * Math.max(0, c.regionSize(p) - c.buildDistanceMap(p, buf)[c.pos[p]]), w);
+        const mine0 = ex(t, s.wallsLeft[op]), theirs0 = ex(op, s.wallsLeft[t] - 1);
+        const cost = c.wallsLeft[t] > 20 ? 1 : o.wallWeight;
+        let sum = 0;
+        for (let i = first; i < end; i++) {
+            const move = pool.nMove[i];
+            if (move >= H0) {
+                const id = move - H0, before = c.closeFence(id);
+                const gain = (mine0 - ex(t, s.wallsLeft[op])) - (theirs0 - ex(op, s.wallsLeft[t] - 1));
+                c.restoreFence(id, before);
+                if (gain !== 0) pool.nPrior[i] *= this.movePrior(o.regionPrior * gain, 0) / this.movePrior(0, 0);
             }
             sum += pool.nPrior[i];
         }

@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.50 (2026-12-05)
+
+- **The bot no longer throws away its own barrier moves.** After the search picked a move, a filter replaced any
+  fence that changed no route and no threat, a rule from your 7×7 game where a winning bot dropped a useless fence.
+  But the first piece of a barrier also changes nothing yet, so the filter threw those away too. In one bot-vs-bot
+  game the search gave hh6 27,042 of 32,000 looks at 84% and the filter played ve7 at 70%. In another it swapped a
+  fence at 55% for a pawn step at 41%, and that side lost by one step. Now the filter only breaks near-ties (within
+  5 points). Against the old rule it won 16 of 26 from your 7×7 and 9×9 games and 12 of 26 on the bigger boards.
+  Bot 0.17.50.
+
 ## 0.17.49 (2026-12-05)
 
 - **On 11×11, and whenever both sides hold over 20 fences, the bot looks harder at your answers.** Two ideas from
