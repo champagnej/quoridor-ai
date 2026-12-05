@@ -927,9 +927,12 @@ dialog.map_dialog {
 #saved_games_list .game_code { font-family: ui-monospace, Consolas, monospace; }
 #saved_games_list button.continue { font-weight: 600; color: var(--accent); }
 [data-theme="light"] #saved_games_list button.continue { color: var(--text); }
-#versions_list { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
-#versions_list a { font-size: 13px; }
-#versions_list a.current { color: var(--muted); pointer-events: none; text-decoration: none; }
+.versions_links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+.versions_links a { font-size: 13px; }
+.versions_links a.current { color: var(--muted); pointer-events: none; text-decoration: none; }
+#versions_more { margin-bottom: 8px; }
+#versions_more summary { cursor: pointer; font-size: 13px; color: var(--accent); width: fit-content; padding: 4px 0; }
+#versions_more[open] summary { margin-bottom: 4px; }
 p.setting_note { font-size: 13px; color: var(--muted); margin: 4px 0 12px 26px; }
 label.setting { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .sheet .small, .small { font-size: 13px; color: var(--muted); }

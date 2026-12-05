@@ -683,15 +683,21 @@ class View {
     showVersions() {
         fetch("versions.json", {cache: "no-store"}).then(r => (r.ok ? r.json() : null)).then(list => {
             if (!Array.isArray(list) || list.length < 2) return;
-            const box = document.getElementById("versions_list");
-            box.replaceChildren(...list.map((v, i) => {
+            const links = list.map((v, i) => {
                 const a = document.createElement("a");
                 a.href = v.path;
                 a.textContent = "v" + v.version + (i === 0 ? " (this one)" : "");
                 a.title = v.date + (v.notes && v.notes.length ? " · " + v.notes[0] : "");
                 if (i === 0) a.className = "current";
                 return a;
-            }));
+            });
+            // The newest few show; the rest open on a tap (his ask, 2026-12-05: "have this expand/contract... that way
+            // it doesn't show all these unless the player chooses to expand").
+            document.getElementById("versions_list").replaceChildren(...links.slice(0, View.RECENT_VERSIONS));
+            const more = document.getElementById("versions_more"), older = links.slice(View.RECENT_VERSIONS);
+            more.querySelector("summary").textContent = "Older versions (" + older.length + ")";
+            more.querySelector(".versions_links").replaceChildren(...older);
+            more.hidden = !older.length;
             // His ask (2026-12-05): "make sure you're on the version that has X". The newest version's headlines.
             const now = document.getElementById("versions_now"), notes = list[0].notes || [];
             now.textContent = notes.length ? "This one (v" + list[0].version + "): " + notes.join(" ") : "";
@@ -1212,6 +1218,8 @@ class View {
 }
 
 // Fence counts the new-game card steps through: 0-20, then unlimited (100, shown as ∞). Typing reaches 0-99.
+// About > Versions shows this many before "Older versions".
+View.RECENT_VERSIONS = 4;
 View.UNLIMITED_FENCES = 100;
 // The side pick looks again, longer, at setups within this much of the best one's chance (botPicksSide).
 View.SIDE_PICK_CLOSE = 0.05;

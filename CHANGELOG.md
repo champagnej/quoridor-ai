@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.71 (2026-12-05)
+
+- **The version list folds up.** About > Versions shows this version's headline and the newest four versions. The rest
+  sit under "Older versions", which opens and closes with a tap.
+
 ## 0.17.70 (2026-12-05)
 
 - **Tester links.** Send someone https://champagnej.github.io/quoridor-ai/?from=alex and every game they play (and
