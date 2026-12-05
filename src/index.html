@@ -466,6 +466,21 @@
                         });
                     });
                     console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    // His games on 2026-12-05 ran on 0.17.58 for hours after 0.17.59 and 0.17.60 went live. A new version that
+                    // finished installing on an earlier visit waits without a banner (updatefound fired back then), and an open
+                    // tab only looks for one when it loads. So show the banner for a waiting version, and look again every
+                    // 15 minutes and whenever the tab comes back.
+                    const showUpdate = worker => {
+                        newWorker = worker;
+                        for (const element of document.getElementsByClassName('fade_box')) element.classList.add("hidden");
+                        notificationBox.classList.remove("hidden");
+                    };
+                    if (registration.waiting && navigator.serviceWorker.controller) showUpdate(registration.waiting);
+                    const lookForUpdate = () => registration.update().catch(() => {});
+                    setInterval(lookForUpdate, 15 * 60 * 1000);
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') lookForUpdate();
+                    });
                 }, function(err) {
                     console.log("ServiceWorker registration failed: ", err);
                 });

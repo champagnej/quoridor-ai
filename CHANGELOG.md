@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.61 (2026-12-05)
+
+- **The app now tells you when a new version is ready, even if you never close it.** All your games this afternoon
+  were played by 0.17.58, hours after 0.17.59 and 0.17.60 went live. A new version that finished downloading on an
+  earlier visit waited quietly without showing the "Update now" banner, and an open tab only checked for one when it
+  loaded. Now the banner shows for a waiting version, and the app checks again every 15 minutes and whenever you come
+  back to the tab. This one still needs you to close every app tab once (or the installed app), then reopen it. Bot
+  unchanged (0.17.60).
+
 ## 0.17.60 (2026-12-05)
 
 - **On 13×13 and bigger, the bot no longer sits still while you box it in.** In your two 15×15 wins it never moved off
