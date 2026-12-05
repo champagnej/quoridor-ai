@@ -12,6 +12,7 @@ table as new bots ship and new games come in. Game ids are the 4 letters in `gam
 | 0.17.31 | about 8:25 PM | Counts what each side's fences in hand can still add to the other's route: the gap between a route now and its worst case. Works at any board size. | Beat 0.17.29 19 of 30 from 15 positions of his 7×7 games, and never lost a position from both seats. |
 | 0.17.34 | about 8:55 PM | Never plays a fence that changes no route and nothing either side's fences can still do (a pass). From his game llsh. | 33 of 72 against 0.17.31 from 36 positions of his games: about even. Kept, since it removes moves that look broken. |
 | 0.17.35 | about 9:15 PM | Values fences much less on other sizes: a spare fence 0.6 of a step (was 1.8), fence potential 0.3 (was 0.6). It read 80-90% while 3 steps behind. | 10 of 10 against 0.17.34 from his blunder positions (e5ys plies 6, 8, 12; ldsh plies 8, 10). 72-game check running. |
+| 0.17.36 | about 9:25 PM | 9×9 maps with their own goal squares (Control the center) use the any-size bot instead of the far-row net. | None yet. His ask: "can you make this bot play me on a 9x9?" |
 
 Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.17.19.
 
@@ -41,6 +42,7 @@ Only two bot changes went live on 12/4. Every game before 7:52 PM was against 0.
 | 8:55 PM | 9k4t | 7×7 center | 10 | 0.17.34 | **bot won** | 0 | |
 | 8:55 PM | e5ys | 7×7 center | 10 | 0.17.34 | he won | 17 | "still can beat it lol" |
 | 9:05 PM | eay5 | 7×7 center | 10 | 0.17.35 | **bot won** | 7 | "it beat me", "this bot plays better!" |
+| 9:07 PM | f3yc | 7×7 center | 10 | 0.17.35 | **bot won** (he stopped 3 steps behind) | 2 | "it beat me a second time" |
 
 **Rung 1 so far (7×7 center, 10 fences):** against 0.17.19 and 0.17.29 he won by 9 four times out of five. Against
 0.17.31 he won by 3 and by 2.
