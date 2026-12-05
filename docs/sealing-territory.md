@@ -223,6 +223,7 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | **0.17.64** on 300+ cells: no exposure for a side that no fence or setup can lengthen, seal cost only while a side's region is over 75% of the board; give-up offer and the quick-think rule at 3% (were 1%) | o6fm moves 89-239 | Read at 142 and 160: 18-26% (0.17.60) → 2.7%. Move 89: 7.4%. Every move to the end took 5 s in his game (32,000 looks are never reached on 19×19), now ~0.45 s once lost |
 | 12/5 | **0.17.65** on 300+ cells: a race no single fence or setup can change (both sides) scores on `raceScale` 2.5, as with no fences left, not the soft `evalScale` 0.55 curve. Give-up offer back to 1% | o6fm moves 87-151 | Moves 141-151: 0.7-2.8% → 0.0%. Moves 87-137 unchanged. The soft curve put 8 steps behind at 1.6% a leaf. His fences had kept the read at 0.1-0.3% from move 91, so finishing them made the read go up. His ask: "if it's not 0%, you have to defend to me why it's not 0%" |
 | 12/5 | **0.17.74** seal race (`sealRace` 4) on 300+ cells with over 10 fences each: exposure is the lesser of the raw room and its seal cost (fences still needed: min of `State.tubeCost` and `State.boxCut` 35/75, plus 2 steps per turn the other side seals first). Search keeps fences on each side's tube, and on its tube after the other side's 3 biggest route attacks, at the root and one move deep | his center wins 4sz9 and mfme (19×19, unlimited fences) | Leaf: vm9 50 -> 22%, hp8 64 -> 7.5%. Picks: vi19 not vm9 (move 17), hl12 not hp8 (21). Earlier modes: 2 and 3 (race through a sigmoid) read 99% for 50 moves of a bot-vs-bot game they lost by 58. Mode 3 vs a race-mode opponent won 3 of 5, no better than 0.17.73. Mode 4's 15-game matrix was still running at ship time (`harness/advisor/seal/results/`) |
+| 12/5 | Mode 4 matrix, 15 games (`results/playouts6.jsonl`), M4 at 1,600 looks vs the old bot at 4,000 | 4sz9 plies 12, 14, 16, 18 and mfme 20 | **Against a seal-race opponent (M4, the stand-in for his play), M4 in the bot's seat beat the old bot's result at all 5 starts:** -15 vs -35, +10 vs -21, +22 vs +15, +19 vs +12, +30 vs +3 (bot seat's margin; 4 wins of 5 vs 3). **Against the old bot as the opponent it did worse at all 4 starts tested:** -12 vs +30, -44 vs -22, -5 vs +13, +3 vs +15. Kept (his play is seal-first), but it over-invests against an attacker that never seals. One M4 vs M4 game took 52 min (343 plies) |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -320,10 +321,9 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    Mode 4 is linear: fences still needed plus 2 steps per turn behind, so every fence of the lead counts.
 
 **Next steps (12/5, 3 PM, where to pick up):**
-- Read mode 4's 15-game matrix (`harness/advisor/seal/results/playouts6.jsonl` once copied; it ran from the scratch
-  folder). Starts: 4sz9 plies 12, 14, 16, 18 and mfme 20. Seats: M4 vs M4, shipped (0.17.73 bot) vs M4, M4 vs
-  shipped, M4 at 1,600 looks (about the same time as 4,000 for the old bot). Roll back (`sealRace: 0`) if M4 in the
-  bot's seat does worse than the old bot against a race-mode opponent.
+- Done 12/5 ~4 PM: mode 4 kept (see the results row). Next: find why it loses to the old bot's attack-only style (-24 a game
+  on average). Suspects: the 2.5x slower looks (1,600 vs 4,000), and `sealRaceRate` 2 being too high, so it seals when
+  it should race.
 - His games on 0.17.74 (Control the center 19×19, unlimited fences) are the real test. Check `record.bot` is 0.17.74.
 - Speed: mode 4 costs about 2.5× per look on 19×19 (box min-cut ~0.2 ms per leaf, more fences in the move list).
   Cache the box better or compute it less often if his phone gets too few looks.
