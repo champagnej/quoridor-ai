@@ -192,6 +192,8 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | parry prior off (`blockParry` 0), after it slowed the search at g15 ply 37 | vs 0.17.53, 15×15 and 19×19 | 2/8 and 1/8: the parry prior helps a lot on big boards, so it stays. At ply 37 a 200,000-look search picked ha15 or ha14 at 64% over the played hf10 at 50% |
 | 12/5 | **0.17.54**: robust final pick from 15×15 up. A root move with half the top visits or more that reads 5+ points higher replaces the most-visited one (4:13 AM) | vs 0.17.53, 15×15 and 19×19 | **5/8 and 5/8**, both colors won from one start on each size, no pair lost. 11×11 identical (same.js 15/15) |
 | 12/5 | **0.17.55**: the same pick rule from 11×11 up (4:28 AM) | vs 0.17.54, 13×13 and the 26 starts | **6/8** on 13×13, both colors won from two starts, no pair lost. 10/20 on his 11×11 starts, every pair split by color |
+| 12/5 | held-out check: 0.17.55 vs 0.17.51 on 4 fresh starts per size (seed 9), never used for tuning | 13×13, 15×15, 19×19 | 3/8, **2/8**, 5/8. **In all 24 games the side that sealed first won.** On 15×15, 0.17.51 sealed first in 6 of 8. So the flat curve slows sealing on 13×13 and 15×15 |
+| 12/5 | **0.17.56**: swing curve only from 300 cells, 18×18 and 19×19 (4:57 AM) | | 19×19 keeps three 5/8 results. 15×15 is 0.17.51 plus the pick rule |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
