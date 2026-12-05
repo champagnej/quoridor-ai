@@ -15,6 +15,8 @@ vm.runInContext(fs.readFileSync(path.join(src, "ai.js"), "utf8"), ctx);  // Game
 const { Game } = ctx;
 global.Game = Game;
 const M = require("../src/js/maps.js");
+// The four original starters in their old order (three are retired from the app but kept for tests and harness).
+const STARTERS = [...M.RETIRED, ...M.SAMPLES];
 
 function rng(seed) { return () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296); }
 
@@ -36,7 +38,7 @@ test("broken maps are rejected with a reason", () => {
 });
 
 test("a map game starts with its fences down, nobody's fences spent, and the first player to move", () => {
-    const m = M.SAMPLES[0];
+    const m = STARTERS[0];
     for (const humanFirst of [true, false]) {
         const g = new Game(humanFirst, false, {human: 7, bot: 3}, m);
         assert.equal(g.turn, 0);
@@ -52,7 +54,7 @@ test("a map game starts with its fences down, nobody's fences spent, and the fir
 });
 
 test("links carry a map exactly, names included", () => {
-    const m = {...M.SAMPLES[1], name: "Café maze ✓"};
+    const m = {...STARTERS[1], name: "Café maze ✓"};
     const back = M.decode(M.encode(m));
     assert.equal(back.name, m.name);
     assert.deepEqual(back.fences, m.fences);
@@ -156,24 +158,24 @@ test("map links load in the browser and reject broken maps", () => {
         vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), browser);
     }
     assert.equal(browser.QMaps.fromHash("#about"), null);
-    assert.equal(browser.QMaps.fromHash("#map=" + M.encode(M.SAMPLES[0])).name, "Two lanes");
+    assert.equal(browser.QMaps.fromHash("#map=" + M.encode(STARTERS[0])).name, "Two lanes");
     assert.throws(() => browser.QMaps.fromHash("#map=e30"), /Invalid map link/);
-    const broken = {...M.SAMPLES[0], top: [8, 1]};
+    const broken = {...STARTERS[0], top: [8, 1]};
     assert.throws(() => browser.QMaps.fromHash("#map=" + M.encode(broken)), /goal row/);
 });
 
 test("a shared map matches a saved copy regardless of fence placement order", () => {
-    const map = M.SAMPLES[1];
+    const map = STARTERS[1];
     const same = {...map, fences: [...map.fences].reverse()};
-    assert.equal(M.findIdentical(M.SAMPLES, same), 1);
-    assert.equal(M.findIdentical(M.SAMPLES, {...same, walls: {bottom: 10, top: 0}}), -1);
-    assert.equal(M.findIdentical(M.SAMPLES, {...same, name: "Another map"}), -1);
+    assert.equal(M.findIdentical(STARTERS, same), 1);
+    assert.equal(M.findIdentical(STARTERS, {...same, walls: {bottom: 10, top: 0}}), -1);
+    assert.equal(M.findIdentical(STARTERS, {...same, name: "Another map"}), -1);
 });
 
 test("the engine agrees with game.js on every map position (random games)", () => {
     const pbuf = new Int32Array(16);
     let positions = 0;
-    const legacy = M.SAMPLES.filter(Game.supportsMap).map(({name, fences, bottom, top, walls}) =>
+    const legacy = STARTERS.filter(Game.supportsMap).map(({name, fences, bottom, top, walls}) =>
         ({v: 1, name, fences, bottom, top, walls}));
     for (const base of legacy) for (const m of [base, M.rotate(base)]) for (let gi = 0; gi < 6; gi++) {
         const r = rng(7 + gi * 31 + m.fences.length), g = new Game(gi % 2 === 0, false, null, m);
@@ -204,7 +206,7 @@ test("the engine agrees with game.js on every map position (random games)", () =
 
 test("analysis replays a map game on the side it was played, with its fences", () => {
     const A = require("../src/js/analysis.js");
-    const base = M.SAMPLES[0], played = M.rotate(base), fences = {human: 4, bot: 12};
+    const base = STARTERS[0], played = M.rotate(base), fences = {human: 4, bot: 12};
     const g = new Game(false, false, fences, played), moves = [], r = rng(99), pbuf = new Int32Array(16);
     for (let ply = 0; ply < 40 && g.winner === null; ply++) {
         const s = Q.State.fromOriginal(g), n = s.pawnMoves(pbuf);
@@ -223,11 +225,11 @@ test("analysis replays a map game on the side it was played, with its fences", (
 });
 
 test("v1 objects and links upgrade with the original board, goals and fence counts", () => {
-    const {name, fences, bottom, top, walls} = M.SAMPLES[0];
+    const {name, fences, bottom, top, walls} = STARTERS[0];
     const legacy = {v: 1, name, fences, bottom, top, walls};
     const link = Buffer.from(JSON.stringify(legacy)).toString("base64url");
-    assert.deepEqual(M.fromHash("#map=" + link), M.SAMPLES[0]);
-    assert.deepEqual(M.clean(legacy), M.SAMPLES[0]);
+    assert.deepEqual(M.fromHash("#map=" + link), STARTERS[0]);
+    assert.deepEqual(M.clean(legacy), STARTERS[0]);
     const game = new Game(false, false, null, legacy);
     assert.equal(game.engineCompatible, true);
     assert.equal(game.pawn0.goalRow, 8);
@@ -235,7 +237,7 @@ test("v1 objects and links upgrade with the original board, goals and fence coun
 });
 
 test("compact v2 links preserve custom maps, and goal and barrier placement order doesn't matter", () => {
-    const map = {...M.SAMPLES[3], walls: {bottom: 5, top: 13}, fences: [["h", 0, 0], ["v", 4, 0]]};
+    const map = {...STARTERS[3], walls: {bottom: 5, top: 13}, fences: [["h", 0, 0], ["v", 4, 0]]};
     const copy = M.fromHash("#map=" + M.encode(map));
     assert.deepEqual(copy, map);
     const turned = M.rotate(map);
@@ -372,7 +374,7 @@ test("seeded legal games finish on 5, 9 and 15 square custom boards", () => {
 
 test("non-9x9 records replay for Continue and engine analysis", () => {
     const A = require("../src/js/analysis.js");
-    const map = M.SAMPLES[3], rotated = M.rotate(map);
+    const map = STARTERS[3], rotated = M.rotate(map);
     const g = new Game(false, false, null, rotated);
     const move = [g.getArrOfValidNextPositionTuples()[0], null, null];
     assert.equal(g.doMove(move, true), true);

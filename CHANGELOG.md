@@ -3,6 +3,29 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.27 (2026-12-04)
+
+- **Touch and mouse each work their own way.** On a touchscreen laptop, a mouse click moves at once and a finger tap
+  previews the move and waits for Confirm. Before, the first tap switched everything to Confirm until a reload.
+- **A reload keeps your game.** Refreshing the page reopens the game in progress instead of the start screen.
+
+## 0.17.26 (2026-12-04)
+
+- **Size slider for game modes.** Each game mode has one Size slider from 5×5 to 19×19 instead of two dropdowns.
+  Untick Square to set width and height with a slider each. The picture updates as you drag.
+
+## 0.17.25 (2026-12-04)
+
+- **Game modes.** In Maps, the Default tab is now Game modes: Standard (first to the far side) and Control the
+  center (first to the center square). Each has its own width and height, from 5 to 19, and nothing gets saved as a
+  map. Standard at 9 by 9 is the classic board.
+- **Corner run moved to Public,** at the top of the list. Two lanes, Center box and Zigzag are gone from the app.
+
+## 0.17.24 (2026-12-04)
+
+- **Beat the bot always plays Expert,** whatever level is picked in New game, so every win there counts against
+  the strongest bot.
+
 ## 0.17.23 (2026-12-04)
 
 - **A Beat the bot link.** champagnej.github.io/quoridor-ai/#beat opens the map editor on a blank map. Save the map

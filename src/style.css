@@ -603,6 +603,17 @@ dialog.map_dialog {
     color: var(--text);
     text-align: left;
 }
+/* A game mode row: the picture spans both lines, the size sliders sit under the name (0.17.26). */
+.map_list_row.mode_row { grid-template-areas: "thumb name actions" "thumb size size"; }
+.map_list_row.mode_row > .map_thumb { grid-area: thumb; }
+.map_list_row.mode_row > .map_list_name { grid-area: name; }
+.map_list_row.mode_row > .map_list_actions { grid-area: actions; }
+.map_mode_size { grid-area: size; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; gap: 4px 10px; align-items: center; margin-top: 6px; }
+.map_mode_size .fence_slider { grid-column: 1; height: 32px; }
+.map_mode_size .fence_slider .stepper_label { flex: 0 0 auto; font-size: 13px; color: var(--muted); }
+.map_mode_size output { min-width: 44px; }
+.map_mode_square { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.map_mode_square input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .map_dialog::backdrop { background: var(--bg); }
 .map_dialog button:disabled { opacity: 0.35; }
 .map_dialog h2 { display: flex; align-items: center; height: 44px; margin: 0 0 8px; }
