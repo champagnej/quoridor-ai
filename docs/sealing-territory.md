@@ -216,6 +216,9 @@ well. Before claiming novelty, search the Quoridor AI literature and open-source
 | 12/5 | **0.17.58 / 0.17.59** `balanceProgress`: near-sure moves on region-gate boards ranked by the balance after the move (his route + the bot's best next fence - own route - own exposure + seal-cost difference), not steps gained | his flagged positions: dkn8 ply 17 and 19 (ve13), zvr1 moves 25 and 37-51 | All pass (tests/seal-corridor.test.js). Bot-vs-bot vs 0.17.57 (`balanceProgress` 0): 13×13 3/8 and 2/8, 15×15 3/8, 19×19 3 of the first 6. Kept: against him it fixed every spot he flagged, and bot-vs-bot can't play his strategy |
 | 12/5 | **0.17.60** swing curve from 13×13 (`swingMinCells` 169, was 300) | his 15×15 wins a941 and esnw, where the bot read 99.9% on its start square while he boxed it | esnw ply 13: ve12, forced-walk race +15 (vk7 in the game: 0, his vg12: +15). a941 ply 11: vc12 -1 (hb11 in the game: -15). The race measure itself was unstable here: at caps 16 and 24 vk7 still led, only cap 40 showed the box. Match vs 0.17.59 queued (it went the other way bot-vs-bot at 0.17.53/0.17.56) |
 | 12/5 | one-step dodge check (not kept): re-score the best 8 near-sure moves with the bot's next fence counted after his best one-step answer | 9bfy moves 20-28, his vg2 box | It played hk13, not vg2. At move 20 another fence already adds 4 without vg2, so one move ahead can't see why vg2 first is better. What vg2 buys is the whole three-fence box |
+| 12/5 | match: **0.17.60** (swing from 169 cells) vs 0.17.59 (from 300), bot vs bot, 1 s a move, fresh 100-fence starts | 13×13 and 15×15, 4 starts each, both seats | 0.17.60 won 6 of 16 (3 of 8 on each size). Kept anyway: his games are the test, and the 0.17.53 and 0.17.56 matches had gone the other way (`log/tune/sw-*.txt` in quoridor-walk) |
+| 12/5 | **0.17.63** on 300+ cells (18×18, 19×19): `bigRegionK` 1 (was 0.5) and `sealMinCut` 0.1 | his 19×19 win o6fm, where the bot read 20-65% for itself while losing | Move 89 read 65% → 8% (8000 looks). At moves 45-52 the bot's own seal cost read 1, because the corridor S_6 was its whole half (a "seal" that cuts off nothing). With minCut 0.1 it reads 7-11. Its moves at 44-52 still don't box itself in (hq4, vp9, va18, ho8 are attack fences) |
+| 12/5 | seal-cost prior (`sealPrior`, built, shipped off): each of the mover's fences gets prior credit for lowering its own seal cost, minus lowering his | o6fm moves 44-60 | At 0.5 it changed 1 move of 9 and cost ~15% more time a move. The prior steers looks, but the leaf still credits a half-built wall only 1 step per fence (`sealK`), so the extra looks don't change the pick. Next: credit partial seals in the leaf (Fable asked, 12/5) |
 
 The 26 starts are cylf and py97 at plies 8, 12, 16 (11×11, 20-23 fences), 9qmm and qsji at plies 4 and 8 (11×11 ∞),
 and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move (`harness/advisor/duel-opts.js`).
@@ -259,7 +262,20 @@ and 26zg at plies 4, 8, 12 (9×9 ∞), each played from both seats at 1 s a move
    alone scores +15, below hb10's +24.
 9. **19×19 when he moves first (qm9c, 0.17.60 lost).** A wall race on rows 10 and 11 that the bot mirrored, then broke
    at moves 9 and 15. At 14 his seal cost was 3 to its 5, its va11 cut his to 2, and his vb12 at 20 sealed him and
-   added 8 to its route. It sealed only at 29. Astra is diagnosing it (`log/astra-19/`).
+   added 8 to its route. It sealed only at 29.
+   Astra (12/5, `log/astra-19/answer.md`): the first seal was already lost by move 13. After `he10 hc11` only va11
+   delays his ha11, and after `va11 ha12` none of 597 answers stops both vb11 and vb12. Break the mirror with vg11 at 7,
+   or at 9 instead of hi3. Its proposed `straightSealPick` (credit a straight barrier while its open slots can still
+   cover the row) won the seal race from both seats in its test. It is built for a straight row on this one map, so it
+   is not adopted. The general version of the same idea is leaf credit for a half-built wall (problem 10).
+10. **Box yourself in on an open half (o6fm, his catch).** "it didn't try to box itself in too much", and "51-59 are
+   all mistakes... they do nothing real to seal off the bots side". No single fence cut the bot's region by more than
+   4-8 squares at moves 60-90, so sealing needed a plan of several fences, and the leaf pays for a plan only when its
+   last piece lands. He then cut his own region with single fences at the narrow spots the bot's fences had made
+   (ho6 at 87, then hl3), so the bot's later fences could add nothing to his route.
+11. **Resigning on 19×19.** "your bot isn't resigning.. it's very annoying". Late in o6fm the reads bounce (move 120
+   about 1%, 140 about 10%, 160 about 20%), so the 1%-for-3-moves rule never fires. His region (106 squares vs a route
+   of 80) still counts as exposure, while the forced walk says the bot can add 0 to it.
 
 ## 8. Files
 
