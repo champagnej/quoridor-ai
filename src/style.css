@@ -742,12 +742,17 @@ dialog.map_dialog {
 .analysis_header, .analysis_summary { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
 #analysis_ply { margin-right: auto; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .analysis_nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px 0 12px; }
-.analysis_nav button { height: 44px; padding: 0 2px; }
+.analysis_nav button { display: grid; place-items: center; height: 44px; padding: 0 2px; }
+.analysis_nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.analysis_nav svg .solid { fill: currentColor; stroke: none; }
 .analysis_nav button:disabled { opacity: 0.35; }
 :is(#analysis_best_toggle, #analysis_infinite_toggle) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
 :is(#analysis_best_toggle, #analysis_infinite_toggle) input { margin: 0; }
 #analysis_return { width: 100%; height: 36px; margin-top: 8px; }
-.analysis_summary { justify-content: space-between; }
+/* The lead and win chance on one line, the best move always on its own line: when "Best move" became the longer
+   "Bot pick" the line used to wrap, and the move list under it gained or lost a scrollbar (his catch, 2026-12-04). */
+.analysis_summary { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+.analysis_summary > span { min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #analysis_chance { font-weight: 600; }
 #analysis_best { color: var(--muted); }
 #analysis_lines {
@@ -1074,7 +1079,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .an_toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
 .an_pane #analysis_lines { width: auto; max-height: none; }
 .an_pane #analysis_moves { max-height: none; }
-.an_panes { min-height: 0; }
+.an_panes { min-height: 0; scrollbar-gutter: stable; }
 .an_pane, .an_pane h3 { display: none; }
 #analysis_panel[data-pane="graph"] .an_pane[data-pane="graph"],
 #analysis_panel[data-pane="moves"] .an_pane[data-pane="moves"],
@@ -1159,4 +1164,33 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     [data-theme="light"] .app.analyzing .player_panel { border: 1px solid var(--line); background: none; }
     .analyzing #analysis_panel:not([hidden]) { display: flex; flex-direction: column; align-self: stretch; min-height: 0; border-top: 0; }
     .analyzing .an_panes { flex: 1 1 0; overflow: auto; }
+}
+
+/* New game, Maps, Customize and About: the board sits in a fixed square slot and each map is centred in it. The column
+   used to be as wide as the map, so hovering a narrow or wide map in the list moved the board and the list (his catch,
+   2026-12-04). */
+.app:not(.analyzing):has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) > #board_table_container {
+    display: grid;
+    place-items: center;
+    width: var(--board-table-side-length);
+    height: var(--board-table-side-length);
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .app:not(.analyzing):has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) {
+        grid-template-columns: var(--board-table-side-length) 340px;
+        align-items: start;
+    }
+    /* The panel starts at the board's top edge, and the map list fills the board's height with its own scroll, so
+       the tabs, Back and New map stay in place whichever tab is open (his ask, 2026-12-04). */
+    .app:not(.analyzing):has(#map_list:not([hidden])) #map_list {
+        display: flex;
+        flex-direction: column;
+        height: var(--board-table-side-length);
+    }
+    .app:not(.analyzing):has(#map_list:not([hidden])) #map_rows { flex: 1 1 0; min-height: 0; max-height: none; }
+}
+/* On a phone, About and the map list still need no board (the slot above would otherwise bring it back). */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app:not(.analyzing):has(> #about_box:not(.hidden)) > #board_table_container,
+    .app:not(.analyzing):has(#map_list:not([hidden])) > #board_table_container { display: none; }
 }
