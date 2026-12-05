@@ -64,6 +64,9 @@ class MapEditor {
         this.pick.onclick = () => this.showList();
         this.standard = document.getElementById("map_standard");
         this.standard.onclick = () => this.select(null);
+        this.center = document.getElementById("map_center");
+        this.center.onclick = () => this.select("mode-center");
+        this.sizeFold = document.getElementById("ng_size");
         document.getElementById("map_new").onclick = () => this.edit();
         // My maps and Default maps each get their own page (his ask, 2026-12-03).
         this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
@@ -235,14 +238,15 @@ class MapEditor {
         this.choice = id;
         const saved = this.savedMap;
         if (!saved && id !== "mode-center") this.choice = null;
-        const other = saved || (this.choice === "mode-center" ? this.modeMap("center") : null);
-        const standard = this.modeMap("standard");
-        this.pick.textContent = other ? other.name : "Maps…";
-        this.pick.classList.toggle("selected", !!other);
-        this.pick.setAttribute("aria-pressed", !!other);
-        this.standard.textContent = standard ? standard.name : "Standard";
-        this.standard.classList.toggle("selected", !other);
-        this.standard.setAttribute("aria-pressed", !other);
+        // Standard | Center | Custom maps on New game itself (his ask, 2026-12-05: "merge 'Game modes' to the maps bar"),
+        // with each mode's size folded under Size. Custom maps opens My maps and Public, and shows the picked map's name.
+        const picked = saved ? "custom" : this.choice === "mode-center" ? "center" : "standard";
+        this.pick.textContent = saved ? saved.name : "Custom maps";
+        for (const [button, key] of [[this.standard, "standard"], [this.center, "center"], [this.pick, "custom"]]) {
+            button.classList.toggle("selected", picked === key);
+            button.setAttribute("aria-pressed", picked === key);
+        }
+        this.renderSize(picked === "custom" ? null : picked);
         // A saved map brings its own fence counts; game modes use his usual starting fences.
         if (saved) {
             const {walls} = saved;
@@ -254,8 +258,23 @@ class MapEditor {
         this.persist();
     }
 
+    // Size and Square for the picked game mode, folded under New game's Size button. A custom map brings its own size.
+    renderSize(key) {
+        const toggle = document.getElementById("ng_size_toggle"), rule = document.getElementById("map_rule");
+        toggle.hidden = !key;
+        rule.textContent = key === "center" ? "First to the center square wins" : "";
+        if (!key) {
+            this.sizeFold.hidden = true;
+            toggle.setAttribute("aria-expanded", false);
+            return;
+        }
+        const mode = MapEditor.MODES.find(m => m.key === key), size = this.modes[key];
+        document.getElementById("ng_size_value").textContent = size.w + "×" + size.h;
+        this.sizeFold.replaceChildren(...this.sizeControls(mode));
+    }
+
     // Opens on the page last shown, or My maps once there are any.
-    showList(tab = this.tab ?? (this.saved.length ? "mine" : "modes")) {
+    showList(tab = this.tab ?? (this.saved.length ? "mine" : "public")) {
         this.tab = tab;
         for (const button of this.tabs) {
             const selected = button.dataset.tab === tab;
@@ -272,7 +291,6 @@ class MapEditor {
             rows.appendChild(note);
         }
         if (tab === "public") this.showPublic(rows);
-        else if (tab === "modes") for (const mode of MapEditor.MODES) rows.appendChild(this.modeRow(mode));
         else for (const {id, map} of this.saved) {
             const play = () => {
                 this.select(id);
@@ -334,31 +352,11 @@ class MapEditor {
         {id: "mode-center", key: "center", name: "Control the center", rule: "First to the center square wins"},
     ];
 
-    // A game mode's row: its picture at the chosen size, width and height, and Play.
-    modeRow(mode) {
-        const picture = this.modeMap(mode.key) || QMaps.clean({size: 9});
-        const row = this.row({name: mode.name}, () => {
-            this.select(mode.id);
-            this.closeList();
-        }, null, picture);
-        row.classList.add("mode_row");
-        const rule = document.createElement("small");
-        rule.textContent = " " + mode.rule;
-        row.querySelector(".map_list_name").append(document.createElement("br"), rule);
-        const sizes = document.createElement("div");
-        sizes.className = "map_mode_size";
-        // One size slider, 5x5 to 19x19 (his ask, 2026-12-04: "have a slider going from 5x5-19x19, then have an option
-        // to disconnect the 2 if you want"). Unticking Square gives width and height a slider each.
-        const size = this.modes[mode.key];
-        const save = () => {
-            if (this.choice === mode.id) this.select(mode.id);
-            else this.persist();
-        };
-        const redraw = () => {
-            row.picture = this.modeMap(mode.key) || QMaps.clean({size: 9});
-            row.querySelector(".map_thumb").replaceWith(MapEditor.thumbnail(row.picture));
-            if (MapEditor.canHover() && row.matches(":hover, :focus-within")) this.view.previewMap(row.picture);
-        };
+    // One size slider, 5x5 to 19x19 (his ask, 2026-12-04: "have a slider going from 5x5-19x19, then have an option to
+    // disconnect the 2 if you want"). Unticking Square gives width and height a slider each. The board beside New
+    // game shows the size as it changes.
+    sizeControls(mode) {
+        const size = this.modes[mode.key], parts = [];
         const sliders = size.split ? [["w", "Width"], ["h", "Height"]] : [["wh", "Size"]];
         for (const [dim, label] of sliders) {
             const box = document.createElement("div"), name = document.createElement("span");
@@ -369,18 +367,21 @@ class MapEditor {
             Object.assign(input, {type: "range", min: QMaps.SIZES[0], max: QMaps.SIZES.at(-1), step: 2,
                 value: dim === "h" ? size.h : size.w});
             input.setAttribute("aria-label", mode.name + " " + label.toLowerCase());
-            const show = () => out.textContent = dim === "wh" ? size.w + "×" + size.h : String(size[dim]);
+            const show = () => {
+                out.textContent = dim === "wh" ? size.w + "×" + size.h : String(size[dim]);
+                document.getElementById("ng_size_value").textContent = size.w + "×" + size.h;
+            };
             show();
             input.oninput = () => {
                 const n = Number(input.value);
                 if (dim === "wh") size.w = size.h = n;
                 else size[dim] = n;
                 show();
-                redraw();
+                this.view.previewMap();
             };
-            input.onchange = save;
+            input.onchange = () => this.persist();
             box.append(name, input, out);
-            sizes.appendChild(box);
+            parts.push(box);
         }
         const square = document.createElement("label"), tick = document.createElement("input");
         square.className = "map_mode_square";
@@ -388,18 +389,15 @@ class MapEditor {
         tick.checked = !size.split;
         tick.onchange = () => {
             size.split = !tick.checked;
-            if (!size.split) {
-                size.h = size.w;
-                save();
-            } else this.persist();
-            const fresh = this.modeRow(mode);
-            row.replaceWith(fresh);
-            fresh.querySelector(".map_mode_square input").focus();
+            if (!size.split) size.h = size.w;
+            this.persist();
+            this.renderSize(mode.key);
+            this.view.previewMap();
+            this.sizeFold.querySelector(".map_mode_square input").focus();
         };
         square.append(tick, "Square");
-        sizes.appendChild(square);
-        row.insertBefore(sizes, row.querySelector(".map_list_actions"));
-        return row;
+        parts.push(square);
+        return parts;
     }
 
     closeList() {

@@ -29,6 +29,7 @@
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
+            try { const v = localStorage.getItem("quoridorNgV"); if (/^[ABC]$/.test(v || "")) document.documentElement.dataset.ngv = v; } catch (e) { /* storage blocked */ }
         })();
     </script>
 
@@ -60,7 +61,6 @@
             <button type="button" class="back_button" id="analysis_exit">Back to play</button>
             <div class="brand">Quoridor</div>
             <div class="topbar_actions">
-                <button type="button" id="restart_button" class="nav_button">New game</button>
                 <button type="button" id="about_button" class="icon_button" aria-label="About and your games">?</button>
             </div>
         </header>
@@ -69,7 +69,6 @@
         <nav class="rail" aria-label="Main">
             <div class="rail_brand" aria-hidden="true">Q</div>
             <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
-            <button type="button" data-go="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Theme</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16.2v.1"/></svg>About</button>
             <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
@@ -99,55 +98,65 @@
         </div>
             <div class="fade_box in setup_box" id="new_game_box">
                 <div class="card">
-                    <button type="button" class="close hidden" id="new_game_back" aria-label="Back to the game">&times;</button>
                     <div id="new_game_main">
                     <div class="ng_head">
                         <h2>New game</h2>
-                        <p class="warning hidden" id="new_game_warning">Starting a new game resigns the one in progress.</p>
+                    </div>
+                    <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one").
+                         Comparison build: html[data-ngv] A, B or C lays out how Beat the bot starts. -->
+                    <div class="segmented ng_mode" id="ng_mode" role="group" aria-label="Game">
+                        <button type="button" data-mode="play">Play</button>
+                        <button type="button" data-mode="challenge"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span class="ng_challenge_name">Beat the bot</span></button>
                     </div>
                     <div class="ng_group ng_level">
-                    <div class="field_label">Bot level</div>
-                    <div class="segmented" id="level_picker">
-                        <button type="button" class="ai_level" id="novice_level">Novice</button>
-                        <button type="button" class="ai_level" id="average_level">Average</button>
-                        <button type="button" class="ai_level" id="good_level">Good</button>
-                        <button type="button" class="ai_level" id="strong_level">Strong</button>
-                        <button type="button" class="ai_level" id="expert_level">Expert</button>
-                    </div>
-                    <p class="device_note hidden" id="slow_device_note"></p>
+                        <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
+                        <div class="level_slider" id="level_slider">
+                            <input type="range" id="level_value" min="0" max="4" step="1" value="2" aria-labelledby="level_label">
+                            <output class="level_bubble" for="level_value" id="level_bubble">Good</output>
+                        </div>
+                        <div class="level_ends" aria-hidden="true"><span>Novice</span><span>Expert</span></div>
+                        <p class="device_note hidden" id="slow_device_note"></p>
                     </div>
                     <div class="ng_group ng_map">
-                    <div class="map_setup">
-                        <div class="map_choice">
+                        <div class="field_row">
                             <div class="field_label" id="map_label">Map</div>
-                            <!-- Standard is always one tap away; the other button opens the map list (his ask, 2026-12-03). -->
-                            <div class="segmented" id="map_picker" role="group" aria-labelledby="map_label">
-                                <button type="button" id="map_standard">Standard</button>
-                                <button type="button" id="map_pick">Maps…</button>
-                            </div>
+                            <button type="button" class="ng_more" id="ng_size_toggle" aria-expanded="false" aria-controls="ng_size">Size <b id="ng_size_value">9×9</b></button>
                         </div>
-                    </div>
-                    <p class="map_import_status" id="map_import_status" role="status"></p>
+                        <!-- Game modes live here now, with no trip to the map list (his ask, 2026-12-05). -->
+                        <div class="segmented" id="map_picker" role="group" aria-labelledby="map_label">
+                            <button type="button" id="map_standard">Standard</button>
+                            <button type="button" id="map_center">Center</button>
+                            <button type="button" id="map_pick">Custom maps</button>
+                        </div>
+                        <p class="ng_hint" id="map_rule"></p>
+                        <div class="ng_fold" id="ng_size" hidden></div>
+                        <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
                     <div class="ng_group ng_options">
-                    <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
-                    <div class="fence_picker">
-                        <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">You</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for you"><output>10</output></div>
-                        <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Bot</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for the bot"><output>10</output></div>
-                        <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
+                        <div class="field_row">
+                            <div class="field_label">Starting fences <span class="field_hint hidden" id="odds_note">odds game, not rated</span></div>
+                            <button type="button" class="ng_more" id="ng_handicap_toggle" aria-expanded="false" aria-controls="ng_handicap">Handicap <b id="ng_handicap_value">off</b></button>
+                        </div>
+                        <div class="stepper fence_slider" id="fences_both"><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences, both colors"><output>10</output></div>
+                        <!-- Fences and head start belong to a color, like the map editor's (his ask, 2026-12-05). -->
+                        <div class="ng_fold fence_picker" id="ng_handicap" hidden>
+                            <div class="stepper fence_slider" id="fences_human"><span class="stepper_label">White</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
+                            <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label">Black</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
+                            <div class="stepper fence_slider" id="head_start"><label class="stepper_label" for="head_start_value">Head start</label><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-valuetext="Even"><output for="head_start_value">Even</output></div>
+                        </div>
                     </div>
-                    </div>
-                    <div class="side_picker" role="group" aria-label="Your pawn">
+                    <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
-                        <button type="button" class="side_button" id="play_bot_picks"><span>Beat the bot<small>Expert picks the side it thinks wins</small></span></button>
+                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Beat the bot</span><small>Design any map. The bot picks its side. Can you win?</small></span></button>
                     </div>
+                    <p class="ng_hint ng_challenge_line" id="ng_challenge_line">Design any map. The bot picks its side. Can you win?</p>
+                    <button type="button" class="primary_button ng_start" id="ng_start" hidden>Start</button>
                     </div>
                     <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
                     <div class="map_page" id="map_list" hidden>
                         <h2 id="map_list_title">Maps</h2>
                         <div class="segmented" id="map_tabs" role="group" aria-label="Which maps">
-                            <button type="button" data-tab="modes">Game modes</button>
                             <button type="button" data-tab="mine">My maps</button>
                             <button type="button" data-tab="public">Public</button>
                         </div>

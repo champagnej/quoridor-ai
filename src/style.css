@@ -220,7 +220,6 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #board_table_container { justify-self: center; }
-.app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #restart_button { visibility: hidden; }
 /* The map list needs the room on a phone; the board comes back with the settings. */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app:has(#map_list:not([hidden])) #board_table_container { display: none; }
@@ -525,8 +524,6 @@ button.button.hidden, input.hidden { display: none; }
 .side_button small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
 #play_first { background: var(--accent); color: var(--accent-text); }
 #play_first small { color: inherit; opacity: 0.7; }
-#play_bot_picks { grid-column: 1 / -1; height: 44px; justify-content: center; background: none; }
-#play_bot_picks span { display: flex; gap: 8px; align-items: baseline; }
 .swatch { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .swatch.light { background: var(--pawn-light); box-shadow: var(--symbol-light-shadow); }
 .swatch.dark { background: var(--pawn-dark); box-shadow: 0 0 0 1px var(--muted); }
@@ -589,7 +586,7 @@ button.button.hidden, input.hidden { display: none; }
 .card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
 .map_page h2 { margin-bottom: 12px; }
-#map_tabs { grid-template-columns: 1fr 1fr 1fr; margin-bottom: 8px; }
+#map_tabs { grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
 #map_rows { max-height: min(56svh, 520px); overflow: auto; }
 .map_list_row {
     display: grid;
@@ -975,13 +972,13 @@ button.armed, button.armed:hover { background: var(--danger) !important; color: 
 .rail svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rail svg .fill { fill: currentColor; stroke: none; }
 /* Where you are: Play unless a page is open. */
-.app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) .rail [data-go="play"],
-.app:has(> #new_game_box:not(.hidden)) .rail [data-go="new"],
+.app:not(.analyzing):not(:has(> :is(#customize_box, #about_box):not(.hidden))) .rail [data-go="play"],
 .app:has(> #customize_box:not(.hidden)) .rail [data-go="look"] { color: var(--text); background: var(--surface-2); }
 body:has(#about_box:not(.hidden)) .rail button { color: var(--muted); background: none; }
 body:has(#about_box:not(.hidden)) .rail [data-go="about"] { color: var(--text); background: var(--surface-2); }
 /* No game yet: nothing to go back to. */
-.app:has(#new_game_back.hidden):has(> #new_game_box:not(.hidden)) .rail :is([data-go="play"], [data-go="zen"]) { opacity: 0.35; pointer-events: none; }
+/* Zen only while a game is on (his ask, 2026-12-05). It is last in the rail, so nothing else moves when it comes and goes. */
+.app:not(.game_on) .rail [data-go="zen"] { display: none; }
 /* The rail replaces the header's buttons, New game's close button and About's link to Customize. */
 .app:not(.analyzing) .topbar { display: none; }
 .setup_box button.close { display: none; }
@@ -1083,9 +1080,79 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .analyzing .rail { display: flex; }
 
 /* ---------- New game ---------- */
-.ng_head h2 + .warning { margin-top: 2px; }
 #new_game_main .field_label:first-child { margin-top: 12px; }
+/* A label with its fold-out on the right: Map ... Size 9×9, Starting fences ... Handicap off. */
+.field_row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.field_row .field_label { margin-bottom: 6px; }
+.ng_more { display: inline-flex; align-items: baseline; gap: 4px; height: 32px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.ng_more b { color: var(--text); font-weight: 600; }
+.ng_more::after { content: "›"; display: inline-block; margin-left: 2px; transition: transform .15s; }
+.ng_more[aria-expanded="true"]::after { transform: rotate(90deg); }
+.ng_more[hidden] { display: none; }
+.ng_fold { margin-top: 6px; padding: 4px 12px; border-radius: 12px; background: var(--surface-2); }
+.ng_fold[hidden], #ng_size[hidden] { display: none; }
+#ng_size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+#ng_size .fence_slider { grid-column: 1; }
+#ng_size .fence_slider .stepper_label { flex: 0 0 52px; }
+#ng_size .map_mode_square { grid-column: 2; grid-row: 1; }
+.ng_hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.ng_hint:empty { display: none; }
+#map_picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#map_picker button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 6px; }
+/* A custom map shows its White and Black counts and head start, as before (his call); no Handicap fold. */
+.custom_map #fences_both, .custom_map #ng_handicap_toggle { display: none; }
+.custom_map #ng_handicap[hidden] { display: grid; }
+.custom_map #ng_handicap { padding: 0; background: none; }
 
+/* Bot level: one slider, Novice to Expert, its name riding above the thumb (his ask, 2026-12-05). */
+.level_slider { position: relative; --thumb: 84px; }
+.level_slider input { display: block; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.level_slider input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--surface-2); }
+.level_slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--surface-2); }
+.level_slider input::-webkit-slider-thumb { width: var(--thumb); height: 34px; margin-top: -14px; border: 0; background: transparent; -webkit-appearance: none; appearance: none; }
+.level_slider input::-moz-range-thumb { width: var(--thumb); height: 34px; border: 0; background: transparent; }
+.level_slider input:disabled { cursor: not-allowed; }
+/* The level's name is the thumb. */
+.level_bubble { position: absolute; top: 50%; left: calc(var(--thumb) / 2 + var(--at, 0.5) * (100% - var(--thumb))); width: var(--thumb); height: 32px; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 16px; background: var(--accent); color: var(--accent-text); font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.level_slider:has(input:focus-visible) .level_bubble { outline: 2px solid var(--text); outline-offset: 2px; }
+.level_slider:has(input:disabled) .level_bubble { background: var(--text); color: var(--bg, var(--surface)); }
+.level_ends { display: flex; justify-content: space-between; margin-top: -6px; font-size: 12px; color: var(--muted); }
+.ng_lock { font-weight: 400; }
+#new_game_main .ng_level .field_label { margin-bottom: 0; }
+
+/* Beat the bot: the app's challenge (his ask, 2026-12-05: "make the beat the bot button look cooler"). It is a mode:
+   the level locks at Expert, and one Start button begins (his ask: "it locks it to Expert"). */
+.ng_icon { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ng_icon .fill { fill: currentColor; }
+.ng_mode, .ng_challenge_line { display: none; }
+.ng_start { width: 100%; height: 52px; margin-top: 10px; font-size: 16px; }
+.ng_start[hidden] { display: none; }
+.ng_start:disabled { opacity: 0.7; }
+/* A: White and Black start at once; Beat the bot is its own card under them, outlined like a challenge. */
+#play_bot_picks { grid-column: 1 / -1; height: auto; min-height: 56px; padding: 10px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); }
+#play_bot_picks .ng_icon { color: var(--accent); width: 26px; height: 26px; }
+#play_bot_picks > span { display: block; }
+#play_bot_picks.selected { border-style: solid; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* The bot picks the color, so White and Black step aside until Beat the bot is tapped off. */
+.challenge :is(#play_first, #play_second) { display: none; }
+/* B: Play | Beat the bot as two tabs on top; in the challenge tab one Start button replaces the colors. */
+:root[data-ngv="B"] .ng_mode { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
+:root[data-ngv="B"] .ng_mode button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+:root[data-ngv="B"] .ng_mode .ng_icon { width: 18px; height: 18px; }
+:root[data-ngv="B"] #play_bot_picks { display: none; }
+:root[data-ngv="B"] .challenge .ng_challenge_line { display: block; }
+:root[data-ngv="B"] .challenge .side_picker { display: none; }
+:root[data-ngv="B"] .ng_head { display: none; }
+/* C: pick White, Black or Bot picks, then one Start button for every game. */
+:root[data-ngv="C"] .side_picker { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+:root[data-ngv="C"] :is(#play_first, #play_second, #play_bot_picks) { flex-direction: column; justify-content: center; gap: 4px; height: 64px; padding: 0 6px; text-align: center; background: var(--surface-2); color: var(--text); border: 0; }
+:root[data-ngv="C"] .side_button small { display: none; }
+:root[data-ngv="C"] #play_bot_picks { border: 1.5px dashed var(--accent); }
+:root[data-ngv="C"] #play_bot_picks { grid-column: auto; min-height: 0; padding: 0 6px; }
+:root[data-ngv="C"] .side_button:is(.picked, .selected) { box-shadow: 0 0 0 2px var(--accent); }
+:root[data-ngv="C"] #play_bot_picks.selected { border-style: solid; }
+:root[data-ngv="C"] .challenge :is(#play_first, #play_second) { display: flex; }
+:root[data-ngv="C"] .challenge .ng_challenge_line { display: block; }
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }
