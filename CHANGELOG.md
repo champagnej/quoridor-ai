@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.29 (2026-12-04)
+
+- **A stronger Expert on boards other than 9×9 (bot 0.17.29).** Two fixes to how it values fences:
+  - With many fences, a fence it could place no longer counts for more than the same fence placed, and a fence
+    across its own path no longer raises its score. On 15×15 it read 100% after blocking itself while behind; now 5%.
+  - Spare fences count only while they can still lengthen your path. Once your route is sealed they count for
+    nothing, so it stops showing 50-80% while several steps behind.
+  - Against the old Expert on 7×7 Control the center with 10 fences it won 8 of 12. The win % now tracks the race.
+
 ## 0.17.28 (2026-12-04)
 
 - **The analysis graph no longer copies the result back to move 1.** A best move used to hand back the chance after it

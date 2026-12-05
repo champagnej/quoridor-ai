@@ -354,13 +354,13 @@ class State {
     pathAttack(p, map, otherMap, withSetups) {
         const {delta, edgeFences} = this.shape, {open, fences, pathQueue: queue, pathSeen: seen, attackFences: tried} = this;
         const start = this.pos[p];
-        if (map[start] === 0 || map[start] === UNREACHED) return {count: 0, steps: 0};
+        if (map[start] === 0 || map[start] === UNREACHED) return {count: 0, steps: 0, biggest: 0};
         const minimum = this.rules.detour[p];
         seen.fill(0);
         tried.fill(0);
         seen[start] = 1;
         queue[0] = start;
-        let head = 0, tail = 1, count = 0, steps = 0, setups = 0, openBands = 0;
+        let head = 0, tail = 1, count = 0, steps = 0, biggest = 0, setups = 0, openBands = 0;
         for (let level = map[start] - 1; level >= 0; level--) {
             let edges = 0, first = -1, second = -1, canSetUp = withSetups;
             const end = tail;
@@ -398,13 +398,14 @@ class State {
                 best = Math.max(best, gain);
             }
             steps += best;
+            biggest = Math.max(biggest, best);
             if (canSetUp && edges === 2 && best === 0) setups++;
         }
         if (!count) {
             const gain = this.missedAttack(p, map, otherMap);
-            if (gain > 0) { count = 1; steps = gain; }
+            if (gain > 0) { count = 1; steps = gain; biggest = gain; }
         }
-        return withSetups ? {count, steps, setups, openness: openBands / map[start]} : {count, steps};
+        return withSetups ? {count, steps, biggest, setups, openness: openBands / map[start]} : {count, steps, biggest};
     }
 
     attackability(withSetups = false) {
