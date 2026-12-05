@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.74 (2026-12-05)
+
+- **On 19×19 and 18×18 with more than 10 fences each, the bot plays the seal race.** In your center wins (mfme and
+  4sz9) its attack fences became the walls of your seal, and it never sealed its own half. Now each side is scored
+  by the fences it still needs to wall its open room off, plus 2 steps for every turn the other side is sealed first.
+  The search also looks at fences that wall the route an attack would push you into, like your hr11. In 4sz9 it no
+  longer plays vm9 at move 17 or hp8 at move 21. Games with 10 fences or fewer are unchanged. Bot 0.17.74.
+
 ## 0.17.73 (2026-12-05)
 
 - **Look is now Theme.** The side bar's button, its page title and the Settings button all say Theme.
