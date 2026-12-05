@@ -68,6 +68,12 @@ const DEFAULTS = {
     sealShare: 0.75,      // ...seal cost only counts for a side whose region is over this share of the board (the opening wall race)
     boxPrice: 0,          // ...the box (State.boxCut): steps per open edge around the area a side can wall off, a fence closes two (0 = off). Off in 0.17.64: at 0.75 it read 78% at o6fm move 90, but against an attacker who answers (boxrace.js, greedy) the box lost by 10-17, and his own counterplay was the point ("i could still do a lot more damage to it than it can to me")
     boxPrior: 1,          // ...prior credit per box step a fence takes off: its own box edges closed, minus his
+    boxRate: 0,           // ...steps he can make of a square inside a room along the route (0 = regionRate, the old rule). o6fm 113-143: 28 steps from a 48-square room
+    bigMarginRoom: 0,     // ...1: the finish margin (scoreWeight) also counts the open-room balance, so a lost position still tells a seal from a walk
+    lockedRace: 1,        // 18x18 and 19x19: when no single fence or setup can lengthen either route, the fences in hand change
+                          // nothing, so the leaf scores it as a pure race (raceScale, as with no fences left). o6fm 143-239:
+                          // 8 behind with nothing to change read 1.6% a leaf, 2.6% at the root (0 = off)
+    bigAttackTerms: 1,    // ...0: the open room (regionBalance) alone counts what the other side's fences can still do (no spare-fence and threat terms)
     boxPriorVisits: 64,   // ...given once a node has this many visits
     robustPick: 0.05,     // boards of robustMinCells+: a root move with robustShare of the top visits that reads this much higher is played instead (0 = off). 10/16 vs 0.17.53 on 15x15+19x19
     robustShare: 0.5,
@@ -564,6 +570,10 @@ class Bot {
         const reusedId = o.reuse && !fullOpening ? this.reuseRoot(rootState) : -1;
         pool = this.pool || pool; // reuseRoot may have compacted this.pool
         const rootId = reusedId >= 0 ? reusedId : this._resetPoolToRoot(pool);
+        // 18x18 and 19x19 (bigMarginRoom): the finish margin also counts the open-room balance, so when every move reads
+        // lost the margin still tells sealing (o6fm 113: route unchanged, room 48 squares smaller) from walking (one step).
+        this.marginRoom = o.bigMarginRoom > 0 && rootState.generic && rootState.shape.cells >= o.bigMinCells;
+        if (this.marginRoom) this.setBoxes(o.boxPrice > 0 ? rootState : null);
         if (pool.score) this._centerScore(pool.score, rootState);
 
         // Little known about this position (a surprise reply, or no tree after an undo): think longer.
@@ -577,8 +587,8 @@ class Bot {
         // Its own last move in this game said it has no chance: think half as long, Expert too (his ask, 2026-12-03).
         // Only a move or two back, so a new game or an undo never inherits it.
         const last = this.lastStats, gap = last && last.turn !== undefined ? rootState.turn - last.turn : -1;
-        // 0.17.64: 3%, not 1%. On 19x19 a lost read settles near 2-3% (o6fm moves 142-239), so every lost move still took 5 s.
-        const hopeless = gap >= 1 && gap <= 4 && last.winRate <= 0.03;
+        // 1% (3% in 0.17.64 only, while a dead-lost 19x19 race still read 2-3%; lockedRace fixed that in 0.17.65).
+        const hopeless = gap >= 1 && gap <= 4 && last.winRate <= 0.01;
         if (pawnOnly) timeMs = o.timeMs / 3;
         else if (hopeless) timeMs = o.timeMs / 2;
         if (!pawnOnly && !hopeless && o.coldTimeMs > timeMs && known < 0.5 * this.lastRate * o.timeMs) timeMs = o.coldTimeMs;
@@ -682,7 +692,8 @@ class Bot {
         if (delaySide !== -1) this.scoreWallW = 0;
         const delayCenter = delaySide === -1 ? 0 : this._finishTurns(s, delaySide);
         const t = s.turn & 1;
-        const margin = this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1));
+        let margin = this.estimatedMargin(s, s.dist(t), s.dist(t ^ 1));
+        if (this.marginRoom) { const a = this.reserveBalance(s); if (a !== null) margin += t === 0 ? a : -a; }
         // Keep the center in pawn 0's view so a turn change alone does not discard score samples.
         const center = t === 0 ? margin : -margin;
         // A change in what the score rewards also makes the old samples go stale.
@@ -1204,7 +1215,7 @@ class Bot {
             tmp.play(ch.move);
             return tmp.dist(op) - opDist;
         };
-        if (gain(best) > 0) return best;
+        if (gain(best) > 0 || this.closesOwnBox(rootState, best.move)) return best;
         let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
         for (const ch of root.children) {
             if (ch.n === 0) continue;
@@ -1277,6 +1288,9 @@ class Bot {
         const kept = this._dropEmptyWall(root, rootState, best);
         if (kept !== best) return kept;
         if (best.move >= h0 && bestMean < this.o.marginFrom) return best;
+        // 18x18 and 19x19 with bigMarginRoom: the search's own score counts the open room, and the gains below don't
+        // (o6fm 113: vm12 led the search at 1.2% and this swapped in the step c19 at 0.5%). The search's pick stands.
+        if (this.marginRoom) return best;
         const floor = losing ? -Infinity : bestMean - this.o.progressMargin;
         const wallsMayReplace = !losing && bestMean >= this.o.marginFrom;
         let pick = best, pickGain = gain(best);
@@ -1672,7 +1686,7 @@ class Bot {
         this.boxKeep = null;
         if (!root) return;
         const o = this.o, cells = root.shape.cells;
-        const rate = Math.round(100 * this.regionWeight(root) * o.regionRate), price = Math.round(100 * o.boxPrice);
+        const rate = Math.round(100 * this.regionWeight(root) * (o.boxRate > 0 ? o.boxRate : o.regionRate)), price = Math.round(100 * o.boxPrice);
         this.boxes = [root.boxCut(0, rate, price), root.boxCut(1, rate, price)];
         const keep = new Uint8Array(cells), cols = root.shape.cols;
         for (const box of this.boxes) {
@@ -1684,6 +1698,17 @@ class Bot {
             }
         }
         this.boxKeep = keep;
+    }
+
+    // A fence that closes an open edge of the mover's own box is not empty, even when it changes no route
+    // (o6fm 119: vm19 vm17 vm15 vm13 sealed a 48-square room with both routes unchanged).
+    closesOwnBox(s, move) {
+        const box = this.marginRoom && this.boxes ? this.boxes[s.turn & 1] : null, h0 = s.H0 ?? H0;
+        if (!box || move < h0) return false;
+        const before = this.boxOpen(s, box), tmp = (this.boxTmp = this.boxTmp || new this.s.constructor());
+        tmp.copyFrom(s);
+        tmp.play(move);
+        return this.boxOpen(tmp, box) < before;
     }
 
     boxOpen(s, box) {
@@ -2013,6 +2038,7 @@ class Bot {
 
     reserveBalance(s) {
         this.leafSwing = 0;
+        this.leafLocked = false;
         const w0 = s.wallsLeft[0], w1 = s.wallsLeft[1], max = Math.max(w0, w1);
         if (max === 0) return null;
         const high = attackWeight(max);
@@ -2022,6 +2048,12 @@ class Bot {
         // A fence in hand is worth what it can still add: nothing once his route is sealed, with no
         // single fence that lengthens it and no open ground to build a wall in.
         const perFence = this.o.wallWeight, open = a => a.count > 0 || a.setups > 0;
+        this.leafLocked = this.o.lockedRace > 0 && s.shape.cells >= this.o.bigMinCells && !open(a0) && !open(a1);
+        // 18x18 and 19x19 with bigAttackTerms 0: the open room along each route (regionBalance, with the box) is the
+        // one measure of what the other side's fences can still do. The terms below count it a second time and know
+        // nothing about a box, so at o6fm move 119 the four fences that sealed the bot's open room (vm19 vm17 vm15
+        // vm13: region 144 -> 96, route unchanged) read the same 2% as walking.
+        if (this.o.bigAttackTerms === 0 && this.o.regionK > 0 && s.shape.cells >= this.o.bigMinCells) return this.regionBalance(s, w0, w1, open(a0), open(a1));
         const spare = SPARE_FENCE * (Math.min(open(a1) ? w0 : 0, 10) - Math.min(open(a0) ? w1 : 0, 10));
         const direct = both > 0 ? both * (attackPressure(a1, w0) - attackPressure(a0, w1)) : 0;
         const available = one > 0 ? one * (availableFenceSteps(a1, w0, perFence) -
@@ -2055,7 +2087,10 @@ class Bot {
                 const box = big && this.boxes ? this.boxes[p] : null;
                 if (box && !box.inA[s.pos[p]]) {
                     const left = this.boxOpen(s, box);
-                    if (left > 0) e = Math.min(e, o.regionRate * Math.max(0, spare - box.size) + o.boxPrice * left / weight);
+                    // The room counts the lesser of what he can make of it (boxRate a square) and what closing it costs
+                    // (boxPrice an open edge), so each fence that closes two edges takes 2 x boxPrice off at once.
+                    if (left > 0) e = o.boxRate > 0 ? o.regionRate * Math.max(0, spare - box.size) + Math.min(o.boxRate * box.size, o.boxPrice * left / weight)
+                        : Math.min(e, o.regionRate * Math.max(0, spare - box.size) + o.boxPrice * left / weight);
                 }
                 return Math.min(e, w);
             };
@@ -2074,7 +2109,8 @@ class Bot {
         const o = this.o, t = s.turn & 1;
         const diff = (t === 0 ? d1 - d0 : d0 - d1) + (s.generic ? s.extra[t] - s.extra[t ^ 1] : 0);
         if (wantMargin) {
-            const margin = this.estimatedMargin(s, t === 0 ? d0 : d1, t === 0 ? d1 : d0);
+            let margin = this.estimatedMargin(s, t === 0 ? d0 : d1, t === 0 ? d1 : d0);
+            if (this.marginRoom && attack !== null) margin += t === 0 ? attack : -attack;
             this.leafMargin = t === mover ? margin : -margin;
         }
         let v;
@@ -2082,6 +2118,11 @@ class Bot {
             v = (diff >= -80 && diff <= 80)
                 ? this.raceLut[diff + 80]
                 : 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo)));
+        } else if (attack !== null && this.leafLocked) {
+            // Nothing either side holds can lengthen a route: a pure race, as if nobody had fences left. The smooth
+            // curve below is for races fences can still swing; on it 8 steps behind read 1.6%, never 0 (his ask, 12/5:
+            // "why does it even think it has any chance at all?", o6fm move 143).
+            v = 1 / (1 + Math.exp(-o.raceScale * (diff + o.tempo + (t === 0 ? attack : -attack))));
         } else if (attack !== null) {
             // A lead counts for less while the race can still swing a lot (19x19 with ~90 fences each). Without
             // this the side a few steps behind reads 0%, sees every move as equal and stops fighting (12/5).

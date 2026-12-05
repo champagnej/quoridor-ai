@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.65 (2026-12-05)
+
+- **A dead-lost race reads 0%, so the bot gives up at 1% again.** From move 143 of your o6fm win, no fence by either side
+  could change either route. It needed 97 steps to your 89, so it could only lose. It still read 2.6%, because it scored
+  the step gap on a smooth curve made for races fences can still swing. Now a race nobody can change is scored like one
+  with no fences left, and it reads 0.0% from move 141. The give-up offer and quick moves are back at 1% (3% in 0.17.64).
+  Bot 0.17.65.
+- **About shows what changed in each version.** Under Versions there's a link to the full list of changes, each with a
+  link to play that version, and a line saying what the current version added.
+
 ## 0.17.64 (2026-12-05)
 
 - **On 19×19 (and 18×18) the bot knows when it's lost, and offers to give up.** In your o6fm win it read 18-26% for
