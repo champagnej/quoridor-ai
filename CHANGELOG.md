@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.52 (2026-12-05)
+
+- **On big boards, a small lead no longer reads as a sure win.** On 19×19 with about 90 fences each, the bot read
+  0% or 100% with routes only a few steps apart, even though the margin could still swing by 100 steps. The side that
+  thought it had lost then just walked while the other side mazed it, with 60 to 75 fences unused. Now the win-chance
+  curve flattens while the race can still swing a lot, measured by how far each side's fences can still stretch the
+  other's walk. Once both sides are sealed in, the curve is as steep as before. Against 0.17.51 it won 5 of 8 on
+  19×19 and 13 of 26 on 11×11 and 9×9. 7×7 and 9×9 with 20 fences or fewer play exactly as before. Bot 0.17.52.
+
 ## 0.17.51 (2026-12-05)
 
 - **The bot now knows about sealing, your idea.** You asked how far each side could be forced to walk if the other
