@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.58 (2026-12-05)
+
+- **On big boards, a bot that is sure it's winning now makes its lead safe instead of walking.** In your 13×13 win it
+  read 100% from move 13 on and kept stepping forward, while you fenced its route from 18 to 36 steps and then sealed
+  your own side. At your ply 17, ve13 would have sealed its corridor, so your fences could add 12 steps instead of 55.
+  When every move reads as a win, it now plays the move that most improves the whole balance: both routes, what each
+  side's fences can still add, and seal cost. At ply 17 that is ve13. 7×7 and 9×9 with 20 fences or fewer are
+  unchanged. Bot 0.17.58.
+
 ## 0.17.57 (2026-12-05)
 
 - **Two fixes to the pick rule, found by an outside review.** The search used to stop early once the most-searched

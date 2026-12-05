@@ -72,6 +72,7 @@ const DEFAULTS = {
     parry: 1,             // generic PUCT: also try still-legal fences explored on this player's previous turn (Astra, 2026-12-05: his answer vf4 at py97 ply 17 went from 146 visits to 26,532)
     pathCut: 0,           // other sizes (off until tested): prior credit, in steps, for a fence that cuts the other side's route without lengthening it
     progressMargin: 0.05, // among moves scoring within this of the top choice, take the one that gains the most steps
+    balanceProgress: 1,   // region-gate boards: among near-sure wins, play the move that most improves the full balance (0 = steps gained)
     marginFrom: 0.95,     // a near-sure win (his rule, 2026-12-01): from here a wall that gains more steps may replace a step
     reuse: 1,             // keep the searched subtree between moves (1 = on)
     maxNewSolves: 3,      // exact no-walls endgame solves allowed per move (each about 10-30 ms)
@@ -1228,10 +1229,24 @@ class Bot {
         const opDist = rootState.dist(op);
         const tmp = (this.gainState = this.gainState || new this.s.constructor());
         const h0 = rootState.H0 ?? H0;
+        // His catch (2026-12-05, his 13x13 win dkn8): with unlimited fences every move read 99-100%, so "most steps
+        // gained" picked a walk each time. At ply 17 ve13 would have sealed its corridor (what his fences could add
+        // to its walk: 55 -> 12 steps, forced-walk race behind 6 -> ahead 47), and it stepped to h13 instead. On the
+        // region-gate boards, progress is the leaf's full balance after the move: routes, what each side's fences
+        // can still add (region exposure) and seal cost. 7x7 and 9x9 with 20 or fewer fences keep the step count.
+        const regionGate = this.o.balanceProgress && rootState.generic &&
+            (rootState.shape.cells > 81 || (rootState.wallsLeft[0] > 20 && rootState.wallsLeft[1] > 20));
+        const balance = st => {
+            const v = st.dist(1) - st.dist(0) + this.regionBalance(st, st.wallsLeft[0], st.wallsLeft[1]);
+            return t === 0 ? v : -v;
+        };
+        let base = 0;
+        if (regionGate) { tmp.copyFrom(rootState); base = balance(tmp); }
         const gain = ch => {
-            if (ch.move < h0) return here - map[ch.move];
             tmp.copyFrom(rootState);
             tmp.play(ch.move);
+            if (regionGate) return balance(tmp) - base;
+            if (ch.move < h0) return here - map[ch.move];
             return tmp.dist(op) - opDist;
         };
         // His rule (2026-12-03): a lost bot never places a fence that does nothing (see _dropEmptyWall).
