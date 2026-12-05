@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.68 (2026-12-05)
+
+- **Maps have a White piece and a Black piece.** The map editor no longer says You or Bot: it has White start, Black
+  start, White goal, Black goal, and Starting fences for White and for Black. So an uneven map can be balanced by
+  giving one color more fences.
+- **A pawn's color is the piece it plays, not who moves first.** You play White unless Beat the bot hands you the
+  map's other end, and then you're Black. Who moves first is a separate choice, so Black can move first. New game's
+  buttons now read Move first and Move second, both as White. Analysis shows each saved game in its own colors.
+
 ## 0.17.67 (2026-12-05)
 
 - **Abort a game you started by mistake.** Until your third move, the Resign button reads Abort (tap twice, like
