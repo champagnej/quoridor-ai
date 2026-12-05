@@ -3,6 +3,16 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.90 (2026-12-05)
+
+- **Custom maps swipe like photos.** Drag the map sideways and the next one slides in beside it. It follows your
+  finger, stretches back past the first or last map, and settles on a spring; a quick flick moves one map. Each map
+  shows a small picture under its name. The ‹ › buttons are gone (arrow keys still work).
+- **The dots drag like the sliders.** Slide along them and the map changes as you pass each one; hold past the end
+  to keep going. Tapping a dot still jumps there.
+- **Escape uses even sizes** (6×6 to 18×18), so the middle is four squares and the pawns start on two of them.
+- Maps saved while testing on a local dev server no longer go to the public list.
+
 ## 0.17.89 (2026-12-05)
 
 - **New game mode: Escape.** Both pawns start next to each other in the middle, and the first to reach any edge

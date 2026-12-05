@@ -115,15 +115,12 @@
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
-                        <!-- Custom maps: one map at a time on the board above, arrows and dots to browse, My maps or
-                             Public, and the editor one tap away (his ask, 2026-12-05: "it shows one map and the player can
-                             click left/right... have little dots... sorta like a slideshow"). -->
+                        <!-- Custom maps: one map at a time, swiped like photos, with dots that drag like the sliders; My
+                             maps or Public; the editor one tap away (his asks, 2026-12-05: "sorta like a slideshow",
+                             "should feel like the iphone photos app", "a small version of the map... between the name of the
+                             map and the dot slider thing"). -->
                         <div class="map_custom" id="map_custom" hidden>
-                            <div class="map_browse" id="map_browse">
-                                <button type="button" class="map_arrow" id="map_prev" aria-label="Previous map">‹</button>
-                                <div class="map_browse_text"><b id="map_browse_name"></b><small id="map_browse_info"></small></div>
-                                <button type="button" class="map_arrow" id="map_next" aria-label="Next map">›</button>
-                            </div>
+                            <div class="map_carousel" id="map_carousel" tabindex="0" aria-label="Custom maps: swipe, or use the arrow keys"><div class="map_strip" id="map_strip"></div></div>
                             <div class="map_dots" id="map_dots" role="group" aria-label="Jump to a map"></div>
                             <div class="map_custom_foot">
                                 <div id="map_source" aria-label="Which maps"></div>

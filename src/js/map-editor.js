@@ -163,20 +163,13 @@ class MapEditor {
         try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
         this.source = new SlideTrack(document.getElementById("map_source"), ["My maps", "Public"], i => this.showSource(i ? "public" : "mine"));
-        document.getElementById("map_prev").onclick = () => this.browse(-1);
-        document.getElementById("map_next").onclick = () => this.browse(1);
         document.getElementById("map_new").onclick = () => this.edit();
         document.getElementById("map_edit").onclick = () => {
             const mine = this.shownMine();
             if (mine) this.edit(mine.id, mine.map);
         };
-        const browse = document.getElementById("map_browse");
-        browse.onpointerdown = e => { this.swipe = e.clientX; };
-        browse.onpointerup = e => {
-            const dx = this.swipe === undefined ? 0 : e.clientX - this.swipe;
-            this.swipe = undefined;
-            if (Math.abs(dx) > 40) this.browse(dx < 0 ? 1 : -1);
-        };
+        this.wireCarousel();
+        this.wireDots();
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
         // Width and height typed in Size's value column; with Square ticked either one sets both.
@@ -328,13 +321,6 @@ class MapEditor {
         }
     }
 
-    browse(step) {
-        const list = this.customList(), n = list.length;
-        if (!n) return;
-        const i = this.browseIndex(list);
-        this.pickAt(list, i < 0 ? 0 : (i + step + n) % n);
-    }
-
     // The map Custom maps would show first: the last one played from My maps, else the list's first.
     firstCustom() {
         if (this.tab === "public" && this.publicPick) return this.publicPick;
@@ -374,24 +360,173 @@ class MapEditor {
         this.source.set(this.tab === "public" ? 1 : 0);
         document.getElementById("map_edit").hidden = !this.shownMine();
         const list = this.customList(), i = this.browseIndex(list), n = list.length;
-        const name = document.getElementById("map_browse_name"), info = document.getElementById("map_browse_info");
-        name.textContent = map.name || "Untitled map";
-        info.textContent = (map.width ?? map.size) + "×" + map.size + (i < 0 ? "" : " · " + (i + 1) + " of " + n)
-            + (this.tab === "mine" && !n ? " · no maps of yours yet" : "");
-        for (const id of ["map_prev", "map_next"]) document.getElementById(id).disabled = n < 2 && i >= 0 || !n;
-        // Up to seven dots, the shown map's kept near the middle, so a long list still fits.
-        const dots = document.getElementById("map_dots"), from = Math.max(0, Math.min(n - 7, i - 3));
-        dots.replaceChildren();
+        // The shown map with its neighbors on either side, ready to slide in.
+        const slide = (item, k, place) => {
+            const el = document.createElement("div"), name = document.createElement("b"), info = document.createElement("small");
+            const thumb = document.createElement("div");
+            el.className = "map_slide " + place;
+            name.textContent = item.name || "Untitled map";
+            info.textContent = (item.width ?? item.size) + "×" + item.size + (k < 0 ? "" : " · " + (k + 1) + " of " + n)
+                + (place === "here" && this.tab === "mine" && !n ? " · no maps of yours yet" : "");
+            thumb.className = "map_slide_thumb";
+            thumb.append(MapEditor.thumbnail(item, 84));
+            el.append(name, info, thumb);
+            if (place !== "here") el.setAttribute("aria-hidden", "true");
+            return el;
+        };
+        const slides = [slide(map, i, "here")];
+        if (i > 0) slides.push(slide(list[i - 1].map, i - 1, "prev"));
+        if (i >= 0 && i < n - 1) slides.push(slide(list[i + 1].map, i + 1, "next"));
+        document.getElementById("map_strip").replaceChildren(...slides);
+        // Up to seven dots, the shown map's kept near the middle, so a long list still fits. While they are dragged the
+        // window holds still under the finger.
+        const dots = document.getElementById("map_dots");
+        const from = this.dotDrag ? this.dotDrag.from : Math.max(0, Math.min(n - 7, i - 3));
+        this.dotFrom = from;
+        for (const old of dots.querySelectorAll(".map_dot")) old.remove();
+        let here = null;
         if (n > 1) for (let j = from; j < Math.min(n, from + 7); j++) {
             const dot = document.createElement("button");
             dot.type = "button";
             const edge = (j === from && from > 0) || (j === from + 6 && from + 7 < n);
-            dot.className = "map_dot" + (j === i ? " selected" : "") + (edge ? " edge" : "");
+            dot.className = "map_dot" + (edge ? " edge" : "");
             dot.setAttribute("aria-label", "Map " + (j + 1) + ": " + (list[j].map.name || "Untitled"));
-            if (j === i) dot.setAttribute("aria-current", "true");
-            dot.onclick = () => this.pickAt(list, j);
+            if (j === i) {
+                dot.setAttribute("aria-current", "true");
+                here = dot;
+            }
+            dot.onclick = e => { if (e.detail === 0) this.pickAt(list, j); };  // Enter or Space; taps go through the drag
             dots.appendChild(dot);
         }
+        // Dots are 16px with 2px between, centered, so the amber one's place needs no layout.
+        const count = dots.querySelectorAll(".map_dot").length;
+        this.dotMark.hidden = !here;
+        if (here) this.dotMark.style.setProperty("--x", "calc(50% + " + ((i - from) - (count - 1) / 2) * 18 + "px)");
+    }
+
+    // The carousel (his ask, 2026-12-05: "should feel like the iphone photos app... click and drag to different maps"):
+    // the map follows the finger 1:1, stretches like a rubber band past the first or last, and settles on a soft
+    // spring. A quick flick moves one map however short it is; a slow drag moves only past halfway.
+    wireCarousel() {
+        const box = document.getElementById("map_carousel"), strip = document.getElementById("map_strip"), GAP = 24;
+        let drag = null, anim = 0, x = 0;
+        const span = () => box.clientWidth + GAP;
+        const place = to => {
+            x = to;
+            strip.style.transform = x ? "translateX(" + x + "px)" : "";
+        };
+        const ends = () => {
+            const list = this.customList(), i = this.browseIndex(list);
+            return {list, i, prev: i > 0, next: i >= 0 && i < list.length - 1};
+        };
+        // Photos' rubber band: the further past the end, the less it gives.
+        const band = (dx, d) => Math.sign(dx) * (1 - 1 / (Math.abs(dx) * 0.55 / d + 1)) * d;
+        const settle = (dir, v = 0) => {  // dir: 1 = previous map, -1 = next, 0 = stay
+            cancelAnimationFrame(anim);
+            const goal = dir * span(), k = 210, c = 2 * Math.sqrt(k) * 0.9;
+            let vel = v * 1000, last = performance.now();
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) x = goal;
+            const step = now => {
+                const dt = Math.min(0.032, (now - last) / 1000);
+                last = now;
+                vel += (-k * (x - goal) - c * vel) * dt;
+                place(x + vel * dt);
+                if (Math.abs(x - goal) > 0.5 || Math.abs(vel) > 15) {
+                    anim = requestAnimationFrame(step);
+                    return;
+                }
+                anim = 0;
+                const {list, i} = ends();
+                place(0);
+                if (dir) this.pickAt(list, i - dir);
+            };
+            anim = requestAnimationFrame(step);
+        };
+        box.onpointerdown = e => {
+            if (e.button !== 0) return;
+            cancelAnimationFrame(anim);
+            anim = 0;
+            drag = {id: e.pointerId, x0: e.clientX, base: x, moved: false, samples: [[e.timeStamp, e.clientX]]};
+        };
+        box.onpointermove = e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            if (!drag.moved) {
+                if (Math.abs(e.clientX - drag.x0) < 4) return;
+                drag.moved = true;
+                try { box.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
+            }
+            const raw = drag.base + e.clientX - drag.x0, {prev, next} = ends(), d = span();
+            place(raw > 0 && !prev || raw < 0 && !next ? band(raw, d) : Math.max(-d, Math.min(d, raw)));
+            drag.samples.push([e.timeStamp, e.clientX]);
+            while (drag.samples.length > 2 && e.timeStamp - drag.samples[0][0] > 100) drag.samples.shift();
+        };
+        const release = cancel => e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            const {samples} = drag, [t0, x0] = samples[0], [t1, x1] = samples.at(-1);
+            drag = null;
+            const v = !cancel && t1 > t0 ? (x1 - x0) / (t1 - t0) : 0, {prev, next} = ends();
+            let dir = Math.abs(v) > 0.3 ? Math.sign(v) : Math.abs(x) > span() / 2 ? Math.sign(x) : 0;
+            if (cancel || dir > 0 && !prev || dir < 0 && !next) dir = 0;
+            settle(dir, v);
+        };
+        box.onpointerup = release(false);
+        box.onpointercancel = release(true);
+        box.onkeydown = e => {
+            const dir = {ArrowLeft: 1, ArrowRight: -1}[e.key], {prev, next} = ends();
+            if (!dir) return;
+            e.preventDefault();
+            if (dir > 0 ? prev : next) settle(dir);
+        };
+    }
+
+    // The dots drag like the sliders (his ask, 2026-12-05: "i should be able to drag these to a different map"): the
+    // amber dot snaps to the nearest one and the map changes as it passes; held past the end dot, it keeps going.
+    wireDots() {
+        const dots = document.getElementById("map_dots");
+        this.dotMark = document.createElement("span");
+        this.dotMark.className = "map_dot_mark";
+        this.dotMark.setAttribute("aria-hidden", "true");
+        dots.append(this.dotMark);
+        const at = e => {
+            const drag = this.dotDrag, buttons = [...dots.querySelectorAll(".map_dot")], list = this.customList();
+            if (!drag || !buttons.length) return;
+            const boxes = buttons.map(b => b.getBoundingClientRect()), n = list.length, shown = buttons.length;
+            const past = e.clientX < boxes[0].left ? -1 : e.clientX > boxes.at(-1).right ? 1 : 0;
+            const more = past < 0 ? drag.from > 0 : drag.from + shown < n;
+            if (past && more) {
+                if (drag.timer && drag.past === past) return;
+                clearInterval(drag.timer);
+                drag.past = past;
+                const step = () => {
+                    if (this.dotDrag !== drag) return clearInterval(drag.timer);
+                    drag.from = Math.max(0, Math.min(n - shown, drag.from + past));
+                    this.pickAt(list, past < 0 ? drag.from : drag.from + shown - 1);
+                };
+                step();
+                drag.timer = setInterval(step, 170);
+                return;
+            }
+            clearInterval(drag.timer);
+            drag.timer = null;
+            let best = 0;
+            boxes.forEach((r, j) => {
+                if (Math.abs(e.clientX - (r.left + r.right) / 2) < Math.abs(e.clientX - (boxes[best].left + boxes[best].right) / 2)) best = j;
+            });
+            if (drag.from + best !== this.browseIndex(list)) this.pickAt(list, drag.from + best);
+        };
+        dots.onpointerdown = e => {
+            if (e.button !== 0 || !dots.querySelector(".map_dot")) return;
+            this.dotDrag = {from: this.dotFrom};
+            try { dots.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
+            at(e);
+        };
+        dots.onpointermove = e => at(e);
+        dots.onpointerup = dots.onpointercancel = () => {
+            if (!this.dotDrag) return;
+            clearInterval(this.dotDrag.timer);
+            this.dotDrag = null;
+            this.renderCustom();
+        };
     }
 
     load() {
@@ -417,7 +552,8 @@ class MapEditor {
     // "then have an option to make them private", "i wanna play the maps from my pc on my phone"). Every change
     // sends this browser's whole public set to the game server (recorder.js REMOTE_GAMES), which replaces the last.
     publish() {
-        if (location.protocol === "file:" || typeof REMOTE_GAMES === "undefined") return;
+        // Maps saved while testing on a dev server stay out of the public list.
+        if (location.protocol === "file:" || typeof REMOTE_GAMES === "undefined" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
         const maps = this.saved.filter(item => !item.private).map(({id, map}) => ({id, map}));
         const body = JSON.stringify({guest: GameRecorder.guest(), maps});
         let sent = null;
@@ -617,7 +753,7 @@ class MapEditor {
     static MODES = [
         {id: null, key: "standard", label: "Standard", name: "Standard", rule: "First to the far side wins", sizes: QMaps.SIZES},
         {id: "mode-center", key: "center", label: "Center", name: "Control the center", rule: "First to the center square wins", sizes: QMaps.SIZES},
-        {id: "mode-escape", key: "escape", label: "Escape", name: "Escape", rule: "First to any edge wins", sizes: QMaps.ALL_SIZES},
+        {id: "mode-escape", key: "escape", label: "Escape", name: "Escape", rule: "First to any edge wins", sizes: QMaps.EVEN_SIZES},
     ];
 
     // One size slider, 5x5 to 19x19 (his ask, 2026-12-04: "have a slider going from 5x5-19x19, then have an option to

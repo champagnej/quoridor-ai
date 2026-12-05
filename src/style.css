@@ -1126,24 +1126,30 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
    maps or Public, and opens the editor (his ask, 2026-12-05). */
 .map_custom { display: grid; gap: 6px; margin-top: 6px; }
 .map_custom[hidden] { display: none; }
-.map_browse { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; touch-action: pan-y; }
-.map_arrow { height: 40px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
-.map_arrow:disabled { opacity: 0.35; cursor: default; }
-.map_browse_text { display: grid; justify-items: center; min-width: 0; text-align: center; }
-.map_browse_text b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.map_browse_text small { font-size: 12px; color: var(--muted); }
-.map_dots { display: flex; justify-content: center; align-items: center; gap: 2px; min-height: 16px; }
+.map_carousel { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; border-radius: 8px; }
+.map_carousel:active { cursor: grabbing; }
+.map_carousel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map_strip { position: relative; }
+.map_slide { display: grid; justify-items: center; gap: 1px; min-width: 0; text-align: center; }
+.map_slide.prev, .map_slide.next { position: absolute; inset: 0 0 auto; }
+.map_slide.prev { transform: translateX(calc(-100% - 24px)); }
+.map_slide.next { transform: translateX(calc(100% + 24px)); }
+.map_slide b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.map_slide small { font-size: 12px; color: var(--muted); }
+.map_slide_thumb { height: 84px; display: grid; place-items: center; margin-top: 4px; pointer-events: none; }
+.map_dots { position: relative; display: flex; justify-content: center; align-items: center; gap: 2px; min-height: 20px; touch-action: none; cursor: pointer; }
 .map_dot { width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .map_dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line, var(--muted)); opacity: 0.8; }
 .map_dot.edge::before { width: 4px; height: 4px; }
-.map_dot.selected::before { background: var(--accent); opacity: 1; width: 9px; height: 9px; }
+.map_dot_mark { position: absolute; left: var(--x, 50%); top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); pointer-events: none;
+    transform: translate(-50%, -50%); z-index: 1; }
 .map_custom_foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #map_source { width: min(200px, 55%); }
 .map_foot_actions { display: flex; gap: 4px; }
 .map_foot_button { height: 32px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .map_foot_button:hover { text-decoration: underline; text-underline-offset: 3px; }
 #map_source button { height: 28px; font-size: 12px; }
-@media (prefers-reduced-motion: no-preference) { .map_dot::before { transition: width .2s, height .2s, background-color .2s; } }
+@media (prefers-reduced-motion: no-preference) { .map_dot_mark { transition: left .28s cubic-bezier(.3, .7, .3, 1); } }
 /* Size, Fences, Head start: one line each, name left and value right; the controls slide in between when it opens. */
 .ng_settings { display: grid; margin-top: 6px; }
 .ng_setting { display: flex; align-items: center; gap: 8px; height: 38px; }
