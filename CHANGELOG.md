@@ -5,6 +5,17 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.8 (2026-12-06 7:25 AM)
+
+- **"Proven" now means proven in waiting games.** The waiting-game solver could call a won position lost. A check
+  against brute force found 71 wrong claims in 307. It now claims only what holds against every reply: 0 wrong in
+  over 10,000 checked. Where its tables can't tell, a capped exact search decides, and a search that runs out claims
+  nothing.
+- **Your 11x5 game still finds where you lost.** Analysis says "Lost by you at 39 (va11), hc2 or vc3 kept it" in
+  about 4 seconds. It no longer lists the earlier swings at moves 31-34, which are too big to prove exactly.
+- **Expert no longer follows a wrong win in a waiting game.** It still plays proven wins, such as hc2 at move 38 in
+  that game.
+
 ## 1.0.7 (2026-12-06 12:40 AM)
 
 - **The code is now free under the AGPL, the license lichess uses.** Anyone may use, change and share it. Anyone

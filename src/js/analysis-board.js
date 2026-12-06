@@ -654,7 +654,7 @@ class AnalysisBoard {
             line.textContent = "Lost by " + who + " at " + last.ply + ". " + QAnalysis.notation(last.move, size) +
                 (last.wins.length ? " · " + last.wins.slice(0, 3).map(m => QAnalysis.notation(m, size)).join(" or ") + " kept it" : "") +
                 (count > 1 ? " · the lead changed " + count + " times" : "");
-            line.title = "Proven by solving the waiting game exactly. Every change: " +
+            line.title = "Proven by solving the game exactly from these positions. Every change: " +
                 this.turns.swings.map(t => t.ply + ". " + QAnalysis.notation(t.move, size)).join(", ");
             line.onclick = () => this.jump(last.ply - 1);
             el.hidden = false;

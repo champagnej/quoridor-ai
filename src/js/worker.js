@@ -12,6 +12,7 @@ importScripts('game.js');
 importScripts('engine.js');
 importScripts('engine-any.js');
 importScripts('waiting.js');
+importScripts('exact.js');
 importScripts('endgame.js');
 importScripts('bot.js');
 importScripts('neteval.js');
