@@ -81,7 +81,7 @@ class Controller {
     // An unfinished saved game, rebuilt move by move, so undo goes back through the whole game.
     resumeGame(record) {
         const positions = QAnalysis.replay(record);
-        this.numOfMCTSSimulations = record.level === "expert" ? "expert" : Number(record.level);
+        this.numOfMCTSSimulations = record.level === "expert" || record.level === "perfect" ? record.level : Number(record.level);
         this.resigned = false;
         this.botResigned = false;
         this.giveUp = record.giveUp?.answer === "declined" ? "declined" : null;
@@ -313,7 +313,9 @@ class Controller {
     aiDo() {
         if (this.isLocalGame()) return;
         this.aiThinking = true;
-        this.worker.postMessage({game: this.game, numOfMCTSSimulations: this.numOfMCTSSimulations, uctConst: this.uctConst, aiDevelopMode: this.aiDevelopMode});
+        // Perfect play (labs) looks up the map's table, which is keyed by the game's start.
+        const start = this.numOfMCTSSimulations === "perfect" ? this.gameHistory[0] : undefined;
+        this.worker.postMessage({game: this.game, start, numOfMCTSSimulations: this.numOfMCTSSimulations, uctConst: this.uctConst, aiDevelopMode: this.aiDevelopMode});
     }
 
     renderDistancesForAIDevelopMode() {

@@ -236,8 +236,11 @@ class AnalysisBoard {
         document.getElementById("analysis_curve").removeAttribute("points");
         this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "";
         this.progress.classList.remove("done");
+        this.proven = null;
+        this.provenMarks = null;
         this.jump(0);
         this.exit.focus();
+        if (view.labs) this.loadProven(record);
 
         if (!this.canAnalyze) return;
         try {
@@ -583,6 +586,8 @@ class AnalysisBoard {
         this.chances = QAnalysis.settle(results, this.moves);
         this.losses = QAnalysis.losses(results, this.moves);
         this.marks = this.losses.map(QAnalysis.lossMark);
+        // On a solved map (labs) the proven verdict replaces the search's guess for every move.
+        if (this.provenMarks) this.marks = this.provenMarks.map(p => p.mark);
         this.misses = QAnalysis.misses(results, this.moves);
         this.moves.forEach((move, i) => {
             const mark = this.moveButtons.get(this.main[i + 1])?.lastElementChild;
@@ -590,6 +595,7 @@ class AnalysisBoard {
             const miss = !this.marks[i] && this.misses[i];
             mark.textContent = miss ? "\u2691" : this.marks[i];
             mark.classList.toggle("miss", !!miss);
+            if (this.provenMarks) { mark.textContent = this.marks[i]; mark.classList.remove("miss"); mark.title = this.provenMarks[i].title; return; }
             mark.title = miss ? "Search miss: this was the search's own pick, but the next search says it lost " +
                 Math.round(this.misses[i]) + " points" : {"?!": "Inaccuracy", "?": "Mistake", "??": "Blunder"}[this.marks[i]] || "";
         });
@@ -647,8 +653,57 @@ class AnalysisBoard {
     graphX(ply) { return 36 + 276 * ply / Math.max(1, this.moves.length); }
     graphY(chance) { return 50 - 44 * chance; }
 
+    // Labs: a small map solved on this device (solve-map.js) makes every move here proven. The table loads from
+    // IndexedDB; maps never solved stay on the search.
+    async loadProven(record) {
+        let sol = null;
+        try {
+            const start = QEngineAny.State.fromOriginal(this.positions[0]);
+            if (!(await QSolveMap.solvedInfo(start))) return;
+            sol = await QSolveMap.loadSolution(start);
+        } catch (e) {
+            console.warn("Could not load the solved map", e);
+            return;
+        }
+        if (!sol || this.record !== record) return;
+        this.proven = sol;
+        const word = {win: "wins", loss: "loses", draw: "draws"}, rank = {win: 0, draw: 1, loss: 2};
+        this.provenMarks = this.moves.map(({move}, i) => {
+            const game = this.positions[i], state = QEngineAny.State.fromOriginal(game);
+            const list = sol.moveValues(state), code = QEngineAny.fromOriginalMove(move, game.size, game.width);
+            const played = list?.find(m => m.move === code);
+            if (!played) return {mark: "", title: ""};
+            const worse = rank[played.result] > rank[list[0].result];
+            return {mark: worse ? "??" : "", title: (worse ? "Proven blunder: " : "Proven: ") + word[played.result] +
+                (played.plies === null ? "" : " in " + played.plies) + (worse ? ", best " + word[list[0].result] : "")};
+        });
+        this.resettle();
+    }
+
+    // "Proven: White wins in 9 (b3) · 2 of 14 moves keep it · played c2 loses in 6".
+    provenText(node) {
+        const game = node.game;
+        if (!this.proven || game.winner !== null) return "";
+        const state = QEngineAny.State.fromOriginal(game), list = this.proven.moveValues(state);
+        if (!list || !list.length) return "";
+        const size = game.size, name = code => QAnalysis.notation(QEngineAny.toOriginalMove(code, size, game.width), size);
+        const verdict = r => r.result === "draw" ? "draws" : (r.result === "win" ? "wins in " : "loses in ") + r.plies;
+        const best = list[0], keep = list.filter(m => m.result === best.result).length;
+        let text = "Proven: " + (game.pawnIndexOfTurn === 0 ? "White " : "Black ") + verdict(best) + " (" + name(best.move) + ")";
+        if (best.result !== "loss") text += " · " + keep + " of " + list.length + " moves keep it";
+        const next = node.children[0]?.move;
+        if (next) {
+            const code = QEngineAny.fromOriginalMove(next, size, game.width), played = list.find(m => m.move === code);
+            if (played) text += " · played " + name(code) + " " + verdict(played);
+        }
+        return text;
+    }
+
     renderCurrent() {
         const node = this.node;
+        const proven = document.getElementById("analysis_proven"), provenText = this.provenText(node);
+        proven.hidden = !provenText;
+        proven.textContent = provenText;
         const pass = node.main ? this.deep[node.ply] || this.quick[node.ply] : node.result;
         // Infinite analysis, once it has a result, speaks for the position on the board.
         const live = this.live?.key === this.liveKey() ? this.live.result : null;
