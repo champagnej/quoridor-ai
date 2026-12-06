@@ -5,6 +5,17 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.113 (2026-12-05 7:59 PM)
+
+- **A new map editor, built for designing.** The board takes all the room that's left. The tools, the size, Undo
+  and Redo, the check, Play test and Save are all on screen with no scrolling, even on a phone. Each tool shows
+  what it puts on the board, in the board's colors. Name, starting fences, Public or Private, Share and Delete are in
+  Settings, one tap away.
+- **Switch maps without leaving.** Tap the map's name for a menu of your maps, each marked Public or Private, plus
+  New map. If you have unsaved changes, it asks for a second tap first.
+- **A second layout to try.** Open the app with `?editor=2` for a full-bleed board with a floating tool dock, the
+  name typed in the header, and board edges you drag to resize. `?editor=1` goes back.
+
 ## 0.17.112 (2026-12-05 7:50 PM)
 
 - **Send a game to anyone.** Copy link in Analyze now makes a link that carries the whole game, so it opens on

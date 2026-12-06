@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Design-first Map Editor: 2 versions + Pick page; board biggest, tools/size/Undo/check/Play/Save always in reach, settings one tap away, my-maps switcher | shipped v0.17.113 (version 1 live, ?editor=2 for version 2; Pick page sent) | his picks on the Pick page |
 | Public maps: his 7 in his order, fit one screen, "In My maps" under the name with no dot | shipped v0.17.111 | an edited featured map shows twice (docs/known-limits.md) |
 | Maps list: say Public somewhere small, names aligned | shipped v0.17.111 (Public/Private under the name, tap flips it) | none |
 | Accent color customizable ("it just feels a bit off") | shipped v0.17.111 (Walnut now honey; before/after shots sent) | his call on honey vs amber |
