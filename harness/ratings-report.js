@@ -1,6 +1,7 @@
 "use strict";
 
-const {LEVELS, TARGETS, checkRatings, scoreCaps} = require("./ratings-fit.js");
+const {LEVELS, ANCHOR, ANCHOR_RATING, TARGETS, checkRatings, scoreCaps} = require("./ratings-fit.js");
+const {readLevelSpec} = require("./rated-bots.js");
 
 const number = value => value === null ? "n/a" : value === Infinity ? "+inf" : value === -Infinity ? "-inf" : value.toFixed(1);
 const pct = value => value === null ? "n/a" : (100 * value).toFixed(1) + "%";
@@ -10,26 +11,26 @@ const status = pass => pass ? "PASS" : "FAIL";
 function printRatings(rows, write = console.log) {
     const report = checkRatings(rows);
     const {model, result, precision, pairs, buckets, stability, halfCounts} = report;
-    write(`Round robin: ${report.usable.length} games, ${rows.length - report.usable.length} forfeits excluded.`);
+    write(`Round robin: ${report.usable.length} games on ${report.usable.length / 2} opening pairs, ${report.pending} unpaired games and ${report.forfeits} forfeits excluded.`);
     write(`95% bootstrap intervals, +/-40 Elo: ${status(precision)}.`);
     if (result) write(`${result.failed}/${result.repeats} bootstrap fits had no finite solution.`);
     else write("Full fit has no finite solution (missing or separated results).");
     for (const level of LEVELS) {
-        const point = model?.ratings[level] ?? (level === "Average" ? 1200 : null);
-        const bounds = result?.intervals[level] ?? (level === "Average" ? [1200, 1200] : null);
+        const point = model?.ratings[level] ?? (level === ANCHOR ? ANCHOR_RATING : null);
+        const bounds = result?.intervals[level] ?? (level === ANCHOR ? [ANCHOR_RATING, ANCHOR_RATING] : null);
         write(`  ${level}: ${number(point)} [${interval(bounds)}]`);
     }
     write(`  First-move bonus: ${number(model?.firstMoveAdvantage ?? null)} [${interval(result?.intervals.firstMoveAdvantage)}]`);
     write("Observed pairs (score for the first named level):");
-    for (const {a, b, n, wins, draws, first, actual, ci} of pairs) {
-        write(`  ${a} / ${b}: ${n} games (${first} first), ${wins}W/${draws}D/${n - wins - draws}L, ${pct(actual)} [${interval(ci, pct)}]`);
+    for (const {a, b, n, wins, draws, openings, distinct, actual, ci} of pairs) {
+        write(`  ${a} / ${b}: ${n} games, ${distinct} distinct openings across ${openings} pairs, ${wins}W/${draws}D/${n - wins - draws}L, ${pct(actual)} [${interval(ci, pct)}]`);
     }
     const heldOut = pairs.filter(pair => !pair.isAdjacent);
     const one = heldOut.every(pair => pair.pass);
     write(`Check 1, held-out pairs: ${status(one)}.`);
     for (const {a, b, n, expected, actual, ci, pass} of heldOut) {
         const delta = expected === null ? "n/a" : (100 * Math.abs(expected - actual)).toFixed(1) + " pp";
-        write(`  ${a} / ${b}: n=${n}, predicted ${pct(expected)}, observed ${pct(actual)}, difference ${delta}, Wilson 95% [${interval(ci, pct)}]: ${status(pass)}`);
+        write(`  ${a} / ${b}: n=${n}, predicted ${pct(expected)}, observed ${pct(actual)}, difference ${delta}, opening-based 95% [${interval(ci, pct)}]: ${status(pass)}`);
     }
     const populated = buckets.filter(bucket => bucket.n > 0);
     const two = populated.length > 0 && populated.every(bucket => bucket.pass);
@@ -46,16 +47,18 @@ function printRatings(rows, write = console.log) {
 }
 
 function printCaps(rows, firstMoveAdvantage, write = console.log) {
-    const samples = scoreCaps(rows, firstMoveAdvantage ?? 0);
-    write(`Cap trials vs Average 1200: ${samples.reduce((sum, x) => sum + x.n, 0)} games. First-move term: ${firstMoveAdvantage === null ? "0 for this interim estimate" : number(firstMoveAdvantage)}.`);
+    const {trials, recommend, pending, forfeits} = scoreCaps(rows, firstMoveAdvantage ?? 0);
+    write(`Adjacent cap trials: ${trials.reduce((sum, x) => sum + x.n, 0)} paired games, ${pending} unpaired games and ${forfeits} forfeits excluded.`);
+    write(`Expert anchor: ${ANCHOR_RATING}. First-move term: ${firstMoveAdvantage === null ? "0 for this interim estimate" : number(firstMoveAdvantage)}.`);
     for (const [level, target] of Object.entries(TARGETS)) {
-        const trials = samples.filter(trial => trial.level === level);
-        const ranked = trials.filter(trial => trial.candidate).sort((a, b) =>
-            Number(b.confirmed) - Number(a.confirmed) || Math.abs(a.rating - target) - Math.abs(b.rating - target) || b.n - a.n);
-        const best = ranked[0];
-        write(`  ${level} target ${target}: ${best ? `cap ${best.cap} (${best.confirmed ? "confirmed" : "point estimate"})` : "no measured cap within 50"}.`);
-        for (const {cap, n, first, scored, rating, ci, meanIters} of trials) {
-            write(`    ${cap}: ${scored}/${n} (${first} first), ${number(rating)} Elo [${interval(ci)}], ${number(meanIters)} mean searches/move`);
+        const best = recommend.get(level);
+        const choice = best?.candidate ? `cap ${best.cap} (${best.confirmed ? "conditional interval within target" : "point estimate"})` :
+            `no measured cap within 50${best ? `, closest cap ${best.cap}` : ""}`;
+        write(`  ${level} target ${target}: ${choice}.`);
+        for (const trial of trials.filter(trial => trial.level === level)) {
+            const {cap, opponent, n, openings, scored, rating, ci, gap, gapCI, meanIters} = trial;
+            const above = readLevelSpec(opponent);
+            write(`    ${cap} vs ${above.level} ${above.cap ?? "live"}: ${scored}/${n} on ${openings} openings, ${number(rating)} Elo [${interval(ci)}], gap ${number(gap)} [${interval(gapCI)}], ${number(meanIters)} mean searches/move`);
         }
     }
 }

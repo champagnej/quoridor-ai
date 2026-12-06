@@ -1,16 +1,39 @@
 "use strict";
 
-const {LEVEL_IDS, levelName, random} = require("./rated-bots.js");
+const {LEVEL_IDS, levelName, readLevelSpec, levelSpec, random} = require("./rated-bots.js");
 const {wilson} = require("./match.js");
 const LEVELS = Object.keys(LEVEL_IDS);
-const ANCHOR = "Average";
-const ANCHOR_RATING = 1200;
+const ANCHOR = "Expert";
+const ANCHOR_RATING = 2100;
 const SCALE = 400 / Math.log(10);
-const TARGETS = {Novice: 800, Good: 1500, Strong: 1800};
+const TARGETS = {Strong: 1800, Good: 1500, Average: 1200, Novice: 900};
 const fittedNames = [...LEVELS.filter(level => level !== ANCHOR), "firstMoveAdvantage"];
 const winChance = gap => 1 / (1 + Math.exp(-gap / SCALE));
 const score = row => ({A: 1, B: 0, draw: 0.5})[row.winner];
 const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+const openingLine = row => row.moves.slice(0, row.openingPlies).join(",");
+
+function openingPairs(rows) {
+    const pairs = new Map();
+    for (const row of rows) {
+        if (typeof row.openingId !== "string") throw new Error("Missing rated opening ID");
+        const key = JSON.stringify([row.a, row.b, row.openingId]);
+        if (!pairs.has(key)) pairs.set(key, []);
+        pairs.get(key).push(row);
+    }
+    const complete = [];
+    for (const games of pairs.values()) {
+        if (games.length === 1) continue;
+        games.sort((a, b) => a.index - b.index);
+        const [first, second] = games;
+        if (games.length !== 2 || !first.aFirst || second.aFirst || second.index !== first.index + 1 ||
+            openingLine(first) !== openingLine(second)) {
+            throw new Error("Mismatched rated opening pair: " + first.openingId);
+        }
+        complete.push(games);
+    }
+    return complete.sort(([a], [b]) => a.a.localeCompare(b.a) || a.b.localeCompare(b.b) || a.index - b.index);
+}
 
 function gameGroups(rows) {
     const groups = new Map();
@@ -103,15 +126,27 @@ function bootstrap(groups, repeats = 2000, seed = 52203) {
     const rng = random(seed);
     const results = Object.fromEntries([...LEVELS, "firstMoveAdvantage"].map(level => [level, []]));
     let failed = 0;
-    for (let rep = 0; rep < repeats; rep++) {
-        const sample = groups.map(group => {
-            let scored = 0;
-            for (let i = 0; i < group.n; i++) {
-                const pick = rng() * group.n;
-                scored += pick < group.wins ? 1 : pick < group.wins + group.draws ? 0.5 : 0;
-            }
-            return {...group, scored};
+    const groupIndices = new Map(groups.map(({a, b, aFirst}, i) => [JSON.stringify([a, b, aFirst]), i]));
+    const strata = new Map();
+    for (const [first, second] of openingPairs(groups.flatMap(group => group.games))) {
+        const a = levelName(first.a), b = levelName(first.b);
+        const key = JSON.stringify([a, b]);
+        if (!strata.has(key)) strata.set(key, {
+            firstIndex: groupIndices.get(JSON.stringify([a, b, true])),
+            secondIndex: groupIndices.get(JSON.stringify([a, b, false])),
+            scores: [],
         });
+        strata.get(key).scores.push([score(first), score(second)]);
+    }
+    for (let rep = 0; rep < repeats; rep++) {
+        const sample = groups.map(group => ({...group, scored: 0}));
+        for (const {firstIndex, secondIndex, scores} of strata.values()) {
+            for (let i = 0; i < scores.length; i++) {
+                const [first, second] = scores[Math.floor(rng() * scores.length)];
+                sample[firstIndex].scored += first;
+                sample[secondIndex].scored += second;
+            }
+        }
         const model = fit(sample);
         if (!model) { failed++; continue; }
         for (const key of LEVELS) results[key].push(model.ratings[key]);
@@ -138,7 +173,10 @@ function pairStats(groups, adjacentModel) {
         const n = matches.reduce((sum, group) => sum + group.n, 0);
         const scored = matches.reduce((sum, group) => sum + group.scored, 0);
         const actual = n ? scored / n : null;
-        const ci = n ? wilson(scored, n) : null;
+        const openings = n / 2;
+        const distinct = new Set(matches.find(group => group.aFirst)?.games.map(openingLine)).size;
+        // Use the independent opening means as bounded observations.
+        const ci = openings ? wilson(scored / 2, openings) : null;
         const isAdjacent = adjacent(a, b);
         const expected = n && adjacentModel && !isAdjacent
             ? matches.reduce((sum, group) => sum + group.n * predict(adjacentModel, a, b, group.aFirst), 0) / n : null;
@@ -147,7 +185,7 @@ function pairStats(groups, adjacentModel) {
         const wins = matches.reduce((sum, group) => sum + group.wins, 0);
         const draws = matches.reduce((sum, group) => sum + group.draws, 0);
         const first = matches.find(group => group.aFirst)?.n ?? 0;
-        return {a, b, n, wins, draws, first, actual, ci, isAdjacent, expected, pass};
+        return {a, b, n, openings, distinct, wins, draws, first, actual, ci, isAdjacent, expected, pass};
     }));
 }
 
@@ -175,19 +213,25 @@ function splitHalves(groups, seed = 59707) {
     const rng = random(seed);
     const halves = [[], []];
     let side = 0;
-    for (const group of groups) {
-        const games = [...group.games];
-        for (let i = games.length - 1; i > 0; i--) {
+    const strata = new Map();
+    for (const pair of openingPairs(groups.flatMap(group => group.games))) {
+        const key = JSON.stringify([pair[0].a, pair[0].b]);
+        if (!strata.has(key)) strata.set(key, []);
+        strata.get(key).push(pair);
+    }
+    for (const pairs of strata.values()) {
+        for (let i = pairs.length - 1; i > 0; i--) {
             const j = Math.floor(rng() * (i + 1));
-            [games[i], games[j]] = [games[j], games[i]];
+            [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
         }
-        for (const game of games) { halves[side].push(game); side = 1 - side; }
+        for (const pair of pairs) { halves[side].push(...pair); side = 1 - side; }
     }
     return halves;
 }
 
 function measure(rows, repeats) {
-    const usable = rows.filter(row => !row.illegal);
+    const clean = rows.filter(row => !row.illegal);
+    const usable = openingPairs(clean).flat();
     const groups = gameGroups(usable);
     const model = fit(groups);
     const result = model ? bootstrap(groups, repeats) : null;
@@ -196,7 +240,7 @@ function measure(rows, repeats) {
         const [lo, hi] = result.intervals[level], point = model.ratings[level];
         return point - lo <= 40 && hi - point <= 40;
     });
-    return {usable, groups, model, result, precision};
+    return {usable, pending: clean.length - usable.length, forfeits: rows.length - clean.length, groups, model, result, precision};
 }
 
 function checkRatings(rows, repeats) {
@@ -215,41 +259,66 @@ function checkRatings(rows, repeats) {
     return {...measured, pairs, buckets, stability, halfCounts: halves.map(rows => rows.length), adjacentModel};
 }
 
-function invertScore(p, firstFraction, advantage) {
+function invertScore(p, advantage) {
     if (p <= 0) return -Infinity;
     if (p >= 1) return Infinity;
     let lo = -10000, hi = 10000;
     for (let i = 0; i < 55; i++) {
         const mid = (lo + hi) / 2;
-        const expected = firstFraction * winChance(mid + advantage) +
-            (1 - firstFraction) * winChance(mid - advantage);
+        const expected = (winChance(mid + advantage) + winChance(mid - advantage)) / 2;
         if (expected < p) lo = mid;
         else hi = mid;
     }
-    return ANCHOR_RATING + (lo + hi) / 2;
+    return (lo + hi) / 2;
 }
 
 function scoreCaps(rows, advantage = 0) {
     const samples = new Map();
-    for (const row of rows) {
-        if (row.illegal) continue;
-        const [base, capText] = row.a.split(",cap=");
-        const level = levelName(base), cap = Number(capText);
-        if (!Object.hasOwn(TARGETS, level) || levelName(row.b) !== ANCHOR ||
-            !Number.isSafeInteger(cap) || cap < 1) throw new Error("Unexpected cap trial");
-        if (!samples.has(row.a)) samples.set(row.a, {level, cap, games: []});
-        samples.get(row.a).games.push(row);
+    const clean = rows.filter(row => !row.illegal);
+    const complete = openingPairs(clean);
+    for (const pair of complete) {
+        const [row] = pair;
+        const {level, cap} = readLevelSpec(row.a);
+        const above = LEVELS[LEVELS.indexOf(level) + 1];
+        if (cap === undefined || !above || levelName(row.b) !== above ||
+            (above === ANCHOR && row.b !== levelSpec(ANCHOR))) throw new Error("Unexpected cap trial");
+        const key = JSON.stringify([row.a, row.b]);
+        if (!samples.has(key)) samples.set(key, {level, cap, spec: row.a, opponent: row.b, games: []});
+        samples.get(key).games.push(...pair);
     }
-    return [...samples.values()].map(({level, cap, games}) => {
-        const n = games.length, scored = meanScore(games), first = games.filter(row => row.aFirst).length;
-        const rating = invertScore(scored / n, first / n, advantage), target = TARGETS[level];
-        const ci = wilson(scored, n).map(p => invertScore(p, first / n, advantage));
-        const tested = n >= 4 && first === n / 2;
-        const candidate = tested && Math.abs(rating - target) <= 50;
-        const confirmed = tested && ci[0] >= target - 50 && ci[1] <= target + 50;
-        const meanIters = games.reduce((sum, row) => sum + (row.itersA ?? 0), 0) / n;
-        return {level, cap, n, first, scored, rating, ci, target, candidate, confirmed, meanIters};
-    }).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.cap - b.cap);
+    const estimates = new Map([[levelSpec(ANCHOR), ANCHOR_RATING]]);
+    const trials = [];
+    const recommend = new Map();
+    let reference = levelSpec(ANCHOR);
+    for (const [level, target] of Object.entries(TARGETS)) {
+        const levelTrials = [...samples.values()].filter(trial => trial.level === level).map(({games, ...trial}) => {
+            const n = games.length, scored = meanScore(games), openings = n / 2;
+            const gap = invertScore(scored / n, advantage);
+            const opponentRating = estimates.get(trial.opponent);
+            const rating = opponentRating === undefined ? null : opponentRating + gap;
+            const gapCI = wilson(scored / 2, openings).map(p => invertScore(p, advantage));
+            const ci = rating === null ? null : gapCI.map(gap => opponentRating + gap);
+            const tested = openings >= 2 && rating !== null;
+            const candidate = tested && Math.abs(rating - target) <= 50;
+            const confirmed = candidate && ci[0] >= target - 50 && ci[1] <= target + 50;
+            const meanIters = games.reduce((sum, row) => sum + (row.itersA ?? 0), 0) / n;
+            return {...trial, n, openings, scored, gap, gapCI, rating, ci, target, candidate, confirmed, meanIters};
+        });
+        const ranked = levelTrials.filter(trial => trial.opponent === reference && Number.isFinite(trial.rating) &&
+            trial.openings >= 2).sort((a, b) => Number(b.confirmed) - Number(a.confirmed) ||
+                Math.abs(a.rating - target) - Math.abs(b.rating - target) || b.n - a.n || a.cap - b.cap);
+        const best = ranked[0];
+        if (best) recommend.set(level, best);
+        reference = best?.spec;
+        // A cap tested against more than one upper cap inherits the chosen reference when available.
+        for (const trial of levelTrials.filter(trial => Number.isFinite(trial.rating)).sort((a, b) => a.n - b.n)) {
+            estimates.set(trial.spec, trial.rating);
+        }
+        if (best) estimates.set(best.spec, best.rating);
+        trials.push(...levelTrials.sort((a, b) => a.cap - b.cap || a.opponent.localeCompare(b.opponent)));
+    }
+    return {trials, recommend, pending: clean.length - 2 * complete.length, forfeits: rows.length - clean.length};
 }
 
-module.exports = {LEVELS, TARGETS, predict, gameGroups, fit, bootstrap, checkRatings, measure, scoreCaps};
+module.exports = {LEVELS, ANCHOR, ANCHOR_RATING, TARGETS, predict, gameGroups, fit, bootstrap,
+    checkRatings, measure, scoreCaps, openingPairs, splitHalves};

@@ -35,16 +35,27 @@ function wilson(k, n) {
     return [Math.max(0, mid - half), Math.min(1, mid + half)];
 }
 
-function playGame(index, specA, specB, seed) {
-    const { makeBot, original } = require("./bots.js");
+function playGame(index, specA, specB, seed, opening) {
+    const { makeBot, original, Q } = require("./bots.js");
     const { Game } = original;
-    const bots = [makeBot(specA, seed), makeBot(specB, seed === undefined ? undefined : seed ^ 0x9e3779b9)];
+    const bots = [makeBot(specA, seed, opening), makeBot(specB, seed === undefined ? undefined : seed ^ 0x9e3779b9, opening)];
     // Even games: A is pawn 0 (moves first). Odd games: B moves first.
     const seat = index % 2 === 0 ? [0, 1] : [1, 0]; // seat[pawnIndex] = bot index
     const game = new Game(true);
     const times = [[], []], iters = [[], []];
     let illegal = null, plies = 0;
     const moves = []; // engine move codes, for replaying losses
+    if (opening) {
+        const {ratingOpening} = require("./opening.js");
+        const {random} = require("./rated-bots.js");
+        for (const code of ratingOpening(Q, game, random(opening.seed))) {
+            const move = Q.toOriginalMove(code);
+            if (!isLegal(game, move) || !game.doMove(move, true)) throw new Error("Illegal opening move " + code);
+            moves.push(code);
+        }
+        plies = moves.length;
+    }
+    const openingPlies = plies;
     while (game.winner === null && plies < MAX_PLIES) {
         const pawnIdx = game.pawnIndexOfTurn, b = seat[pawnIdx];
         const t0 = process.hrtime.bigint();
@@ -71,6 +82,7 @@ function playGame(index, specA, specB, seed) {
     else winnerBot = seat[game.winner.index];
     return {
         index, a: specA, b: specB, aFirst: seat[0] === 0, winner: winnerBot === -1 ? "draw" : winnerBot === 0 ? "A" : "B",
+        ...(opening && {openingId: opening.id, openingPlies}),
         plies, illegal, msA: times[0], msB: times[1],
         itersA: iters[0].length ? Math.round(iters[0].reduce((x, y) => x + y, 0) / iters[0].length) : null,
         wallsLeft: [game.board.pawns[0].numberOfLeftWalls, game.board.pawns[1].numberOfLeftWalls],

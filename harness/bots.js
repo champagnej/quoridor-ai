@@ -26,12 +26,12 @@ function parseSpec(spec) {
 }
 
 let ratedBot;
-function makeBot(spec, seed) {
+function makeBot(spec, seed, opening) {
     const { kind, opts } = parseSpec(spec);
     if (kind === "rated") {
         const {ratedBotFactory} = require("./rated-bots.js");
         ratedBot ??= ratedBotFactory(dir, Q, Bot);
-        return ratedBot(opts.level, opts.cap, seed);
+        return ratedBot(opts.level, opts.cap, seed, opening);
     }
     if (kind === "ab") {
       const search = new (require("../src/js/search").Search)();
@@ -67,4 +67,4 @@ function makeBot(spec, seed) {
     throw new Error("unknown bot kind: " + spec);
 }
 
-module.exports = { makeBot, original };
+module.exports = { makeBot, original, Q };

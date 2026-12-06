@@ -6,7 +6,16 @@ const vm = require("node:vm");
 
 const LEVEL_IDS = {Novice: 2500, Average: 7500, Good: 20000, Strong: 60000, Expert: "expert"};
 const levelSpec = (level, cap) => `rated:level=${LEVEL_IDS[level]}${cap === undefined ? "" : `,cap=${cap}`}`;
-const levelName = spec => Object.keys(LEVEL_IDS).find(level => levelSpec(level) === spec);
+function readLevelSpec(spec) {
+    const [base, capText, extra] = spec.split(",cap=");
+    const level = Object.keys(LEVEL_IDS).find(name => levelSpec(name) === base);
+    const cap = capText === undefined ? undefined : Number(capText);
+    if (!level || extra !== undefined || (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 1))) {
+        throw new Error("Invalid rated bot spec: " + spec);
+    }
+    return {level, cap};
+}
+const levelName = spec => readLevelSpec(spec).level;
 
 function random(seed) {
     return () => {
@@ -26,9 +35,10 @@ function ratedBotFactory(dir, engine, Bot) {
     const {Net} = require(path.join(dir, "neteval.js"));
     const net = new Net(context.self.QNetWeights);
 
-    return (id, cap, seed) => {
+    return (id, cap, seed, opening) => {
         if (!Object.hasOwn(levels, id)) throw new Error(`Unknown rated level ${id}`);
         const opts = {...levels[id], net};
+        if (opening) opts.openingMoves = 0;
         if (seed !== undefined) opts.rand = random(seed);
         if (cap !== undefined) {
             if (!Number.isSafeInteger(cap) || cap < 1) throw new Error("Search cap must be a positive integer");
@@ -46,4 +56,4 @@ function ratedBotFactory(dir, engine, Bot) {
     };
 }
 
-module.exports = {LEVEL_IDS, levelSpec, levelName, random, ratedBotFactory};
+module.exports = {LEVEL_IDS, levelSpec, levelName, readLevelSpec, random, ratedBotFactory};
