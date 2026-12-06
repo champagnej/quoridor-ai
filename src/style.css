@@ -1336,6 +1336,13 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #ng_local_actions { display: grid; gap: 8px; margin-top: 12px; }
 #ng_local_actions .setting { margin: 0; }
 #ng_local_actions .ng_hint { margin: 0; }
+#ng_four_bots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#ng_four_bots select {
+    min-height: 32px; padding: 3px 5px; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 4px; font: inherit;
+}
+#ng_four_bots label[for="ng_four_level"] { margin-left: 4px; }
+.win_chance.team_chance { cursor: default; }
 :is(#ng_game_type, #ng_local_actions, #ng_local_actions *)[hidden] { display: none; }
 #ng_online { display: grid; gap: 8px; margin-top: 12px; }
 #ng_online .ng_hint, #ng_online .field_label { margin: 0; }

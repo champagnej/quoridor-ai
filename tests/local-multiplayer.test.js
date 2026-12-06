@@ -111,3 +111,44 @@ test("Labs follows the query and keeps its setting on subsequent loads", () => {
     assert.equal(labsOn(), false);
     assert.equal(storage.has("quoridorLabs"), false);
 });
+
+test("the four-player bot worker hands off to its partner, saves settings, and survives undo and resume", async () => {
+    const {controller, QAnalysis} = setup();
+    controller.view.labs = true;
+    controller.setNewWorker = function () {
+        this.worker?.terminate();
+        this.worker = {turns: [], terminated: false, terminate() { this.terminated = true; },
+            postMessage({game}) { this.turns.push(game.turn); }};
+        this.aiThinking = false;
+    };
+    controller.startNewGame(true, null, null, null, 1, 0, {type: "local-hill",
+        fourBots: {seats: [1, 2], level: "hard"}});
+    assert.deepEqual(plain(controller.game.board.pawns.map(p => p.isHumanPlayer)), [true, false, false, true]);
+    assert.deepEqual(controller.worker.turns, []);
+    controller.doMove(step(7, 4));
+    assert.deepEqual(controller.worker.turns, [1]);
+    controller.aiThinking = false;
+    controller.doMove(step(4, 1), {teamChance: 0.55, iters: 32});
+    assert.deepEqual(controller.worker.turns, [1, 2]);
+
+    const record = plain(controller.recorder.rec);
+    const worker = controller.worker;
+    controller.undo();
+    assert.equal(worker.terminated, true);
+    assert.equal(controller.game.turn, 0);
+    controller.redo();
+    assert.equal(controller.game.turn, 2);
+    assert.deepEqual(controller.worker.turns, [2]);
+
+    controller.resumeGame(record);
+    assert.deepEqual(controller.worker.turns, [2]);
+    assert.equal(controller.chances[2], 0.55);
+    assert.deepEqual(plain(controller.game.fourBots), {seats: [1, 2], level: "hard"});
+    const link = await QAnalysis.unpackGame(await QAnalysis.packGame(record));
+    assert.deepEqual(plain(link.fourBots), record.fourBots);
+    assert.equal(QAnalysis.replay(link).at(-1).pawnOfTurn.isHumanPlayer, false);
+    const pass = {by: "player3", move: [null, null, null]};
+    record.moves.push(pass);
+    const withPass = await QAnalysis.unpackGame(await QAnalysis.packGame(record));
+    assert.deepEqual(plain(withPass.moves.at(-1)), pass);
+});

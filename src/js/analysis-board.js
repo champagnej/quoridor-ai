@@ -330,7 +330,7 @@ class AnalysisBoard {
             const node = this.main[i + 1];
             const button = moveButton(node, (i + 1) + ". " + QAnalysis.notation(move, size));
             const game = this.positions[i];
-            button.title = GameRecorder.isLocal(this.record) ? View.pawnName(game.type, game.pawnIndexOfTurn) : this.sideName(by);
+            button.title = GameRecorder.isLocal(this.record) ? View.seatName(game, game.pawnIndexOfTurn) : this.sideName(by);
             const mark = document.createElement("span");
             mark.className = "analysis_mark " + by;
             mark.textContent = this.marks?.[i] || "";

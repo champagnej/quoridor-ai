@@ -162,6 +162,7 @@ class GameRecorder {
             app: APP_VERSION, bot: local ? null : BOT_VERSION, humanFirst: !!humanFirst,
             flipEachTurn: !!options.flipEachTurn,
             online: options.online || null,  // a friend game (labs): {id, kind, time, seat, names, reason}
+            ...(options.fourBots && {fourBots: options.fourBots}),
             // Odds game: starting fences when not 10 each (100 = unlimited). Left out of level ratings and margins.
             // Map games always keep them, since a map can start with other counts.
             fences: fences && (map || fences.human !== 10 || fences.bot !== 10) ? {human: fences.human, bot: fences.bot} : null,

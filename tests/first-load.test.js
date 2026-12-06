@@ -178,6 +178,7 @@ test("Labs local modes work on a phone and two-player Analysis shows win chances
         await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
         await b.send("Emulation.setTouchEmulationEnabled", {enabled: true});
         await load(b, base + "?labs=1");
+        await b.evaluate("GameRecorder.setSharing(false)");
         await b.evaluate('document.getElementById("welcome_close").click()');
         const click = id => b.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
         const pick = i => b.evaluate(`controller.view.modeTrack.buttons[${i}].click()`);
@@ -237,6 +238,25 @@ test("Labs local modes work on a phone and two-player Analysis shows win chances
         await pick(2);
         const startBottom = await b.evaluate('document.getElementById("play_local").getBoundingClientRect().bottom');
         assert.ok(startBottom > 0 && startBottom <= 700, `Start game is visible at y=${startBottom}`);
+        assert.equal(await b.evaluate('document.getElementById("ng_four_level").value'), "hard");
+        await b.evaluate(`document.getElementById("ng_bot_seats").value = "1,2";
+            document.getElementById("ng_bot_seats").dispatchEvent(new Event("change"))`);
+        await click("play_local");
+        assert.deepEqual(await b.evaluate(stripNames), ["Black Bot", "Blue", "White", "Green Bot"]);
+        assert.match(await b.evaluate('document.getElementById("win_chance").textContent'), /^Bots \d+%$/);
+        await tap(16, 8);
+        await tap(14, 8);
+        for (let i = 0; i < 60 && await b.evaluate("controller.game.turn < 3"); i++) await sleep(100);
+        assert.equal(await b.evaluate("controller.game.turn"), 3);
+        assert.equal(await b.evaluate(active), "Blue");
+        assert.ok(await b.evaluate("controller.recorder.rec.moves.slice(1).every(m => m.stats.teamChance >= 0)"));
+        await click("resign_button");
+        await click("resign_button");
+
+        await pick(2);
+        await b.evaluate(`document.getElementById("ng_bot_seats").value = "";
+            document.getElementById("ng_bot_seats").dispatchEvent(new Event("change"))`);
+        assert.equal(await b.evaluate('document.getElementById("ng_four_level").hidden'), true);
         await click("play_local");
         assert.deepEqual(await b.evaluate(stripNames), ["Black", "Blue", "White", "Green"]);
         assert.equal(await b.evaluate(active), "White");
