@@ -24,3 +24,4 @@ CREATE TABLE IF NOT EXISTS online_games (
 );
 CREATE INDEX IF NOT EXISTS online_white ON online_games (white, updated);
 CREATE INDEX IF NOT EXISTS online_black ON online_games (black, updated);
+CREATE INDEX IF NOT EXISTS online_created ON online_games (created);

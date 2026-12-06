@@ -29,7 +29,11 @@ export async function onRequest(ctx) {
     if (path === "/api/ping") return reply(req, 200, {collectsGames: true});
     if (path === "/api/maps") return maps(req, env);
     // Online play (labs): friend links, live games with clocks, correspondence games. See lib/online.mjs.
-    if (path.startsWith("/api/online/")) return handleOnline(req, env, path.slice("/api/online/".length), (status, obj) => reply(req, status, obj));
+    if (path.startsWith("/api/online/")) {
+        // A database error still gets a readable reply with the CORS headers, so the app shows it instead of a network failure.
+        try { return await handleOnline(req, env, path.slice("/api/online/".length), (status, obj) => reply(req, status, obj)); }
+        catch (e) { return reply(req, 500, {error: "server error"}); }
+    }
     // A save link (his ask, 2026-12-05: "People will want their games to be saved like on a server But they may not
     // want to deal with the hassle of making an account"): GET /api/games?guest=<id> gives back that guest's newest
     // 200 records, the maps backup included. The long random guest id is the only key, so the app keeps it private.

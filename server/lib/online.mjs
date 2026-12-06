@@ -13,8 +13,13 @@ export const LIVE = {"3+2": [180, 2], "5+3": [300, 3], "10+5": [600, 5]};
 export const CORRESPONDENCE = {"1d": 1, "3d": 3};
 // Each side's first move has this long and does not touch the clock (so a slow link or a late tap doesn't cost a minute).
 const FIRST_MOVE_MS = 60000;
-const MAX_GAMES = 200000, MAX_WAITING = 20, MAX_MOVES = 1200, MAX_MAP = 20000, LIST = 40;
+// Abuse limits (review 12/6): guest ids are chosen by the browser, so the per-guest cap alone can't stop a script.
+// A site-wide cap on new games a minute and a lower total keep a loop from filling the database the uploads share.
+const MAX_GAMES = 20000, CREATES_PER_MINUTE = 30, MAX_WAITING = 20, MAX_MOVES = 1200, MAX_MAP = 20000, LIST = 40;
 const GUEST = /^[a-z0-9]{16,40}$/, GAME_ID = /^[a-z0-9]{10}$/;
+
+// Each side's first move is free of the clock. A head start gives one side extra moves first, so those are free too.
+const freePlies = row => 2 + Math.abs(JSON.parse(row.settings).headStart || 0);
 
 const clean = name => String(name || "").replace(/[^\w .-]/g, "").trim().slice(0, 30) || "Guest";
 
@@ -64,7 +69,7 @@ function present(row, guest, now) {
     if (row.kind === "live") {
         out.clocks = [row.clock_w, row.clock_b];
         // The mover's time as of now. Before each side's first move the clocks stand still.
-        if (row.status === "playing" && out.moves.length >= 2) out.clocks[row.turn] = Math.max(0, out.clocks[row.turn] - (now - row.turn_started));
+        if (row.status === "playing" && out.moves.length >= freePlies(row)) out.clocks[row.turn] = Math.max(0, out.clocks[row.turn] - (now - row.turn_started));
     }
     return out;
 }
@@ -73,7 +78,7 @@ const load = (env, id) => env.DB.prepare("SELECT * FROM online_games WHERE id = 
 
 // Ends a game; only works once (the seq guard), so two requests can't both end it.
 async function finish(env, row, winner, reason, now) {
-    const clocks = reason === "time" && row.kind === "live" && row.moves !== "[]" && JSON.parse(row.moves).length >= 2
+    const clocks = reason === "time" && row.kind === "live" && JSON.parse(row.moves).length >= freePlies(row)
         ? [row.turn === 0 ? 0 : row.clock_w, row.turn === 1 ? 0 : row.clock_b] : [row.clock_w, row.clock_b];
     await env.DB.prepare("UPDATE online_games SET status = 'finished', winner = ?, reason = ?, clock_w = ?, clock_b = ?, seq = seq + 1, updated = ? " +
         "WHERE id = ? AND seq = ? AND status = 'playing'").bind(winner, reason, clocks[0], clocks[1], now, row.id, row.seq).run();
@@ -86,7 +91,7 @@ async function settle(env, row, now) {
     let over;
     if (row.kind === "live") {
         const plies = JSON.parse(row.moves).length;
-        over = plies < 2 ? now - row.turn_started > FIRST_MOVE_MS : (row.turn === 0 ? row.clock_w : row.clock_b) - (now - row.turn_started) <= 0;
+        over = plies < freePlies(row) ? now - row.turn_started > FIRST_MOVE_MS : (row.turn === 0 ? row.clock_w : row.clock_b) - (now - row.turn_started) <= 0;
     } else {
         over = now > row.deadline;
     }
@@ -140,12 +145,16 @@ export async function handleOnline(req, env, op, json, now = Date.now()) {
 async function create(env, guest, body, now, json) {
     const settings = checkSettings(body.settings);
     if (!settings) return bad(json, 400, "bad board settings");
-    const live = LIVE[body.time], corr = CORRESPONDENCE[body.time];
+    const t = typeof body.time === "string" ? body.time : "";
+    const live = Object.hasOwn(LIVE, t) && LIVE[t], corr = Object.hasOwn(CORRESPONDENCE, t) && CORRESPONDENCE[t];
     if (!live && !corr) return bad(json, 400, "bad time setting");
     const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM online_games WHERE status = 'waiting' AND (white = ? OR black = ?)").bind(guest, guest).first();
     if (waiting.n >= MAX_WAITING) return bad(json, 429, "too many games waiting for a friend");
-    const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM online_games").first();
-    if (total.n >= MAX_GAMES) return bad(json, 507, "full");
+    // Rows are never deleted, so the largest rowid is the number of games, without reading the whole table.
+    const total = await env.DB.prepare("SELECT MAX(rowid) AS n FROM online_games").first();
+    if ((total.n || 0) >= MAX_GAMES) return bad(json, 507, "full");
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM online_games WHERE created > ?").bind(now - 60000).first();
+    if (recent.n >= CREATES_PER_MINUTE) return bad(json, 429, "busy, try again in a minute");
     const seat = body.seat === 0 || body.seat === 1 ? body.seat : crypto.getRandomValues(new Uint8Array(1))[0] & 1;
     const name = clean(body.name), id = newId();
     await env.DB.prepare("INSERT INTO online_games (id, kind, time, settings, white, black, white_name, black_name, status, moves, clock_w, clock_b, " +
@@ -183,7 +192,7 @@ async function move(env, row, guest, body, now, json) {
     const next = moves.concat([body.move]);
     const won = game.winner !== null;
     const clocks = [row.clock_w, row.clock_b];
-    if (row.kind === "live" && moves.length >= 2 && !won) {
+    if (row.kind === "live" && moves.length >= freePlies(row) && !won) {
         const inc = LIVE[row.time][1] * 1000;
         clocks[seat] = clocks[seat] - (now - row.turn_started) + inc;
     }

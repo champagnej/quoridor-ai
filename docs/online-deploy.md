@@ -52,7 +52,15 @@ only through `OnlineGames.api()` and `poll()` in `src/js/online.js`, so swapping
   never sent back or put in a link. The other player sees a name and a seat.
 - Nothing is deleted. A game that ends, is cancelled (the creator pressed Abort before anyone joined) or is abandoned keeps
   its row. The only table change is a new table, `online_games`. `games`, `maps` and `map_archive` are untouched.
-- Limits that only refuse new data: 20 games waiting for a friend per player, 200,000 online games, 1,200 moves a game.
+- Limits that only refuse new data: 20 games waiting for a friend per player, 30 new games a minute site-wide,
+  20,000 online games, 1,200 moves a game. The per-player limit alone can't stop a script, since the browser picks its
+  own guest id. The site-wide limits keep a loop from filling the database that game and map uploads share.
+- The endpoint is public whether or not `?labs=1` is on. A script that only polls can still use up the free plan's
+  daily requests, which the uploads share. Optional, in the Cloudflare dashboard: one rate-limiting rule (the free
+  plan allows one) on `/api/online/`, for example 120 requests a minute per IP.
+- Speed: replaying a 1,200-move 19x19 game with 40 fences takes 0.16 ms on this laptop (12/6), far under the free
+  plan's ~10 ms of CPU per request.
+- A database error gives a readable reply with the CORS headers, not a bare Cloudflare 500.
 
 ## Deploy steps (he runs these, from the repo's `server/` folder)
 

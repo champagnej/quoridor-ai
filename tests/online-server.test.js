@@ -227,3 +227,55 @@ test("a custom map game with fences and a head start plays by the same rules", a
     assert.equal((await call("move", {guest: B, id, ply: 0, move: step(5, 2)})).status, 200);
     assert.equal((await call("move", {guest: B, id, ply: 1, move: step(4, 2)})).status, 200, "the head start gives White two moves in a row");
 });
+
+test("abuse limits (review 12/6): odd time keys are refused, and a burst of new games from many guest ids is capped", async () => {
+    const {call} = await setup();
+    for (const time of ["constructor", "__proto__", "toString", 5]) {
+        const r = await call("create", {guest: A, name: "Ann", time, seat: 0, settings});
+        assert.equal(r.status, 400, `time ${time}`);
+    }
+    let refused = 0;
+    for (let i = 0; i < 40; i++) {
+        const guest = "g" + String(i).padStart(19, "0");
+        const r = await call("create", {guest, name: "x", time: "5+3", seat: 0, settings}, clock);
+        if (r.status === 429) refused++;
+    }
+    assert.equal(refused, 10, "30 new games a minute site-wide");
+    const later = await call("create", {guest: C, name: "x", time: "5+3", seat: 0, settings}, clock + 61000);
+    assert.equal(later.status, 200);
+});
+
+test("a head start keeps the clocks still until both sides have made their first moves", async () => {
+    const {call} = await setup();
+    const {id} = await startGame(call, "3+2", 0, {fences: null, map: null, headStart: 1});
+    // White has one extra move. White's two moves and Black's first can each take 50 s without losing time.
+    let at = clock, ply = 0;
+    for (const who of [A, A, B]) {
+        at += 50000;
+        const s = await call("state", {guest: who, id}, at);
+        assert.equal(s.body.status, "playing", `ply ${ply}`);
+        assert.equal(s.body.turn, who === A ? 0 : 1, `ply ${ply}`);
+        const legal = await firstLegalStep(s.body);
+        const r = await call("move", {guest: who, id, ply, move: legal}, at);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        ply++;
+    }
+    const s = await call("state", {guest: A, id}, at);
+    assert.deepEqual(s.body.clocks, [180000, 180000]);
+});
+
+// The first of the four steps from the mover's pawn that the game rules allow.
+async function firstLegalStep(state) {
+    const {Game} = await import("../server/lib/rules.gen.mjs");
+    const s = state.settings;
+    const g = new Game(true, false, s.fences, s.map, s.headStart, {type: "local-two"});
+    for (const m of state.moves) g.doMove(m, false);
+    const pawn = g.board.pawns[g.pawnIndexOfTurn];
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const m = step(pawn.position.row + dr, pawn.position.col + dc);
+        const t = new Game(true, false, s.fences, s.map, s.headStart, {type: "local-two"});
+        for (const x of state.moves) t.doMove(x, false);
+        if (t.doMove(m, true)) return m;
+    }
+    throw new Error("no step");
+}
