@@ -85,3 +85,55 @@ matches and each interval is for one cap. Expert has no target.
   }
 }
 ```
+
+## R1 round-robin results
+
+The queue ran eight rounds with two workers and saved 224 games. The replay
+log includes 32 games per adjacent pairing and 16 per held-out pairing.
+Average is the only level within the 40-Elo precision requirement.
+Average?Expert missed check 1, the 80?90% bucket missed check 2, and the
+Strong and Expert estimates missed check 3.
+
+The remaining round robin resumes from the saved log.
+
+```text
+Round robin: 224 games, 0 forfeits excluded.
+95% bootstrap intervals, +/-40 Elo: FAIL.
+2/2000 bootstrap fits had no finite solution.
+  Novice: 1222.4 [1156.4 to 1303.9]
+  Average: 1200.0 [1200.0 to 1200.0]
+  Good: 1608.3 [1496.8 to 1800.7]
+  Strong: 1662.3 [1534.0 to 1880.9]
+  Expert: 1965.3 [1797.7 to 2281.8]
+  First-move bonus: -12.5 [-76.8 to 37.7]
+Observed pairs (score for the first named level):
+  Novice / Average: 32 games (16 first), 20W/0D/12L, 62.5% [45.3% to 77.1%]
+  Novice / Good: 16 games (8 first), 0W/0D/16L, 0.0% [0.0% to 19.4%]
+  Novice / Strong: 16 games (8 first), 0W/0D/16L, 0.0% [0.0% to 19.4%]
+  Novice / Expert: 16 games (8 first), 0W/0D/16L, 0.0% [0.0% to 19.4%]
+  Average / Good: 32 games (16 first), 3W/0D/29L, 9.4% [3.2% to 24.2%]
+  Average / Strong: 16 games (8 first), 2W/0D/14L, 12.5% [3.5% to 36.0%]
+  Average / Expert: 16 games (8 first), 2W/0D/14L, 12.5% [3.5% to 36.0%]
+  Good / Strong: 32 games (16 first), 14W/0D/18L, 43.8% [28.2% to 60.7%]
+  Good / Expert: 16 games (8 first), 0W/0D/16L, 0.0% [0.0% to 19.4%]
+  Strong / Expert: 32 games (16 first), 5W/0D/27L, 15.6% [6.9% to 31.8%]
+Check 1, held-out pairs: FAIL.
+  Novice / Good: n=16, predicted 14.8%, observed 0.0%, difference 14.8 pp, Wilson 95% [0.0% to 19.4%]: PASS
+  Novice / Strong: n=16, predicted 11.9%, observed 0.0%, difference 11.9 pp, Wilson 95% [0.0% to 19.4%]: PASS
+  Novice / Expert: n=16, predicted 2.4%, observed 0.0%, difference 2.4 pp, Wilson 95% [0.0% to 19.4%]: PASS
+  Average / Strong: n=16, predicted 7.4%, observed 12.5%, difference 5.1 pp, Wilson 95% [3.5% to 36.0%]: PASS
+  Average / Expert: n=16, predicted 1.4%, observed 12.5%, difference 11.1 pp, Wilson 95% [3.5% to 36.0%]: FAIL
+  Good / Expert: n=16, predicted 12.6%, observed 0.0%, difference 12.6 pp, Wilson 95% [0.0% to 19.4%]: PASS
+Check 2, calibration: FAIL (3/5 buckets populated).
+  50.0% to 60.0%: n=64, predicted 55.5%, observed 59.4%: PASS
+  60.0% to 70.0%: n=0, predicted n/a, observed n/a: N/A
+  70.0% to 80.0%: n=0, predicted n/a, observed n/a: N/A
+  80.0% to 90.0%: n=56, predicted 86.7%, observed 91.1%: FAIL
+  90.0% to 100.0%: n=104, predicted 94.1%, observed 93.3%: PASS
+Check 3, split halves: FAIL (112 and 112 games).
+  Novice: 1232.2 / 1213.2, gap 19.0: PASS
+  Average: 1200.0 / 1200.0, gap 0.0: PASS
+  Good: 1623.4 / 1601.4, gap 22.0: PASS
+  Strong: 1729.1 / 1613.0, gap 116.1: FAIL
+  Expert: 2128.9 / 1858.0, gap 270.9: FAIL
+```
