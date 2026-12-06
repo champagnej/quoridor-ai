@@ -5,6 +5,11 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.1 (2026-12-05 8:41 PM)
+
+- **How to play fits a computer screen with no scrollbar.** The rule rows are a little tighter, so the page buttons
+  stay on screen. On a very short window the panel scrolls instead of the whole page.
+
 ## 1.0.0 (2026-12-05 8:40 PM)
 
 - **Version 1.0.0, the first full release.** It plays the same as 0.17.119. It marks the point where the game is

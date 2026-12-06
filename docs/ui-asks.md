@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Remove the page scrollbar on More > How to play on a computer ("remove this scroll bar") | shipped v1.0.1 (tighter rule rows and 64px pictures, fits windows 707px and taller; shorter windows scroll the panel with no bar) | none |
 | Make the rail's selected box a slider ("can you make this a slider?") | shipped v0.17.119 (sliding box on the side rail and bottom bar; tap, drag to open each place as you pass, arrow keys; same look) | none |
 | How to play on 2 pages with a "1 2" control ("this runs off the page") | shipped v0.17.118 (rules on page 1, tap/fence-preview text and extras on page 2; swipe and arrow keys) | none |
 | Bottom bar pinned on every page (iPhone Safari, "isn't in the same location across different pages") | shipped v0.17.118 (scroll to top on each page/tab switch, re-place after the keyboard closes; checked at 375x812 in Chromium, not on a real iPhone) | his check on the iPhone |
