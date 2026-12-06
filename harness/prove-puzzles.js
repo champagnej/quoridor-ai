@@ -254,7 +254,7 @@ function work({files, gamesDir, seeds, smallSeeds, ms, deadline}, report) {
 async function main() {
     const {values: args} = parseArgs({options: {
         games: {type: "string", default: path.resolve(__dirname, "../../quoridor-walk/games/remote")},
-        "self-play": {type: "string", default: "600"}, small: {type: "string", default: "0"}, minutes: {type: "string", default: "120"},
+        "self-play": {type: "string", default: "600"}, "first-seed": {type: "string", default: "1"}, small: {type: "string", default: "0"}, minutes: {type: "string", default: "120"},
         ms: {type: "string", default: "3000"}, threads: {type: "string", default: "3"},
         out: {type: "string", default: path.resolve(__dirname, "../src/data/puzzles.json")}
     }});
@@ -262,8 +262,9 @@ async function main() {
     const threads = Math.min(3, Math.max(1, Number(args.threads)));
     const deadline = Date.now() + Number(args.minutes) * 60000;
     const files = fs.readdirSync(args.games).filter(f => f.endsWith(".json")).sort();
-    const seeds = Array.from({length: Number(args["self-play"])}, (_, i) => i + 1);
-    const smallSeeds = Array.from({length: Number(args.small)}, (_, i) => i + 1);
+    const first = Number(args["first-seed"]);
+    const seeds = Array.from({length: Number(args["self-play"])}, (_, i) => i + first);
+    const smallSeeds = Array.from({length: Number(args.small)}, (_, i) => i + first);
     const puzzles = [], done = {game: 0, selfplay: 0, small: 0}, stats = {examined: 0, unique: 0, trivia: 0};
     const partial = args.out + ".partial.jsonl";
     fs.writeFileSync(partial, "");

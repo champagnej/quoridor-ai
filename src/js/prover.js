@@ -341,7 +341,15 @@ class Prover {
                 c.play(move);
                 if (c.winner === side) return null;
                 const mask = move >= s.H0 ? this.fenceBits[move - s.H0] : 0n;
-                const loss = this.proveFrom(c, side ^ 1, mask, 1, maxDepth);
+                // Prove it loses, and at each step also look for it winning too: a second winning move ends the
+                // puzzle at once, instead of using up the time trying to prove a winning move loses.
+                let loss = null;
+                for (const [d, width] of SCHEDULE) {
+                    if (d > maxDepth) continue;
+                    loss = this.seek(c, side ^ 1, d, width, 1, mask);
+                    if (loss) break;
+                    if (this.seek(c, side, d + 1, width, 1, mask)) return null;
+                }
                 if (!loss) return null;
                 losses.push({move, reply: loss.move, plies: loss.plies, rule: loss.rule ?? null});
             }
