@@ -5,6 +5,15 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.118 (2026-12-05 8:28 PM)
+
+- **How to play now fits on two pages.** Page 1 has the six rules. Page 2 shows how to move your pawn and place a
+  fence in this app, with a picture of a fence waiting to be confirmed, and the app's extras. Switch pages with the
+  1 2 buttons, a swipe or the arrow keys.
+- **The bottom bar stays at the bottom of the screen on an iPhone.** Safari could leave it partway up the screen
+  after leaving a scrolled page. Every page and tab now opens at the top, and the bar is placed again after the
+  keyboard closes.
+
 ## 0.17.117 (2026-12-05 8:19 PM)
 
 - **Switches and sliders now use your accent color.** The picked option on every switch, like Raised or Outlined,

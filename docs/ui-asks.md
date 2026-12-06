@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| How to play on 2 pages with a "1 2" control ("this runs off the page") | shipped v0.17.118 (rules on page 1, tap/fence-preview text and extras on page 2; swipe and arrow keys) | none |
+| Bottom bar pinned on every page (iPhone Safari, "isn't in the same location across different pages") | shipped v0.17.118 (scroll to top on each page/tab switch, re-place after the keyboard closes; checked at 375x812 in Chromium, not on a real iPhone) | his check on the iPhone |
 | Switch chips and slider knobs match the accent ("rn it's always white") | shipped v0.17.117 (custom slider drawing, since iPhone Safari ignores accent-color) | his approval for 1.0.0 |
 | Amber darker, more muted ("i don't like the amber/maple combo") | shipped v0.17.117 (copper #c27a45; burnt orange #cc7a3d and muted amber #c98a4b sent as options) | his pick of the shade |
 | Rename About to More | shipped v0.17.117 (heading, rail, bottom bar with a dots icon, welcome note; inner tabs unchanged) | none |
