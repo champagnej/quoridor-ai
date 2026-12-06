@@ -7,6 +7,8 @@ const {createHash} = require("node:crypto");
 const {Worker, isMainThread, parentPort, workerData} = require("node:worker_threads");
 const {LEVEL_IDS, levelSpec} = require("./rated-bots.js");
 const {playGame} = require("./match.js");
+const {measure, gameGroups, fit} = require("./ratings-fit.js");
+const {printRatings, printCaps} = require("./ratings-report.js");
 
 const levels = Object.keys(LEVEL_IDS);
 const pairs = levels.flatMap((a, i) => levels.slice(i + 1).map((b, j) => ({
@@ -38,9 +40,10 @@ function tuneJobs(candidates, games) {
 }
 
 function readRows(file) {
-    if (!fs.existsSync(file)) return {rows: new Map(), tail: ""};
-    const lines = fs.readFileSync(file, "utf8").split("\n");
-    let tail = lines.pop();
+    if (!fs.existsSync(file)) return {rows: new Map(), tail: null};
+    const bytes = fs.readFileSync(file);
+    const lines = bytes.toString("utf8").split("\n");
+    const tail = lines.pop();
     const rows = new Map();
     const add = row => {
         if (typeof row.a !== "string" || typeof row.b !== "string" ||
@@ -56,16 +59,22 @@ function readRows(file) {
     if (tail) {
         let row;
         try { row = JSON.parse(tail); }
-        catch { return {rows, tail}; }
+        catch { return {rows, tail: bytes.lastIndexOf(10) + 1}; }
         add(row);
-        tail = "\n";
+        return {rows, tail: "\n"};
     }
-    return {rows, tail};
+    return {rows, tail: null};
 }
 
 function repairTail(file, tail) {
     if (tail === "\n") fs.appendFileSync(file, "\n");
-    else if (tail) fs.truncateSync(file, fs.statSync(file).size - Buffer.byteLength(tail));
+    else if (tail !== null) fs.truncateSync(file, tail);
+}
+
+function sameStudy(rows) {
+    const studies = new Set([...rows.values()].map(row => row.study));
+    if (studies.size > 1) throw new Error("The log mixes bot snapshots.");
+    return studies.values().next().value;
 }
 
 // Keep source stable for all workers in this invocation and reject changes on resume.
@@ -149,6 +158,7 @@ function parseArgs(args) {
         if (value === undefined) throw new Error("Missing value for " + args[i]);
         switch (args[i]) {
         case "--out": opts.file = path.resolve(value); break;
+        case "--baseline": opts.baseline = path.resolve(value); break;
         case "--threads": opts.threads = Number(value); break;
         case "--rounds": opts.rounds = Number(value); break;
         case "--games-per-cap": opts.games = Number(value); break;
@@ -181,8 +191,22 @@ function parseArgs(args) {
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
     os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
+    if (opts.mode === "report") {
+        const {rows} = readRows(opts.file);
+        sameStudy(rows);
+        const {pass, precision} = printRatings([...rows.values()]);
+        if (!pass || !precision) process.exitCode = 1;
+        return;
+    }
+    if (opts.mode === "tune-report") {
+        const baseline = readRows(opts.baseline ?? defaultFile("play")).rows;
+        const {rows} = readRows(opts.file);
+        const matching = sameStudy(rows) === sameStudy(baseline);
+        const model = matching ? fit(gameGroups([...baseline.values()].filter(row => !row.illegal))) : null;
+        printCaps([...rows.values()], model?.firstMoveAdvantage ?? null);
+        return;
+    }
     const {rows, tail} = readRows(opts.file);
-    if (opts.mode.endsWith("report")) return;
     const source = snapshot();
     try {
         if ([...rows.values()].some(row => row.study !== source.study || row.illegal)) {
@@ -196,14 +220,23 @@ async function main() {
             const candidates = [...new Map(opts.candidates.map(candidate => [candidate.join(":"), candidate])).values()];
             await run(tuneJobs(candidates, opts.games));
         } else {
-            for (let round = 0; round < opts.rounds && !opts.stopped; round++) await run(roundJobs(round));
+            let round = 0;
+            while (round < opts.rounds && roundJobs(round).every(job => rows.has(jobKey(job)))) round++;
+            if (!measure([...rows.values()]).precision) {
+                for (; round < opts.rounds && !opts.stopped; round++) {
+                    await run(roundJobs(round));
+                    if (measure([...rows.values()]).precision) break;
+                    if (!opts.stopped) console.log(`Round ${round + 1}: the +/-40 Elo precision check has not passed.`);
+                }
+            }
+            printRatings([...rows.values()]);
         }
     } finally {
         source.clean();
     }
 }
 
-if (!isMainThread) {
+if (!isMainThread && require.main === module) {
     const {a, b, index} = workerData;
     const seed = createHash("sha256").update(jobKey(workerData)).digest().readInt32LE();
     parentPort.postMessage(playGame(index, a, b, seed));
