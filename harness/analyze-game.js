@@ -19,7 +19,8 @@ vm.runInNewContext(source("net-weights.js"), {self});
 const record = JSON.parse(fs.readFileSync(file, "utf8"));
 const positions = analysis.replay(record, Game);
 if (!positions[0].engineCompatible) {
-    console.error("This game can be replayed without bot scoring in the app.");
+    console.error(/^local-(four|hill)/.test(record.type || "") ? "A four-player game: replay it in the app; the bot can't score it."
+        : "This game's board isn't supported by the analysis engine.");
     process.exit(1);
 }
 const moves = analysis.sideMoves(record, positions);

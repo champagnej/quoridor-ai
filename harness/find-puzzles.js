@@ -199,6 +199,8 @@ function scan() {
     for (const file of files) {
         const record = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
         if (!record.id || /HeadlessChrome/.test(record.ua ?? "") || !record.moves?.length) continue;
+        // Two-sided games only: four-player records replay as a different game type.
+        if (record.type && !["bot", "local-two"].includes(record.type)) continue;
         try {
             games.push({record, positions: Analysis.replay(record, Game)});
         } catch (error) {

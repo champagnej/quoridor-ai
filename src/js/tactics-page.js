@@ -126,8 +126,10 @@ class TacticsPage {
         view.game = game;
         view.renderBoard();
         view.pickPawn(false);
+        // renderPlayers puts pawn 0 on top unless it is the human side.
+        const top = game.board.pawns[0].isHumanSide ? 1 : 0;
         for (const [i, color] of ["White", "Black"].entries()) {
-            const name = view.htmlStrip["pawn" + i].querySelector(".player_name");
+            const name = view.playerStrips[i === top ? 0 : 1].querySelector(".player_name");
             name.textContent = color;
             name.title = "";
             name.classList.add("shared");

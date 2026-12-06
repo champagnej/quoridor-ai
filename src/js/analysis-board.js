@@ -234,7 +234,7 @@ class AnalysisBoard {
         view.gameLevel = this.levelName(record);
         view.sharedName = record.shared ? GameRecorder.cleanName(record.player || "") || "Player" : null;
         document.getElementById("analysis_curve").removeAttribute("points");
-        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "";
+        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : this.positions[0].board.pawns.length === 4 ? "" : "This game can be replayed but not scored.";
         this.progress.classList.remove("done");
         this.jump(0);
         this.exit.focus();
