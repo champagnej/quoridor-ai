@@ -5,6 +5,14 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.6 (2026-12-05 11:55 PM)
+
+- **The bot no longer replays the same game.** When two moves are almost equally good, it now picks one at random.
+  A move only counts as almost equal if it got at least half the searching of the best one and its win chance is
+  within 1.5 points. So the bot stays as strong as before: with the change on, it won 55 of 100 games against itself
+  with the change off. Kevin repeated his first 9 moves in his second game, and the bot answered the same way. Now
+  20 replays of the same moves give 2 different games at Expert and 5 at Strong. Bot 1.0.6.
+
 ## 1.0.5 (2026-12-05 11:06 PM)
 
 - **Tap your name under the board to change it.** Enter saves, Esc cancels, and an empty name goes back to "You".

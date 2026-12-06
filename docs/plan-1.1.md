@@ -1,5 +1,9 @@
 # Plan for 1.1 and after
 
+**The goal (his words, 12/5):** "my goal is to be at least as good as anything out there, and then be completely
+free and fully open source". In short, the lichess of Quoridor. The bar today is Barricade (barricade.gg): 5 bot
+levels, ranked online play, 4-player, daily puzzles and game review, behind ads and a $5.99 a month Premium.
+
 Written 2026-12-05 from his list ("Multiplayer (online), Multiplayer (local), Tactics, Improved bots on any size map")
 and his answers the same night. His words are quoted. Everything else is the plan, open to change.
 
