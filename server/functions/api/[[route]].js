@@ -3,9 +3,14 @@
 // GET /api/ping says games are collected. POST /api/games stores one game record, newest copy wins.
 // Public maps (his ask, 2026-12-04: "make my maps public", "i wanna play the maps from my pc on my phone"):
 // POST /api/maps replaces one guest's public maps, GET /api/maps lists the newest public maps (no guest ids).
-// Limits keep a hobby game's database small: 300 KB a game (as harness/serve.py), the newest 500 games per guest, 100,000 games in all.
-const MAX_BODY = 300000, PER_GUEST = 500, MAX_GAMES = 100000;
-const MAPS_PER_GUEST = 100, MAX_MAP = 20000, MAX_MAPS = 5000, LIST_MAPS = 300;
+// Nothing is ever deleted (his ask, 2026-12-05: "make sure any map created never gets deleted.. and any game played
+// never gets deleted unless the player specifically opts out"). Games are never trimmed, and every version of every
+// map a browser sends, public or private, is kept in map_archive. Deleting a map or making it private only takes it
+// off the public list. Opting out is "Send my games" in About: the app then sends nothing.
+// Limits only refuse new data, never delete old data: 300 KB a game (as harness/serve.py), 100,000 games in all
+// (about 5 KB each on 12/5, so about 500 MB, D1's free database size), 50,000 archived map versions.
+const MAX_BODY = 300000, MAX_GAMES = 100000;
+const MAPS_PER_GUEST = 300, MAX_MAP = 20000, MAX_MAPS = 5000, LIST_MAPS = 300, MAX_ARCHIVE = 50000;
 
 function cors(req) {
     const o = req.headers.get("Origin") || "";
@@ -46,13 +51,8 @@ export async function onRequest(ctx) {
     }
     const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM games").first();
     if (total.n >= MAX_GAMES) return reply(req, 507, {error: "full"});
-    await env.DB.batch([
-        env.DB.prepare("INSERT INTO games (seq, app, level, result, plies, body, received, guest, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-            .bind(...row, g.guest, g.id),
-        // Keep each guest's newest PER_GUEST games (game ids start with the start time, so they sort by age).
-        env.DB.prepare("DELETE FROM games WHERE guest = ? AND id NOT IN (SELECT id FROM games WHERE guest = ? ORDER BY id DESC LIMIT ?)")
-            .bind(g.guest, g.guest, PER_GUEST),
-    ]);
+    await env.DB.prepare("INSERT INTO games (seq, app, level, result, plies, body, received, guest, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(...row, g.guest, g.id).run();
     return reply(req, 200, {ok: true});
 }
 
@@ -76,21 +76,36 @@ async function maps(req, env) {
             typeof m.name !== "string" || m.name.length > 60 || !Number.isInteger(m.size) || body.length > MAX_MAP) {
             return reply(req, 400, {error: "not a map"});
         }
-        list.push({id: item.id, body});
+        list.push({id: item.id, body, private: item.private === true});
     }
+    // Every version of every map is archived first, public or private, so nothing a player made is ever lost.
+    // Older apps send only their public maps, with no private flag.
+    const now = new Date().toISOString();
+    const archived = await env.DB.prepare("SELECT COUNT(*) AS n FROM map_archive").first();
+    if (list.length && archived.n < MAX_ARCHIVE) {
+        await env.DB.batch(await Promise.all(list.map(async ({id, body, private: hidden}) =>
+            env.DB.prepare("INSERT OR IGNORE INTO map_archive (guest, id, hash, body, private, received) VALUES (?, ?, ?, ?, ?, ?)")
+                .bind(g.guest, id, await sha256(body), body, hidden ? 1 : 0, now))));
+    }
+    const shown = list.filter(item => !item.private);
     // A map keeps its time while it stays the same, so the list shows newly changed maps first.
     const old = await env.DB.prepare("SELECT id, body, updated FROM maps WHERE guest = ?").bind(g.guest).all();
     const before = new Map(old.results.map(r => [r.id, r]));
     const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM maps WHERE guest != ?").bind(g.guest).first();
-    if (others.n + list.length > MAX_MAPS) return reply(req, 507, {error: "full"});
-    const now = new Date().toISOString();
+    if (others.n + shown.length > MAX_MAPS) return reply(req, 507, {error: "full"});
+    // The public list is replaced as a set. Only this table loses rows, and map_archive above still has them.
     await env.DB.batch([
         env.DB.prepare("DELETE FROM maps WHERE guest = ?").bind(g.guest),
-        ...list.map(({id, body}) => {
+        ...shown.map(({id, body}) => {
             const was = before.get(id);
             return env.DB.prepare("INSERT OR REPLACE INTO maps (guest, id, body, updated) VALUES (?, ?, ?, ?)")
                 .bind(g.guest, id, body, was && was.body === body ? was.updated : now);
         }),
     ]);
-    return reply(req, 200, {ok: true, maps: list.length});
+    return reply(req, 200, {ok: true, maps: shown.length});
+}
+
+async function sha256(text) {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+    return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 }

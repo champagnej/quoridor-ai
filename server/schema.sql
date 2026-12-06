@@ -22,3 +22,15 @@ CREATE TABLE IF NOT EXISTS maps (
     PRIMARY KEY (guest, id)
 );
 CREATE INDEX IF NOT EXISTS maps_updated ON maps (updated);
+
+-- Every version of every map any browser has sent, public or private (2026-12-05, his ask: "make sure any map
+-- created never gets deleted"). Rows are only ever added: one per distinct map body per guest and map id.
+CREATE TABLE IF NOT EXISTS map_archive (
+    guest    TEXT NOT NULL,
+    id       TEXT NOT NULL,     -- the map's id in that browser
+    hash     TEXT NOT NULL,     -- SHA-256 of body, so an unchanged map isn't stored twice
+    body     TEXT NOT NULL,     -- the map as JSON (maps.js format)
+    private  INTEGER NOT NULL,  -- 1 if the player had it set to private when it was sent
+    received TEXT NOT NULL,     -- server time this version first arrived (ISO)
+    PRIMARY KEY (guest, id, hash)
+);
