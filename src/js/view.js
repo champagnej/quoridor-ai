@@ -314,7 +314,7 @@ class View {
         // In Casual, tapping the win chance hides or shows it, and the choice is kept for later games.
         try { this.evalHidden = localStorage.getItem("quoridorEvalHidden") === "1"; } catch (e) { this.evalHidden = false; }
         document.getElementById("win_chance").onclick = () => {
-            if (this.gameCompetitive && this.game?.winner === null) return;
+            if (this.game?.fourBots || this.gameCompetitive && this.game?.winner === null) return;
             this.evalHidden = !this.evalHidden;
             try { localStorage.setItem("quoridorEvalHidden", this.evalHidden ? "1" : "0"); } catch (e) { /* storage blocked */ }
             this._renderWinChance();
@@ -328,6 +328,10 @@ class View {
             this.modeTrack.set(0);
             this.flipSetting = document.getElementById("ng_flip");
             this.hillSetting = document.getElementById("ng_hill");
+            this.fourBotSettings = document.getElementById("ng_four_bots");
+            this.fourBotSeats = document.getElementById("ng_bot_seats");
+            this.fourBotLevel = document.getElementById("ng_four_level");
+            this.fourBotSeats.onchange = () => this.updateFourBotSettings();
             try { this.flipSetting.checked = localStorage.getItem("quoridorFlipLocal") === "1"; } catch (e) { /* storage blocked */ }
             this.flipSetting.onchange = () => {
                 try { localStorage.setItem("quoridorFlipLocal", this.flipSetting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
@@ -552,6 +556,15 @@ class View {
         return (type === "local-two" ? ["White", "Black"] : ["White", "Green", "Black", "Blue"])[index];
     }
 
+    static seatName(game, index) {
+        return View.pawnName(game.type, index) + (game.fourBots?.seats.includes(index) ? " Bot" : "");
+    }
+
+    static localResult(game) {
+        const name = View.seatName(game, game.winner.index);
+        return game.fourBots && !game.winner.isHumanPlayer ? "Bots win (" + name + " finished first)!" : name + " wins!";
+    }
+
     markGameGoals(game) {
         const table = this.htmlBoardTable, size = game?.size ?? 9, width = game?.width ?? size;
         const four = game?.board.pawns.length === 4;
@@ -590,7 +603,7 @@ class View {
                 el.classList.remove("pawn0", "pawn1", "pawn2", "pawn3");
                 el.classList.add("pawn" + View.pawnColor(game, index));
             }
-            name.textContent = local ? View.pawnName(game.type, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
+            name.textContent = local ? View.seatName(game, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
                 : this.sharedName || GameRecorder.player() || "You";
             name.classList.toggle("shared", local || !!this.sharedName);
             name.title = i === 1 && !local && !this.sharedName ? "Change your name" : "";
@@ -737,18 +750,28 @@ class View {
         document.getElementById("ng_local_actions").hidden = !local;
         document.getElementById("ng_flip_setting").hidden = type !== "local-two";
         document.getElementById("ng_hill_setting").hidden = !four;
-        const rules = document.getElementById("ng_four_rules");
-        rules.hidden = !four;
-        rules.textContent = this.hillSetting.checked ? "First to the center wins. 5 fences each."
-            : "Race to the opposite edge. 5 fences each.";
+        this.fourBotSettings.hidden = !four;
+        this.updateFourBotSettings();
         this.localStart.disabled = !four && !this.mapStartable;
         this.previewMap();
+    }
+
+    updateFourBotSettings() {
+        const bots = !!this.fourBotSeats.value;
+        this.fourBotLevel.hidden = this.fourBotLevel.previousElementSibling.hidden = !bots;
+        const rules = document.getElementById("ng_four_rules");
+        rules.hidden = this.setupType !== "local-four";
+        const goal = this.hillSetting.checked ? "First to the center wins. 5 fences each."
+            : "Race to the opposite edge. 5 fences each.";
+        rules.textContent = bots ? goal + " The bots win if either finishes first." : goal;
     }
 
     startLocalGame() {
         const four = this.setupType === "local-four";
         const type = four && this.hillSetting.checked ? "local-hill" : this.setupType;
-        this.startNewGame(true, null, null, {type, flipEachTurn: !four && this.flipSetting.checked});
+        const fourBots = four && this.fourBotSeats.value ?
+            {seats: this.fourBotSeats.value.split(",").map(Number), level: this.fourBotLevel.value} : null;
+        this.startNewGame(true, null, null, {type, flipEachTurn: !four && this.flipSetting.checked, fourBots});
     }
 
     playSelectedMap() {
@@ -830,6 +853,11 @@ class View {
         this.resultShownAt = null;
         if (this.labs) {
             this.hillSetting.checked = record.type === "local-hill";
+            const bots = FourPlayerGame.botSeats(record.fourBots);
+            if (record.type === "local-four" || record.type === "local-hill") {
+                this.fourBotSeats.value = bots ? bots.seats.slice().sort().join(",") : "";
+                this.fourBotLevel.value = bots?.level ?? "hard";
+            }
             this.selectGameType(GameRecorder.isLocal(record) && record.type !== "local-two" ? "local-four" : record.type ?? "bot");
         }
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
@@ -1371,7 +1399,8 @@ class View {
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const local = this.isLocalGame(), four = this.game.board.pawns.length === 4;
-        if (local) document.getElementById("result_title").textContent = View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
+        if (local) document.getElementById("result_title").textContent = four ? View.localResult(this.game)
+            : View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
         const review = document.getElementById("result_analyze");
         review.hidden = !rec;
         review.textContent = four ? "Review game" : "Analyze game";
@@ -1483,7 +1512,7 @@ class View {
         if (this.game.winner !== null) {
             this.showFirstHint(null);
             const humanWon = this.game.winner.isHumanPlayer;
-            this.printMessage(this.isLocalGame() ? View.pawnName(this.game.type, this.game.winner.index) + " wins!"
+            this.printMessage(this.isLocalGame() ? View.localResult(this.game)
                 : this.controller.resigned ? "You resigned" : this.controller.botResigned ? this.gameLevel + " AI resigned"
                     : humanWon ? "You win!" : this.gameLevel + " AI wins");
             // Open the result card once per finish (not again after "See the board").
@@ -1508,7 +1537,8 @@ class View {
                     + (local ? "" : this._pickNote()));
             } else {
                 this.showFirstHint(null);
-                this.printMessage(this.gameLevel + " AI is thinking" + this._pickNote());
+                this.printMessage(this.game.fourBots ? View.seatName(this.game, this.game.pawnIndexOfTurn) + " is thinking"
+                    : this.gameLevel + " AI is thinking" + this._pickNote());
             }
 
             if (this.aiDevelopMode) {
@@ -1564,12 +1594,24 @@ class View {
     // Keep showing the latest estimate while the bot thinks.
     _renderWinChance() {
         const el = document.getElementById("win_chance");
+        const team = this.game.fourBots?.seats;
+        el.classList.toggle("team_chance", !!team);
         if (this.isLocalGame()) {
-            el.classList.add("hidden");
+            el.classList.toggle("hidden", !team);
             if (this.speedWorker) this.speedWorker.terminate();
             this.speedWorker = null;
             if (this.leadWork) this.leadWork.worker.terminate();
             this.leadWork = null;
+            if (team) {
+                const chances = this.controller.chances ?? [];
+                const latest = chances.slice(0, this.controller.gameHistory.length).findLast(value => typeof value === "number");
+                const estimate = latest === undefined && !this.game.winner ? FourBot.estimate(this.game) : null;
+                const chance = this.game.winner ? Number(team.includes(this.game.winner.index))
+                    : latest ?? team.reduce((sum, seat) => sum + estimate[seat], 0);
+                el.classList.remove("off");
+                el.textContent = "Bots " + Math.round(chance * 100) + "%";
+                el.title = "Estimated chance either bot finishes first";
+            }
             return;
         }
         let chance = this.game.winner === null ? null : Number(this.game.winner.isHumanPlayer);

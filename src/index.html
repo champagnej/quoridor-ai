@@ -71,6 +71,7 @@
 
     <script src="js/game.js"></script>
     <script src="js/game-four.js"></script>
+    <script src="js/four-bot.js"></script>
     <script src="js/ai.js"></script>
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
@@ -233,6 +234,23 @@
                     <div id="ng_local_actions" hidden>
                         <label class="setting" id="ng_flip_setting"><input type="checkbox" id="ng_flip"> Flip board each turn</label>
                         <label class="setting" id="ng_hill_setting"><input type="checkbox" id="ng_hill"> King of the Hill</label>
+                        <div id="ng_four_bots" hidden>
+                            <label for="ng_bot_seats">Bot seats</label>
+                            <select id="ng_bot_seats">
+                                <option value="1,3">Green + Blue</option>
+                                <option value="0,1">White + Green</option>
+                                <option value="0,2">White + Black</option>
+                                <option value="0,3">White + Blue</option>
+                                <option value="1,2">Green + Black</option>
+                                <option value="2,3">Black + Blue</option>
+                                <option value="">None (4 humans)</option>
+                            </select>
+                            <label for="ng_four_level">Strength</label>
+                            <select id="ng_four_level">
+                                <option value="hard">Hard</option>
+                                <option value="easy">Easy</option>
+                            </select>
+                        </div>
                         <p class="ng_hint" id="ng_four_rules" hidden></p>
                         <button type="button" class="primary_button" id="play_local">Start game</button>
                     </div>

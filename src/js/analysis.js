@@ -8,7 +8,9 @@ const INACCURACY = 10, MISTAKE = 20, BLUNDER = 35;
 
 function notation(move, rows = 9) {
     const [pawn, horizontal, vertical] = move;
-    const [row, col] = pawn || horizontal || vertical;
+    const point = pawn || horizontal || vertical;
+    if (!point) return "Pass";
+    const [row, col] = point;
     // A fence uses the square at its top-left anchor.
     return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghijklmnopqrs"[col] + (rows - row);
 }
@@ -27,7 +29,7 @@ function replay(record, Referee) {
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
     const four = record.type === "local-four" || record.type === "local-hill";
     Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
-    const game = four ? new Referee(record.type)
+    const game = four ? new Referee(record.type, record)
         : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
@@ -357,7 +359,9 @@ function findGame(games, code) {
 const MOVE_KINDS = "phv";
 function packMoves(moves) {
     return moves.map(({by, move}) => {
-        const k = move.findIndex(x => x), [r, c] = move[k];
+        const k = move.findIndex(x => x);
+        if (k < 0) return "s00";
+        const [r, c] = move[k];
         const kind = by === "bot" ? MOVE_KINDS[k].toUpperCase() : MOVE_KINDS[k];
         return kind + r.toString(36) + c.toString(36);
     }).join("");
@@ -366,6 +370,10 @@ function unpackMoves(text) {
     const moves = [];
     for (let i = 0; i + 3 <= text.length; i += 3) {
         const kind = text[i], k = MOVE_KINDS.indexOf(kind.toLowerCase());
+        if (text.slice(i, i + 3) === "s00") {
+            moves.push({by: "human", move: [null, null, null]});
+            continue;
+        }
         if (k < 0) throw new Error("bad move " + text.slice(i, i + 3));
         const move = [null, null, null];
         move[k] = [parseInt(text[i + 1], 36), parseInt(text[i + 2], 36)];
@@ -388,6 +396,7 @@ async function packGame(record, player = null) {
         data.mode = record.type;
         data.flip = !!record.flipEachTurn;
         data.by = record.moves.map(m => m.by.slice(-1)).join("");
+        if (record.fourBots) data.fb = record.fourBots;
     }
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     if (typeof CompressionStream === "undefined") return "0" + toBase64url(bytes);
@@ -403,7 +412,7 @@ async function unpackGame(packed) {
     if (d.mode?.startsWith("local-")) moves.forEach((m, i) => { m.by = "player" + d.by[i]; });
     return {id: "shared-" + String(d.t || "game").replace(/[:.]/g, "-"), started: d.t, level: d.l, levelName: d.n,
         fences: d.f, headStart: d.h, humanFirst: d.hf, result: d.r, resigned: !!d.rs, map: d.m, player: d.p,
-        type: d.mode, flipEachTurn: !!d.flip, moves, shared: true};
+        type: d.mode, flipEachTurn: !!d.flip, ...(d.fb && {fourBots: d.fb}), moves, shared: true};
 }
 
 // A saved game's board and fences for the Games list (his ask, 2026-12-05: "how do i see which one is called"):

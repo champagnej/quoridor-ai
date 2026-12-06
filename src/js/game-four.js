@@ -12,8 +12,9 @@ const FourPlayerGame = (() => {
         [key, rows.map(row => row.slice())]));
 
     return class FourPlayerGame {
-        constructor(type = "local-four") {
+        constructor(type = "local-four", {fourBots} = {}) {
             this.type = type;
+            this.fourBots = FourPlayerGame.botSeats(fourBots);
             this.size = this.width = LAST + 1;
             this.engineCompatible = false;
             this.barriers = [];
@@ -22,13 +23,21 @@ const FourPlayerGame = (() => {
             this.winner = null;
             this.board = {
                 pawns: STARTS.map(([row, col], index) => ({
-                    index, position: {row, col}, numberOfLeftWalls: 5, isHumanPlayer: true,
+                    index, position: {row, col}, numberOfLeftWalls: 5, isHumanPlayer: !this.fourBots?.seats.includes(index),
                     goals: type === "local-hill" ? CENTER_GOAL : EDGE_GOALS[index]
                 })),
                 walls: {horizontal: grid(LAST, LAST, false), vertical: grid(LAST, LAST, false)}
             };
             this.openWays = {upDown: grid(LAST, this.width, true), leftRight: grid(this.size, LAST, true)};
             this.validNextWalls = {horizontal: grid(LAST, LAST, true), vertical: grid(LAST, LAST, true)};
+        }
+
+        static botSeats(config) {
+            if (!Array.isArray(config?.seats) || config.seats.length !== 2 ||
+                new Set(config.seats).size !== 2 ||
+                !config.seats.every(seat => Number.isInteger(seat) && seat >= 0 && seat < STARTS.length) ||
+                !["easy", "hard"].includes(config.level)) return null;
+            return {seats: config.seats.slice(), level: config.level};
         }
 
         static clone(game) {
@@ -129,9 +138,22 @@ const FourPlayerGame = (() => {
             return true;
         }
 
+        get mustPass() {
+            if (this.winner || this.validNextPositions.some(row => row.some(Boolean))) return false;
+            if (!this.pawnOfTurn.numberOfLeftWalls) return true;
+            return ![true, false].some(horizontal => {
+                const kind = horizontal ? "horizontal" : "vertical";
+                return this.validNextWalls[kind].some((row, r) =>
+                    row.some((valid, c) => valid && this._fenceLeavesPaths(horizontal, r, c)));
+            });
+        }
+
         doMove([pawn, horizontal, vertical]) {
-            if (this.winner || [pawn, horizontal, vertical].filter(Boolean).length !== 1) return false;
-            if (pawn) {
+            const actions = [pawn, horizontal, vertical].filter(Boolean).length;
+            if (this.winner || actions > 1) return false;
+            if (actions === 0) {
+                if (pawn !== null || horizontal !== null || vertical !== null || !this.mustPass) return false;
+            } else if (pawn) {
                 const [row, col] = pawn;
                 if (!this.validNextPositions[row]?.[col]) return false;
                 const mover = this.pawnOfTurn;
