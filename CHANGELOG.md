@@ -5,6 +5,11 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.4 (2026-12-05 11:00 PM)
+
+- **A shared game names the player who sent it.** When you open a game from a shared link, the strip under the board
+  shows the sender's name, or "Player" if the link has none, instead of "You".
+
 ## 1.0.3 (2026-12-05 10:46 PM)
 
 - **The first-visit welcome card is readable on short phone screens.** It used to take the width of the small board
