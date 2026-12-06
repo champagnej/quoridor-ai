@@ -146,17 +146,26 @@ class View {
         this.challenge = false;
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
-        const pick = document.getElementById("play_bot_picks");
+        // The card is its own Accept: the first tap shows the taunt and turns it into Accept the challenge in the same
+        // spot, the second starts the game, so a double click or double tap plays at once.
+        const pick = this.startButton = document.getElementById("play_bot_picks");
         pick.onclick = () => {
-            this.setChallenge(!this.challenge);
+            if (this.challenge) {
+                this.botPicksSide();
+                return;
+            }
+            this.setChallenge(true);
             pick.classList.remove("fresh");
-            // On a phone the taunt and Accept land below the fold, so bring them up.
-            if (this.challenge) this.startButton.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+            // On a phone I decline can sit below the fold, so bring it up, but only after a double tap's second tap
+            // would have landed, so the card never slides out from under it.
+            setTimeout(() => {
+                if (this.challenge) this.declineButton.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+            }, 400);
             try { localStorage.setItem("quoridorChallengeSeen", "1"); } catch (e) { /* storage blocked */ }
         };
         try { if (!localStorage.getItem("quoridorChallengeSeen")) pick.classList.add("fresh"); } catch (e) { /* storage blocked */ }
-        this.startButton = document.getElementById("ng_start");
-        this.startButton.onclick = () => this.botPicksSide();
+        this.declineButton = document.getElementById("ng_decline");
+        this.declineButton.onclick = () => this.setChallenge(false);
         // Casual (takebacks, the bot's read on show) or Competitive (neither until the game ends). His ask, 2026-12-05.
         try { this.competitive = localStorage.getItem("quoridorRules") === "competitive"; } catch (e) { this.competitive = false; }
         // The same sliding control as Bot level and Map (his ask, 2026-12-05: "for consistency").
@@ -429,7 +438,7 @@ class View {
     // - Fence counts belong to the map's sides, so the side it picks carries that side's count (his ask, 12/5: "an
     //   asymmetric map can be balanced by giving one color more starting fences... the bot considers this offset").
     botPicksSide() {
-        const button = this.startButton, label = button;
+        const button = this.startButton, label = button.querySelector(".ng_challenge_name");
         const map = this.mapEditor.map, f = this.fences, colorHead = this.headStart;
         // Each setup carries its color's fences and head start: White's as White, Black's as Black.
         const fencesFor = side => (side === 2 ? {human: f.bot, bot: f.human} : {human: f.human, bot: f.bot});
@@ -780,15 +789,18 @@ class View {
         document.getElementById("level_lock").hidden = !this.challenge;
     }
 
+    // Declining brings back the level picked before (renderLevel slides back to it).
     setChallenge(on) {
         this.challenge = on;
         this.htmlNewGameBox.classList.toggle("challenge", on);
-        const pick = document.getElementById("play_bot_picks");
+        const pick = this.startButton;
         pick.classList.toggle("selected", on);
-        pick.setAttribute("aria-pressed", on);
         document.getElementById("ng_taunt").hidden = !on;
-        this.startButton.hidden = !on;
-        if (!this.startButton.disabled) this.startButton.textContent = "Accept the challenge";
+        this.declineButton.hidden = !on;
+        if (!pick.disabled) {
+            pick.querySelector(".ng_challenge_name").textContent = on ? "Accept the challenge" : "Challenge the bot";
+            pick.querySelector("small").textContent = on ? "The bot picks the sides" : "Think you can win?";
+        }
         this.renderLevel();
     }
 

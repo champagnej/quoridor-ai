@@ -1130,7 +1130,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .field_row .field_label { margin-bottom: 6px; }
 .ng_more { display: inline-flex; align-items: baseline; gap: 4px; height: 32px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
 .ng_more b { color: var(--text); font-weight: 600; }
-.ng_more::after { content: "›"; display: inline-block; margin-left: 2px; transition: transform .15s; }
+.ng_more::after { content: "›"; display: inline-block; width: 1ch; margin-left: 2px; text-align: center; transition: transform .15s; }
 .ng_more[aria-expanded="true"]::after { transform: rotate(90deg); }
 .ng_more[hidden] { display: none; }
 /* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My
@@ -1161,10 +1161,13 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #map_source button { height: 28px; font-size: 12px; }
 /* Size, Fences, Head start: one line each, name left and value right; the controls slide in between when it opens. */
 .ng_settings { display: grid; margin-top: 6px; }
-.ng_setting { display: flex; align-items: center; gap: 8px; height: 38px; }
+/* A fixed grid, so pointing at a line never moves its value (his ask, 2026-12-05: "they move left quickly, but then shift
+   back.. it looks weird"). The controls' space is always there; opening only fades them in. The name's button spans
+   that space while it is closed, so a tap anywhere on the line opens it. */
+.ng_setting { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) auto; align-items: center; column-gap: 8px; height: 38px; }
 .ng_setting[hidden] { display: none; }
-.ng_set_label { flex: 1 0 5.5em; height: 38px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.ng_set_value { align-items: center; }
+.ng_set_label { grid-area: 1 / 1 / 2 / 3; min-width: 0; height: 38px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ng_set_value { grid-area: 1 / 3; justify-self: end; align-items: center; }
 .ng_typed { display: inline-flex; align-items: center; height: 38px; color: var(--muted); font-size: 13px; }
 .ng_num { width: 2.6ch; height: 26px; padding: 0; border: 0; border-bottom: 1px dotted transparent; border-radius: 0; background: none;
     color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
@@ -1173,9 +1176,9 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 /* Head start's value keeps one width, so "Even" turning into "Black +1" doesn't resize the slider under the pointer. */
 #ng_head_value { display: inline-block; min-width: 4.6em; text-align: right; }
 .ng_set_toggle { height: 38px; padding: 0 2px 0 4px; align-items: center; }
-.ng_set_inline { flex: 0 1 0; max-width: 0; min-width: 0; opacity: 0; overflow: hidden; display: flex; align-items: center; gap: 12px; }
-.ng_setting.open .ng_set_label { flex-grow: 0; color: var(--text); }
-.ng_setting.open .ng_set_inline { flex: 1 1 auto; max-width: 100%; opacity: 1; }
+.ng_set_inline { grid-area: 1 / 2; position: relative; min-width: 0; display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateX(-6px); pointer-events: none; }
+.ng_setting.open .ng_set_label { color: var(--text); }
+.ng_setting.open .ng_set_inline { opacity: 1; transform: none; pointer-events: auto; }
 .ng_set_inline .fence_slider { flex: 1 1 0; min-width: 0; height: 38px; gap: 6px; }
 .ng_set_inline .fence_slider .stepper_label { flex: none; display: grid; place-items: center; }
 .ng_set_inline .stepper_label .swatch { width: 14px; height: 14px; }
@@ -1187,7 +1190,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_size_dim { font-size: 12px; color: var(--muted); }
 .ng_set_inline .map_mode_square { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
-    .ng_set_label, .ng_set_inline { transition: flex-grow .3s ease, flex-basis .3s ease, max-width .3s ease, opacity .25s, color .2s; }
+    .ng_set_label { transition: color .15s; }
+    .ng_set_inline { transition: opacity .15s, transform .15s ease-out; }
 }
 .ng_hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .ng_hint:empty { display: none; }
@@ -1209,22 +1213,26 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
    Accept. */
 .ng_icon { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .ng_icon .fill { fill: currentColor; }
-.ng_start { width: 100%; height: 52px; margin-top: 10px; font-size: 16px; scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-.ng_start[hidden] { display: none; }
-.ng_start:disabled { opacity: 0.7; }
-#play_bot_picks { grid-column: 1 / -1; height: auto; min-height: 50px; padding: 8px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); text-align: left; }
+#play_bot_picks { width: 100%; margin-top: 8px; touch-action: manipulation; height: auto; min-height: 50px; padding: 8px 14px; gap: 12px; background: none; border: 1.5px dashed var(--accent); color: var(--text); text-align: left; }
 #play_bot_picks .ng_icon { color: var(--accent); width: 26px; height: 26px; }
 #play_bot_picks > span:not(.ng_close) { display: block; flex: 1; }
-#play_bot_picks .ng_close { display: none; font-size: 22px; line-height: 1; color: var(--muted); }
-#play_bot_picks.selected .ng_close { display: block; }
-#play_bot_picks.selected { border-style: solid; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* Accept the challenge: the same card, filled like the main button. */
+#play_bot_picks.selected { border-style: solid; background: var(--accent); color: var(--accent-text); }
+#play_bot_picks.selected .ng_icon { color: inherit; }
+#play_bot_picks.selected small { color: inherit; opacity: 0.75; }
+#play_bot_picks:disabled { opacity: 0.8; cursor: progress; }
+.ng_decline { display: block; margin: 4px auto 0; padding: 8px 14px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px;
+    cursor: pointer; touch-action: manipulation; scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.ng_decline:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.ng_decline[hidden] { display: none; }
 /* A quiet highlight on hover, or while pressed on a phone (his ask, 2026-12-05: "make it highlight when you hover"). */
 @media (hover: hover) { #play_bot_picks:hover { border-style: solid; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); transform: translateY(-1px); } }
 #play_bot_picks:active { border-style: solid; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
-@media (prefers-reduced-motion: no-preference) { #play_bot_picks { transition: box-shadow .15s, transform .15s, background-color .15s; } }
-.challenge :is(#play_first, #play_second), .challenge .ng_rules { display: none; }
+@media (prefers-reduced-motion: no-preference) { #play_bot_picks { transition: box-shadow .12s, transform .12s, background-color .12s, color .12s; } }
+.ng_zone { position: relative; }
+.challenge .ng_zone > :not(.ng_taunt) { visibility: hidden; }
 /* The taunt, in the bot's voice. */
-.ng_taunt { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 13px; line-height: 1.4; }
+.ng_taunt { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 13px; line-height: 1.4; }
 .ng_taunt p { margin: 0 0 4px; }
 .ng_taunt footer { font-size: 12px; color: var(--muted); }
 .ng_taunt footer::before { content: "— "; }

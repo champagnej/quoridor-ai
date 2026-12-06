@@ -3,6 +3,15 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.98 (2026-12-05)
+
+- **Challenge the bot: the card becomes Accept.** The first tap turns the same card, in the same spot and size, into
+  Accept the challenge, and the bot's taunt takes the place of the settings, Rules and White/Black above it. A second
+  tap starts the game, so a double click or double tap plays at once. I decline sits under it, brings everything back
+  and slides the bot level back to where it was.
+- **Size, Fences and Head start no longer jump.** Pointing at a line used to shove its value left and back. The
+  sliders now fade into space that is always there, so the value never moves.
+
 ## 0.17.97 (2026-12-05)
 
 - **Custom maps: dots and maps move together.** Tapping a dot slides the maps the same way as a swipe or an arrow

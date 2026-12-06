@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Challenge card turns into "Accept the challenge" in place; "I decline" under it; double click plays | shipped v0.17.98 | none |
+| Hover glitch: Size/Fences/Head start values "move left quickly, but then shift back" | shipped v0.17.98 | none |
 | Dots: "if i click 2 away, it should go 2 right", "all the other dots should move left/right" | shipped v0.17.97 | none |
 | Dots move "at the same time as the map sliding" | shipped v0.17.97 | none |
 | Theme order "Walnut, Maple, Card table, Night, Paper", "Walnut to be default for a new player" | shipped v0.17.96 | none |

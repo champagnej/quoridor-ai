@@ -139,6 +139,9 @@
                         </div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
+                    <!-- Challenge the bot's taunt covers this whole zone, so the card under it never moves (his ask, 2026-12-05:
+                         "have that turn into Accept the challenge... that doesn't move"). -->
+                    <div class="ng_zone" id="ng_zone">
                     <!-- Size, Fences, Head start: three lines, each opening in place when pointed at or tapped, and
                          staying open after a click until the next one (his ask, 2026-12-05: "3 lines... each expanding as you
                          hover over them", "if you click one, it stays expanded till you click again"). -->
@@ -178,8 +181,6 @@
                     <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
-                        <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05). -->
-                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Challenge the bot</span><small>Think you can win?</small></span><span class="ng_close" aria-hidden="true">×</span></button>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->
@@ -190,7 +191,12 @@
                         <p>My one condition is I get to choose the starting side.</p>
                         <footer>The bot, at Expert</footer>
                     </blockquote>
-                    <button type="button" class="primary_button ng_start" id="ng_start" hidden>Accept the challenge</button>
+                    </div>
+                    <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05).
+                         The first tap turns this same card into Accept, so a double click starts the challenge ("they just
+                         double click the button"). -->
+                    <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Challenge the bot</span><small>Think you can win?</small></span></button>
+                    <button type="button" class="ng_decline" id="ng_decline" hidden>I decline</button>
                     </div>
                     <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
                     <div class="map_page" id="map_list" hidden>
