@@ -46,7 +46,7 @@ with no tag keeps the date only.
 
 ## 0.17.111 (2026-12-05 7:46 PM)
 
-- **Featured maps are Jason's 7.** The Public list now shows Circle, Barriers, Diagonal, Corner run, Soccer,
+- **Seven featured maps.** The Public list now shows Circle, Barriers, Diagonal, Corner run, Soccer,
   Crossroads and Chaos, in that order, and they all fit on one phone screen.
 - **Cleaner map rows.** Thumbnails sit in a fixed column so the names line up. In My maps, each map says Public or
   Private in small text under its name, and a tap flips it. In Public, maps you already have say "In My maps".
@@ -79,7 +79,7 @@ with no tag keeps the date only.
 - **The bubble by your name.** In your first two games, the hint under the status line now says what it shows: your
   chance to win as the bot sees it, and your lead in the race. It also mentions you can tap a preview again to
   confirm.
-- **A stray orange dash** left over from the bot's thinking bar is cleared when your turn starts.
+- **A stray orange dash is gone.** It was left over from the bot's thinking bar, and it now clears when your turn starts.
 
 ## 0.17.106 (2026-12-05 7:05 PM)
 
@@ -182,7 +182,7 @@ with no tag keeps the date only.
 
 ## 0.17.94 (2026-12-05 5:46 PM)
 
-- **First visit is the classic game, now with a test.** A brand-new player starts on Standard 9×9, 10/10 fences,
+- **First visit is the classic game.** A brand-new player starts on Standard 9×9, 10/10 fences,
   Even, Casual, with White moving first; returning players keep their own choices. A new test loads the real page
   in a clean browser and checks both.
 
@@ -279,7 +279,7 @@ with no tag keeps the date only.
   slider sets both colors, and Handicap folds out White, Black and head start. A custom map keeps its own counts.
 - **Rules: Casual or Competitive.** Casual is the default. Competitive has no Undo or Redo and hides the win chance
   until the game ends. In Casual, tap the win chance to hide it, and tap "Show win %" to bring it back.
-- **Beat the bot** sits under White and Black. Tap it for the bot's challenge, then Accept. It locks the level at
+- **Beat the bot sits under White and Black.** Tap it for the bot's challenge, then Accept. It locks the level at
   Expert, and the bot picks its side.
 
 ## 0.17.78 (2026-12-05 4:04 PM)
@@ -373,7 +373,7 @@ with no tag keeps the date only.
 
 ## 0.17.65 (2026-12-05 1:14 PM)
 
-- **A dead-lost race reads 0%, so the bot gives up at 1% again.** From move 143 of your o6fm win, no fence by either side
+- **A dead-lost race reads 0%, so the bot offers to give up at 1% again.** From move 143 of your o6fm win, no fence by either side
   could change either route. It needed 97 steps to your 89, so it could only lose. It still read 2.6%, because it scored
   the step gap on a smooth curve made for races fences can still swing. Now a race nobody can change is scored like one
   with no fences left, and it reads 0.0% from move 141. The give-up offer and quick moves are back at 1% (3% in 0.17.64).
@@ -409,8 +409,8 @@ with no tag keeps the date only.
 
 ## 0.17.61 (2026-12-05 11:00 AM)
 
-- **The app now tells you when a new version is ready, even if you never close it.** All your games this afternoon
-  were played by 0.17.58, hours after 0.17.59 and 0.17.60 went live. A new version that finished downloading on an
+- **The app now tells you when a new version is ready, even if you never close it.** Your games kept running
+  0.17.58 after 0.17.59 and 0.17.60 went live. A new version that finished downloading on an
   earlier visit waited quietly without showing the "Update now" banner, and an open tab only checked for one when it
   loaded. Now the banner shows for a waiting version, and the app checks again every 15 minutes and whenever you come
   back to the tab. This one still needs you to close every app tab once (or the installed app), then reopen it. Bot
@@ -493,7 +493,7 @@ with no tag keeps the date only.
 
 ## 0.17.51 (2026-12-05 2:21 AM)
 
-- **The bot now knows about sealing, your idea.** You asked how far each side could be forced to walk if the other
+- **The bot now knows about sealing.** It was your idea. You asked how far each side could be forced to walk if the other
   side kept fencing. That measure explains your unlimited-fence wins: you sealed your own region first in all 11 of
   your wins we checked, and the bot never did. The bot now scores two things on boards over 81 cells, and whenever
   both sides hold over 20 fences. **Region** counts the squares a side could ever be forced through: a sealed corridor
@@ -649,7 +649,7 @@ with no tag keeps the date only.
 
 ## 0.17.30 (2026-12-04 6:52 PM)
 
-- **A new layout (his round 3 picks).** One rail holds every place instead of header buttons. New game,
+- **A new layout.** These are his round 3 picks. One rail holds every place instead of header buttons. New game,
   About and Analysis are less crowded, and the Analysis panes fill a phone screen. A new Customize page holds the
   look settings. The bot is unchanged (0.17.29).
 
@@ -726,7 +726,7 @@ with no tag keeps the date only.
 
 ## 0.17.18 (2026-12-04 12:48 PM)
 
-- **Where the game was lost, proven.** When both routes are locked and the game turns into a waiting game (zugzwang
+- **Where a waiting game was lost, proven.** When both routes are locked and the game turns into a waiting game (zugzwang
   with fences), the analysis now solves it exactly in milliseconds. It shows a line like "Lost by you at 39. va11 ·
   hc2 or vc3 kept it · the lead changed 7 times". Tap it to go to the position before the move.
 - **The graph shows the real swings** in those positions (100% or 0%) instead of a flat 50%, and each move that
@@ -835,7 +835,7 @@ with no tag keeps the date only.
 
 ## 0.17.1 (2026-12-03 11:20 PM)
 
-- Turn on **Best moves** in the analysis board to see the bot's top pawn moves and fences. Tap a line
+- **Best moves on the analysis board.** Turn on Best moves to see the bot's top pawn moves and fences. Tap a line
   under the board to see its win chance and step through what the bot expects next.
 
 ## 0.17.0 (2026-12-03 11:09 PM)
@@ -902,7 +902,7 @@ with no tag keeps the date only.
 
 ## 0.15.9 (2026-12-03 8:19 PM)
 
-- The map list's second section is now called Default maps.
+- **The map list's second section is now called Default maps.**
 
 ## 0.15.8 (2026-12-03 8:13 PM)
 
@@ -912,7 +912,7 @@ with no tag keeps the date only.
 
 ## 0.15.7 (2026-12-03 8:11 PM)
 
-- The win chance shows again on maps the classic bot plays. It is what that bot believes, and it can be far off.
+- **The win chance shows again on maps the classic bot plays.** It is what that bot believes, and it can be far off.
 
 ## 0.15.6 (2026-12-03 8:02 PM)
 
@@ -955,7 +955,7 @@ with no tag keeps the date only.
 
 ## 0.14.2 (2026-12-03 7:06 PM)
 
-- **Expert no longer gives up.** When a game looked lost, every move scored about the same, so Expert played
+- **Expert keeps fighting in lost games.** When a game looked lost, every move scored about the same, so Expert played
   almost at random, often walls that did nothing. Now it also counts how many steps it wins or loses by. Behind, it
   keeps walling your best path and loses by less. Ahead, it plays for a bigger win. Against the previous Expert at
   phone speed it won 114 of 200 games, with the same think time.
@@ -1004,7 +1004,7 @@ with no tag keeps the date only.
   input: for each side, how many steps its best fence, and its best 3 fences in a row, could add to the other's
   path, plus how many fences each side has left. At move 12 of that game, the old Expert played the fence that
   lost in 6 of 6 tries at 32,000 searches. The new one finds the winning fence (horizontal at 2,2) in 6 of 6.
-- **Measured at phone speed** (`harness/phone-match.js`, every time limit divided by 39): the new Expert beat
+- **At phone speed, it beat the old Expert in 64% of games.** Measured (`harness/phone-match.js`, every time limit divided by 39): the new Expert beat
   the 0.11.11 Expert in 133 of 208 games (64%, 95% range 57-71%), about evenly with either color, and 65 of 96 on
   a second set of openings. A net retrained on the same games without the new inputs won only 27 of 96, so the
   gain comes from the inputs. Each search costs more, so it does about 40% fewer, and an average move takes 2.4 s
@@ -1068,14 +1068,14 @@ with no tag keeps the date only.
 
 ## 0.11.0 to 0.11.2 (2026-12-01)
 
-- Expert and Strong think on your turn, and Expert keeps what it found when you undo.
+- **Expert and Strong think on your turn**, and Expert keeps what it found when you undo.
 - Both stop early once the best move can't change.
 - Both have a minimum search, so they stay strong on slow phones. Strong stays quicker than Expert.
 - A speed check page (`bench.html`) to compare a phone with a laptop.
 
 ## 0.10.0 (2026-12-01)
 
-- New layout: one new-game card, player strips with walls left, tinted goal rows.
+- **New layout.** One new-game card, player strips with walls left, tinted goal rows.
 - The result card asks how hard the level felt (1-5), saved with the game.
 - "Export my games" in About.
 - Redo steps to your next turn.
