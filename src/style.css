@@ -1584,6 +1584,7 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .ht_section b { color: var(--text); }
 .ht_section p, .ht_section li { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .ht_section h4 { margin: 14px 0 4px; font-size: 14px; }
+.ht_page { touch-action: pan-y pinch-zoom; }  /* a sideways swipe turns the page instead of being taken as a pan */
 .ht_extras { margin: 0; padding-left: 18px; }
 .ht_preview { opacity: 0.5; }
 .ht_page[hidden] { display: none; }

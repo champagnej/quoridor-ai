@@ -52,6 +52,7 @@ class Pages {
         this.about.dataset.tab = tab;
         this.aboutTrack.set(this.aboutTabs.indexOf(tab));
         this.about.querySelector(".card").scrollTop = 0;
+        this.about.scrollTop = 0;  // on a computer the panel itself scrolls
         View.toTop();
     }
 

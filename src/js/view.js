@@ -9,14 +9,19 @@ class RailPill {
         this.pill.className = "rail_pill";
         this.pill.setAttribute("aria-hidden", "true");
         rail.prepend(this.pill);
-        new MutationObserver(() => this.update())
-            .observe(document.body, {subtree: true, attributes: true, attributeFilter: ["class", "hidden", "open"]});
+        // Only the elements that decide where you are, so a board render (hundreds of class changes) costs nothing.
+        const watch = new MutationObserver(() => this.update());
+        for (const el of [document.documentElement, document.querySelector(".app"), ...["about_box", "customize_box",
+            "new_game_box", "map_list", "map_editor"].map(id => document.getElementById(id))]) {
+            if (el) watch.observe(el, {attributes: true, attributeFilter: ["class", "hidden", "open"]});
+        }
         new ResizeObserver(() => this.update(true)).observe(rail);
         addEventListener("resize", () => this.update(true));
         rail.addEventListener("pointerdown", e => this.down(e));
         rail.addEventListener("pointermove", e => this.move(e));
-        rail.addEventListener("pointerup", () => this.end());
-        rail.addEventListener("pointercancel", () => this.end());
+        // Let go anywhere, even off the rail, ends the drag.
+        for (const type of ["pointerup", "pointercancel"]) addEventListener(type, e => { if (e.pointerId === this.drag?.id) this.end(); });
+        rail.addEventListener("lostpointercapture", () => this.end());
         this.update(true);
     }
 
@@ -24,9 +29,10 @@ class RailPill {
     place() {
         const open = id => document.getElementById(id)?.classList.contains("hidden") === false;
         if (open("about_box")) return "about";
+        if (document.getElementById("map_editor")?.open) return "maps";
         if (document.querySelector(".app")?.classList.contains("analyzing")) return "";
         if (open("customize_box")) return "look";
-        if (document.getElementById("map_editor")?.open || open("new_game_box") && document.getElementById("map_list")?.hidden === false) return "maps";
+        if (open("new_game_box") && document.getElementById("map_list")?.hidden === false) return "maps";
         return "play";
     }
 
@@ -70,6 +76,7 @@ class RailPill {
     move(e) {
         const drag = this.drag;
         if (!drag || e.pointerId !== drag.id) return;
+        if (e.pointerType === "mouse" && !(e.buttons & 1)) return this.end();
         if (!drag.moved) {
             if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
             drag.moved = true;
@@ -391,6 +398,7 @@ class View {
         if (rail) rail.addEventListener("keydown", e => {
             const dir = {ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1}[e.key], here = e.target.closest?.("button[data-go]");
             if (!dir || !here || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.stopPropagation();  // not also a page turn in How to play, or a step in Analysis
             const places = [...rail.querySelectorAll("button[data-go]")].filter(b => b.dataset.go !== "zen" && !b.hidden && b.offsetParent);
             const next = places[places.indexOf(here) + dir];
             e.preventDefault();
@@ -1136,6 +1144,7 @@ class View {
     }
 
     showAbout() {
+        this.htmlAboutBox.scrollTop = 0;
         // Challenge the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
         const beat = Object.values(GameRecorder.savedGames()).filter(r => r.botPick && r.result);
         const won = beat.filter(r => r.result === "human" && !r.resigned).length;
