@@ -44,16 +44,13 @@ Then open http://127.0.0.1:8795/. The server serves `src/` and saves your games 
 Pick any free port of your own. Any static file server pointed at `src/` also works, for example
 `python -m http.server 8795 --directory src`.
 
-Some ports are used by other tools on the author's machine (8792, 8790, 8080, 8188, 8443, 8444 and 11434).
-If you run several things at once, avoid those.
-
 ## Run the tests
 
 ```
 npm test
 ```
 
-This runs every file in `tests/` with the Node test runner. It takes a minute or two.
+This runs every file in `tests/` with the Node test runner.
 It checks the rules, the engines, the bot, the analysis, the maps, the solvers and the server code.
 
 ## More
