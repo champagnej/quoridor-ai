@@ -32,7 +32,7 @@ onmessage = function(event) {
     for (const searches of [QAnalysis.QUICK_SEARCHES, QAnalysis.DEEP_SEARCHES]) {
         QAnalysis.analyze(positions, searches, self.QNetWeights, result => {
             postMessage({searches, ...result});
-        }, true);
+        }, true, event.data.moves);
         // Labs: after the quick pass, prove who wins the late positions (analysis.js proveLate).
         if (event.data.proven && searches === QAnalysis.QUICK_SEARCHES) {
             QAnalysis.proveLate(positions, result => postMessage({proven: true, ...result}));
