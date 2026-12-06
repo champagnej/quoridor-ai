@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Dots: "if i click 2 away, it should go 2 right", "all the other dots should move left/right" | shipped v0.17.97 | none |
+| Dots move "at the same time as the map sliding" | shipped v0.17.97 | none |
 | Theme order "Walnut, Maple, Card table, Night, Paper", "Walnut to be default for a new player" | shipped v0.17.96 | none |
 | "there shouldn't be any lag when changing the theme" | shipped v0.17.95-96 (3,346 ms to ~5 ms) | none |
 | Theme: "there's lag if you click through these quickly" | shipped v0.17.95 | none |

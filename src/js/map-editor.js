@@ -169,7 +169,6 @@ class MapEditor {
             if (mine) this.edit(mine.id, mine.map);
         };
         this.wireCarousel();
-        this.wireDots();
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
         // Width and height typed in Size's value column; with Square ticked either one sets both.
@@ -360,103 +359,165 @@ class MapEditor {
         this.source.set(this.tab === "public" ? 1 : 0);
         document.getElementById("map_edit").hidden = !this.shownMine();
         const list = this.customList(), i = this.browseIndex(list), n = list.length;
-        // The shown map with its neighbors on either side, ready to slide in.
-        const slide = (item, k, place) => {
-            const el = document.createElement("div"), name = document.createElement("b"), info = document.createElement("small");
-            const thumb = document.createElement("div");
-            el.className = "map_slide " + place;
-            name.textContent = item.name || "Untitled map";
-            info.textContent = (item.width ?? item.size) + "×" + item.size + (k < 0 ? "" : " · " + (k + 1) + " of " + n)
-                + (place === "here" && this.tab === "mine" && !n ? " · no maps of yours yet" : "");
-            thumb.className = "map_slide_thumb";
-            thumb.append(MapEditor.thumbnail(item, 84));
-            el.append(name, info, thumb);
-            if (place !== "here") el.setAttribute("aria-hidden", "true");
-            return el;
-        };
-        const slides = [slide(map, i, "here")];
-        if (i > 0) slides.push(slide(list[i - 1].map, i - 1, "prev"));
-        if (i >= 0 && i < n - 1) slides.push(slide(list[i + 1].map, i + 1, "next"));
-        document.getElementById("map_strip").replaceChildren(...slides);
-        // Up to seven dots, the shown map's kept near the middle, so a long list still fits. While they are dragged the
-        // window holds still under the finger.
+        // The shown map with its neighbors on either side, ready to slide in; a longer slide adds the ones between.
+        this.slideList = list;
+        this.slideIndex = i;
+        this.slides = new Map();
+        document.getElementById("map_strip").replaceChildren();
+        this.addSlide(0);
+        if (i > 0) this.addSlide(-1);
+        if (i >= 0 && i < n - 1) this.addSlide(1);
+        // One dot per map. Seven show at a time; with more, the row slides so the amber one stays near the middle.
         const dots = document.getElementById("map_dots");
-        const from = this.dotDrag ? this.dotDrag.from : Math.max(0, Math.min(n - 7, i - 3));
-        this.dotFrom = from;
-        for (const old of dots.querySelectorAll(".map_dot")) old.remove();
-        let here = null;
-        if (n > 1) for (let j = from; j < Math.min(n, from + 7); j++) {
+        dots.hidden = n < 2;
+        dots.style.setProperty("--slots", Math.min(n, 7));
+        this.dotRow.replaceChildren(...list.map((item, j) => {
             const dot = document.createElement("button");
             dot.type = "button";
-            const edge = (j === from && from > 0) || (j === from + 6 && from + 7 < n);
-            dot.className = "map_dot" + (edge ? " edge" : "");
-            dot.setAttribute("aria-label", "Map " + (j + 1) + ": " + (list[j].map.name || "Untitled"));
+            dot.className = "map_dot";
+            dot.tabIndex = -1;
+            dot.setAttribute("aria-label", "Map " + (j + 1) + ": " + (item.map.name || "Untitled"));
             if (j === i) {
                 dot.setAttribute("aria-current", "true");
-                here = dot;
+                dot.tabIndex = 0;
             }
-            dot.onclick = e => { if (e.detail === 0) this.pickAt(list, j); };  // Enter or Space; taps go through the drag
-            dots.appendChild(dot);
+            dot.onclick = e => { if (e.detail === 0) this.slideTo(j); };  // Enter or Space; taps go through the pointer
+            return dot;
+        }));
+        this.carouselSync();
+    }
+
+    // The slide for the map k places from the shown one (k = 0 is the shown one).
+    addSlide(k) {
+        if (this.slides.has(k)) return;
+        const list = this.slideList, j = this.slideIndex + k, n = list.length;
+        const item = k === 0 ? this.customMap : list[j]?.map;
+        if (!item) return;
+        const el = document.createElement("div"), name = document.createElement("b"), info = document.createElement("small");
+        const thumb = document.createElement("div");
+        el.className = "map_slide" + (k ? " side" : "");
+        if (k) {
+            el.style.transform = `translateX(calc(${k * 100}% + ${k * 24}px))`;
+            el.setAttribute("aria-hidden", "true");
         }
-        // Dots are 16px with 2px between, centered, so the amber one's place needs no layout.
-        const count = dots.querySelectorAll(".map_dot").length;
-        this.dotMark.hidden = !here;
-        if (here) this.dotMark.style.setProperty("--x", "calc(50% + " + ((i - from) - (count - 1) / 2) * 18 + "px)");
+        name.textContent = item.name || "Untitled map";
+        info.textContent = (item.width ?? item.size) + "×" + item.size + (j < 0 ? "" : " · " + (j + 1) + " of " + n)
+            + (!k && this.tab === "mine" && !n ? " · no maps of yours yet" : "");
+        thumb.className = "map_slide_thumb";
+        thumb.append(MapEditor.thumbnail(item, 84));
+        el.append(name, info, thumb);
+        document.getElementById("map_strip").appendChild(el);
+        this.slides.set(k, el);
     }
 
     // The carousel (his ask, 2026-12-05: "should feel like the iphone photos app... click and drag to different maps"):
     // the map follows the finger 1:1, stretches like a rubber band past the first or last, and settles on a soft
-    // spring. A quick flick moves one map however short it is; a slow drag moves only past halfway.
+    // spring. A quick flick moves one map however short it is; a slow drag moves only past halfway. Swipes, arrow keys
+    // and the dots all go through slideTo, so they move the same way (his ask: "if i click 2 away, it should go 2
+    // right"), and the amber dot and the row of dots move with the map frame by frame, even under a finger ("at the
+    // same time as the map sliding").
     wireCarousel() {
-        const box = document.getElementById("map_carousel"), strip = document.getElementById("map_strip"), GAP = 24;
-        let drag = null, anim = 0, x = 0, going = 0;
+        const box = document.getElementById("map_carousel"), strip = document.getElementById("map_strip"), GAP = 24, PITCH = 18;
+        const dots = document.getElementById("map_dots");
+        this.dotRow = document.createElement("div");
+        this.dotRow.className = "map_dot_row";
+        const mark = document.createElement("span");
+        mark.className = "map_dot_mark";
+        mark.setAttribute("aria-hidden", "true");
+        dots.append(this.dotRow, mark);
+        let drag = null, anim = 0, x = 0, vel = 0, goal = 0, last = 0;
         const span = () => box.clientWidth + GAP;
+        // Where the carousel is, in maps: 3.4 is four tenths of the way from the 4th map to the 5th.
+        const syncDots = () => {
+            const n = this.slideList?.length || 0, i = this.slideIndex;
+            mark.hidden = i < 0 || n < 2;
+            if (mark.hidden) return;
+            const at = i - x / span(), slots = Math.min(n, 7);
+            const shift = n > 7 ? -(Math.max(3, Math.min(n - 4, at)) - 3) * PITCH : 0;
+            this.dotRow.style.transform = shift ? "translateX(" + shift + "px)" : "";
+            mark.style.left = at * PITCH + 8 + shift + "px";
+            // Dots at the edge shrink as they slide out, when more wait beyond them (like iOS page dots).
+            const more = {left: shift < -0.5, right: shift > -(n - slots) * PITCH + 0.5};
+            [...this.dotRow.children].forEach((dot, j) => {
+                const q = j + shift / PITCH;
+                let f = 1;
+                if (more.left && q < 1) f = 0.45 + 0.55 * q;
+                if (more.right && q > slots - 2) f = Math.min(f, 0.45 + 0.55 * (slots - 1 - q));
+                f = Math.max(0, Math.min(1, f));
+                dot.style.transform = f < 1 ? "scale(" + f.toFixed(3) + ")" : "";
+                dot.style.opacity = f < 1 ? f.toFixed(3) : "";
+            });
+        };
         const place = to => {
             x = to;
             strip.style.transform = x ? "translateX(" + x + "px)" : "";
+            syncDots();
         };
+        this.carouselSync = () => {
+            if (anim) for (const k of between(this.slideIndex, this.slideTarget)) this.addSlide(k);
+            place(x);
+        };
+        function* between(i, target) {
+            for (let j = Math.min(i, target); j <= Math.max(i, target); j++) yield j - i;
+        }
         const ends = () => {
-            const list = this.customList(), i = this.browseIndex(list);
+            const list = this.slideList || [], i = this.slideIndex ?? -1;
             return {list, i, prev: i > 0, next: i >= 0 && i < list.length - 1};
         };
         // Photos' rubber band: the further past the end, the less it gives.
         const band = (dx, d) => Math.sign(dx) * (1 - 1 / (Math.abs(dx) * 0.55 / d + 1)) * d;
-        // A slide still on its way to another map lands there at once, so the next one starts from it.
-        const land = () => {
+        // The spring: the same one for a swipe, a key or a dot, retargeted mid-slide if another comes in.
+        const step = now => {
+            const dt = Math.min(0.032, (now - last) / 1000), k = 210, c = 2 * Math.sqrt(k) * 0.9;
+            last = now;
+            vel += (-k * (x - goal) - c * vel) * dt;
+            place(x + vel * dt);
+            if (Math.abs(x - goal) > 0.5 || Math.abs(vel) > 15) {
+                anim = requestAnimationFrame(step);
+                return;
+            }
+            anim = 0;
+            vel = 0;
+            const {list, i} = ends(), target = this.slideTarget;
+            x = 0;
+            if (target !== i) this.pickAt(list, target);
+            else place(0);
+        };
+        this.slideTo = (target, v = null) => {
+            const {list, i} = ends(), n = list.length;
+            if (i < 0 || !n) return;
+            target = Math.max(0, Math.min(n - 1, target));
+            this.slideTarget = target;
+            for (const k of between(i, target)) this.addSlide(k);
+            goal = (i - target) * span();
+            if (v !== null) vel = v * 1000;
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                cancelAnimationFrame(anim);
+                anim = 0;
+                x = 0;
+                if (target !== i) this.pickAt(list, target);
+                else place(0);
+                return;
+            }
+            if (!anim) {
+                last = performance.now();
+                anim = requestAnimationFrame(step);
+            }
+        };
+        // Grabbing a moving carousel stops it on the nearest map.
+        const hold = () => {
+            if (!anim) return;
             cancelAnimationFrame(anim);
             anim = 0;
-            if (!going) return;
-            const {list, i} = ends(), dir = going;
-            going = 0;
-            place(x - dir * span());
-            this.pickAt(list, i - dir);
-        };
-        const settle = (dir, v = 0) => {  // dir: 1 = previous map, -1 = next, 0 = stay
-            land();
-            going = dir;
-            const goal = dir * span(), k = 210, c = 2 * Math.sqrt(k) * 0.9;
-            let vel = v * 1000, last = performance.now();
-            if (matchMedia("(prefers-reduced-motion: reduce)").matches) x = goal;
-            const step = now => {
-                const dt = Math.min(0.032, (now - last) / 1000);
-                last = now;
-                vel += (-k * (x - goal) - c * vel) * dt;
-                place(x + vel * dt);
-                if (Math.abs(x - goal) > 0.5 || Math.abs(vel) > 15) {
-                    anim = requestAnimationFrame(step);
-                    return;
-                }
-                anim = 0;
-                going = 0;
-                const {list, i} = ends();
-                place(0);
-                if (dir) this.pickAt(list, i - dir);
-            };
-            anim = requestAnimationFrame(step);
+            vel = 0;
+            const {list, i} = ends(), m = Math.round(x / span());
+            if (!m) return;
+            x -= m * span();
+            this.pickAt(list, i - m);
         };
         box.onpointerdown = e => {
             if (e.button !== 0) return;
-            land();
+            hold();
             drag = {id: e.pointerId, x0: e.clientX, base: x, moved: false, samples: [[e.timeStamp, e.clientX]]};
         };
         box.onpointermove = e => {
@@ -475,76 +536,46 @@ class MapEditor {
             if (!drag || e.pointerId !== drag.id) return;
             const {samples} = drag, [t0, x0] = samples[0], [t1, x1] = samples.at(-1);
             drag = null;
-            const v = !cancel && t1 > t0 ? (x1 - x0) / (t1 - t0) : 0, {prev, next} = ends();
+            const v = !cancel && t1 > t0 ? (x1 - x0) / (t1 - t0) : 0, {i, prev, next} = ends();
             let dir = Math.abs(v) > 0.3 ? Math.sign(v) : Math.abs(x) > span() / 2 ? Math.sign(x) : 0;
             if (cancel || dir > 0 && !prev || dir < 0 && !next) dir = 0;
-            settle(dir, v);
+            this.slideTo(i - dir, v);
         };
         box.onpointerup = release(false);
         box.onpointercancel = release(true);
         // Left and Right go through the maps whenever the panel shows (his ask, 2026-12-05: "left right arrow keys should
         // go left and right on these maps"), except in a text field, on a slider that uses them, in the editor, or while
-        // a game is being reviewed (its arrows step through moves).
+        // a game is being reviewed (its arrows step through moves). Quick presses add up.
         document.addEventListener("keydown", e => {
-            const dir = {ArrowLeft: 1, ArrowRight: -1}[e.key];
+            const dir = {ArrowLeft: -1, ArrowRight: 1}[e.key];
             if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
             const panel = document.getElementById("map_custom");
             if (panel.hidden || !panel.offsetParent || this.editor.open || this.view.analysis?.positions) return;
             if (e.target.closest?.("input, textarea, select, [contenteditable], .slide_track, dialog")) return;
             e.preventDefault();
-            const {prev, next} = ends();
-            if (dir > 0 ? prev : next) settle(dir);
+            this.slideTo((anim ? this.slideTarget : this.slideIndex) + dir);
         });
-    }
-
-    // The dots drag like the sliders (his ask, 2026-12-05: "i should be able to drag these to a different map"): the
-    // amber dot snaps to the nearest one and the map changes as it passes; held past the end dot, it keeps going.
-    wireDots() {
-        const dots = document.getElementById("map_dots");
-        this.dotMark = document.createElement("span");
-        this.dotMark.className = "map_dot_mark";
-        this.dotMark.setAttribute("aria-hidden", "true");
-        dots.append(this.dotMark);
-        const at = e => {
-            const drag = this.dotDrag, buttons = [...dots.querySelectorAll(".map_dot")], list = this.customList();
-            if (!drag || !buttons.length) return;
-            const boxes = buttons.map(b => b.getBoundingClientRect()), n = list.length, shown = buttons.length;
-            const past = e.clientX < boxes[0].left ? -1 : e.clientX > boxes.at(-1).right ? 1 : 0;
-            const more = past < 0 ? drag.from > 0 : drag.from + shown < n;
-            if (past && more) {
-                if (drag.timer && drag.past === past) return;
-                clearInterval(drag.timer);
-                drag.past = past;
-                const step = () => {
-                    if (this.dotDrag !== drag) return clearInterval(drag.timer);
-                    drag.from = Math.max(0, Math.min(n - shown, drag.from + past));
-                    this.pickAt(list, past < 0 ? drag.from : drag.from + shown - 1);
-                };
-                step();
-                drag.timer = setInterval(step, 170);
-                return;
-            }
-            clearInterval(drag.timer);
-            drag.timer = null;
-            let best = 0;
-            boxes.forEach((r, j) => {
-                if (Math.abs(e.clientX - (r.left + r.right) / 2) < Math.abs(e.clientX - (boxes[best].left + boxes[best].right) / 2)) best = j;
-            });
-            if (drag.from + best !== this.browseIndex(list)) this.pickAt(list, drag.from + best);
-        };
+        // The dots (his asks, 2026-12-05: "the same slider feel as the other stuff", "if i click 2 away, it should go 2
+        // right"): a tap slides to that map; dragging along them scrubs one map per dot's width.
+        let scrub = null;
         dots.onpointerdown = e => {
-            if (e.button !== 0 || !dots.querySelector(".map_dot")) return;
-            this.dotDrag = {from: this.dotFrom};
+            if (e.button !== 0 || dots.hidden) return;
+            scrub = {id: e.pointerId, x0: e.clientX, from: anim ? this.slideTarget : this.slideIndex, moved: false};
             try { dots.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
-            at(e);
         };
-        dots.onpointermove = e => at(e);
-        dots.onpointerup = dots.onpointercancel = () => {
-            if (!this.dotDrag) return;
-            clearInterval(this.dotDrag.timer);
-            this.dotDrag = null;
-            this.renderCustom();
+        dots.onpointermove = e => {
+            if (!scrub || e.pointerId !== scrub.id) return;
+            const dx = e.clientX - scrub.x0;
+            if (!scrub.moved && Math.abs(dx) < 5) return;
+            scrub.moved = true;
+            this.slideTo(scrub.from + Math.round(dx / PITCH));
         };
+        dots.onpointerup = e => {
+            if (!scrub || e.pointerId !== scrub.id) return;
+            if (!scrub.moved) this.slideTo(Math.floor((e.clientX - this.dotRow.getBoundingClientRect().left + 1) / PITCH));
+            scrub = null;
+        };
+        dots.onpointercancel = () => { scrub = null; };
     }
 
     load() {

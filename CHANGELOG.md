@@ -3,6 +3,14 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.97 (2026-12-05)
+
+- **Custom maps: dots and maps move together.** Tapping a dot slides the maps the same way as a swipe or an arrow
+  key, and a dot two away slides two maps in one motion. With more than seven maps the row of dots slides so the
+  amber one stays near the middle, and the end dots shrink as they leave, like the iPhone's. The amber dot and the
+  row move frame by frame with the map, under your finger too. Dragging along the dots scrubs one map per dot, and
+  quick arrow presses add up.
+
 ## 0.17.96 (2026-12-05)
 
 - **Walnut is the default theme.** A new player starts on Walnut, and Reset to default goes back to it. Saved themes
