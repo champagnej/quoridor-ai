@@ -17,7 +17,7 @@ const {Bot} = require(path.join(dir, "bot.js"));
 const {Net} = require(path.join(dir, "neteval.js"));
 globalThis.self = globalThis;
 require(path.join(dir, "net-weights.js"));
-const BASELINE = 220;
+const BASELINE = 308;
 
 function benchmark(puzzles, report) {
     const source = fs.readFileSync(path.join(dir, "worker.js"), "utf8");

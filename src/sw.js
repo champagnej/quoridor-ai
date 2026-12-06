@@ -40,6 +40,7 @@ const urlsToCache = [
     './js/solve-worker.js',
     './js/perfect-worker.js',
     './js/waiting.js',
+    './js/prover.js',
     './js/endgame.js',
     './js/bot.js',
     './js/recorder.js',

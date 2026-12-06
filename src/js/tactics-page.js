@@ -106,7 +106,10 @@ class TacticsPage {
         if (!this.accepting) return;
         const result = QTactics.checkMove(this.view.game, move, this.puzzle.move);
         if (result === "correct") this.showAnswer("solved");
-        else if (result === "wrong") this.showPosition(0, "wrong");
+        else if (result === "wrong") {
+            this.wrongMove = move;
+            this.showPosition(0, "wrong");
+        }
     }
 
     showAnswer(result) {
@@ -140,14 +143,20 @@ class TacticsPage {
         }
         const isDaily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         const showLine = result === "solved" || result === "revealed";
+        const name = move => QAnalysis.notation(move, game.size);
+        // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js).
+        const refuted = result === "wrong" && this.wrongMove &&
+            puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
         this.status.textContent = {
             ready: puzzle.side + " to move. Find the only winning move.",
-            wrong: "That move loses.",
+            wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "." : "That move loses.",
             solved: "Correct. Follow the winning line.",
             revealed: "Follow the winning line."
         }[result];
-        this.detail.textContent = puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`;
+        this.detail.textContent = [puzzle.winIn ? "Win in " + puzzle.winIn : null,
+            puzzle.winIn && puzzle.difficulty ? "Difficulty " + puzzle.difficulty + "/5" : null,
+            puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");
         this.daily.hidden = isDaily;
         this.next.hidden = false;
         this.retry.hidden = result !== "wrong" && result !== "revealed";

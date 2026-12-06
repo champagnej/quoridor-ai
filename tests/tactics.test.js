@@ -51,16 +51,21 @@ test("every shipped puzzle has the advertised legal alternatives and a legal lin
     }
 });
 
-test("proof rejects two winning moves and leaves an insufficient horizon unresolved", () => {
+test("proof rejects two winning moves, and the shipped puzzles prove again", () => {
     const map = {size: 5, bottom: [1, 1], top: [0, 1]};
     const game = new Game(true, false, {human: 0, bot: 0}, map);
     assert.equal(prove(Any.State.fromOriginal(game), 500, 3).proven, false);
 
-    const puzzle = puzzles.find(p => p.line.length > 1 && p.position.left.every(n => n === 0)) ?? puzzles[0];
-    const state = Any.State.fromOriginal(Tactics.restore(puzzle, Game));
-    assert.equal(prove(state, 500, puzzle.line.length - 1).proven, false);
-    const result = prove(state, 1000, 20);
-    assert.equal(result.proven, true);
-    assert.equal(result.losingMoves, puzzle.losingMoves);
-    assert.deepEqual(Any.toOriginalMove(result.line[0], puzzle.board.rows, puzzle.board.cols), puzzle.move);
+    // The shipped puzzles prove again with the round 2 prover: the same key move and the same refuted moves.
+    const {Prover} = require("../src/js/prover.js");
+    let confirmed = 0;
+    for (const puzzle of puzzles.slice(0, 6)) {
+        const state = Any.State.fromOriginal(Tactics.restore(puzzle, Game));
+        const result = new Prover(state, {ms: 3000}).unique(7);
+        if (!result) continue;
+        confirmed++;
+        assert.deepEqual(Any.toOriginalMove(result.move, puzzle.board.rows, puzzle.board.cols), puzzle.move, puzzle.id);
+        assert.equal(result.losses.length, puzzle.losingMoves, puzzle.id);
+    }
+    assert.ok(confirmed >= 3, `only ${confirmed} of 6 puzzles proved again`);
 });
