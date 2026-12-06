@@ -5,6 +5,15 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.106 (2026-12-05 7:05 PM)
+
+- **Fences on a phone.** A tap goes to the nearest line between squares, horizontal or vertical by whichever is
+  closer, and lands where your finger is. A near miss still counts, and only the middle of a square is left alone. A
+  fence that can't go there now says why, like "Fences can't overlap or cross", instead of doing nothing.
+- **Tap again to confirm.** Tapping the previewed move or fence a second time plays it.
+- **Confirm is closer.** On a phone, Cancel, Confirm and the other buttons sit right under the status line instead
+  of at the foot of the screen.
+
 ## 0.17.105 (2026-12-05 6:59 PM)
 
 - **Maps page.** The map editor page is back, and it's in the side bar as Maps. It lists your maps and the public

@@ -1281,9 +1281,14 @@ class View {
                 this.submitMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
                 return;
             }
+            const selected = cell.querySelector(".pawn.shadow");
+            // Tapping the previewed square again confirms it, so the thumb never has to travel (tester, 2026-12-05).
+            if (selected.classList.contains("clicked")) {
+                this.button.confirm.click();
+                return;
+            }
             View.cancelPawnClick();
             View.cancelWallShadows();
-            const selected = cell.querySelector(".pawn.shadow");
             for (const shadow of this.htmlBoardTable.querySelectorAll(".pawn.shadow")) {
                 shadow.classList.toggle("hidden", shadow !== selected);
             }
@@ -1317,28 +1322,45 @@ class View {
         }
     }
 
-    // The grooves are 9 px on a phone, too thin for a finger (first-visitor review, 2026-12-05). A tap in the outer part of
-    // a square that isn't a move goes to the nearest groove: the fence centred on the nearer corner, else the other one.
+    // The grooves are 9 px on a phone, too thin for a finger (first-visitor reviews, 2026-12-05). On a touch screen, a tap
+    // anywhere that isn't a move goes to the fence line nearest the finger, horizontal or vertical by whichever line is
+    // closer, centred where the finger is. If that fence can't go there, the tap tries the other fence covering the same
+    // spot, and if neither can, it says why instead of doing nothing.
     snapToGroove(e) {
-        if (this.pointerType !== "touch" || !e.isTrusted) return;
-        const cell = e.target.closest?.("td");
-        if (!cell || !this.htmlBoardTable.contains(cell) || cell.onclick) return;
+        if (this.pointerType !== "touch" || !e.isTrusted || !this.game || this.game.winner !== null) return;
+        const table = this.htmlBoardTable, cell = e.target.closest?.("td");
+        if (!cell || !table.contains(cell)) return;
         const ri = cell.parentElement.rowIndex, ci = cell.cellIndex;
-        if (ri % 2 || ci % 2) return;
-        const box = cell.getBoundingClientRect(), fx = (e.clientX - box.left) / box.width, fy = (e.clientY - box.top) / box.height;
-        const r = ri / 2, c = ci / 2, dy = Math.min(fy, 1 - fy), dx = Math.min(fx, 1 - fx), BAND = 0.34;
-        if (Math.min(dx, dy) > BAND) return;
-        const tries = dy <= dx
-            ? (fx >= 0.5 ? [c, c - 1] : [c - 1, c]).map(j => ["h", fy < 0.5 ? r - 1 : r, j])
-            : (fy >= 0.5 ? [r, r - 1] : [r - 1, r]).map(i => ["v", i, fx < 0.5 ? c - 1 : c]);
+        if (ri % 2 === 0 && ci % 2 === 0 && cell.onclick) return;  // a move: the square's own tap
+        if (!this.moveHandler && !this.game.pawnOfTurn.isHumanPlayer) return;
+        const {size, width} = this.game;
+        if (size < 2 || width < 2) return;
+        // Where the lines between squares are on screen.
+        const mid = el => { const r = el.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
+        const xs = Array.from({length: width - 1}, (_, k) => mid(table.rows[0].cells[2 * k + 1])[0]);
+        const ys = Array.from({length: size - 1}, (_, k) => mid(table.rows[2 * k + 1].cells[0])[1]);
+        const nearest = (lines, v) => lines.reduce((best, line, k) => Math.abs(v - line) < Math.abs(v - lines[best]) ? k : best, 0);
+        const col = nearest(xs, e.clientX), row = nearest(ys, e.clientY);
+        const across = Math.abs(e.clientY - ys[row]), along = Math.abs(e.clientX - xs[col]);
+        // A horizontal fence lies on line `row`, centred on line `col`; the other choice slides it one square toward the finger.
+        const tries = across <= along
+            ? [col, e.clientX < xs[col] ? col - 1 : col + 1].filter(j => j >= 0 && j < width - 1).map(j => ["h", row, j])
+            : [row, e.clientY < ys[row] ? row - 1 : row + 1].filter(i => i >= 0 && i < size - 1).map(i => ["v", i, col]);
+        // Only the very middle of a square is left alone, so a tap on a pawn still does nothing.
+        const pitch = table.rows[0].cells[0].getBoundingClientRect().width + table.rows[0].cells[1].getBoundingClientRect().width;
+        if (Math.min(across, along) > 0.43 * pitch) return;
+        e.stopPropagation();
         for (const [t, i, j] of tries) {
-            const slot = i >= 0 && j >= 0 && i < this.game.size - 1 && j < this.game.width - 1 && View.wallCell(this.htmlBoardTable, t, i, j);
+            const slot = View.wallCell(table, t, i, j);
             if (slot?.onclick) {
-                e.stopPropagation();
                 slot.click();
                 return;
             }
         }
+        const [t, i, j] = tries[0], pawn = this.game.pawnOfTurn;
+        View.printNote(pawn.numberOfLeftWalls <= 0 ? "You have no fences left."
+            : this.game.validNextWalls[t === "h" ? "horizontal" : "vertical"][i][j] !== true ? "Fences can't overlap or cross."
+            : "That fence would leave a pawn no way to its goal.");
     }
 
     _renderValidNextWalls() {
@@ -1353,6 +1375,10 @@ class View {
                 this.submitMove([null, [(x.parentElement.rowIndex - 1) / 2, x.cellIndex / 2], null]);
                 return;
             }
+            if (x.querySelector(".shadow")) {  // the previewed fence, tapped again
+                this.button.confirm.click();
+                return;
+            }
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.horizontalWallShadow(x, true);
@@ -1364,6 +1390,10 @@ class View {
             if (this.instantMove) {
                 View.verticalWallShadow(x, false);
                 this.submitMove([null, null, [x.parentElement.rowIndex / 2, (x.cellIndex - 1) / 2]]);
+                return;
+            }
+            if (x.querySelector(".shadow")) {  // the previewed fence, tapped again
+                this.button.confirm.click();
                 return;
             }
             View.cancelPawnClick();

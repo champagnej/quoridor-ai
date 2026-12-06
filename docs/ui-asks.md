@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Phone: fence taps fail silently, near misses miss, wrong direction near crossings (fresh-visitor test 1) | shipped v0.17.106 | none |
+| Phone: Confirm far below the board; tap the preview again to confirm (fresh-visitor test 2) | shipped v0.17.106 | none |
 | Maps page: one "Map Editor" button in Custom, a tap on the shown map, a Maps side-bar item, Create card opens it ready to draw | shipped v0.17.105 | none |
 | Public / Private switch near Save, with a line under it ("yes, but make it easy to toggle in the editor") | shipped v0.17.105 | none |
 | Update banner: Later brings back the hidden cards; wording fixed | shipped v0.17.105 | none |

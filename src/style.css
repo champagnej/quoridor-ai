@@ -997,13 +997,14 @@ span.no_wrap { white-space: nowrap; }
 /* A press-twice button after its first press (Resign, Delete this map). */
 button.armed, button.armed:hover { background: var(--danger) !important; color: #fff !important; }
 
-/* On a phone the bar stays at the top and the buttons (or the result) sit at the bottom like a toolbar, in thumb
-   reach. The status stays under your name, so nothing floats in the space between. */
+/* On a phone the bar stays at the top and the result sits at the bottom. The buttons sit right under the status line,
+   so Confirm is a short reach from the board (fresh-visitor test, 2026-12-05: Confirm was far below the board). */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app { grid-template-rows: auto auto auto auto auto 1fr; align-content: stretch; }
     .app:has(> #result_box:not(.hidden)) { grid-template-rows: auto auto auto auto 1fr; }
     .app:is(.analyzing, :has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) { grid-template-rows: none; align-content: start; }
-    :is(.controls, #result_box) { align-self: end; }
+    #result_box { align-self: end; }
+    .controls { align-self: start; }
 }
 
 /* =====================================================================================================================
