@@ -7,3 +7,5 @@ train/
 # wrangler's local cache (server/)
 .wrangler/
 _site/
+results/mistake-split/games/
+results/mistake-split/run.log
