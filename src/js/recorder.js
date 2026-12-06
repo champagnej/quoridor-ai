@@ -15,7 +15,7 @@
 const APP_VERSION = "1.0.7";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
-const BOT_VERSION = "1.0.6";
+const BOT_VERSION = "1.0.8";
 
 const REMOTE_GAMES = "https://quoridor-games.pages.dev/api/";
 
