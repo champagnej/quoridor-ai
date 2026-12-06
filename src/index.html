@@ -444,50 +444,76 @@
     </div>
 
 
-    <dialog class="card map_dialog" id="map_editor" aria-labelledby="map_editor_title">
-        <h2 id="map_editor_title">Map editor</h2>
-        <label class="map_name_label" for="map_name">Map name</label>
-        <input type="text" id="map_name" placeholder="My map" maxlength="40">
-        <div class="map_editor_options">
-            <div class="stepper" id="map_width"><span class="stepper_label">Width</span><button type="button" aria-label="Decrease width">&minus;</button><output aria-live="polite">9</output><button type="button" aria-label="Increase width">+</button></div>
-            <div class="stepper" id="map_height"><span class="stepper_label">Height</span><button type="button" aria-label="Decrease height">&minus;</button><output aria-live="polite">9</output><button type="button" aria-label="Increase height">+</button></div>
+    <!-- The map editor, design-first (his ask, 2026-12-05: "the current map editor is unusable because it's built for
+         choosing a map, not designing one"). The board is the biggest thing; tools, size, Undo/Redo, the check, Play test
+         and Save never need a scroll; name, fences, privacy and Delete are one tap away in Settings. Two layouts share
+         this markup (data-ed="1" canvas + panels, "2" full-bleed board + floating dock) until he picks one. -->
+    <dialog class="card map_dialog" id="map_editor" aria-labelledby="map_editor_title" data-ed="1">
+        <header class="ed_head">
+            <button type="button" class="ed_icon" id="map_cancel" aria-label="Back"><svg class="ed_svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button type="button" class="ed_maps_button" id="map_maps_button" aria-haspopup="true" aria-expanded="false" aria-controls="map_maps_menu"><span id="map_editor_title">New map</span><svg class="ed_svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+            <span class="ed_name_slot" id="map_name_head"></span>
+            <button type="button" class="ed_icon" id="map_undo" aria-label="Undo" title="Undo"><svg class="ed_svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+            <button type="button" class="ed_icon" id="map_redo" aria-label="Redo" title="Redo"><svg class="ed_svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+            <button type="button" class="ed_icon" id="map_settings_button" aria-label="Map settings" title="Map settings" aria-expanded="false" aria-controls="map_sheet"><svg class="ed_svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+        </header>
+        <div class="ed_maps" id="map_maps_menu" hidden>
+            <div id="map_maps_rows"></div>
+            <button type="button" class="ed_maps_new" id="map_maps_new">+ New map</button>
         </div>
-        <div class="segmented" id="map_tools" role="group" aria-label="Editor tools">
-            <button type="button" data-tool="fence" autofocus>Fence</button>
-            <button type="button" data-tool="barriers">Barrier</button>
-            <button type="button" data-tool="bottom">White start</button>
-            <button type="button" data-tool="top">Black start</button>
-            <button type="button" data-tool="bottom-goals">White goal</button>
-            <button type="button" data-tool="top-goals">Black goal</button>
-            <button type="button" data-tool="erase">Erase</button>
+        <div class="map_board_box">
+            <div class="ed_board_frame">
+                <table id="map_editor_board" class="human_light" aria-label="Map board"></table>
+                <button type="button" class="ed_handle ed_handle_w" id="map_drag_w" aria-label="Width: drag, or use the arrow keys"></button>
+                <button type="button" class="ed_handle ed_handle_h" id="map_drag_h" aria-label="Height: drag, or use the arrow keys"></button>
+            </div>
+        </div>
+        <div class="ed_status">
+            <p id="map_check" role="status">Ready to play</p>
+            <span class="ed_size_read" id="map_size_read">9 &times; 9</span>
+            <div class="map_editor_options" id="map_size_box">
+                <div class="stepper" id="map_width"><span class="stepper_label">W</span><button type="button" aria-label="Decrease width">&minus;</button><output aria-live="polite">9</output><button type="button" aria-label="Increase width">+</button></div>
+                <div class="stepper" id="map_height"><span class="stepper_label">H</span><button type="button" aria-label="Decrease height">&minus;</button><output aria-live="polite">9</output><button type="button" aria-label="Increase height">+</button></div>
+            </div>
+        </div>
+        <div class="ed_tools" id="map_tools" role="group" aria-label="Editor tools">
+            <button type="button" data-tool="fence" autofocus><i class="ed_sw sw_fence"></i><span>Fence</span></button>
+            <button type="button" data-tool="barriers"><i class="ed_sw sw_barrier"></i><span>Barrier</span></button>
+            <button type="button" data-tool="bottom"><i class="ed_sw sw_white"></i><span>White start</span></button>
+            <button type="button" data-tool="top"><i class="ed_sw sw_black"></i><span>Black start</span></button>
+            <button type="button" data-tool="bottom-goals"><i class="ed_sw sw_wgoal"></i><span>White goal</span></button>
+            <button type="button" data-tool="top-goals"><i class="ed_sw sw_bgoal"></i><span>Black goal</span></button>
+            <button type="button" data-tool="erase"><svg class="ed_svg ed_sw" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12"/><path d="M5 15l9-9 5 5-8 8H8z"/></svg><span>Erase</span></button>
         </div>
         <p class="map_tool_hint" id="map_tool_hint" role="status"></p>
-        <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
-        <div class="map_board_box"><table id="map_editor_board" class="human_light" aria-label="Map board"></table></div>
-        <div class="map_editor_status">
-            <p id="map_check" role="status">Ready to play</p>
-            <button type="button" class="secondary_button" id="map_undo" aria-label="Undo">Undo</button>
-            <button type="button" class="secondary_button" id="map_redo" aria-label="Redo">Redo</button>
-        </div>
-        <div class="field_label">Starting fences</div>
-        <div class="fence_picker">
-            <div class="stepper fence_slider" id="map_fences_bottom"><span class="stepper_label">White</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
-            <div class="stepper fence_slider" id="map_fences_top"><span class="stepper_label">Black</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
-        </div>
-        <p class="map_status" role="status"></p>
-        <!-- Public or Private, right above Save so it's seen before saving (his answer, 2026-12-05: "yes, but make it easy
-             to toggle in the editor"; a fresh tester saved a public map without noticing the old checkbox). -->
-        <div class="map_privacy">
-            <div id="map_privacy" aria-label="Who can see this map"></div>
-            <p class="map_privacy_hint" id="map_privacy_hint"></p>
-        </div>
-        <div class="card_actions">
-            <button type="button" class="secondary_button" id="map_cancel">Cancel</button>
-            <button type="button" class="secondary_button" id="map_share">Share</button>
-            <button type="button" class="secondary_button" id="map_play">Play</button>
+        <div class="ed_actions">
+            <button type="button" class="secondary_button" id="map_play">Play test</button>
             <button type="button" class="primary_button" id="map_save">Save</button>
         </div>
-        <button type="button" class="map_delete" id="map_delete" hidden>Delete this map</button>
+        <div class="ed_sheet" id="map_sheet" role="group" aria-label="Map settings" hidden>
+            <div class="ed_sheet_head"><h3>Map settings</h3><button type="button" class="ed_done" id="map_sheet_done">Done</button></div>
+            <div class="ed_name_home" id="map_name_home">
+                <label class="map_name_label" for="map_name">Name</label>
+                <input type="text" id="map_name" placeholder="My map" maxlength="40" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="ed_size_home" id="map_size_home"></div>
+            <div class="field_label">Starting fences</div>
+            <div class="fence_picker">
+                <div class="stepper fence_slider" id="map_fences_bottom"><span class="stepper_label">White</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"><output>10</output></div>
+                <div class="stepper fence_slider" id="map_fences_top"><span class="stepper_label">Black</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
+            </div>
+            <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
+            <!-- Public or Private (his answer, 2026-12-05: "yes, but make it easy to toggle in the editor"). -->
+            <div class="map_privacy">
+                <div id="map_privacy" aria-label="Who can see this map"></div>
+                <p class="map_privacy_hint" id="map_privacy_hint"></p>
+            </div>
+            <div class="ed_sheet_actions">
+                <button type="button" class="secondary_button" id="map_share">Share link</button>
+                <button type="button" class="map_delete" id="map_delete" hidden>Delete this map</button>
+            </div>
+            <p class="map_status" role="status"></p>
+        </div>
     </dialog>
 
     <script>

@@ -207,6 +207,7 @@ class MapEditor {
         };
         this.shareButton.onclick = () => this.share(this.editedMap(), this.editor);
         document.getElementById("map_cancel").onclick = () => this.editor.close();
+        this.wireDesign();
         this.deleteButton = document.getElementById("map_delete");
         this.disarmDelete = View.pressTwice(this.deleteButton, "Tap again to delete for good", () => {
             const id = this.editing, item = this.saved.find(m => m.id === id);
@@ -216,8 +217,14 @@ class MapEditor {
             else this.persist();
             this.editor.close();
         }, 8);
-        // The editor is a page, not a popup, so the rail stays usable (his ask, 2026-12-04). Escape still backs out.
-        this.editor.addEventListener("keydown", event => { if (event.key === "Escape") this.editor.close(); });
+        // The editor is a page, not a popup, so the rail stays usable (his ask, 2026-12-04). Escape closes Settings or
+        // the maps menu first, then backs out.
+        this.editor.addEventListener("keydown", event => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            if (!this.sheet.hidden || !this.menu.hidden) this.closePanels();
+            else this.editor.close();
+        });
         // The editor goes back to the Maps page when it was opened from there, else to New game.
         this.editor.addEventListener("close", () => {
             if (!this.list.hidden && !this.listFresh) this.showList(this.tab);
@@ -997,8 +1004,11 @@ class MapEditor {
         this.undone = [];  // drafts Undo stepped back from, for Redo
         this.name.value = map.name || "";
         const known = this.saved.some(m => m.id === id);
-        document.getElementById("map_editor_title").textContent = known ? "Edit " + (map.name || "map")
-            : copy ? "Copy of " + (map.name || "a map") : "New map";
+        if (copy) this.name.value = "Copy of " + (map.name || "a map");
+        this.startName = this.name.value;
+        this.untitled = known ? "Untitled map" : "New map";
+        this.showTitle();
+        this.closePanels();
         this.editor.querySelector(".map_status").textContent = "";
         this.selectTool("fence");
         this.renderDraft();
@@ -1131,6 +1141,7 @@ class MapEditor {
         const {size, width = size, barriers, goals} = this.draft;
         View.buildBoard(this.board, size, width);
         View.markSquares(this.board, barriers, goals);
+        document.getElementById("map_size_read").textContent = width + " \u00d7 " + size;
         for (const [axis, n] of [["width", width], ["height", size]]) {
             const stepper = this.dimensions[axis], [smaller, larger] = stepper.querySelectorAll("button");
             stepper.querySelector("output").textContent = n;
@@ -1155,6 +1166,145 @@ class MapEditor {
         this.check.textContent = reason ? reason[0].toUpperCase() + reason.slice(1) : "Ready to play";
         this.check.classList.toggle("warning", !!reason);
         for (const button of [this.saveButton, this.playButton, this.shareButton]) button.disabled = !!reason;
+    }
+
+    // Which layout: 1 is the default; 2 is the other version for him to try. A link with ?editor=2 (or 1) switches and
+    // remembers it (localStorage quoridorEditor).
+    static get design() {
+        try {
+            const asked = new URLSearchParams(location.search).get("editor");
+            if (asked === "1" || asked === "2") localStorage.setItem("quoridorEditor", asked);
+            return localStorage.getItem("quoridorEditor") === "2" ? "2" : "1";
+        } catch (e) { return "1"; }
+    }
+
+    wireDesign() {
+        const design = MapEditor.design;
+        this.editor.dataset.ed = design;
+        this.sheet = document.getElementById("map_sheet");
+        this.menu = document.getElementById("map_maps_menu");
+        this.settingsButton = document.getElementById("map_settings_button");
+        this.mapsButton = document.getElementById("map_maps_button");
+        // Version 2 names the map right in the header and keeps the size steppers in Settings (its board edges resize).
+        if (design === "2") {
+            document.getElementById("map_name_head").appendChild(this.name);
+            this.name.setAttribute("aria-label", "Map name");
+            document.getElementById("map_size_home").appendChild(document.getElementById("map_size_box"));
+        }
+        this.name.addEventListener("input", () => this.showTitle());
+        this.settingsButton.onclick = () => this.openPanel(this.sheet.hidden ? this.sheet : null);
+        document.getElementById("map_sheet_done").onclick = () => this.closePanels();
+        this.mapsButton.onclick = () => this.openPanel(this.menu.hidden ? this.menu : null);
+        document.getElementById("map_maps_new").onclick = () => this.switchTo(null, {}, document.getElementById("map_maps_new"));
+        for (const [axis, id] of [["width", "map_drag_w"], ["height", "map_drag_h"]]) this.wireHandle(axis, document.getElementById(id));
+    }
+
+    showTitle() {
+        document.getElementById("map_editor_title").textContent = this.name.value.trim() || this.untitled || "New map";
+    }
+
+    openPanel(panel) {
+        for (const [el, button] of [[this.sheet, this.settingsButton], [this.menu, this.mapsButton]]) {
+            el.hidden = el !== panel;
+            button.setAttribute("aria-expanded", String(el === panel));
+        }
+        if (panel === this.menu) this.renderMenu();
+        if (panel) panel.querySelector("input, button")?.focus({preventScroll: true});
+    }
+
+    closePanels() {
+        if (!this.sheet) return;
+        const back = !this.sheet.hidden ? this.settingsButton : !this.menu.hidden ? this.mapsButton : null;
+        this.openPanel(null);
+        back?.focus({preventScroll: true});
+    }
+
+    // Unsaved: a change since the map was opened.
+    get dirty() {
+        return this.done.length > 0 || this.name.value !== this.startName;
+    }
+
+    // The my-maps switcher inside the editor: each of your maps with its picture and Public or Private.
+    renderMenu() {
+        const rows = document.getElementById("map_maps_rows");
+        rows.replaceChildren();
+        if (!this.saved.length) {
+            const p = document.createElement("p");
+            p.className = "ed_maps_empty";
+            p.textContent = "No saved maps yet.";
+            rows.appendChild(p);
+        }
+        for (const item of this.saved) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "ed_maps_row";
+            if (item.id === this.editing) button.setAttribute("aria-current", "true");
+            const box = document.createElement("span");
+            box.className = "map_thumb_box";
+            box.appendChild(MapEditor.thumbnail(item.map, 36));
+            const name = document.createElement("span");
+            name.className = "map_list_name";
+            const title = document.createElement("span");
+            title.className = "map_list_title";
+            title.textContent = item.map.name || "Untitled map";
+            const sub = document.createElement("small");
+            sub.className = "map_list_sub";
+            sub.textContent = item.private ? "Private" : "Public";
+            name.append(title, sub);
+            button.append(box, name);
+            button.onclick = () => this.switchTo(item.id, item.map, button);
+            rows.appendChild(button);
+        }
+    }
+
+    // Open another map (or a new one) in the editor. Unsaved changes need a second tap, so none are lost by accident.
+    switchTo(id, map, button) {
+        if (id !== null && id === this.editing) return this.closePanels();
+        if (this.dirty && !button.classList.contains("armed")) {
+            button.classList.add("armed");
+            const sub = button.querySelector(".map_list_sub") || button;
+            sub.dataset.was = sub.textContent;
+            sub.textContent = "Tap again to drop your changes";
+            setTimeout(() => {
+                button.classList.remove("armed");
+                if (sub.dataset.was !== undefined) sub.textContent = sub.dataset.was;
+            }, 4000);
+            return;
+        }
+        this.edit(id, map);
+    }
+
+    // Version 2: drag the board's right edge for width and its bottom edge for height, one square per square dragged.
+    wireHandle(axis, handle) {
+        handle.onkeydown = e => {
+            const dir = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            this.stepSize(axis, dir);
+        };
+        handle.onpointerdown = e => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            try { handle.setPointerCapture(e.pointerId); } catch (err) { /* not an active pointer */ }
+            const cell = this.board.rows[0].cells[0].getBoundingClientRect();
+            const pitch = (axis === "width" ? cell.width : cell.height) * (1 + 1 / 3.4);
+            const start = axis === "width" ? e.clientX : e.clientY;
+            let applied = 0;
+            handle.classList.add("dragging");
+            handle.onpointermove = m => {
+                const want = Math.round(((axis === "width" ? m.clientX : m.clientY) - start) / pitch);
+                while (applied !== want) {
+                    const dir = Math.sign(want - applied), before = JSON.stringify(this.draft);
+                    this.stepSize(axis, dir);
+                    if (JSON.stringify(this.draft) === before) break;
+                    applied += dir;
+                }
+            };
+            handle.onpointerup = handle.onpointercancel = () => {
+                handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+                handle.classList.remove("dragging");
+            };
+        };
     }
 
     editedMap() {

@@ -683,25 +683,6 @@ button.button.hidden, input.hidden { display: none; }
 .map_privacy { display: grid; gap: 2px; margin: 12px 0 0; }
 .map_privacy_hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
 
-/* ---------- map editor: a full page, like New game ---------- */
-dialog.map_dialog {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    overflow: auto;
-    padding: max(12px, env(safe-area-inset-top)) max(16px, calc(50% - 230px)) max(24px, env(safe-area-inset-bottom));
-    border: 0;
-    border-radius: 0;
-    background: var(--bg);
-    box-shadow: none;
-    color: var(--text);
-    text-align: left;
-    z-index: 20;  /* under the rail, which stays on every page */
-}
 /* A game mode row: the picture spans both lines, the size sliders sit under the name (0.17.26). */
 .map_list_row.mode_row { grid-template-areas: "thumb name actions" "thumb size size"; }
 .map_list_row.mode_row > .map_thumb { grid-area: thumb; }
@@ -713,60 +694,196 @@ dialog.map_dialog {
 .map_mode_size output { min-width: 44px; }
 .map_mode_square { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .map_mode_square input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+/* ---------- map editor: a full page, design-first (his ask, 2026-12-05) ----------
+   The board takes whatever room is left, so it is the biggest thing on screen. Tools, size, Undo/Redo, the check,
+   Play test and Save never need a scroll; name, fences, barriers-and-fences, privacy, Share and Delete sit in
+   Settings, one tap away. data-ed="1": canvas + panels (tool bar under the board on a phone, settings in a bottom
+   sheet; a side panel on a computer). data-ed="2": full-bleed board + floating dock (name in the header, drag the
+   board's edges to resize, settings in a drawer). */
+dialog.map_dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    overflow: hidden;
+    padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    background: var(--bg);
+    box-shadow: none;
+    color: var(--text);
+    text-align: left;
+    z-index: 20;  /* under the rail, which stays on every page */
+}
+dialog.map_dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: "head" "board" "status" "tools" "hint" "actions";
+    gap: 8px;
+}
 .map_dialog::backdrop { background: var(--bg); }
 .map_dialog button:disabled { opacity: 0.35; }
-.map_dialog h2 { display: flex; align-items: center; height: 44px; margin: 0 0 8px; }
-/* Delete is a real button, clear of the bottom bar on a phone (a tester found it half hidden). */
-.map_dialog .map_delete { display: block; margin: 16px auto 24px; padding: 10px 16px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
-    border-radius: 10px; background: none; color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; }
+.ed_head { grid-area: head; display: flex; align-items: center; gap: 2px; min-width: 0; }
+.ed_icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); }
+.ed_icon[aria-expanded="true"] { background: var(--surface-2); }
+.ed_svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ed_maps_button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 6px; border: 0; border-radius: 10px;
+    background: none; font-size: 17px; font-weight: 700; text-align: left; }
+.ed_maps_button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed_maps_button .ed_svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.ed_maps_button[aria-expanded="true"] { background: var(--surface-2); }
+.ed_name_slot { display: none; }
+.map_board_box { grid-area: board; min-height: 0; container-type: size; display: grid; place-items: center; }
+.ed_board_frame { position: relative; }
+#map_editor_board { --board-table-side-length: min(100cqw, 100cqh, 900px); margin: 0; touch-action: none; }
+.ed_handle { display: none; }
+.ed_status { grid-area: status; display: flex; align-items: center; gap: 12px; min-height: 32px; min-width: 0; }
+#map_check { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); }
+#map_check.warning { color: var(--danger); }
+.ed_size_read { display: none; }
+.map_editor_options { display: flex; gap: 12px; margin: 0; }
+.map_editor_options .stepper { gap: 2px; height: 32px; }
+.map_editor_options .stepper_label { margin-right: 4px; font-size: 13px; color: var(--muted); }
+.map_editor_options .stepper button { flex: none; width: 32px; height: 32px; }
+.map_editor_options .stepper output { min-width: 22px; text-align: center; }
+.ed_tools { grid-area: tools; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+.ed_tools button { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 52px; padding: 4px 1px; border: 0;
+    border-radius: 9px; background: none; color: var(--muted); font-size: 11px; line-height: 1.1; text-align: center; touch-action: manipulation; }
+.ed_tools button.selected { background: var(--selected-bg); color: var(--selected-text); }
+/* Each tool shows the thing it puts on the board, in the board's own colors. */
+.ed_sw { flex: none; display: block; width: 20px; height: 20px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 30%, transparent); }
+.sw_fence { height: 6px; margin-block: 7px; border-radius: 3px; background: var(--map-wall); }
+.sw_barrier { background: var(--barrier); }
+.sw_white, .sw_black { border-radius: 50%; background: var(--pawn-light); }
+.sw_black { background: var(--pawn-dark); }
+.sw_wgoal { background: var(--goal-light); }
+.sw_bgoal { background: var(--goal-dark); }
+.ed_svg.ed_sw { box-shadow: none; }
+.map_tool_hint { grid-area: hint; margin: 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.ed_actions { grid-area: actions; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ed_actions button { height: 48px; }
+
+/* Settings: a sheet over the bottom of the page. */
+.ed_sheet { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; gap: 12px; max-height: 88%; overflow: auto;
+    padding: 16px max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left));
+    border-radius: 16px 16px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.35); }
+.ed_sheet[hidden], .ed_maps[hidden] { display: none; }
+.ed_sheet_head { display: flex; align-items: center; justify-content: space-between; }
+.ed_sheet h3 { margin: 0; font-size: 17px; }
+.ed_done { height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.ed_sheet .field_label { margin: 0 0 -8px; }
+.ed_sheet .fence_slider .stepper_label { flex: 0 0 3.5em; }
+.ed_name_home { display: grid; gap: 6px; }
+.ed_size_home:empty { display: none; }
+.ed_sheet_actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed_sheet_actions button { flex: 1; height: 44px; }
+.map_switch { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; cursor: pointer; }
+#map_editor .map_switch input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.map_name_label { display: block; font-size: 13px; color: var(--muted); }
+.map_dialog input[type="text"] { width: 100%; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; }
+.map_dialog .map_privacy { margin: 0; }
+.map_dialog .map_status:empty { display: none; }
+.map_dialog .map_delete { padding: 0 16px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); border-radius: 12px; background: none;
+    color: var(--danger); font: inherit; font-size: 15px; font-weight: 600; }
 .map_dialog .map_delete.armed { background: var(--danger); color: #fff; }
 .map_dialog .map_delete[hidden] { display: none; }
-.map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; cursor: pointer; }
-#map_editor .map_switch input { flex: none; width: 18px; height: 18px; margin: 0; }
-.map_name_label { display: block; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
-.map_dialog input[type="text"] {
-    width: 100%;
-    height: 44px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--surface-2);
-    color: var(--text);
-    font: inherit;
-}
-.map_editor_options { display: flex; gap: 16px; margin: 12px 0; }
-.map_editor_options .stepper { flex: 1; min-width: 0; gap: 4px; }
-.map_editor_options .stepper button { flex: none; width: 32px; height: 32px; }
-.map_editor_options .stepper output { min-width: 20px; text-align: center; }
-#map_tools { grid-template-columns: repeat(4, 1fr); margin: 0 0 12px; }
-.map_editor_status { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
-.map_editor_status #map_check { flex: 1; margin: 0; font-size: 13px; color: var(--muted); }
-.map_editor_status #map_check.warning { color: var(--danger); }
-.map_editor_status button { height: 36px; }
-#map_editor .card_actions { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
-.map_board_box { container-type: inline-size; margin-top: 8px; padding: 6px; }
-#map_editor_board { --board-table-side-length: min(calc(100cqw - 12px), calc(100svh - 470px), 440px); margin: 0 auto; touch-action: none; }
-/* On a phone the whole editor fits one screen: the name is the title, the switches are small, both fence counts
-   share a row. */
+
+/* My maps, inside the editor: a menu under the map's name. */
+.ed_maps { position: absolute; z-index: 4; top: calc(max(8px, env(safe-area-inset-top)) + 44px); left: max(12px, env(safe-area-inset-left));
+    display: grid; gap: 2px; width: min(340px, calc(100% - 24px)); max-height: 60%; overflow: auto; padding: 6px; border-radius: 14px;
+    background: var(--surface); box-shadow: var(--shadow); }
+#map_maps_rows { display: grid; gap: 2px; }
+.ed_maps_row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px;
+    border: 0; border-radius: 10px; background: none; text-align: left; }
+.ed_maps_row .map_thumb_box { width: 40px; height: 40px; }
+.ed_maps_row:hover, .ed_maps_row[aria-current="true"] { background: var(--surface-2); }
+.ed_maps_row.armed .map_list_sub { color: var(--danger); }
+.ed_maps_new { height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent); font-weight: 600; text-align: left; }
+.ed_maps_empty { margin: 8px 12px; font-size: 13px; color: var(--muted); }
+
+/* Phone: the editor ends where the tab bar starts, so the rail stays on screen (his ask, 2026-12-04). */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
-    /* The editor ends where the tab bar starts, so the rail stays on screen (his ask, 2026-12-04). */
     dialog.map_dialog { bottom: calc(60px + max(6px, env(safe-area-inset-bottom))); height: auto; }
-    #map_editor_board { --board-table-side-length: min(calc(100cqw - 12px), calc(100svh - 520px), 440px); }
-    .map_dialog h2 { height: 36px; margin-bottom: 4px; }
-    .map_name_label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .map_editor_options { margin: 8px 0; }
-    #map_tools { margin-bottom: 8px; }
-    #map_tools button { height: 30px; }
-    .map_switch { margin: 0 0 4px; font-size: 13px; }
-    #map_editor .map_switch input { width: 16px; height: 16px; }
-    .map_board_box { margin-top: 4px; padding: 4px 6px; }
-    .map_editor_status { margin-top: 4px; }
-    #map_editor .field_label { margin: 4px 0 0; }
-    #map_editor .fence_picker { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-    #map_editor .fence_slider { gap: 8px; }
-    #map_editor .fence_slider .stepper_label { flex: 0 0 auto; }
-    #map_editor .card_actions { margin-top: 8px; }
-    .map_dialog .map_delete { margin-top: 4px; }
+}
+
+/* Version 2 on a phone: the board runs edge to edge, the tools float in a dock under it, the name is typed in the
+   header, and the board's right and bottom edges drag to resize. */
+.map_dialog[data-ed="2"] .ed_maps_button { flex: none; width: 40px; justify-content: center; padding: 0; }
+.map_dialog[data-ed="2"] .ed_maps_button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.map_dialog[data-ed="2"] .ed_maps_button .ed_svg { width: 22px; height: 22px; color: var(--text); }
+.map_dialog[data-ed="2"] .ed_name_slot { display: block; flex: 0 1 auto; min-width: 0; order: -1; }
+.map_dialog[data-ed="2"] .ed_name_home { display: none; }
+.map_dialog[data-ed="2"] .ed_head > #map_maps_button { margin-right: auto; }
+.map_dialog[data-ed="2"] .ed_head > #map_cancel { order: -2; }
+.map_dialog[data-ed="2"] .ed_name_slot input { field-sizing: content; min-width: 7ch; max-width: 100%; height: 40px; padding: 0 6px; border-radius: 8px; background: none; font-size: 17px; font-weight: 700;
+    text-overflow: ellipsis; }
+.map_dialog[data-ed="2"] .ed_name_slot input:focus { background: var(--surface-2); outline: none; }
+.map_dialog[data-ed="2"] .ed_name_slot input::placeholder { color: var(--muted); }
+dialog.map_dialog[data-ed="2"][open] { grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "head" "board" "status" "tools" "actions";
+    padding-left: max(4px, env(safe-area-inset-left)); padding-right: max(4px, env(safe-area-inset-right)); }
+.map_dialog[data-ed="2"] :is(.ed_status, .ed_actions) { margin-inline: 12px; }
+.map_dialog[data-ed="2"] .map_tool_hint { display: none; }
+.map_dialog[data-ed="2"] #map_editor_board { --board-table-side-length: min(calc(100cqw - 22px), calc(100cqh - 22px), 900px); }
+.map_dialog[data-ed="2"] .ed_board_frame { margin: 0 22px 22px 0; }
+.map_dialog[data-ed="2"] .ed_handle { position: absolute; display: block; padding: 0; border: 0; background: none; touch-action: none; }
+.map_dialog[data-ed="2"] .ed_handle::after { content: ""; position: absolute; border-radius: 3px; background: var(--muted); }
+.map_dialog[data-ed="2"] .ed_handle:is(:hover, :focus-visible, .dragging)::after { background: var(--accent); }
+.map_dialog[data-ed="2"] .ed_handle_w { top: 0; bottom: 0; right: -22px; width: 22px; cursor: ew-resize; }
+.map_dialog[data-ed="2"] .ed_handle_w::after { top: calc(50% - 22px); left: 8px; width: 6px; height: 44px; }
+.map_dialog[data-ed="2"] .ed_handle_h { left: 0; right: 0; bottom: -22px; height: 22px; cursor: ns-resize; }
+.map_dialog[data-ed="2"] .ed_handle_h::after { left: calc(50% - 22px); top: 8px; width: 44px; height: 6px; }
+.map_dialog[data-ed="2"] .ed_size_read { display: block; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.map_dialog[data-ed="2"] .ed_sheet .map_editor_options { justify-content: space-between; }
+.map_dialog[data-ed="2"] .ed_tools { justify-self: center; display: flex; gap: 0; padding: 4px; border-radius: 999px; background: var(--surface);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); }
+.map_dialog[data-ed="2"] .ed_tools button { display: flex; align-items: center; gap: 6px; min-height: 0; height: 44px; min-width: 36px; padding: 0 8px;
+    border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.map_dialog[data-ed="2"] .ed_tools button:not(.selected) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.map_dialog[data-ed="2"] .ed_actions button { height: 44px; border-radius: 999px; }
+
+/* Computer: the rail stays on the left (his ask, 2026-12-04). */
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    dialog.map_dialog { inset: 0 0 0 84px; width: auto; padding: 24px 32px; }
+    /* Version 1: the board on the left, a panel on the right with the tools as a list. */
+    dialog.map_dialog[data-ed="1"][open] {
+        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "board head" "board status" "board tools" "board hint" "board ." "board actions";
+        column-gap: 32px;
+        row-gap: 12px;
+        max-width: 1300px;
+        margin: 0 auto;
+    }
+    .map_dialog[data-ed="1"] .ed_status { flex-wrap: wrap; row-gap: 4px; }
+    .map_dialog[data-ed="1"] #map_check { flex-basis: 100%; }
+    .map_dialog[data-ed="1"] .ed_tools { grid-template-columns: 1fr 1fr; padding: 4px; }
+    .map_dialog[data-ed="1"] .ed_tools button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 0 12px; font-size: 14px; text-align: left; }
+    .map_dialog[data-ed="1"] .ed_sheet { top: 24px; bottom: 24px; left: auto; right: max(32px, calc((100% - 1300px) / 2 + 32px)); width: 320px; max-height: none;
+        align-content: start; border-radius: 16px; box-shadow: var(--shadow); }
+    .map_dialog[data-ed="1"] .ed_maps { top: 72px; left: auto; right: max(32px, calc((100% - 1300px) / 2 + 32px)); width: 320px; }
+    /* Version 2: the board fills the page; the name sits top left, the tools and Save float in a dock at the bottom,
+       and Settings is a drawer from the right. */
+    dialog.map_dialog[data-ed="2"][open] {
+        grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas: "head head status status" "board board board board" ". tools actions .";
+        gap: 12px 12px;
+        padding: 16px 24px 20px;
+    }
+    .map_dialog[data-ed="2"] .ed_head { max-width: 560px; }
+    .map_dialog[data-ed="2"] .ed_status { justify-content: flex-end; margin: 0; }
+    .map_dialog[data-ed="2"] #map_check { flex: 0 1 auto; text-align: right; }
+    .map_dialog[data-ed="2"] .ed_actions { display: flex; margin: 0; }
+    .map_dialog[data-ed="2"] .ed_actions button { padding: 0 20px; height: 52px; }
+    .map_dialog[data-ed="2"] .ed_tools button { height: 44px; padding: 0 12px; }
+    .map_dialog[data-ed="2"] .ed_sheet { top: 0; bottom: 0; left: auto; right: 0; width: 340px; max-height: none; align-content: start;
+        padding: 24px; border-radius: 0; box-shadow: var(--shadow); }
+    .map_dialog[data-ed="2"] .ed_maps { top: 64px; left: 24px; }
 }
 #map_editor_board :is(.col, .map_fence) { user-select: none; }
 #map_editor_board:not([data-tool="fence"], [data-tool="erase"]) .map_fence { pointer-events: none; }
@@ -774,37 +891,6 @@ dialog.map_dialog {
 #map_editor_board[data-tool="erase"] .map_fence { cursor: pointer; }
 #map_editor_board[data-tool="fence"] .wall_slot::after { content: ""; position: absolute; inset: -2px 1px; z-index: 1; cursor: pointer; }
 #map_editor_board[data-tool="fence"] .row .wall_slot::after { inset: 1px -2px; }
-
-/* On a computer the editor keeps the one frame of every page (his ask, 2026-12-04): the rail stays on the left, the
-   board sits in the same square slot as the game board, and the tools take the panel on the right. */
-@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
-    dialog.map_dialog[open] {
-        --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px);
-        inset: 0 0 0 84px;
-        width: auto;
-        display: grid;
-        grid-template-columns: var(--board-table-side-length) 340px;
-        grid-auto-rows: min-content;
-        justify-content: center;
-        align-content: start;
-        column-gap: 32px;
-        padding: 24px 0;
-    }
-    .map_dialog::backdrop { background: transparent; }
-    .map_dialog > * { grid-column: 2; }
-    .map_dialog .map_board_box {
-        container-type: normal;
-        display: grid;
-        place-items: center;
-        grid-column: 1;
-        grid-row: 1 / span 20;
-        width: var(--board-table-side-length);
-        height: var(--board-table-side-length);
-        margin: 0;
-        padding: 0;
-    }
-    #map_editor_board { --board-table-side-length: min(calc(100svh - 48px), calc(100vw - 84px - 340px - 96px), 900px); margin: 0; }
-}
 
 /* short messages over the board ("There must remain a path...") */
 .fade_box.inout {
