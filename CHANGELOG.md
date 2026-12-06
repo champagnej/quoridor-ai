@@ -5,6 +5,11 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.109 (2026-12-05 7:16 PM)
+
+- **How to play stays its own tab.** Jason picked the version with every rule on one page, so the card-deck version
+  is gone from the code. Nothing changes on screen.
+
 ## 0.17.108 (2026-12-05 7:13 PM)
 
 - **How to play explains more of the app.** New lines cover Casual or Competitive, Abort or Resign, and Zen. The

@@ -1463,27 +1463,6 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .ht_rule > div { min-width: 0; font-size: 14px; }
 #about_box[data-tab="howto"] .ht_section > h3:first-child { display: none; }
 #about_box[data-tab="howto"] .about_section[data-tab="howto"] { display: block; }
-/* Deck: the first thing on About's About tab, one rule per card. */
-#about_box[data-howto="deck"][data-tab="info"] .about_section[data-tab="howto"] { display: block; margin-bottom: 18px; }
-.ht_deck { overflow: hidden; border-radius: 14px; background: var(--surface-2); touch-action: pan-y; outline: none; }
-.ht_deck:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-.ht_strip { display: flex; }
-@media (prefers-reduced-motion: no-preference) { .ht_strip { transition: transform .2s ease-out; } }
-.ht_card { flex: 0 0 100%; min-width: 0; display: flex; gap: 16px; align-items: center; padding: 16px; box-sizing: border-box; min-height: 172px; }
-.ht_card .ht_board { width: 140px; height: 140px; }
-.ht_words { min-width: 0; font-size: 15px; }
-.ht_card_list { align-items: flex-start; }
-@media (max-width: 420px) {
-    .ht_card { flex-direction: column; text-align: center; min-height: 290px; }
-    .ht_card_list { text-align: left; }
-}
-.ht_nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
-.ht_step { width: 36px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
-.ht_step:disabled { opacity: 0.25; cursor: default; }
-.ht_dots { display: flex; gap: 2px; }
-.ht_dots button { width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
-.ht_dots button::before { content: ""; display: block; width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--muted); opacity: 0.45; }
-.ht_dots button[aria-current="true"]::before { background: var(--accent); opacity: 1; }
 /* New game's link to the rules, and the first-visit welcome over the board preview. */
 .ng_head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ng_howto { padding: 4px 2px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }

@@ -5,13 +5,9 @@
 // left or right; facing pawns jump straight over, and step to the side only when a fence, a blocked square or the edge
 // is behind the other pawn; a fence is two squares long, can't overlap or cross another, and can't cut off anyone's
 // last path to their goal.
-// Two versions for him to pick from: "tab" (its own How to play tab in About, every rule on one page) and "deck"
-// (the first thing on About's About tab, one rule per card).
+// Its own tab in About, every rule on one page (his pick of two versions, 2026-12-05; the one-rule-per-card deck was
+// dropped).
 class HowTo {
-    static get variant() {
-        try { return localStorage.getItem("quoridorHowTo") === "deck" ? "deck" : "tab"; } catch (e) { return "tab"; }
-    }
-
     // A small board: n x n squares; t is "h" (under square r, c and c + 1) or "v" (right of square r, c and r + 1).
     static board({n = 5, pawns = [], fences = [], bad = [], dots = [], goals = true, label}) {
         const C = 16, G = 4, S = C + G, size = n * S + G;
@@ -71,58 +67,15 @@ class HowTo {
         return "Tap a square to move, or tap the line between two squares to place a fence. With a mouse it happens at once. On a touch screen, press Confirm or tap it again.";
     }
 
-    constructor(section, pages) {
+    constructor(section) {
         this.section = section;
-        this.pages = pages;
-        this.variant = HowTo.variant;
-        section.dataset.variant = this.variant;
-        if (this.variant === "deck") this.renderDeck();
-        else this.renderTab();
+        this.render();
     }
 
-    renderTab() {
+    render() {
         const rules = HowTo.rules().map(r => `<div class="ht_rule">${HowTo.board(r.board)}<div><b>${r.title}</b><p>${r.text}</p></div></div>`);
         this.section.innerHTML = `<h3>How to play</h3><div class="ht_list">${rules.join("")}</div>
             <p class="ht_controls">${HowTo.controls()}</p>
             <h4>In this app</h4><ul class="ht_extras">${HowTo.extras().map(([k, v]) => `<li><b>${k}:</b> ${v}</li>`).join("")}</ul>`;
-    }
-
-    renderDeck() {
-        const cards = HowTo.rules().map(r => `<div class="ht_card">${HowTo.board(r.board)}<div class="ht_words"><b>${r.title}</b><p>${r.text}</p></div></div>`);
-        cards.push(`<div class="ht_card ht_card_list"><div class="ht_words"><b>In this app</b><ul class="ht_extras">${HowTo.extras()
-            .map(([k, v]) => `<li><b>${k}:</b> ${v}</li>`).join("")}</ul><p class="ht_controls">${HowTo.controls()}</p></div></div>`);
-        this.count = cards.length;
-        this.section.innerHTML = `<h3>How to play</h3><div class="ht_deck" tabindex="0" aria-roledescription="carousel" aria-label="How to play">
-            <div class="ht_strip">${cards.join("")}</div></div>
-            <div class="ht_nav"><button type="button" class="ht_step" data-step="-1" aria-label="Previous rule">‹</button>
-            <div class="ht_dots">${cards.map((_, i) => `<button type="button" aria-label="Rule ${i + 1}"></button>`).join("")}</div>
-            <button type="button" class="ht_step" data-step="1" aria-label="Next rule">›</button></div>`;
-        const deck = this.section.querySelector(".ht_deck");
-        this.strip = this.section.querySelector(".ht_strip");
-        this.dots = [...this.section.querySelectorAll(".ht_dots button")];
-        this.dots.forEach((d, i) => { d.onclick = () => this.go(i); });
-        for (const b of this.section.querySelectorAll(".ht_step")) b.onclick = () => this.go(this.at + Number(b.dataset.step));
-        let x0 = null;
-        deck.onpointerdown = e => { x0 = e.clientX; };
-        deck.onpointerup = e => {
-            const dx = x0 === null ? 0 : e.clientX - x0;
-            x0 = null;
-            if (Math.abs(dx) > 40) this.go(this.at + (dx < 0 ? 1 : -1));
-        };
-        deck.onkeydown = e => {
-            const dir = {ArrowLeft: -1, ArrowRight: 1}[e.key];
-            if (!dir) return;
-            e.preventDefault();
-            this.go(this.at + dir);
-        };
-        this.go(0);
-    }
-
-    go(i) {
-        if (this.variant !== "deck") return;
-        this.at = Math.max(0, Math.min(this.count - 1, i));
-        this.strip.style.transform = `translateX(${-100 * this.at}%)`;
-        this.dots.forEach((d, j) => d.setAttribute("aria-current", j === this.at));
-        for (const b of this.section.querySelectorAll(".ht_step")) b.disabled = this.at + Number(b.dataset.step) < 0 || this.at + Number(b.dataset.step) >= this.count;
     }
 }

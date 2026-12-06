@@ -8,12 +8,10 @@ class Pages {
 
         // About.
         this.about = document.getElementById("about_box");
-        // How to play is its own tab, or the first thing on the About tab (the two versions, HowTo.variant).
-        this.howTo = new HowTo(document.getElementById("how_to_play"), this);
-        this.about.dataset.howto = this.howTo.variant;
-        const tab = this.howTo.variant === "tab";
-        this.aboutTabs = tab ? ["howto", "games", "settings", "info"] : ["games", "settings", "info"];
-        this.aboutTrack = new SlideTrack(document.getElementById("about_tabs"), (tab ? ["How to play"] : []).concat(["Games", "Settings", "About"]),
+        // How to play is About's first tab (his pick, 2026-12-05).
+        this.howTo = new HowTo(document.getElementById("how_to_play"));
+        this.aboutTabs = ["howto", "games", "settings", "info"];
+        this.aboutTrack = new SlideTrack(document.getElementById("about_tabs"), ["How to play", "Games", "Settings", "About"],
             i => this.showAboutTab(this.aboutTabs[i]));
         this.showAboutTab("games");
 
@@ -46,8 +44,7 @@ class Pages {
     // From the welcome card and New game's How to play link.
     openHowTo() {
         this.view.showAbout();
-        this.showAboutTab(this.howTo.variant === "tab" ? "howto" : "info");
-        this.howTo.go(0);
+        this.showAboutTab("howto");
     }
 
     showAboutTab(tab) {

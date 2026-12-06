@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| How to play: drop the losing version after his pick | shipped v0.17.109 | none |
 | Unexplained controls: Casual/Competitive, Head start, Fences, Zen, Abort→Resign (fresh-visitor test 6) | shipped v0.17.108 (How to play lines plus hover notes; nothing added to the screens; Challenge stays a surprise) | none |
 | Games list shows a bare code like "r5f1" (fresh-visitor test 7) | shipped v0.17.108 ("Game r5f1") | the mid-session resize tap is in docs/known-limits.md |
 | Status chip jargon: say what the % and the lead mean (fresh-visitor test 3) | shipped v0.17.107 (explained in the first-games hint; the chip stays one line) | none |
@@ -38,7 +39,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 | Map fix B4: no "Saved" note | shipped v0.17.102 | none |
 | Map fix B5: White/Black below the fold, mixed up with Challenge | shipped v0.17.101 ("Play as White/Black"; on a 375x812 phone they show without scrolling) | none |
 | Map fix B6: a goal tap on a goal removes it with no hint | shipped v0.17.101 (editor hint line per tool) | none |
-| How to play page, 2 versions (own About tab, or a card deck on About) | shipped v0.17.101 with the tab version; Pick page sent | his pick |
+| How to play page, 2 versions (own About tab, or a card deck on About) | shipped v0.17.101 with the tab version; he picked the tab (Pick page, 12/5 6:52 PM); deck removed in v0.17.109 | none |
 | Changelog: "can you put a time associated with each update?" | shipped v0.17.100 | none |
 | About tabs: "this slider should be like the others" | shipped v0.17.99 | none |
 | Challenge card turns into "Accept the challenge" in place; "I decline" under it; double click plays | shipped v0.17.98 | none |
