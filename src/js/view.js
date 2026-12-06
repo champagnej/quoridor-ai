@@ -305,7 +305,7 @@ class View {
         try { if (!localStorage.getItem("quoridorChallengeSeen")) pick.classList.add("fresh"); } catch (e) { /* storage blocked */ }
         this.declineButton = document.getElementById("ng_decline");
         this.declineButton.onclick = () => this.setChallenge(false);
-        // Casual (takebacks, the bot's read on show) or Competitive (neither until the game ends). His ask, 2026-12-05.
+        // Casual allows takebacks. Competitive locks in each move.
         try { this.competitive = localStorage.getItem("quoridorRules") === "competitive"; } catch (e) { this.competitive = false; }
         // The same sliding control as Bot level and Map (his ask, 2026-12-05: "for consistency").
         this.rulesTrack = new SlideTrack(document.getElementById("ng_rules_pick"), ["Casual", "Competitive"], i => {
@@ -314,33 +314,30 @@ class View {
             this.renderRules();
         });
         this.renderRules();
-        // In Casual, tapping the win chance hides or shows it, and the choice is kept for later games.
-        try { this.evalHidden = localStorage.getItem("quoridorEvalHidden") === "1"; } catch (e) { this.evalHidden = false; }
-        document.getElementById("win_chance").onclick = () => {
-            if (this.game?.fourBots || this.gameCompetitive && this.game?.winner === null) return;
-            this.evalHidden = !this.evalHidden;
-            try { localStorage.setItem("quoridorEvalHidden", this.evalHidden ? "1" : "0"); } catch (e) { /* storage blocked */ }
-            this._renderWinChance();
-        };
         this.setChallenge(false);
-        if (this.labs) {
-            const picker = document.getElementById("ng_game_type");
-            picker.hidden = false;
-            this.modeTrack = new SlideTrack(picker, ["Vs bot", "2 players", "4 players", "Online"], i =>
-                this.selectGameType(["bot", "local-two", "local-four", "online"][i]));
-            this.modeTrack.set(0);
-            this.flipSetting = document.getElementById("ng_flip");
-            this.hillSetting = document.getElementById("ng_hill");
-            this.fourBotSettings = document.getElementById("ng_four_bots");
-            this.fourBotSeats = document.getElementById("ng_bot_seats");
-            this.fourBotLevel = document.getElementById("ng_four_level");
-            this.fourBotSeats.onchange = () => this.updateFourBotSettings();
-            try { this.flipSetting.checked = localStorage.getItem("quoridorFlipLocal") === "1"; } catch (e) { /* storage blocked */ }
-            this.flipSetting.onchange = () => {
-                try { localStorage.setItem("quoridorFlipLocal", this.flipSetting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
-            };
-            this.hillSetting.onchange = () => this.selectGameType("local-four");
-            this.localStart.onclick = () => this.startLocalGame();
+        const modes = [["bot", "Vs bot"], ["local-four", "4 players"]];
+        if (this.labs) modes.splice(1, 0, ["local-two", "2 players"]);
+        if (this.online) modes.push(["online", "Online"]);
+        const picker = document.getElementById("ng_game_type");
+        picker.hidden = false;
+        this.modeIds = modes.map(([id]) => id);
+        this.modeTrack = new SlideTrack(picker, modes.map(([, label]) => label), i => this.selectGameType(this.modeIds[i]));
+        this.modeTrack.set(0);
+
+        this.flipSetting = document.getElementById("ng_flip");
+        this.hillSetting = document.getElementById("ng_hill");
+        this.fourBotSettings = document.getElementById("ng_four_bots");
+        this.fourBotSeats = document.getElementById("ng_bot_seats");
+        this.fourBotLevel = document.getElementById("ng_four_level");
+        this.fourBotSeats.onchange = () => this.updateFourBotSettings();
+        try { this.flipSetting.checked = localStorage.getItem("quoridorFlipLocal") === "1"; } catch (e) { /* storage blocked */ }
+        this.flipSetting.onchange = () => {
+            try { localStorage.setItem("quoridorFlipLocal", this.flipSetting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
+        };
+        this.hillSetting.onchange = () => this.selectGameType("local-four");
+        this.localStart.onclick = () => this.startLocalGame();
+
+        if (this.online) {
             // Online: the time setting, then a link for a friend. The board settings above are the game's.
             const times = OnlineGames.presets();
             let pick = 1;
@@ -473,7 +470,7 @@ class View {
         // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
         // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
         const rail = document.querySelector(".rail");
-        if (rail && !aiDevelopMode && labsOn()) {
+        if (rail && !aiDevelopMode) {
             this.tactics = new TacticsPage(this);
             rail.querySelector('[data-go="tactics"]').hidden = false;
         }
@@ -775,10 +772,12 @@ class View {
     }
 
     selectGameType(type) {
+        const index = this.modeIds.indexOf(type);
+        if (index < 0) return;
         if (type !== "bot") this.cancelBotPick?.();
         this.setupType = type;
         const online = type === "online", local = type !== "bot" && !online, four = type === "local-four";
-        this.modeTrack.set(four ? 2 : online ? 3 : local ? 1 : 0);
+        this.modeTrack.set(index);
         this.setChallenge(false);
         this.htmlNewGameBox.dataset.gameType = type;
         document.getElementById("ng_local_actions").hidden = !local;
@@ -811,7 +810,7 @@ class View {
     }
 
     playSelectedMap() {
-        if (this.setupType === "local-four") this.selectGameType("local-two");
+        if (this.setupType === "local-four") this.selectGameType(this.labs ? "local-two" : "bot");
         if (this.setupType === "local-two") this.startLocalGame();
         else this.startNewGame(this.humanFirst ?? true, this.numOfMCTSSimulations);
     }
@@ -885,7 +884,7 @@ class View {
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
     resumeGame(record) {
         if (!GameRecorder.canOpen(record, this.labs)) return;
-        if (record.online && this.online) { this.online.resume(record.online.id); return; }
+        if (record.online) { this.online?.resume(record.online.id); return; }
         this.showSavedGame(record);
     }
 
@@ -894,15 +893,14 @@ class View {
         for (const box of [this.htmlAboutBox, this.htmlNewGameBox, this.htmlResultBox]) box.classList.add("hidden");
         View.removePreviousFadeInoutBox();
         this.resultShownAt = null;
-        if (this.labs) {
+        const four = record.type === "local-four" || record.type === "local-hill";
+        if (four) {
             this.hillSetting.checked = record.type === "local-hill";
             const bots = FourPlayerGame.botSeats(record.fourBots);
-            if (record.type === "local-four" || record.type === "local-hill") {
-                this.fourBotSeats.value = bots ? bots.seats.slice().sort().join(",") : "";
-                this.fourBotLevel.value = bots?.level ?? "hard";
-            }
-            this.selectGameType(GameRecorder.isLocal(record) && record.type !== "local-two" ? "local-four" : record.type ?? "bot");
+            this.fourBotSeats.value = bots ? bots.seats.slice().sort().join(",") : "";
+            this.fourBotLevel.value = bots?.level ?? "hard";
         }
+        this.selectGameType(four ? "local-four" : record.type ?? "bot");
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
         this.humanFirst = record.humanFirst;
         this.setCompetitive(!GameRecorder.isLocal(record) && !!record.competitive);
@@ -1292,10 +1290,10 @@ class View {
     renderRules() {
         this.rulesTrack.set(this.competitive ? 1 : 0);
         document.getElementById("ng_rules_hint").textContent = this.competitive
-            ? "No takebacks. The bot's read stays hidden until the end." : "";
+            ? "No takebacks." : "";
     }
 
-    // A Competitive game hides Undo, Redo and the win chance until it ends; the record still keeps every estimate.
+    // Competitive locks in each move.
     setCompetitive(on) {
         this.gameCompetitive = on;
         document.body.classList.toggle("competitive", on);
@@ -1504,7 +1502,7 @@ class View {
             + " your pawn to see where it can go" + (canFence ? ", or the line between two squares to place a fence." : ".")
             + (this.instantMove || !canFence ? "" : " A fence waits for Confirm, or a second tap.")
             // What the bubble by your name means (fresh-visitor test, 2026-12-05: nothing said what the % was).
-            + (this.isLocalGame() || this.gameCompetitive || this.evalHidden ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
+            + (this.isLocalGame() ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
         hint.hidden = !show;
     }
 
@@ -1647,7 +1645,6 @@ class View {
     _renderWinChance() {
         const el = document.getElementById("win_chance");
         const team = this.game.fourBots?.seats;
-        el.classList.toggle("team_chance", !!team);
         if (this.isLocalGame()) {
             el.classList.toggle("hidden", !team);
             if (this.speedWorker) this.speedWorker.terminate();
@@ -1660,7 +1657,6 @@ class View {
                 const estimate = latest === undefined && !this.game.winner ? FourBot.estimate(this.game) : null;
                 const chance = this.game.winner ? Number(team.includes(this.game.winner.index))
                     : latest ?? team.reduce((sum, seat) => sum + estimate[seat], 0);
-                el.classList.remove("off");
                 el.textContent = "Bots " + Math.round(chance * 100) + "%";
                 el.title = "Estimated chance either bot finishes first";
             }
@@ -1672,17 +1668,6 @@ class View {
             if (typeof chances[k] === "number") chance = chances[k];
         }
         el.classList.remove("hidden");
-        const live = this.game.winner === null;
-        el.classList.toggle("off", live && (this.gameCompetitive || this.evalHidden));
-        if (live && this.gameCompetitive) {
-            el.textContent = "";
-            return;
-        }
-        if (live && this.evalHidden) {
-            el.textContent = "Show win %";
-            el.title = "Show the bot's estimate of your chance to win";
-            return;
-        }
         // Short enough for one line beside his name (his screenshot, 2026-12-04: it wrapped to three); the title says it
         // in full.
         const lead = this._lead(chance), race = View.raceLead(this.game);
@@ -1691,7 +1676,7 @@ class View {
         el.textContent = chance === null ? short : short ? short + " · " + percent : percent + " to win";
         el.title = (lead ? "Lead with fences counted: " + lead : race === null ? ""
             : "Race if both just walk: " + View.raceLabel(this.game).replace("Race: ", "")) +
-            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent) + (live ? " · tap to hide" : "");
+            (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent);
     }
 
     // The lead in moves with fences counted (QAnalysis.lead), worked out while it is his turn so it never slows the

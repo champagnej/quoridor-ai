@@ -93,7 +93,7 @@ class Controller {
         this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : QMaps.clean(m.map)) : null;
         this.gameHistory = positions;
         this.gameHistoryTrashCan = [];
-        this.chances = positions.at(-1).fourBots ? [undefined, ...record.moves.map(m => m.stats?.teamChance)] : [];
+        this.chances = [undefined, ...record.moves.map(m => Controller.winChance(m.stats))];
         const last = positions.at(-1);
         this.game = last.constructor.clone(last);
         this.prepareWorker();
@@ -118,7 +118,7 @@ class Controller {
         if (fences && side === 2) fences = {human: fences.bot, bot: fences.human};
         if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
         const four = options.type === "local-four" || options.type === "local-hill";
-        this.game = four ? new FourPlayerGame(options.type, this.view.labs ? options : undefined)
+        this.game = four ? new FourPlayerGame(options.type, options)
             : new Game(isHumanPlayerFirst, false, fences, this.map, headStart, options);
         this.prepareWorker();
         this.gameHistory = [];
@@ -154,6 +154,12 @@ class Controller {
         else if (this.game.mustPass) this.doMove([null, null, null]);
     }
 
+    static winChance(stats) {
+        if (typeof stats?.teamChance === "number") return stats.teamChance;
+        if (typeof stats?.winRate === "number" && (stats.iters > 0 || stats.solved)) return 1 - stats.winRate;
+        return undefined;
+    }
+
     // remote: a move the online server sent (it is already checked and recorded there), not one played on this board.
     doMove(move, stats, remote = false) {
         if (!this.game || this.game.winner !== null) return;
@@ -166,8 +172,7 @@ class Controller {
             // A new move drops the estimates of any undone line, then keeps the bot's view of this position.
             // Quick opening moves (no search, not solved) carry no real estimate, so they are skipped.
             this.chances.length = this.gameHistory.length;
-            if (stats && typeof stats.winRate === "number" && (stats.iters > 0 || stats.solved)) this.chances[this.gameHistory.length - 1] = 1 - stats.winRate;
-            if (typeof stats?.teamChance === "number") this.chances[this.gameHistory.length - 1] = stats.teamChance;
+            this.chances[this.gameHistory.length - 1] = Controller.winChance(stats);
             if (this.recorder) {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;

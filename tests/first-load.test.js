@@ -149,7 +149,7 @@ test("a first visit starts on the classic game, and a returning player keeps the
 
         // A returning player's own choices stay.
         await b.evaluate(`localStorage.setItem("quoridorRules", "competitive"); localStorage.setItem("quoridorColorFences", "6,8");
-            localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorLevel", "good_level"); localStorage.setItem("quoridorTheme", "light");
+            localStorage.setItem("quoridorEvalHidden", "1"); localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorLevel", "good_level"); localStorage.setItem("quoridorTheme", "light");
             localStorage.setItem("quoridorLook", JSON.stringify(${JSON.stringify({pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"})})); localStorage.setItem("quoridorMaps", JSON.stringify({saved: [], choice: "mode-center", modes: {center: {w: 11, h: 11}}})); true`);
         await load(b, base + "?again");
         const back = await b.evaluate(STATE);
@@ -160,13 +160,20 @@ test("a first visit starts on the classic game, and a returning player keeps the
         assert.equal(back.level, "good_level", "a saved level still wins");
         assert.deepEqual(back.shown, ["11", "11", "6", "8", "Black +2"]);
         assert.equal(back.look, "Paper", "a returning player keeps their theme");
+
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("play_first").click();
+            controller.chances[0] = 0.42; controller.view._renderWinChance();`);
+        assert.equal(await b.evaluate("controller.view.gameCompetitive"), true);
+        assert.match(await b.evaluate('document.getElementById("win_chance").textContent'), /42%/);
+        await b.evaluate('document.getElementById("win_chance").click()');
+        assert.match(await b.evaluate('document.getElementById("win_chance").textContent'), /42%/);
     } finally {
         if (b) await b.close();
         server.close();
     }
 });
 
-test("Labs local modes work on a phone and two-player Analysis shows win chances", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+test("Labs two-player Analysis and public four-player modes work on a phone", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
     const server = await serve();
     let b;
     try {
@@ -235,7 +242,10 @@ test("Labs local modes work on a phone and two-player Analysis shows win chances
         await click("analysis_exit");
         await click("result_new_game");
 
-        await pick(2);
+        await load(b, base + "?labs=0");
+        assert.deepEqual(await b.evaluate("controller.view.modeTrack.buttons.map(button => button.textContent)"), ["Vs bot", "4 players"]);
+        assert.equal(await b.evaluate(`document.querySelector('[data-go="tactics"]').hidden`), false);
+        await pick(1);
         const startBottom = await b.evaluate('document.getElementById("play_local").getBoundingClientRect().bottom');
         assert.ok(startBottom > 0 && startBottom <= 700, `Start game is visible at y=${startBottom}`);
         assert.equal(await b.evaluate('document.getElementById("ng_four_level").value'), "hard");
@@ -253,7 +263,7 @@ test("Labs local modes work on a phone and two-player Analysis shows win chances
         await click("resign_button");
         await click("resign_button");
 
-        await pick(2);
+        await pick(1);
         await b.evaluate(`document.getElementById("ng_bot_seats").value = "";
             document.getElementById("ng_bot_seats").dispatchEvent(new Event("change"))`);
         assert.equal(await b.evaluate('document.getElementById("ng_four_level").hidden'), true);
@@ -272,7 +282,9 @@ test("Labs local modes work on a phone and two-player Analysis shows win chances
             .map(el => el.getBoundingClientRect().toJSON())`);
         assert.ok(desktop[0].right < desktop[1].left && desktop[1].right <= 1280);
         await load(b, base + "?labs=0");
-        assert.equal(await b.evaluate('document.getElementById("ng_game_type").hidden'), true);
+        assert.equal(await b.evaluate('document.getElementById("ng_game_type").hidden'), false);
+        assert.equal(await b.evaluate("controller.game.type"), "local-four");
+        assert.equal(await b.evaluate("controller.game.turn"), 1);
         assert.equal(await b.evaluate('localStorage.getItem("quoridorLabs")'), null);
         assert.equal(await b.evaluate('Object.values(GameRecorder.savedGames()).some(r => r.type === "local-four")'), true);
     } finally {

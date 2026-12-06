@@ -1342,7 +1342,6 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     border: 1px solid var(--line); border-radius: 4px; font: inherit;
 }
 #ng_four_bots label[for="ng_four_level"] { margin-left: 4px; }
-.win_chance.team_chance { cursor: default; }
 :is(#ng_game_type, #ng_local_actions, #ng_local_actions *)[hidden] { display: none; }
 #ng_online { display: grid; gap: 8px; margin-top: 12px; }
 #ng_online .ng_hint, #ng_online .field_label { margin: 0; }
@@ -1485,10 +1484,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #ng_rules_pick button { height: 28px; font-size: 13px; }
 .ng_rules .ng_hint { margin: 4px 0 0; }
 .ng_rules .ng_hint:empty { display: none; }
-/* A Competitive game: no Undo or Redo, and the win chance stays hidden until the game ends. */
+/* Competitive games lock in each move. */
 body.competitive :is(#undo_button, #redo_button) { display: none; }
-.win_chance { border: 0; font: inherit; font-size: 13px; cursor: pointer; }
-.win_chance.off { background: none; color: var(--muted); text-decoration: underline dotted; }
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }

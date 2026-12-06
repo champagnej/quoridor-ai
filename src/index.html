@@ -223,10 +223,10 @@
                             <button type="button" class="ng_more ng_set_value" aria-expanded="false" aria-controls="ng_head" aria-label="Head start"><b id="ng_head_value">Even</b></button>
                         </div>
                     </div>
-                    <!-- Casual is the default; Competitive turns off takebacks and the bot's read until the game ends (his ask, 2026-12-05). -->
+                    <!-- Casual allows takebacks. Competitive locks in each move. -->
                     <div class="ng_group ng_rules" id="ng_rules">
                         <div class="field_row">
-                            <div class="field_label" id="rules_label" title="Casual: takebacks and the bot's read. Competitive: neither until the end.">Rules</div>
+                            <div class="field_label" id="rules_label" title="Casual allows takebacks. Competitive locks in each move.">Rules</div>
                             <div class="ng_rules_pick" id="ng_rules_pick" aria-labelledby="rules_label"></div>
                         </div>
                         <p class="ng_hint" id="ng_rules_hint"></p>
@@ -411,7 +411,7 @@
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
-            <button type="button" class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></button>
+            <span class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>
 

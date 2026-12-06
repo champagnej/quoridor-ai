@@ -206,7 +206,7 @@ class GameRecorder {
     static isLocal(record) { return !!record.type?.startsWith("local-"); }
 
     static requiresLabs(record) {
-        return !!record.online || record.level === "perfect" || GameRecorder.isLocal(record);
+        return !!record.online || record.level === "perfect" || record.type === "local-two";
     }
 
     static canOpen(record, labs) { return labs || !GameRecorder.requiresLabs(record); }
