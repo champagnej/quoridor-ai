@@ -7,6 +7,7 @@ const path = require("node:path");
 const test = require("node:test");
 const {levelSpec} = require("../harness/rated-bots.js");
 const {LEVELS, bootstrap, checkRatings, fit, gameGroups, scoreCaps} = require("../harness/ratings-fit.js");
+const {checkShift} = require("../harness/ratings-check.js");
 const {jobKey, roundJobs, readRows, parseArgs} = require("../harness/ratings.js");
 
 const game = (a, b, index, winner) => ({a: levelSpec(a), b: levelSpec(b), index,
@@ -106,4 +107,10 @@ test("resume out-of-order results and distinguish a torn tail from a complete fi
     assert.equal(complete.tail, "\n");
     fs.writeFileSync(file, a + "\n" + a + "\n");
     assert.throws(() => readRows(file), /Duplicate/);
+});
+
+test("ship gate fails only the levels that shifted more than 60 Elo", () => {
+    const baseline = {Novice: 800, Average: 1200, Good: 1500, Strong: 1800, Expert: 2000};
+    const result = checkShift(baseline, {...baseline, Novice: 860, Good: 1439, Strong: 1861});
+    assert.deepEqual(result.filter(row => !row.pass).map(row => row.level), ["Good", "Strong"]);
 });
