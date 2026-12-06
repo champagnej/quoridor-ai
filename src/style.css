@@ -1154,16 +1154,16 @@ button.armed, button.armed:hover { background: var(--danger) !important; color: 
 }
 .rail svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rail svg .fill { fill: currentColor; stroke: none; }
-/* Where you are: Play unless a page is open. */
-.app:not(.analyzing):not(:has(> :is(#customize_box, #about_box):not(.hidden))) .rail [data-go="play"],
-.app:has(> #customize_box:not(.hidden)) .rail [data-go="look"] { color: var(--text); background: var(--surface-2); }
-/* The Maps page and the map editor light up Maps instead of Play. */
-.app:has(> #new_game_box:not(.hidden) #map_list:not([hidden])) .rail [data-go="play"],
-body:has(#map_editor[open]):has(#new_game_box) .rail [data-go="play"] { color: var(--muted); background: none; }
-.app:has(> #new_game_box:not(.hidden) #map_list:not([hidden])) .rail [data-go="maps"],
-body:has(#map_editor[open]):has(#new_game_box) .rail [data-go="maps"] { color: var(--text); background: var(--surface-2); }
-body:has(#about_box:not(.hidden)) .rail button { color: var(--muted); background: none; }
-body:has(#about_box:not(.hidden)) .rail [data-go="about"] { color: var(--text); background: var(--surface-2); }
+/* Where you are (RailPill in view.js sets data-at): a box that slides from place to place (his ask, 2026-12-05). */
+.rail { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rail button { position: relative; z-index: 1; }
+.rail[data-at="play"] [data-go="play"], .rail[data-at="maps"] [data-go="maps"],
+.rail[data-at="look"] [data-go="look"], .rail[data-at="about"] [data-go="about"] { color: var(--text); }
+.rail_pill { position: absolute; top: 0; left: 0; border-radius: 12px; background: var(--surface-2); pointer-events: none; opacity: 0; }
+.rail_pill.on { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+    .rail_pill:not(.still) { transition: transform .22s cubic-bezier(.3, .7, .3, 1), width .22s, height .22s; }
+}
 /* No game yet: nothing to go back to. */
 /* Zen only while a game is on (his ask, 2026-12-05). It is last in the rail, so nothing else moves when it comes and goes. */
 .app:not(.game_on) .rail [data-go="zen"] { display: none; }

@@ -1,5 +1,106 @@
 "use strict";
 
+// The rail's highlight slides from place to place like the other sliding pills (his ask, 2026-12-05: "can you make
+// this a slider?"). Tap a place, or drag along the rail to open each place as you pass. The arrow keys move it too.
+class RailPill {
+    constructor(rail) {
+        this.rail = rail;
+        this.pill = document.createElement("span");
+        this.pill.className = "rail_pill";
+        this.pill.setAttribute("aria-hidden", "true");
+        rail.prepend(this.pill);
+        new MutationObserver(() => this.update())
+            .observe(document.body, {subtree: true, attributes: true, attributeFilter: ["class", "hidden", "open"]});
+        new ResizeObserver(() => this.update(true)).observe(rail);
+        addEventListener("resize", () => this.update(true));
+        rail.addEventListener("pointerdown", e => this.down(e));
+        rail.addEventListener("pointermove", e => this.move(e));
+        rail.addEventListener("pointerup", () => this.end());
+        rail.addEventListener("pointercancel", () => this.end());
+        this.update(true);
+    }
+
+    // Where you are: More, Theme or Maps when that page is open, else Play. Nothing in Analysis.
+    place() {
+        const open = id => document.getElementById(id)?.classList.contains("hidden") === false;
+        if (open("about_box")) return "about";
+        if (document.querySelector(".app")?.classList.contains("analyzing")) return "";
+        if (open("customize_box")) return "look";
+        if (document.getElementById("map_editor")?.open || open("new_game_box") && document.getElementById("map_list")?.hidden === false) return "maps";
+        return "play";
+    }
+
+    update(now = false) {
+        if (this.drag?.moved) return;
+        const at = this.place();
+        if (at !== this.at) this.rail.dataset.at = this.at = at;
+        // Measured every time: Zen coming and going narrows the places on a phone without changing where you are.
+        this.moveTo(at && this.rail.querySelector(`button[data-go="${at}"]`), now);
+    }
+
+    moveTo(button, now = false) {
+        const pill = this.pill;
+        if (!button?.offsetParent) {
+            pill.classList.remove("on");
+            this.box = null;
+            return;
+        }
+        const box = [button.offsetLeft, button.offsetTop, button.offsetWidth, button.offsetHeight].join();
+        if (box === this.box && !now) return;
+        this.box = box;
+        // The first time, or after a jump in layout, it appears in place instead of sliding there.
+        const still = now || !pill.classList.contains("on");
+        pill.classList.toggle("still", still);
+        pill.classList.add("on");
+        pill.style.width = button.offsetWidth + "px";
+        pill.style.height = button.offsetHeight + "px";
+        pill.style.transform = `translate(${button.offsetLeft}px, ${button.offsetTop}px)`;
+        if (still) {
+            void pill.offsetWidth;
+            pill.classList.remove("still");
+        }
+    }
+
+    down(e) {
+        if (e.button !== 0 || !e.target.closest("button[data-go]")) return;
+        this.drag = {x: e.clientX, y: e.clientY, id: e.pointerId, on: this.rail.querySelector(`button[data-go="${this.at}"]`)};
+    }
+
+    // Past a small move it is a drag: the pill follows, and each place opens as the pointer reaches it.
+    move(e) {
+        const drag = this.drag;
+        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag.moved) {
+            if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+            drag.moved = true;
+            try { this.rail.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
+        }
+        const button = this.buttonAt(e);
+        if (!button || button === drag.on) return;
+        drag.on = button;
+        this.moveTo(button);
+        button.click();
+    }
+
+    end() {
+        if (!this.drag) return;
+        this.drag = null;
+        this.update();
+    }
+
+    // The place nearest the pointer along the rail: across on a phone, down on a computer. Zen is a mode, not a place.
+    buttonAt(e) {
+        const across = this.rail.offsetWidth > this.rail.offsetHeight, p = across ? e.clientX : e.clientY;
+        let best = null, gap = Infinity;
+        for (const b of this.rail.querySelectorAll("button[data-go]")) {
+            if (b.dataset.go === "zen" || !b.offsetParent) continue;
+            const r = b.getBoundingClientRect(), d = Math.abs(p - (across ? r.left + r.right : r.top + r.bottom) / 2);
+            if (d < gap) { gap = d; best = b; }
+        }
+        return best;
+    }
+}
+
 /*
 * View part in the MVC pattern
 */
@@ -288,7 +389,7 @@ class View {
         // With a rail place focused, Up and Down move to the place above or below and open it, stopping at the ends (his ask,
         // 2026-12-05: "pressing up/down should go up to theme/play, or down"). Zen is a mode, not a place, so it is skipped.
         if (rail) rail.addEventListener("keydown", e => {
-            const dir = {ArrowUp: -1, ArrowDown: 1}[e.key], here = e.target.closest?.("button[data-go]");
+            const dir = {ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1}[e.key], here = e.target.closest?.("button[data-go]");
             if (!dir || !here || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             const places = [...rail.querySelectorAll("button[data-go]")].filter(b => b.dataset.go !== "zen" && !b.hidden && b.offsetParent);
             const next = places[places.indexOf(here) + dir];
@@ -297,6 +398,7 @@ class View {
             next.click();
             next.focus();
         });
+        if (rail) this.railPill = new RailPill(rail);
         if (rail) rail.onclick = (e) => {
             let go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
