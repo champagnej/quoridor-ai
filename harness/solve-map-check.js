@@ -35,7 +35,7 @@ function run(map, count, seed, cap) {
         if (s.winner !== -1) continue;
         const mine = sol.probe(s);
         const ex = new Solver(s, 22);
-        ex.maxNodes = 3e6;
+        ex.maxNodes = +(process.env.EXACT_NODES || 3e6);     // exact.js work per position; positions past it are skipped
         let v;
         try { v = ex.solve(0); } catch (e) { unknown++; continue; }
         if (v === 0) { unknown++; if (mine.result === "draw") draws++; continue; }
@@ -45,6 +45,7 @@ function run(map, count, seed, cap) {
         const best = sol.bestMove(s);
         if (best.result !== mine.result || best.plies !== mine.plies) { bad++; console.log(`best move mismatch game ${g}`); }
         checked++;
+        if (process.env.VERBOSE) console.log(`  position ${checked}: ${mine.result}${mine.plies !== null ? " in " + mine.plies : ""}, agrees`);
     }
     console.log(`  checked ${checked} positions against exact.js: ${bad} disagreements; ${unknown} unresolved by exact (${draws} table draws)`);
     return bad;
