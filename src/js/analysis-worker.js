@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("game.js", "maps.js", "ai.js", "engine.js", "engine-any.js", "waiting.js", "exact.js", "prover.js", "endgame.js", "bot.js", "neteval.js", "net-weights.js", "analysis.js");
+importScripts("game.js", "maps.js", "ai.js", "engine.js", "engine-any.js", "waiting.js", "exact.js", "endgame.js", "bot.js", "neteval.js", "net-weights.js", "analysis.js");
 
 onmessage = function(event) {
     const positions = QAnalysis.replay(event.data);
@@ -35,7 +35,8 @@ onmessage = function(event) {
         }, true, event.data.moves);
         // Labs: after the quick pass, prove who wins the late positions (analysis.js proveLate).
         if (event.data.proven && searches === QAnalysis.QUICK_SEARCHES) {
-            QAnalysis.proveLate(positions, result => postMessage({proven: true, ...result}));
+            try { importScripts("prover.js"); } catch (e) { /* the optional prover may be unavailable offline */ }
+            if (self.QProver) QAnalysis.proveLate(positions, result => postMessage({proven: true, ...result}));
         }
     }
     close();

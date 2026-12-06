@@ -247,7 +247,7 @@ class AnalysisBoard {
         this.provenMarks = null;
         this.jump(0);
         this.exit.focus();
-        if (view.labs) this.loadProven(record);
+        if (view.labs && typeof QSolveMap !== "undefined") this.loadProven(record);
 
         if (!this.canAnalyze) return;
         try {

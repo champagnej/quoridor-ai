@@ -222,7 +222,7 @@ class View {
             expert_level: ["Expert", "expert"]
         };
         // Labs: Perfect plays a solved small map from its table and never errs (solve-card.js unlocks it).
-        if (this.labs) this.levelOptions.perfect_level = ["Perfect", "perfect"];
+        if (this.labs && typeof SolveCard !== "undefined") this.levelOptions.perfect_level = ["Perfect", "perfect"];
         let savedLevel = null;
         try { savedLevel = localStorage.getItem("quoridorLevel"); } catch (e) { /* storage blocked */ }
         // One slider from Novice to Expert (his ask, 2026-12-05: "can bot level be a clean looking slider?").
@@ -1182,7 +1182,7 @@ class View {
     // Draws the chosen map, or (hover = a map, or null for Standard) the one under the pointer in the map list.
     previewMap(hover) {
         if (!this.htmlNewGameBox || !this.mapEditor || this.analysis?.positions) return;
-        if (hover === undefined && this.labs) (this.solveCard ||= new SolveCard(this)).refresh();
+        if (hover === undefined && this.levelOptions?.perfect_level) (this.solveCard ||= new SolveCard(this)).refresh();
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
         if (game && (game.winner === null && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;

@@ -76,16 +76,12 @@
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
     <script src="js/customize.js"></script>
-    <script src="js/online.js"></script>
     <script src="js/howto.js"></script>
     <script src="js/pages.js"></script>
     <script src="js/tactics.js"></script>
     <script src="js/tactics-page.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
-    <script src="js/engine-any.js"></script>
-    <script src="js/solve-map.js"></script>
-    <script src="js/solve-card.js"></script>
     <script src="js/analysis.js"></script>
     <script src="js/analysis-board.js"></script>
     <script src="js/controller.js"></script>
@@ -608,8 +604,9 @@
         // A mouse or pen click moves at once, and a finger tap previews the move and waits for Confirm. Each tap
         // decides for itself (his ask, 2026-12-04, on a touchscreen laptop: "sometimes it'll let me just move, then
         // sometimes it makes me confirm"). Before, the first touch switched the whole app to Confirm until a reload.
-        window.addEventListener('pointerdown', e => { controller.view.pointerType = e.pointerType; }, true);
+        window.addEventListener('pointerdown', e => { if (controller) controller.view.pointerType = e.pointerType; }, true);
         window.addEventListener('touchstart', function onFirstTouch() {
+            if (!controller) return;
             document.body.classList.add("touch");
             controller.view.button.confirm.style.display = "inline-block";
             controller.view.button.cancel.style.display = "inline-block";
@@ -680,10 +677,10 @@
                 }, function(err) {
                     console.log("ServiceWorker registration failed: ", err);
                 });
-                // The event listener that is fired when the service worker updates
-                // Here we reload the page
+                let wasControlled = !!navigator.serviceWorker.controller;
                 navigator.serviceWorker.addEventListener('controllerchange', function () {
-                    window.location.reload();
+                    if (wasControlled) window.location.reload();
+                    wasControlled = true;
                 });
             });
         }
@@ -714,45 +711,66 @@
         */
 
         const aiDevelopMode = false;
-        GameRecorder.readTesterLink();
-        // A save link from another device (?save=...) makes this device that player, then reloads to show it.
-        GameRecorder.readSaveLink().then(changed => { if (changed) location.reload(); });
-        const controller = new Controller(0.2, aiDevelopMode);
-        // A friend link (#online=...) joins that game (labs).
-        const onlineLink = controller.view.online ? OnlineGames.readLink() : null;
-        // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
-        // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
-        try {
-            const latest = Object.values(GameRecorder.savedGames()).filter(r => GameRecorder.canOpen(r, controller.view.labs))
-                .sort((a, b) => b.started.localeCompare(a.started))[0];
-            if (onlineLink) controller.view.online.join(onlineLink);
-            else if (latest && !latest.result && !latest.resigned && !latest.aborted && (latest.moves.length || latest.online)) controller.view.resumeGame(latest);
-        } catch (e) { /* start as usual */ }
-        // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.
-        if (controller.view.analysis) controller.view.analysis.openLink();
-        if (aiDevelopMode) {
-            const uctConstInput = document.getElementById("uctConst");
-            const rolloutNumInput = document.getElementById("rollout_num");
-            uctConstInput.classList.remove("hidden");
-            rolloutNumInput.classList.remove("hidden");
-            uctConstInput.value = controller.uctConst;
-            rolloutNumInput.value = 60000;
+        let controller;
+        function startApp() {
+            GameRecorder.readTesterLink();
+            // A save link from another device (?save=...) makes this device that player, then reloads to show it.
+            GameRecorder.readSaveLink().then(changed => { if (changed) location.reload(); });
+            controller = new Controller(0.2, aiDevelopMode);
+            // A friend link (#online=...) joins that game (labs).
+            const onlineLink = controller.view.online ? OnlineGames.readLink() : null;
+            // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
+            // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
+            try {
+                const latest = Object.values(GameRecorder.savedGames()).filter(r => GameRecorder.canOpen(r, controller.view.labs))
+                    .sort((a, b) => b.started.localeCompare(a.started))[0];
+                if (onlineLink) controller.view.online.join(onlineLink);
+                else if (latest && !latest.result && !latest.resigned && !latest.aborted && (latest.moves.length || latest.online)) controller.view.resumeGame(latest);
+            } catch (e) { /* start as usual */ }
+            // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.
+            if (controller.view.analysis) controller.view.analysis.openLink();
+            if (aiDevelopMode) {
+                const uctConstInput = document.getElementById("uctConst");
+                const rolloutNumInput = document.getElementById("rollout_num");
+                uctConstInput.classList.remove("hidden");
+                rolloutNumInput.classList.remove("hidden");
+                uctConstInput.value = controller.uctConst;
+                rolloutNumInput.value = 60000;
 
-            function onEditUctConst(e) {
-                var x = e.target.value;
-                controller.uctConst = x;
+                function onEditUctConst(e) {
+                    var x = e.target.value;
+                    controller.uctConst = x;
+                }
+                function onEditRollout(e) {
+                    var x = e.target.value;
+                    controller.numOfMCTSSimulations = x;
+                }
+
+                uctConstInput.oninput = onEditUctConst;
+                rolloutNumInput.oninput = onEditRollout;
+
             }
-            function onEditRollout(e) {
-                var x = e.target.value;
-                controller.numOfMCTSSimulations = x;
-            }
 
-            uctConstInput.oninput = onEditUctConst;
-            rolloutNumInput.oninput = onEditRollout;
-
+            //const aiCompetition = new AICompetition(false, 20000, 0.5, 60000, 0.5, 50);
         }
-                
-        //const aiCompetition = new AICompetition(false, 20000, 0.5, 60000, 0.5, 50);  
+
+        if (labsOn()) {
+            const serviceWorker = navigator.serviceWorker;
+            if (serviceWorker && !serviceWorker.controller) {
+                serviceWorker.ready.then(({active}) => active.postMessage({action: "cacheLabsScripts"}));
+            }
+            const scripts = ["online", "engine-any", "solve-map", "solve-card"];
+            Promise.allSettled(scripts.map(name => new Promise((resolve, reject) => {
+                const script = document.createElement("script");
+                script.async = false;
+                script.src = "js/" + name + ".js";
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.append(script);
+            }))).then(startApp);
+        } else {
+            startApp();
+        }
     </script>
     <noscript>This site needs JavaScript enabled to work.</noscript>
 </body>

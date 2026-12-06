@@ -18,16 +18,23 @@ const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css
     ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json"};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function serve() {
+function serve(scope = "/", override = () => null) {
     const server = http.createServer((req, res) => {
-        const url = decodeURIComponent(req.url.split("?")[0]);
+        const requestPath = decodeURIComponent(req.url.split("?")[0]);
+        if (!requestPath.startsWith(scope)) {
+            res.writeHead(404).end();
+            return;
+        }
+        const url = "/" + requestPath.slice(scope.length);
         const file = path.join(SRC, url === "/" ? "index.html" : url);
         if (!file.startsWith(SRC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
             res.writeHead(404).end();
             return;
         }
         res.writeHead(200, {"Content-Type": TYPES[path.extname(file)] || "application/octet-stream"});
-        fs.createReadStream(file).pipe(res);
+        const body = override(url);
+        if (body === null) fs.createReadStream(file).pipe(res);
+        else res.end(body);
     });
     return new Promise(r => server.listen(0, "127.0.0.1", () => r(server)));  // port 0: any free port
 }
@@ -319,6 +326,87 @@ test("disabling Labs leaves a Perfect game available for a later Labs visit", {s
         await load(b, base + "?labs=1");
         assert.equal(await b.evaluate("controller.recorder.rec?.id"), id);
         assert.equal(await b.evaluate("controller.numOfMCTSSimulations"), "perfect");
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
+
+test("the public app caches puzzles on first use and the scoped Labs URL works offline",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const scope = "/quoridor-ai/", server = await serve(scope);
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}${scope}`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await load(b, base);
+        await b.evaluate("GameRecorder.setSharing(false); navigator.serviceWorker.ready.then(() => true)");
+        await b.evaluate(`navigator.serviceWorker.controller ? true :
+            new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", () => resolve(true), {once: true}))`);
+        const cached = () => b.evaluate(`caches.open("quoridor-ai-cache-v" + APP_VERSION).then(cache =>
+            cache.keys()).then(requests => requests.map(request => new URL(request.url).pathname.slice(${scope.length})))`);
+        const deferred = ["js/online.js", "js/solve-map.js", "js/solve-card.js", "js/solve-worker.js",
+            "js/perfect-worker.js", "js/prover.js", "data/puzzles.json"];
+        const entries = await b.evaluate(`performance.getEntriesByType("resource").map(entry =>
+            new URL(entry.name).pathname.slice(${scope.length}))`);
+        assert.ok([...await cached(), ...entries].every(asset => !deferred.includes(asset)));
+        assert.equal(await b.evaluate("typeof QEngineAny"), "undefined");
+        assert.equal(await b.evaluate("controller.view.online"), null);
+        await b.evaluate(`document.getElementById("welcome_close").click();
+            document.querySelector('[data-go="tactics"]').click()`);
+        for (let i = 0; i < 50 && !(await cached()).includes("data/puzzles.json"); i++) await sleep(100);
+        assert.ok((await cached()).includes("data/puzzles.json"));
+
+        await load(b, base + "?labs=1");
+        assert.equal(await b.evaluate("!!controller.view.online && typeof QSolveMap !== 'undefined'"), true);
+        await new Promise(resolve => server.close(resolve));
+        await load(b, base + "?labs=1");
+        assert.equal(await b.evaluate("location.search"), "?labs=1");
+        assert.equal(await b.evaluate("controller.view.labs && !!controller.view.online"), true);
+        await b.evaluate("controller.view.tactics.open()");
+        assert.equal(await b.evaluate("controller.view.tactics.puzzles.length"), 308);
+        assert.equal(await b.evaluate("window.pageError"), undefined);
+    } finally {
+        if (b) await b.close();
+        if (server.listening) server.close();
+    }
+});
+
+test("a waiting release installs into its own cache while the existing page still runs",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const sw = fs.readFileSync(path.join(SRC, "sw.js"), "utf8");
+    const style = fs.readFileSync(path.join(SRC, "style.css"), "utf8");
+    const previous = sw.replace(/quoridor-ai-cache-v[0-9.]+/, "quoridor-ai-cache-v1.0.9") + "\n// Previous release";
+    let updated = false;
+    const server = await serve("/quoridor-ai/", url => {
+        if (url === "/sw.js" && !updated) return previous;
+        if (url === "/style.css") return style + (updated ? "\n/* new release */" : "\n/* existing release */");
+        return null;
+    });
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/quoridor-ai/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await load(b, base);
+        await b.evaluate(`GameRecorder.setSharing(false);
+            navigator.serviceWorker.ready.then(() => navigator.serviceWorker.controller ? true :
+                new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", () => resolve(true), {once: true})))`);
+        const cacheStyle = version => b.evaluate(`caches.open("quoridor-ai-cache-v${version}").then(cache =>
+            cache.match("style.css")).then(response => response?.text())`);
+        assert.match(await cacheStyle("1.0.9"), /existing release/);
+        assert.equal(await b.evaluate("APP_VERSION"), "1.0.10");
+        updated = true;
+        await b.evaluate("navigator.serviceWorker.ready.then(registration => registration.update()).then(() => true)");
+        const waits = () => b.evaluate("navigator.serviceWorker.ready.then(registration => !!registration.waiting)");
+        for (let i = 0; i < 50 && !(await waits()); i++) await sleep(100);
+        assert.equal(await waits(), true);
+        assert.match(await cacheStyle("1.0.9"), /existing release/);
+        assert.match(await cacheStyle("1.0.10"), /new release/);
+        assert.match(await b.evaluate('fetch("style.css").then(response => response.text())'), /existing release/);
     } finally {
         if (b) await b.close();
         server.close();

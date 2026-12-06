@@ -54,11 +54,17 @@ class TacticsPage {
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
-                const response = await fetch("data/puzzles.json");
+                const url = "data/puzzles.json";
+                // The player can open Tactics before the worker has taken control of the first page.
+                const firstLoad = !navigator.serviceWorker?.controller && typeof caches !== "undefined";
+                const response = await fetch(url);
                 if (!response.ok) throw new Error("Puzzle data unavailable");
+                const copy = firstLoad ? response.clone() : null;
                 const puzzles = await response.json();
                 if (!puzzles.length) throw new Error("Puzzle set is empty");
                 this.puzzles = puzzles;
+                if (copy) caches.open("quoridor-ai-cache-v" + APP_VERSION)
+                    .then(cache => cache.put(url, copy)).catch(() => {});
             }
             if (this.opened !== visit) return;
             const daily = QTactics.dailyPuzzle(this.puzzles);
