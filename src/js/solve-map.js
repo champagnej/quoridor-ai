@@ -18,6 +18,18 @@
 *   0 = draw, 1..127 = the side to move wins in 2b-1 plies, 128..255 = it loses in 2(b-128) plies.
 *
 * Works in node (require) and in a browser worker (self.QSolveMap, after engine-any.js).
+*
+* Reach (node, one thread, 2026-12-06; the browser cap is 192 MB of table):
+*   5x5, 1 fence each:  489 layouts, under 0.1 MB, 0.1 s. Black (second) wins in 12.
+*   5x5, 2 each:        25k layouts, 5 MB, 5-9 s. Black wins in 18.
+*   5x5, 3 each:        320k layouts, 143 MB, 90-150 s (about 430 MB peak in node). Black wins in 28.
+*   5x6 (5 rows), 2 each: 16 MB, 34 s. 6 rows x 5, 2 each: 16 MB, 33 s, first player wins.
+*   3-row strips made with barriers: 7 wide, 4 each: 75 MB, 14 s. 8 wide, 3 each: 64 MB, 38 s, a draw
+*   (as Slatton found). 8 wide, 4 each: 364 MB, 109 s (node only, over the browser cap).
+*   Out of reach: 5x5 with 4+ fences each (over 335k layouts at 4 each; full size not measured), 7x4 with 3+ each,
+*   6x4 with 4+ each, any board with more than 32 open squares or 52 fence spots, and unlimited fences.
+*   Agreement with the brute-force search (harness/advisor/exact.js, via harness/solve-map-check.js): zero
+*   disagreements on about 1,000 random positions over 5x5 with 0-3 fences and 3-row strips with 0-4.
 */
 (function (root) {
 
