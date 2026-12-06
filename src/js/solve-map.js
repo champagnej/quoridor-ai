@@ -38,7 +38,7 @@ const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8;
 const DEFAULT_CAP = 256 * 1024 * 1024;     // bytes of value tables (node)
 const BROWSER_CAP = 192 * 1024 * 1024;     // in the app: a phone tab should stay well under ~0.5 GB
 const MAX_DIST = 253;
-const FORMAT = 2;     // saved tables from another format are solved again (2: race layouts and mirrors not stored)
+const FORMAT = 3;     // v2 tables could mark a deadlock as a loss
 
 function decode(b) {
     if (b === 0) return {result: "draw", plies: null};
@@ -318,7 +318,8 @@ class MapSolution {
                 if (!(f & 1)) continue;
                 if (f & 16) buckets[0].push(x << 1);
                 else if (f & 4) buckets[bestWin[x]].push((x << 1) | 1);
-                else if (cnt[x] === 0 && !(f & 2)) buckets[maxWin[x] + 1].push(x << 1);
+                // A loss needs at least one legal action. With no actions this node stays a draw.
+                else if (cnt[x] === 0 && maxWin[x] >= 0 && !(f & 2)) buckets[maxWin[x] + 1].push(x << 1);
             }
             for (let d = 0; d < buckets.length; d++) {
                 const list = buckets[d];
@@ -451,7 +452,7 @@ class MapSolution {
         if (state.extra[0] || state.extra[1]) {
             const list = this._moveValues(state);
             if (!list) return null;
-            return list.length ? {result: list[0].result, plies: list[0].plies} : {result: "loss", plies: 0};
+            return list.length ? {result: list[0].result, plies: list[0].plies} : {result: "draw", plies: null};
         }
         const at = this.locate(state);
         if (!at) return null;

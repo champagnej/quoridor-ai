@@ -69,6 +69,7 @@ test("a saved table reads back the same", () => {
     assert.deepEqual(back.values, sol.values);
     assert.deepEqual(back.probe(start(odd, false)), sol.forStart(start(odd, false)).probe(start(odd, false)));
     assert.throws(() => MapSolution.fromRecord(start(small), record), /another map/);
+    assert.throws(() => MapSolution.fromRecord(start(odd), {...record, v: 2}), /another map/);
 });
 
 test("a head start is searched on top of the table", () => {
@@ -85,4 +86,18 @@ test("the size estimate refuses maps over the memory cap before solving", () => 
     const big = new MapSolution(start({...small, walls: {bottom: 3, top: 3}}), {cap: 64 * 1048576});
     assert.ok(big.estimate().bytes > 64 * 1048576);
     assert.throws(() => big.solve(), /over the 64 MB cap/);
+});
+
+test("a legal nonterminal deadlock is a draw, including with a head start", () => {
+    const barriers = Array.from({length: 25}, (_, i) => [Math.floor(i / 5), i % 5])
+        .filter(([r, c]) => r !== 2 || (c !== 2 && c !== 3));
+    const map = QMaps.clean({size: 5, bottom: [2, 2], top: [2, 3], barriers,
+        goals: {bottom: [[2, 3]], top: [[2, 2]]}, walls: {bottom: 0, top: 0}});
+    const referee = new Game(true, false, null, map);
+    assert.equal(referee.winner, null);
+    const root = Any.State.fromOriginal(referee), solution = new MapSolution(root).solve();
+    assert.equal(root.winner, -1);
+    assert.deepEqual(solution.moveValues(root), []);
+    assert.deepEqual(solution.probe(root), {result: "draw", plies: null});
+    assert.deepEqual(solution.probe(start(map, true, 1)), {result: "draw", plies: null});
 });
