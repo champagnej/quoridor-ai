@@ -16,7 +16,6 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const root = path.join(__dirname, "..");
-const out = path.resolve(process.argv[2] || path.join(root, "_site"));
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const semver = v => v.replace(/^v/, "").split(".").map(Number);
 const newer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -28,54 +27,71 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", () => self.registration.unregister());
 `;
 
-fs.rmSync(out, { recursive: true, force: true });
-fs.cpSync(path.join(root, "src"), out, { recursive: true });
+if (require.main === module) buildSite(path.resolve(process.argv[2] || path.join(root, "_site")));
+module.exports = { changelogEntries, changelogPage };
 
-const current = (fs.readFileSync(path.join(root, "src", "js", "recorder.js"), "utf8").match(/APP_VERSION = "([^"]+)"/) || [])[1];
-const versions = [{ version: current, path: "./", date: new Date().toISOString().slice(0, 10) }];
+function buildSite(out) {
+    fs.rmSync(out, { recursive: true, force: true });
+    fs.cpSync(path.join(root, "src"), out, { recursive: true });
 
-const tags = git("tag", "--list", "v*").split("\n").filter(t => /^v\d+\.\d+\.\d+$/.test(t))
-    .filter(t => !newer(FIRST, t) && t !== "v" + current)
-    .sort((a, b) => (newer(a, b) ? -1 : 1));
-for (const tag of tags) {
-    const v = tag.slice(1), dir = path.join(out, "v", v);
-    for (const f of git("ls-tree", "-r", "--name-only", tag, "src").split("\n")) {
-        const dest = path.join(dir, path.relative("src", f));
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, execFileSync("git", ["show", tag + ":" + f], { cwd: root, maxBuffer: 64 << 20 }));
+    const current = (fs.readFileSync(path.join(root, "src", "js", "recorder.js"), "utf8").match(/APP_VERSION = "([^"]+)"/) || [])[1];
+    const versions = [{ version: current, path: "./", date: new Date().toISOString().slice(0, 10) }];
+
+    const tags = git("tag", "--list", "v*").split("\n").filter(t => /^v\d+\.\d+\.\d+$/.test(t))
+        .filter(t => !newer(FIRST, t) && t !== "v" + current)
+        .sort((a, b) => (newer(a, b) ? -1 : 1));
+    for (const tag of tags) {
+        const v = tag.slice(1), dir = path.join(out, "v", v);
+        for (const f of git("ls-tree", "-r", "--name-only", tag, "src").split("\n")) {
+            const dest = path.join(dir, path.relative("src", f));
+            fs.mkdirSync(path.dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, execFileSync("git", ["show", tag + ":" + f], { cwd: root, maxBuffer: 64 << 20 }));
+        }
+        fs.writeFileSync(path.join(dir, "sw.js"), SELF_REMOVING_SW);
+        const index = path.join(dir, "index.html");
+        const link = `<a href="../../" style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:6px 10px;border-radius:8px;` +
+            `background:#222;color:#fff;font:13px sans-serif;text-decoration:none;opacity:.85">v${v} (old) · back to newest</a>`;
+        const html = fs.readFileSync(index, "utf8");
+        const reg = "navigator.serviceWorker.register('./sw.js')";
+        if (!html.includes(reg)) throw new Error(tag + ": service worker registration not found in index.html");
+        fs.writeFileSync(index, html.replace(reg, "Promise.reject(new Error('archived version: no service worker'))")
+            .replace(/<\/body>/i, link + "\n</body>"));
+        versions.push({ version: v, path: "v/" + v + "/", date: git("log", "-1", "--format=%cs", tag) });
     }
-    fs.writeFileSync(path.join(dir, "sw.js"), SELF_REMOVING_SW);
-    const index = path.join(dir, "index.html");
-    const link = `<a href="../../" style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:6px 10px;border-radius:8px;` +
-        `background:#222;color:#fff;font:13px sans-serif;text-decoration:none;opacity:.85">v${v} (old) · back to newest</a>`;
-    const html = fs.readFileSync(index, "utf8");
-    const reg = "navigator.serviceWorker.register('./sw.js')";
-    if (!html.includes(reg)) throw new Error(tag + ": service worker registration not found in index.html");
-    fs.writeFileSync(index, html.replace(reg, "Promise.reject(new Error('archived version: no service worker'))")
-        .replace(/<\/body>/i, link + "\n</body>"));
-    versions.push({ version: v, path: "v/" + v + "/", date: git("log", "-1", "--format=%cs", tag) });
+    // About uses each version's original headlines. The public changelog also shows full update summaries.
+    const changelog = changelogEntries(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8"));
+    for (const v of versions) v.notes = (changelog.get(v.version) || {}).notes || [];
+    fs.writeFileSync(path.join(out, "changelog.html"), changelogPage(changelog, versions));
+    fs.writeFileSync(path.join(out, "versions.json"), JSON.stringify(versions, null, 1) + "\n");
+    console.log("built", out, "with", versions.map(x => x.version).join(", "));
 }
-// What changed in each version (his ask, 2026-12-05: "the numbers themselves are meaningless to me without that"). The
-// headlines of each version's changes go in versions.json. changelog.html shows only those bold headlines, with a link
-// to play each version (his ask, 2026-12-05: "keep this changelog as the unpublished one, but publish a seperate one
-// that only has the bolded words"). The full notes stay in CHANGELOG.md in the repo.
-const changelog = changelogEntries(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8"));
-for (const v of versions) v.notes = (changelog.get(v.version) || {}).notes || [];
-fs.writeFileSync(path.join(out, "changelog.html"), changelogPage(changelog, versions));
-fs.writeFileSync(path.join(out, "versions.json"), JSON.stringify(versions, null, 1) + "\n");
-console.log("built", out, "with", versions.map(x => x.version).join(", "));
 
-// CHANGELOG.md as {version -> {date, lines, notes}}: notes are the bold headlines of its bullets.
+// Keep full summary bullets separate from the bold headlines of the original release notes.
 function changelogEntries(text) {
     const map = new Map();
     let cur = null;
+    let inSummary = false;
     for (const line of text.split(/\r?\n/)) {
-        const h = line.match(/^## (\d+\.\d+\.\d+)\s*(?:\(([^)]*)\))?/);
-        if (h) { cur = { version: h[1], date: h[2] || "", lines: [], notes: [] }; map.set(h[1], cur); continue; }
+        const h = line.match(/^## (\d+\.\d+\.\d+)( to \d+\.\d+\.\d+| and earlier)?(?: \(([^)]*)\))?\s*$/);
+        if (h) {
+            const [, version, qualifier = "", date = ""] = h;
+            cur = { version, title: version + qualifier, date, notes: [], summary: [] };
+            map.set(version, cur);
+            inSummary = false;
+            continue;
+        }
         if (!cur) continue;
-        cur.lines.push(line);
-        const b = line.match(/^- \*\*(.+?)\*\*/);
-        if (b) cur.notes.push(b[1].replace(/`/g, "").replace(/[,:;]\s*$/, ""));
+        if (line.startsWith("### ")) {
+            inSummary = line.startsWith("### What ");
+            continue;
+        }
+        if (inSummary) {
+            if (line.startsWith("- ")) cur.summary.push(line.slice(2));
+            else if (/^ {2}\S/.test(line) && cur.summary.length) cur.summary[cur.summary.length - 1] += " " + line.trim();
+        } else {
+            const b = line.match(/^- \*\*(.+?)\*\*/);
+            if (b) cur.notes.push(b[1].replace(/`/g, "").replace(/[,:;]\s*$/, ""));
+        }
     }
     return map;
 }
@@ -87,11 +103,35 @@ function inline(t) {
 }
 function changelogPage(map, versions) {
     const played = new Map(versions.map(v => [v.version, v.path]));
-    const rows = [...map.values()].filter(e => e.notes.length).map(e => {
-        const p = played.get(e.version);
+    const groups = [{ release: null, patches: [] }];
+    for (const entry of [...map.values()].sort((a, b) => newer(a.version, b.version) ? -1 : 1)) {
+        const [major, minor, patch] = semver(entry.version);
+        if (entry.version === "1.0.0" || (major > 0 && minor > 0 && patch === 0)) {
+            groups.push({ release: entry, patches: [] });
+        } else {
+            groups[groups.length - 1].patches.push(entry);
+        }
+    }
+
+    const heading = (entry, level) => {
+        const p = played.get(entry.version);
         const play = p === undefined ? "" : p === "./" ? ' <span class="cur">(newest)</span>' : ` <a class="play" href="${p}">play it</a>`;
-        const notes = "<ul>" + e.notes.map(n => "<li>" + inline(n) + "</li>").join("") + "</ul>";
-        return `<section id="v${e.version}"><h2>v${e.version} <span class="date">${inline(e.date)}</span>${play}</h2>\n${notes}</section>`;
+        return `<h${level}>v${entry.title} <span class="date">${inline(entry.date)}</span>${play}</h${level}>`;
+    };
+    const bullets = notes => notes.length ? `<ul>${notes.map(n => `<li>${inline(n)}</li>`).join("")}</ul>` : "";
+    const patchRow = (entry, level) => `<section id="v${entry.version}">${heading(entry, level)}\n${bullets(entry.notes)}</section>`;
+    const rows = groups.map(({ release, patches }) => {
+        if (!release) {
+            const latest = groups[1]?.release;
+            if (!latest) return patches.map(entry => patchRow(entry, 2)).join("\n");
+            if (!patches.length) return "";
+            const version = latest.version.split(".").slice(0, 2).join(".");
+            return `<section><h2>Since ${version}</h2>\n${patches.map(entry => patchRow(entry, 3)).join("\n")}\n</section>`;
+        }
+        const folded = patches.length ? `<details><summary>All ${patches.length} changes in this update</summary>\n` +
+            `${patches.map(entry => patchRow(entry, 3)).join("\n")}\n</details>` : "";
+        return `<section id="v${release.version}">${heading(release, 2)}\n` +
+            `${bullets(release.summary.length ? release.summary : release.notes)}\n${folded}</section>`;
     });
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -109,6 +149,8 @@ a { color: var(--accent); }
 a.play { font-size: 13px; font-weight: normal; margin-left: 6px; }
 ul { margin: 4px 0; padding-left: 20px; }
 li { margin: 4px 0; }
+details { margin: 8px 0; }
+summary { cursor: pointer; color: var(--accent); }
 code { font-size: 13px; }
 </style></head>
 <body><main>

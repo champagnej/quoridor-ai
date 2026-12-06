@@ -4,6 +4,8 @@ The version shows in the app's About box. Every version stays in git history, an
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
+Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
+The published changelog folds the patches leading to that release under its summary.
 
 ## 1.0.9 (2026-12-06 8:48 AM)
 
@@ -71,6 +73,29 @@ with no tag keeps the date only.
   ready to share. Expert won all 13 even games against Jason on the classic 9×9 board. A new player can learn the
   game from How to play. Maps are easy to make, edit and share. It works on phones and computers.
 - **Next up for 1.1.0: a bot that wins on any map you design.**
+
+### What 1.0 adds (summary through 0.17.119)
+
+- **Bot levels on every map.** Play any level from Novice to Expert on standard boards and custom maps.
+- **Expert on the classic board.** Expert won all 13 even games against Jason on 9×9.
+- **Bot search on slower phones.** Strong and Expert start thinking while you decide your next move.
+- **Fences on big boards.** The bot weighs how far spare fences can stretch each route and how many fences it takes to seal a corridor.
+- **Live win chance and lead.** See the bot's estimate of your win chance alongside how many moves you're ahead or behind.
+- **Custom map designs.** Set the width and height from 5 to 19 and place barriers, fences, starting squares and goals.
+- **Map editor.** Drag to paint, use Undo or Redo and play-test your map before saving.
+- **Public and private maps.** Browse seven featured maps, share a map by link or save a private copy.
+- **Game review.** Replay saved games with a win chance graph, mistake marks and an accuracy score for each side.
+- **Best moves and variations.** Step through the bot's lines or try your own, with an Infinite option for a deeper search.
+- **Standard, Center and Escape.** Race to the far edge in Standard, the center square in Center, or any edge from the middle in Escape.
+- **Custom starting odds.** Give either side extra opening moves and set each side's fences from 0 to 99 or unlimited.
+- **Casual and Competitive rules.** Competitive disables Undo and Redo and shows the win chance after the game ends.
+- **Challenge the bot.** Expert picks the side it wants on your setup.
+- **How to play.** Two pages cover six illustrated rules and show how to move a pawn and place a fence.
+- **Touch and mouse controls.** Select your pawn, then tap a legal square or drag the pawn there.
+- **Phone and desktop navigation.** Switch pages with the bottom bar on a phone or the side rail on a computer.
+- **Five themes.** Pick Walnut, Maple, Card table, Night or Paper and fine-tune the board, pieces and accent color.
+- **Share and export games.** Send a link that opens the whole game at your current move or export games to a file.
+- **Private save link.** Open your games and maps on another device without an account.
 
 ## 0.17.119 (2026-12-05 8:36 PM)
 
