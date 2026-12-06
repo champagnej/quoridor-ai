@@ -300,6 +300,7 @@ class View {
         if (rail) rail.onclick = (e) => {
             let go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
+            View.toTop();
             // Zen goes back to the board with everything else hidden.
             if (go === "zen") {
                 this.pages.setZen(true);
@@ -327,6 +328,11 @@ class View {
             else if (this.htmlNewGameBox.classList.contains("hidden")) this.showNewGameBox();
             else this.mapEditor.closeList();  // Play from the Maps page
         };
+        // When the keyboard closes, iPhone Safari can leave fixed bars where they sat above it. Scrolling in place makes
+        // it place them again.
+        document.addEventListener("focusout", () => setTimeout(() => {
+            if (!document.activeElement?.matches("input, textarea, select")) window.scrollTo(window.scrollX, window.scrollY);
+        }, 300));
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
                 this._removePreviousRender();
@@ -765,6 +771,13 @@ class View {
     }
 
     // How far along a slider is, for its accent-colored fill (style.css draws the track).
+    // A new page or tab starts at the top. This also keeps the phone's bottom bar pinned: Safari on an iPhone (iOS 26)
+    // could leave it partway up the screen when a scrolled long page (How to play) gave way to a short one (Games),
+    // with empty space below it (his report, 2026-12-05).
+    static toTop() {
+        requestAnimationFrame(() => window.scrollTo(0, 0));
+    }
+
     static paintRange(input) {
         const min = Number(input.min) || 0, max = Number(input.max), span = (Number.isFinite(max) ? max : 100) - min;
         input.style.setProperty("--fill", (span ? (Number(input.value) - min) / span * 100 : 0) + "%");

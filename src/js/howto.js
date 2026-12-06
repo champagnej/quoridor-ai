@@ -5,11 +5,10 @@
 // left or right; facing pawns jump straight over, and step to the side only when a fence, a blocked square or the edge
 // is behind the other pawn; a fence is two squares long, can't overlap or cross another, and can't cut off anyone's
 // last path to their goal.
-// Its own tab in About, every rule on one page (his pick of two versions, 2026-12-05; the one-rule-per-card deck was
-// dropped).
+// Its own tab in More (his pick of two versions, 2026-12-05; the one-rule-per-card deck was dropped), on two pages.
 class HowTo {
     // A small board: n x n squares; t is "h" (under square r, c and c + 1) or "v" (right of square r, c and r + 1).
-    static board({n = 5, pawns = [], fences = [], bad = [], dots = [], goals = true, label}) {
+    static board({n = 5, pawns = [], fences = [], preview = [], bad = [], dots = [], goals = true, label}) {
         const C = 16, G = 4, S = C + G, size = n * S + G;
         const out = [`<svg class="ht_board" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}">`,
             `<rect width="${size}" height="${size}" rx="5" class="ht_groove"/>`];
@@ -21,6 +20,7 @@ class HowTo {
             ? `<rect x="${G + c * S}" y="${(r + 1) * S}" width="${2 * C + G}" height="${G}" rx="1.5" class="${cls}"/>`
             : `<rect x="${(c + 1) * S}" y="${G + r * S}" width="${G}" height="${2 * C + G}" rx="1.5" class="${cls}"/>`;
         for (const f of fences) out.push(fence(f, "ht_fence"));
+        for (const f of preview) out.push(fence(f, "ht_fence ht_preview"));
         for (const f of bad) {
             out.push(fence(f, "ht_bad"));
             const [t, r, c] = f, x = t === "h" ? G + c * S + C + G / 2 : (c + 1) * S + G / 2, y = t === "h" ? (r + 1) * S + G / 2 : G + r * S + C + G / 2;
@@ -63,19 +63,57 @@ class HowTo {
         ];
     }
 
+    // How to make a move in this app: page 2, with the app's extras (his ask, 2026-12-05: "move the 'Tap a square...'
+    // to the next page i feel like that could look cleaner").
     static controls() {
-        return "Tap your pawn to see where it can go, then tap a lit square, or drag the pawn there. To place a fence, tap the line between two squares. With a mouse it goes down at once. On a touch screen, press Confirm or tap it again.";
+        return [
+            {title: "Move your pawn", text: "Tap your pawn to see where it can go, then tap a lit square. You can also drag the pawn there.",
+                board: {pawns: [[3, 2, "light"]], dots: [[2, 2], [4, 2], [3, 1], [3, 3]], goals: false, label: "A picked pawn with its lit squares"}},
+            {title: "Place a fence", text: "Tap the line between two squares. With a mouse it goes down at once. On a touch screen it shows first: press Confirm, or tap it again.",
+                board: {pawns: [[3, 2, "light"]], preview: [["h", 1, 1]], goals: false, label: "A fence shown before it is placed"}},
+        ];
     }
 
     constructor(section) {
         this.section = section;
+        this.page = 0;
         this.render();
     }
 
+    // Two pages (his ask, 2026-12-05: "a simple like 1 2 thing so i can click next page so it fits cleanly on 2 pages"):
+    // the six rules, then how to tap and the app's extras. The 1 2 control, a swipe or the arrow keys turn the page.
     render() {
-        const rules = HowTo.rules().map(r => `<div class="ht_rule">${HowTo.board(r.board)}<div><b>${r.title}</b><p>${r.text}</p></div></div>`);
-        this.section.innerHTML = `<h3>How to play</h3><div class="ht_list">${rules.join("")}</div>
-            <p class="ht_controls">${HowTo.controls()}</p>
-            <h4>In this app</h4><ul class="ht_extras">${HowTo.extras().map(([k, v]) => `<li><b>${k}:</b> ${v}</li>`).join("")}</ul>`;
+        const row = r => `<div class="ht_rule">${HowTo.board(r.board)}<div><b>${r.title}</b><p>${r.text}</p></div></div>`;
+        this.section.innerHTML = `<h3>How to play</h3>
+            <div class="ht_page"><div class="ht_list">${HowTo.rules().map(row).join("")}</div></div>
+            <div class="ht_page" hidden><div class="ht_list">${HowTo.controls().map(row).join("")}</div>
+            <h4>In this app</h4><ul class="ht_extras">${HowTo.extras().map(([k, v]) => `<li><b>${k}:</b> ${v}</li>`).join("")}</ul></div>
+            <div class="ht_pager" aria-label="How to play page"></div>`;
+        this.pages = Array.from(this.section.querySelectorAll(".ht_page"));
+        this.pager = new SlideTrack(this.section.querySelector(".ht_pager"), ["1", "2"], i => this.show(i));
+        this.pager.set(this.page);
+        let swipe = null;
+        this.section.addEventListener("pointerdown", e => {
+            if (e.target.closest(".ht_pager")) return;
+            swipe = {x: e.clientX, y: e.clientY};
+        });
+        this.section.addEventListener("pointerup", e => {
+            if (!swipe) return;
+            const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+            swipe = null;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) this.show(dx < 0 ? 1 : 0);
+        });
+        this.section.addEventListener("pointercancel", () => { swipe = null; });
+        document.addEventListener("keydown", e => {
+            if (!this.section.offsetParent || e.target.closest?.("input, textarea, .slide_track")) return;
+            if (e.key === "ArrowRight") this.show(1);
+            else if (e.key === "ArrowLeft") this.show(0);
+        });
+    }
+
+    show(i) {
+        this.page = i;
+        this.pages.forEach((page, j) => { page.hidden = j !== i; });
+        this.pager.set(i);
     }
 }

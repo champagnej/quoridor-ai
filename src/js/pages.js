@@ -45,12 +45,14 @@ class Pages {
     openHowTo() {
         this.view.showAbout();
         this.showAboutTab("howto");
+        this.howTo.show(0);
     }
 
     showAboutTab(tab) {
         this.about.dataset.tab = tab;
         this.aboutTrack.set(this.aboutTabs.indexOf(tab));
         this.about.querySelector(".card").scrollTop = 0;
+        View.toTop();
     }
 
     // Two tabs since 2026-12-04: the old Graph, Best lines and Accuracy tabs (and saved picks of them) open Analysis.

@@ -1585,7 +1585,10 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .ht_section p, .ht_section li { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .ht_section h4 { margin: 14px 0 4px; font-size: 14px; }
 .ht_extras { margin: 0; padding-left: 18px; }
-.ht_controls { margin-top: 12px !important; }
+.ht_preview { opacity: 0.5; }
+.ht_page[hidden] { display: none; }
+.ht_pager { width: 112px; margin: 16px auto 0; }
+.ht_pager button { height: 32px; }
 /* Tab: every rule on one page, two columns when there is room. */
 .ht_list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
 .ht_rule { display: flex; gap: 12px; align-items: flex-start; }
