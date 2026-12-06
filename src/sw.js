@@ -9,17 +9,22 @@
 * https://developers.google.com/web/fundamentals/primers/service-workers/
 */
 
-const CACHE_NAME = 'quoridor-ai-cache-v1.0.9';
+const CACHE_NAME = 'quoridor-ai-cache-v1.0.10';
 const urlsToCache = [
     './',
     './style.css',
     './js/game.js',
+    './js/game-four.js',
+    './js/four-bot.js',
+    './js/four-worker.js',
     './js/maps.js',
     './js/map-editor.js',
     './js/ai.js',
     './js/customize.js',
     './js/howto.js',
     './js/pages.js',
+    './js/tactics.js',
+    './js/tactics-page.js',
     './js/view.js',
     './js/controller.js',
     './js/worker.js',
@@ -43,50 +48,60 @@ const urlsToCache = [
     './meta/icons_square.png'
 ];
 
+const scope = self.registration.scope;
+const shell = new URL('./', scope);
+const assetUrls = paths => new Set(paths.map(path => new URL(path, scope).href));
+const precached = assetUrls(urlsToCache);
+const labsScripts = assetUrls(['./js/online.js', './js/solve-card.js', './js/solve-map.js']);
+const lazyAssets = assetUrls(['./js/solve-worker.js', './js/perfect-worker.js', './js/prover.js', './data/puzzles.json']);
+for (const url of labsScripts) lazyAssets.add(url);
+
 self.addEventListener('install', function(event) {
-    // Perform install steps
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(function(cache) {
-            //console.log('Opened cache');
-            return cache.addAll(urlsToCache.map(function(url) {
-                // Without this "no-cache" option,
-                // the browser may use resources in its HTTP cache (disk cache)
-                // without checking them by communicating with the remote server.
-                return new Request(url, {cache: "no-cache"});
-            }));
-        })
-    );
+    // Revalidate the HTTP cache when installing a release.
+    event.waitUntil(caches.open(CACHE_NAME).then(cache =>
+        cache.addAll(urlsToCache.map(url => new Request(url, {cache: 'no-cache'})))));
 });
 
 self.addEventListener('fetch', function(event) {
-    event.respondWith(
-        caches.match(event.request).then(function(response) {
-            // Cache hit - return response
-            if (response) {
-                return response;
-            }
-            return fetch(event.request);
-        })
-    );
-});
+    const request = event.request;
+    if (request.method !== 'GET') return;
+    const url = new URL(request.url);
+    const appNavigation = request.mode === 'navigate' && url.origin === shell.origin &&
+        (url.pathname === shell.pathname || url.pathname === shell.pathname + 'index.html');
+    const key = appNavigation ? shell.href : url.href;
+    const lazy = !appNavigation && lazyAssets.has(key);
+    if (!precached.has(key) && !lazy) return;
 
+    event.respondWith((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const hit = await cache.match(key);
+        if (hit) return hit;
+        const response = await fetch(request);
+        if (lazy && response.ok) {
+            event.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+        }
+        return response;
+    })());
+});
 
 self.addEventListener('activate', function(event) {
-    let cacheWhitelist = [CACHE_NAME];
-    event.waitUntil(
-        caches.keys().then(function(cacheNames) {
-            return Promise.all(cacheNames.map(function(cacheName) {
-                    if (!cacheWhitelist.includes(cacheName)) {
-                        return caches.delete(cacheName);
-                    }
-                })
-            );
-        })
-    );
+    event.waitUntil((async () => {
+        const names = await caches.keys();
+        await Promise.all(names.filter(name => name.startsWith('quoridor-ai-cache-') && name !== CACHE_NAME)
+            .map(name => caches.delete(name)));
+        await self.clients.claim();
+    })());
 });
 
-self.addEventListener('message', function (event) {
-    if (event.data.action === 'skipWaiting') {
-        self.skipWaiting();
+self.addEventListener('message', function(event) {
+    if (event.data?.action === 'skipWaiting') self.skipWaiting();
+    if (event.data?.action === 'cacheLabsScripts') {
+        // A first Labs visit can load scripts while this worker is still installing.
+        event.waitUntil((async () => {
+            const cache = await caches.open(CACHE_NAME);
+            await Promise.allSettled([...labsScripts].map(async url => {
+                if (!(await cache.match(url))) await cache.add(url);
+            }));
+        })());
     }
 });

@@ -22,7 +22,7 @@ const rows = [];
 for (const file of files) {
     let r;
     try { r = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { continue; }
-    if (!r || !r.botPick || !r.result) continue;
+    if (!r || (r.type && r.type !== "bot") || !r.botPick || !r.result) continue;
     const won = r.result === "human" && !r.resigned;
     if (!won && !all) continue;
     const map = r.map?.map;

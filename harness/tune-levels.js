@@ -58,6 +58,7 @@ function loadGames(paths) {
 function summarize(games, caps, appVersion) {
     const groups = new Map();
     for (const g of games) {
+        if (g.type && g.type !== "bot") continue;
         if (!g.moves.some(m => m.by === "human")) continue;  // opened and left
         const key = (g.app || "before 0.10") + "  " + (NAMES[g.level] || g.level);
         if (!groups.has(key)) groups.set(key, {app: g.app || "before 0.10", level: g.level, games: []});

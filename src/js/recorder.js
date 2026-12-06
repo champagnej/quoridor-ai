@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "1.0.9";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "1.0.10";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "1.0.8";
@@ -152,23 +152,28 @@ class GameRecorder {
         return !!(record.fences || record.map || record.headStart);
     }
 
-    start(level, humanFirst, levelName, fences, map = null, side = 1, headStart = 0) {
+    start(level, humanFirst, levelName, fences, map = null, side = 1, headStart = 0, options = {}) {
         const now = new Date();
+        const type = options.type ?? "bot", local = type !== "bot";
         this.rec = {
             id: now.toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6),
             started: now.toISOString(), updated: now.toISOString(),
-            level: String(level), levelName: levelName || null, app: APP_VERSION, bot: BOT_VERSION, humanFirst: !!humanFirst,
+            type, level: local ? null : String(level), levelName: local ? null : levelName || null,
+            app: APP_VERSION, bot: local ? null : BOT_VERSION, humanFirst: !!humanFirst,
+            flipEachTurn: !!options.flipEachTurn,
+            online: options.online || null,  // a friend game (labs): {id, kind, time, seat, names, reason}
+            ...(options.fourBots && {fourBots: options.fourBots}),
             // Odds game: starting fences when not 10 each (100 = unlimited). Left out of level ratings and margins.
             // Map games always keep them, since a map can start with other counts.
             fences: fences && (map || fences.human !== 10 || fences.bot !== 10) ? {human: fences.human, bot: fences.bot} : null,
             map: map ? {map: QMaps.clean(map), side} : null,
             headStart,
-            moves: [],     // line of play: {by: "human"|"bot", move: game.js move, stats?}
+            moves: [],     // line of play: {by: "human"|"bot"|"player1".. "player4", move, stats?}
             trash: [],     // undone moves, for redo
             branches: [],  // every line he undid: {at: ply it branched from, moves: [...]}
             undos: 0, redos: 0,
             seq: 0,        // bumped on every save, so the server keeps the newest copy
-            result: null,  // "human" | "bot" once the game ends
+            result: null,  // winning side once the game ends
             rating: null,  // {value: 1 too easy .. 3 right .. 5 too hard for its level, at, plies, result}
             ua: navigator.userAgent.slice(0, 120),
             speed: self.QDeviceRate || null,  // searches a second from the page's speed check (view.js)
@@ -191,23 +196,35 @@ class GameRecorder {
         this.rec.moves.push(m);
         this.rec.trash = [];
         if (winnerIndex !== null && winnerIndex !== undefined) {
-            this.rec.result = winnerIndex === humanIndex ? "human" : "bot";
+            this.rec.result = GameRecorder.isLocal(this.rec) ? "player" + (winnerIndex + 1)
+                : winnerIndex === humanIndex ? "human" : "bot";
             this.rec.margin = margin;  // steps the loser still needed when the game ended
         }
         this.save();
     }
 
-    // Only the game a reload picks up can still be going (his ask, 2026-12-05: "make sure it ends all these games...
-    // no game should be in progress currently"). Every other unfinished game, left by a closed tab or an old reload,
-    // is closed as aborted. The newest game is kept only if it has moves, since that is the one index.html resumes.
-    static closeStale() {
+    static isLocal(record) { return !!record.type?.startsWith("local-"); }
+
+    static requiresLabs(record) {
+        return !!record.online || record.level === "perfect" || record.type === "local-two";
+    }
+
+    static canOpen(record, labs) { return labs || !GameRecorder.requiresLabs(record); }
+
+    // Keep the newest unfinished game with moves in each set, since switching Labs can change which games are shown.
+    // Older unfinished games are closed as aborted.
+
+    static closeStale(labs = true) {
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
-            const newest = Object.values(all).sort((a, b) => String(b.started).localeCompare(String(a.started)))[0];
+            const eligible = Object.values(all).filter(r => GameRecorder.canOpen(r, labs))
+                .sort((a, b) => String(b.started).localeCompare(String(a.started)));
+            const newestPublic = eligible.find(r => !GameRecorder.requiresLabs(r));
+            const newestLabs = eligible.find(r => GameRecorder.requiresLabs(r));
             let n = 0;
-            for (const r of Object.values(all)) {
-                if (r.result || r.resigned || r.aborted) continue;
-                if (r === newest && r.moves?.length) continue;
+            for (const r of eligible) {
+                if (r.result || r.resigned || r.aborted || r.online) continue;  // an online game goes on until the server ends it
+                if ((r === newestPublic || r === newestLabs) && r.moves?.length) continue;
                 Object.assign(r, {aborted: true, autoClosed: true, sent: false, updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
                 n++;
             }
@@ -222,6 +239,14 @@ class GameRecorder {
         if (!this.rec) return;
         this.rec.result = null;
         this.rec.aborted = true;
+        this.save();
+    }
+
+    // An online game ended without a winning move: someone ran out of time or resigned. winnerIndex is 0 or 1.
+    finishOnline(winnerIndex, online) {
+        if (!this.rec) return;
+        this.rec.result = "player" + (winnerIndex + 1);
+        this.rec.online = online;
         this.save();
     }
 
@@ -251,7 +276,7 @@ class GameRecorder {
 
     // His answer to "how did this level feel for its level?" (1 too easy, 3 right, 5 too hard).
     rate(value) {
-        if (!this.rec || GameRecorder.isOdds(this.rec)) return;
+        if (!this.rec || GameRecorder.isLocal(this.rec) || GameRecorder.isOdds(this.rec)) return;
         this.rec.rating = {value, at: new Date().toISOString(), plies: this.rec.moves.length, result: this.rec.result};
         this.save();
     }

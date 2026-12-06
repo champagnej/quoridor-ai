@@ -189,12 +189,14 @@ class Board {
 class Game {
     // map (2026-12-03): {fences: [["h"|"v", row, col], ...], bottom: [row, col], top: [row, col]} or null for the
     // standard board. Its fences are permanent and belong to nobody. You always play from the bottom.
-    constructor(isHumanPlayerFirst, forClone = false, fences = null, map = null, headStart = 0) {
+    constructor(isHumanPlayerFirst, forClone = false, fences = null, map = null, headStart = 0, options = {}) {
         const size = map?.size ?? 9, width = map?.width ?? size;
         if (!Number.isInteger(size) || size < 5 || size > 19) throw new Error("map: size must be 5 to 19");
         if (!Number.isInteger(width) || width < 5 || width > 19) throw new Error("map: width must be 5 to 19");
         this.size = size;
         this.width = width;
+        this.type = options.type ?? "bot";
+        this.flipEachTurn = this.type === "local-two" && !!options.flipEachTurn;
         this.barriers = [];
         this.mapFences = [];
         this.engineCompatible = Game.supportsMap(map);
@@ -213,6 +215,7 @@ class Game {
             const defaultWalls = Math.min(20, Math.round(10 * (Math.max(size, width) - 1) / 8));
             const starting = fences || {human: map?.walls?.bottom ?? defaultWalls, bot: map?.walls?.top ?? defaultWalls};
             this.board = new Board(isHumanPlayerFirst, false, starting, size, width);
+            if (this.type === "local-two") this.board.pawns.forEach(pawn => pawn.isHumanPlayer = true);
             this.winner = null;
             this._turn = 0;
 
@@ -855,6 +858,7 @@ class Game {
     // other two arguments must be null.
     doMove(move, needCheck = false) {
         if (this.winner !== null) {
+            if (needCheck) return false;
             console.log("error: doMove after already terminal......") // for debug
         }
         const movePawnTo = move[0];

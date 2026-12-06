@@ -33,6 +33,11 @@ onmessage = function(event) {
         QAnalysis.analyze(positions, searches, self.QNetWeights, result => {
             postMessage({searches, ...result});
         }, true, event.data.moves);
+        // Labs: after the quick pass, prove who wins the late positions (analysis.js proveLate).
+        if (event.data.proven && searches === QAnalysis.QUICK_SEARCHES) {
+            try { importScripts("prover.js"); } catch (e) { /* the optional prover may be unavailable offline */ }
+            if (self.QProver) QAnalysis.proveLate(positions, result => postMessage({proven: true, ...result}));
+        }
     }
     close();
 };

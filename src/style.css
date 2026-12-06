@@ -249,9 +249,9 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
     padding: max(8px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom));
 }
 .topbar { grid-area: top; }
-.player_panel.top { grid-area: opp; }
+.player_row.top { grid-area: opp; }
 #board_table_container { grid-area: board; }
-.player_panel.bottom { grid-area: you; }
+.player_row.bottom { grid-area: you; }
 #message_box { grid-area: msg; }
 .controls { grid-area: controls; }
 #new_game_box, #customize_box, #about_box { grid-area: setup; }
@@ -269,7 +269,7 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
     align-content: start;
     row-gap: 12px;
 }
-.app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
+.app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) :is(.player_row, #message_box, .controls) { display: none; }
 /* New game holds the most, so its preview gives up a little more room: everything fits one phone screen (his rule). */
 .app:has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(72vw, max(170px, calc(100svh - 630px)), 300px); }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #board_table_container { justify-self: center; }
@@ -343,6 +343,10 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 
 /* ---------- player strips ---------- */
 .player_panel { display: flex; align-items: center; gap: 8px; height: 36px; color: var(--muted); }
+.player_panel[hidden] { display: none; }
+.four_players .player_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.four_players .player_panel { gap: 6px; }
+.four_players .wall_pips { display: none; }
 .player_name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; transition: color 0.2s; }
 .player_panel.active .player_name { color: var(--text); }
 /* Your own name opens for editing on a tap. A computer shows a faint underline on hover, and nothing else. */
@@ -396,6 +400,8 @@ div.pawn {
 }
 div.pawn.pawn0 { background: var(--pawn-light); box-shadow: var(--pawn-light-shadow); }
 div.pawn.pawn1 { background: var(--pawn-dark); box-shadow: var(--pawn-dark-shadow); }
+div.pawn.pawn2 { background: var(--pawn-green); box-shadow: var(--pawn-light-shadow); }
+div.pawn.pawn3 { background: var(--pawn-blue); box-shadow: var(--pawn-dark-shadow); }
 div.pawn.shadow { opacity: 0.35; box-shadow: var(--symbol-light-shadow); cursor: pointer; }
 div.pawn.clicked { opacity: 0.75; }
 div.pawn.hidden { visibility: hidden; }
@@ -403,6 +409,18 @@ table .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; 
 td.pawn_move { cursor: pointer; }
 #board_table :is(.horizontal_wall, .vertical_wall) { pointer-events: none; }
 #board_table { margin: 0 auto; touch-action: manipulation; }
+#board_table.flipped { transform: rotate(180deg); }
+.app { --pawn-green: #91ab72; --pawn-blue: #527caa; }
+[data-theme="light"] .app { --pawn-green: #63874c; --pawn-blue: #426893; }
+#board_table :is(.goal0, .goal1, .goal2, .goal3, .goal_center) {
+    box-shadow: var(--goal-mark-top, 0 0 transparent), var(--goal-mark-right, 0 0 transparent),
+        var(--goal-mark-bottom, 0 0 transparent), var(--goal-mark-left, 0 0 transparent);
+}
+#board_table .goal0 { --goal-mark-top: inset 0 3px var(--pawn-light); }
+#board_table .goal1 { --goal-mark-right: inset -3px 0 var(--pawn-green); }
+#board_table .goal2 { --goal-mark-bottom: inset 0 -3px var(--pawn-dark); }
+#board_table .goal3 { --goal-mark-left: inset 3px 0 var(--pawn-blue); }
+#board_table .goal_center { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 div.horizontal_wall, div.vertical_wall {
     display: inline-block;
@@ -984,6 +1002,7 @@ dialog.map_dialog[data-ed="2"][open] { grid-template-rows: auto minmax(0, 1fr) a
 .analysis_summary > span { min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #analysis_chance { font-weight: 600; }
 #analysis_best { color: var(--muted); }
+#analysis_proven { color: var(--muted); white-space: normal; }
 #analysis_lines {
     grid-area: variations;
     justify-self: center;
@@ -1273,6 +1292,35 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .app .topbar { display: none; }
 .analyzing .rail { display: flex; }
 
+/* Tactics uses the play board and the same two-column frame. */
+.rail [data-go="tactics"][hidden], .tactics .rail [data-go="zen"],
+.tactics > :is(.controls, #message_box, .zen_exit), .tactics #win_chance { display: none; }
+#tactics_panel { grid-area: controls; min-width: 0; align-self: start; }
+#tactics_panel [hidden] { display: none; }
+#tactics_status { margin: 6px 0 10px; }
+#tactics_detail { color: var(--muted); }
+.tactics_actions, #tactics_line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+#tactics_line { margin-bottom: 8px; }
+#tactics_step { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app.tactics:not(.analyzing) {
+        --board-table-side-length: min(92vw, calc(100svh - 330px), 720px);
+        grid-template-areas: "opp" "board" "you" "controls";
+        grid-template-rows: auto auto auto auto;
+        align-content: start;
+        row-gap: 6px;
+    }
+    .tactics .player_panel { height: 32px; }
+}
+
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .app.tactics:not(.analyzing) {
+        grid-template-areas: "board opp" "board you" "board controls" "board .";
+        grid-template-rows: auto auto auto 1fr;
+    }
+}
+
 /* ---------- New game ---------- */
 #new_game_main .field_label:first-child { margin-top: 12px; }
 /* A label with its fold-out on the right: Map ... Size 9×9, Starting fences ... Handicap off. */
@@ -1283,6 +1331,32 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_more::after { content: "›"; display: inline-block; width: 1ch; margin-left: 2px; text-align: center; transition: transform .15s; }
 .ng_more[aria-expanded="true"]::after { transform: rotate(90deg); }
 .ng_more[hidden] { display: none; }
+
+#ng_game_type { margin-bottom: 8px; }
+#ng_local_actions { display: grid; gap: 8px; margin-top: 12px; }
+#ng_local_actions .setting { margin: 0; }
+#ng_local_actions .ng_hint { margin: 0; }
+#ng_four_bots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#ng_four_bots select {
+    min-height: 32px; padding: 3px 5px; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 4px; font: inherit;
+}
+#ng_four_bots label[for="ng_four_level"] { margin-left: 4px; }
+:is(#ng_game_type, #ng_local_actions, #ng_local_actions *)[hidden] { display: none; }
+#ng_online { display: grid; gap: 8px; margin-top: 12px; }
+#ng_online .ng_hint, #ng_online .field_label { margin: 0; }
+#ng_online[hidden], #ng_online [hidden] { display: none; }
+#ng_online_list { display: grid; gap: 6px; margin-top: 6px; }
+#ng_online_list button { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+#ng_online_list button.your_turn { border-color: var(--accent); }
+#online_bar[hidden] { display: none; }
+#online_bar .text_button { margin: 0 0 0 8px; padding: 0 4px; }
+.player_clock { margin-left: 4px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.player_clock.running { color: var(--text); font-weight: 600; }
+.player_clock.low { color: var(--accent); }
+#new_game_box[data-game-type="online"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
+#new_game_box[data-game-type^="local-"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
+#new_game_box[data-game-type="local-four"] :is(.ng_map, #ng_settings) { display: none; }
 /* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My
    maps or Public, and opens the editor (his ask, 2026-12-05). */
 .map_custom { display: grid; gap: 6px; margin-top: 6px; }
@@ -1410,10 +1484,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #ng_rules_pick button { height: 28px; font-size: 13px; }
 .ng_rules .ng_hint { margin: 4px 0 0; }
 .ng_rules .ng_hint:empty { display: none; }
-/* A Competitive game: no Undo or Redo, and the win chance stays hidden until the game ends. */
+/* Competitive games lock in each move. */
 body.competitive :is(#undo_button, #redo_button) { display: none; }
-.win_chance { border: 0; font: inherit; font-size: 13px; cursor: pointer; }
-.win_chance.off { background: none; color: var(--muted); text-decoration: underline dotted; }
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }

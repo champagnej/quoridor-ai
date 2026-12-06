@@ -1,0 +1,99 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Game = require("../src/js/game-four.js");
+const Bot = require("../src/js/four-bot.js");
+const Analysis = require("../src/js/analysis.js");
+const {play, wilson} = require("../harness/four-match.js");
+
+const step = (r, c) => [[r, c], null, null];
+const horizontal = (r, c) => [null, [r, c], null];
+const vertical = (r, c) => [null, null, [r, c]];
+const pass = [null, null, null];
+function put(game, positions) {
+    game.turn = 0;
+    positions.forEach(([row, col], seat) => { game.board.pawns[seat].position = {row, col}; });
+}
+
+test("the individual rule blocks a leader from second place, but saves its last fence", () => {
+    const game = new Game();
+    assert.deepEqual(Bot.rule(game), step(7, 4), "turn order makes White the initial leader");
+    assert.ok(game.doMove(vertical(1, 5)));
+    put(game, [[4, 4], [3, 5], [1, 4], [4, 7]]);
+    assert.deepEqual(Bot.rule(game), vertical(3, 5));
+    game.pawnOfTurn.numberOfLeftWalls = 1;
+    assert.deepEqual(Bot.rule(game), step(3, 4));
+
+    const urgent = new Game();
+    assert.ok(urgent.doMove(vertical(1, 7)));
+    put(urgent, [[4, 4], [3, 7], [1, 4], [4, 6]]);
+    urgent.pawnOfTurn.numberOfLeftWalls = 1;
+    assert.deepEqual(Bot.rule(urgent), vertical(3, 7));
+});
+
+test("both team bots can spend tempo on a human rival to improve their partner's chances", () => {
+    const game = new Game();
+    const team = [0, 1];
+    assert.ok(game.doMove(horizontal(7, 2)));
+    put(game, [[8, 4], [4, 4], [7, 4], [4, 7]]);
+    game.pawnOfTurn.numberOfLeftWalls = 1;
+    assert.deepEqual(Bot.rule(game), step(6, 4));
+    assert.deepEqual(Bot.rule(game, {team}), horizontal(7, 4));
+    assert.deepEqual(Bot.rule(game, {team: [0, 2]}), step(6, 4), "the leading partner can jump on their turn");
+
+    const before = Game.clone(game);
+    const result = Bot.search(game, {team, iterations: 128, ms: Infinity, random: () => 0.5});
+    assert.deepEqual(result.move, horizontal(7, 4));
+    assert.equal(result.iterations, 128);
+    assert.ok(result.chances[1] > result.chances[0]);
+    assert.ok(Math.abs(result.chances.reduce((sum, chance) => sum + chance, 0) - 1) < 1e-9);
+    assert.deepEqual(game, before);
+});
+
+test("rule and search take an immediate center win and return exact terminal chances", () => {
+    const hill = new Game("local-hill");
+    put(hill, [[4, 3], [4, 8], [0, 4], [3, 4]]);
+    assert.deepEqual(Bot.rule(hill, {team: [0, 1]}), step(4, 4));
+    const result = Bot.search(hill, {team: [0, 1]});
+    assert.deepEqual(result, {move: step(4, 4), chances: [1, 0, 0, 0], iterations: 0});
+    assert.ok(hill.doMove(result.move));
+    assert.deepEqual(Bot.search(hill).chances, [1, 0, 0, 0]);
+    assert.equal(Bot.rule(hill), null);
+});
+
+test("a pawn blocked by other pawns has to play a fence if it has one, or pass", () => {
+    const game = new Game();
+    assert.ok(game.doMove(vertical(7, 0)));
+    put(game, [[8, 0], [7, 0], [6, 0], [7, 1]]);
+    assert.equal(game.validNextPositions.flat().some(Boolean), false);
+    assert.equal(game.mustPass, false);
+    assert.equal(game.doMove(pass), false);
+    const withFence = Game.clone(game);
+    assert.ok(withFence.doMove(Bot.rule(withFence)));
+
+    game.pawnOfTurn.numberOfLeftWalls = 0;
+    assert.equal(game.mustPass, true);
+    assert.deepEqual(Bot.legalMoves(game), [pass]);
+    assert.deepEqual(Bot.search(game, {iterations: 16}).move, pass);
+    assert.ok(game.doMove(pass));
+    assert.equal(game.pawnIndexOfTurn, 1);
+    assert.equal(Analysis.notation(pass), "Pass");
+});
+
+test("seeded match records rotate through every pair and replay with the app referee", () => {
+    const config = {mode: "team", baseline: "mcts", seed: 3601, iterations: 16, maxPlies: 125, type: "local-hill"};
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+        const record = play(i, config);
+        const replay = Analysis.replay(record);
+        assert.equal(replay.at(-1).winner?.index ?? null, record.winner);
+        assert.equal(replay.length, record.moves.length + 1);
+        assert.ok(record.moves.every(({by}, turn) => by === "player" + (turn % 4 + 1)));
+        seen.push(record.team.slice().sort().join(","));
+    }
+    assert.equal(new Set(seen).size, 6);
+    assert.deepEqual(play(2, config), play(2, config));
+    const [low, high] = wilson(200, 400);
+    assert.ok(low > 0.45 && high < 0.55 && low < 0.5 && high > 0.5);
+});

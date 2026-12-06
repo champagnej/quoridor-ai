@@ -70,15 +70,18 @@
     <link rel="icon" href="meta/icons_512.png">
 
     <script src="js/game.js"></script>
+    <script src="js/game-four.js"></script>
+    <script src="js/four-bot.js"></script>
     <script src="js/ai.js"></script>
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
     <script src="js/customize.js"></script>
     <script src="js/howto.js"></script>
     <script src="js/pages.js"></script>
+    <script src="js/tactics.js"></script>
+    <script src="js/tactics-page.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
-    <script src="js/engine-any.js"></script>
     <script src="js/analysis.js"></script>
     <script src="js/analysis-board.js"></script>
     <script src="js/controller.js"></script>
@@ -100,16 +103,25 @@
             <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
             <!-- Maps: the map editor page, second in the rail (his ask, 2026-12-05: "consider making map editor somewhere here"). -->
             <button type="button" data-go="maps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/><path d="M3 9h12M9 3v12M13.5 21l.7-3.2 5.6-5.6a1.6 1.6 0 0 1 2.3 2.3l-5.6 5.6z"/></svg>Maps</button>
+            <button type="button" data-go="tactics" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 1 1 6 0v3h3v7H6V9h3zM5 20h14"/></svg>Tactics</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Theme</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="5" cy="12" r="1.9"/><circle class="fill" cx="12" cy="12" r="1.9"/><circle class="fill" cx="19" cy="12" r="1.9"/></svg>More</button>
             <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
             <button type="button" data-go="zen" title="Zen: just the board (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Zen</button>
         </nav>
 
+        <div class="player_row top">
         <div class="player_panel top">
             <div class="pawn pawn1 symbol"></div>
             <span class="player_name">AI</span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn1">10</span></span>
+        </div>
+
+        <div class="player_panel extra" id="player_blue" hidden>
+            <div class="pawn pawn3 symbol"></div>
+            <span class="player_name">Blue</span>
+            <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn3">5 fences</span></span>
+        </div>
         </div>
 
         <div id="board_table_container">
@@ -140,6 +152,7 @@
                         <h2>New game</h2>
                         <button type="button" class="ng_howto" id="ng_howto">How to play</button>
                     </div>
+                    <div id="ng_game_type" aria-label="Opponents" hidden></div>
                     <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one"). -->
                     <div class="ng_group ng_level">
                         <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
@@ -152,6 +165,7 @@
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
+                        <p class="ng_hint" id="map_solve" aria-live="polite" hidden></p>
                         <!-- Custom maps: one map at a time, swiped like photos, with dots that drag like the sliders; My
                              maps or Public; the editor one tap away (his asks, 2026-12-05: "sorta like a slideshow",
                              "should feel like the iphone photos app", "a small version of the map... between the name of the
@@ -205,10 +219,10 @@
                             <button type="button" class="ng_more ng_set_value" aria-expanded="false" aria-controls="ng_head" aria-label="Head start"><b id="ng_head_value">Even</b></button>
                         </div>
                     </div>
-                    <!-- Casual is the default; Competitive turns off takebacks and the bot's read until the game ends (his ask, 2026-12-05). -->
+                    <!-- Casual allows takebacks. Competitive locks in each move. -->
                     <div class="ng_group ng_rules" id="ng_rules">
                         <div class="field_row">
-                            <div class="field_label" id="rules_label" title="Casual: takebacks and the bot's read. Competitive: neither until the end.">Rules</div>
+                            <div class="field_label" id="rules_label" title="Casual allows takebacks. Competitive locks in each move.">Rules</div>
                             <div class="ng_rules_pick" id="ng_rules_pick" aria-labelledby="rules_label"></div>
                         </div>
                         <p class="ng_hint" id="ng_rules_hint"></p>
@@ -216,6 +230,40 @@
                     <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Play as White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Play as Black<small>moves second</small></span></button>
+                    </div>
+                    <div id="ng_local_actions" hidden>
+                        <label class="setting" id="ng_flip_setting"><input type="checkbox" id="ng_flip"> Flip board each turn</label>
+                        <label class="setting" id="ng_hill_setting"><input type="checkbox" id="ng_hill"> King of the Hill</label>
+                        <div id="ng_four_bots" hidden>
+                            <label for="ng_bot_seats">Bot seats</label>
+                            <select id="ng_bot_seats">
+                                <option value="1,3">Green + Blue</option>
+                                <option value="0,1">White + Green</option>
+                                <option value="0,2">White + Black</option>
+                                <option value="0,3">White + Blue</option>
+                                <option value="1,2">Green + Black</option>
+                                <option value="2,3">Black + Blue</option>
+                                <option value="">None (4 humans)</option>
+                            </select>
+                            <label for="ng_four_level">Strength</label>
+                            <select id="ng_four_level">
+                                <option value="hard">Hard</option>
+                                <option value="easy">Easy</option>
+                            </select>
+                        </div>
+                        <p class="ng_hint" id="ng_four_rules" hidden></p>
+                        <button type="button" class="primary_button" id="play_local">Start game</button>
+                    </div>
+                    <!-- Online (labs): the board settings above are the game; this is the time and the link. -->
+                    <div id="ng_online" hidden>
+                        <div class="field_label" id="ng_online_label">Time</div>
+                        <div id="ng_online_time" aria-labelledby="ng_online_label"></div>
+                        <p class="ng_hint" id="ng_online_hint"></p>
+                        <button type="button" class="primary_button" id="online_create">Get a link for a friend</button>
+                        <div id="ng_online_games" hidden>
+                            <div class="field_label">Your online games</div>
+                            <div id="ng_online_list"></div>
+                        </div>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->
@@ -355,15 +403,23 @@
                 </div>
             </div>
 
+        <div class="player_row bottom">
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
-            <button type="button" class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></button>
+            <span class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>
 
+        <div class="player_panel extra" id="player_green" hidden>
+            <div class="pawn pawn2 symbol"></div>
+            <span class="player_name">Green</span>
+            <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn2">5 fences</span></span>
+        </div>
+        </div>
+
         <button type="button" class="zen_exit" id="zen_exit" title="Leave Zen (Z or Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Leave Zen</button>
-        <div id="message_box">Choose a level to start<span class="first_hint" id="first_hint" hidden></span><div id="progress_bar" style="width:0%;"></div></div>
+        <div id="message_box">Choose a level to start<span class="first_hint" id="first_hint" hidden></span><span id="online_bar" hidden><button type="button" class="text_button" id="online_send">Send link</button></span><div id="progress_bar" style="width:0%;"></div></div>
 
         <div class="controls">
             <!-- The bot offers to give up when it is fully lost (his ask, 2026-12-04). Not a popup: the board stays free. -->
@@ -386,6 +442,24 @@
             </div>
         </div>
 
+        <section id="tactics_panel" aria-labelledby="tactics_title" hidden>
+            <div class="analysis_header">
+                <strong id="tactics_title">Tactics</strong>
+                <span id="tactics_detail" class="small"></span>
+            </div>
+            <p id="tactics_status" role="status"></p>
+            <div id="tactics_line" aria-label="Winning line" hidden>
+                <button type="button" class="secondary_button" id="tactics_back" aria-label="Previous move">&lsaquo;</button>
+                <span id="tactics_step" aria-live="polite"></span>
+                <button type="button" class="secondary_button" id="tactics_forward" aria-label="Next move">&rsaquo;</button>
+            </div>
+            <div class="tactics_actions">
+                <button type="button" class="primary_button" id="tactics_next">Next puzzle</button>
+                <button type="button" class="secondary_button" id="tactics_daily">Daily puzzle</button>
+                <button type="button" class="secondary_button" id="tactics_retry">Retry</button>
+                <button type="button" class="text_button" id="tactics_answer">Show answer</button>
+            </div>
+        </section>
         <section id="analysis_panel" aria-label="Game analysis" hidden>
             <div class="analysis_header">
                 <strong id="analysis_ply"></strong>
@@ -404,6 +478,7 @@
             <div class="analysis_summary">
                 <span id="analysis_chance"></span>
                 <span id="analysis_best"></span>
+                <span id="analysis_proven" hidden></span>
             </div>
             <!-- Two tabs (his ask, 2026-12-04, after round 3's four): Analysis shows the graph, best lines and accuracy
                  together, Moves the move list. -->
@@ -529,8 +604,9 @@
         // A mouse or pen click moves at once, and a finger tap previews the move and waits for Confirm. Each tap
         // decides for itself (his ask, 2026-12-04, on a touchscreen laptop: "sometimes it'll let me just move, then
         // sometimes it makes me confirm"). Before, the first touch switched the whole app to Confirm until a reload.
-        window.addEventListener('pointerdown', e => { controller.view.pointerType = e.pointerType; }, true);
+        window.addEventListener('pointerdown', e => { if (controller) controller.view.pointerType = e.pointerType; }, true);
         window.addEventListener('touchstart', function onFirstTouch() {
+            if (!controller) return;
             document.body.classList.add("touch");
             controller.view.button.confirm.style.display = "inline-block";
             controller.view.button.cancel.style.display = "inline-block";
@@ -601,10 +677,10 @@
                 }, function(err) {
                     console.log("ServiceWorker registration failed: ", err);
                 });
-                // The event listener that is fired when the service worker updates
-                // Here we reload the page
+                let wasControlled = !!navigator.serviceWorker.controller;
                 navigator.serviceWorker.addEventListener('controllerchange', function () {
-                    window.location.reload();
+                    if (wasControlled) window.location.reload();
+                    wasControlled = true;
                 });
             });
         }
@@ -635,41 +711,66 @@
         */
 
         const aiDevelopMode = false;
-        GameRecorder.readTesterLink();
-        // A save link from another device (?save=...) makes this device that player, then reloads to show it.
-        GameRecorder.readSaveLink().then(changed => { if (changed) location.reload(); });
-        const controller = new Controller(0.2, aiDevelopMode);
-        // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
-        // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
-        try {
-            const latest = Object.values(GameRecorder.savedGames()).sort((a, b) => b.started.localeCompare(a.started))[0];
-            if (latest && !latest.result && !latest.resigned && !latest.aborted && latest.moves.length) controller.view.resumeGame(latest);
-        } catch (e) { /* start as usual */ }
-        // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.
-        if (controller.view.analysis) controller.view.analysis.openLink();
-        if (aiDevelopMode) {
-            const uctConstInput = document.getElementById("uctConst");
-            const rolloutNumInput = document.getElementById("rollout_num");
-            uctConstInput.classList.remove("hidden");
-            rolloutNumInput.classList.remove("hidden");
-            uctConstInput.value = controller.uctConst;
-            rolloutNumInput.value = 60000;
+        let controller;
+        function startApp() {
+            GameRecorder.readTesterLink();
+            // A save link from another device (?save=...) makes this device that player, then reloads to show it.
+            GameRecorder.readSaveLink().then(changed => { if (changed) location.reload(); });
+            controller = new Controller(0.2, aiDevelopMode);
+            // A friend link (#online=...) joins that game (labs).
+            const onlineLink = controller.view.online ? OnlineGames.readLink() : null;
+            // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
+            // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
+            try {
+                const latest = Object.values(GameRecorder.savedGames()).filter(r => GameRecorder.canOpen(r, controller.view.labs))
+                    .sort((a, b) => b.started.localeCompare(a.started))[0];
+                if (onlineLink) controller.view.online.join(onlineLink);
+                else if (latest && !latest.result && !latest.resigned && !latest.aborted && (latest.moves.length || latest.online)) controller.view.resumeGame(latest);
+            } catch (e) { /* start as usual */ }
+            // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.
+            if (controller.view.analysis) controller.view.analysis.openLink();
+            if (aiDevelopMode) {
+                const uctConstInput = document.getElementById("uctConst");
+                const rolloutNumInput = document.getElementById("rollout_num");
+                uctConstInput.classList.remove("hidden");
+                rolloutNumInput.classList.remove("hidden");
+                uctConstInput.value = controller.uctConst;
+                rolloutNumInput.value = 60000;
 
-            function onEditUctConst(e) {
-                var x = e.target.value;
-                controller.uctConst = x;
+                function onEditUctConst(e) {
+                    var x = e.target.value;
+                    controller.uctConst = x;
+                }
+                function onEditRollout(e) {
+                    var x = e.target.value;
+                    controller.numOfMCTSSimulations = x;
+                }
+
+                uctConstInput.oninput = onEditUctConst;
+                rolloutNumInput.oninput = onEditRollout;
+
             }
-            function onEditRollout(e) {
-                var x = e.target.value;
-                controller.numOfMCTSSimulations = x;
-            }
 
-            uctConstInput.oninput = onEditUctConst;
-            rolloutNumInput.oninput = onEditRollout;
-
+            //const aiCompetition = new AICompetition(false, 20000, 0.5, 60000, 0.5, 50);
         }
-                
-        //const aiCompetition = new AICompetition(false, 20000, 0.5, 60000, 0.5, 50);  
+
+        if (labsOn()) {
+            const serviceWorker = navigator.serviceWorker;
+            if (serviceWorker && !serviceWorker.controller) {
+                serviceWorker.ready.then(({active}) => active.postMessage({action: "cacheLabsScripts"}));
+            }
+            const scripts = ["online", "engine-any", "solve-map", "solve-card"];
+            Promise.allSettled(scripts.map(name => new Promise((resolve, reject) => {
+                const script = document.createElement("script");
+                script.async = false;
+                script.src = "js/" + name + ".js";
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.append(script);
+            }))).then(startApp);
+        } else {
+            startApp();
+        }
     </script>
     <noscript>This site needs JavaScript enabled to work.</noscript>
 </body>

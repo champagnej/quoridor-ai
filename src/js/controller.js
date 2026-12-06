@@ -18,9 +18,10 @@ class Controller {
         this.resigned = false;    // you resigned this game
         this.botResigned = false; // the bot gave up and you accepted: your win
         this.giveUp = null;       // null, "offered" (the bot offers to give up) or "declined" (no more offers this game)
+        this.online = null;       // the OnlineGames session while a friend game is on the board (labs)
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
-        if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeStale();
+        if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeStale(this.view.labs);
         this.recorder = (!aiDevelopMode && typeof GameRecorder !== "undefined") ? new GameRecorder() : null;
         if (!aiDevelopMode) this.view.measureDeviceSpeed();
     }
@@ -29,7 +30,8 @@ class Controller {
         if (this.worker !== null) {
             this.worker.terminate();
         }
-        this.worker = new Worker('js/worker.js');
+        // Perfect (labs) runs in a worker that adds solved maps to the usual bot. Four-player bots have their own.
+        this.worker = new Worker(this.game?.fourBots ? "js/four-worker.js" : this.numOfMCTSSimulations === "perfect" ? 'js/perfect-worker.js' : 'js/worker.js');
         this.aiThinking = false;
         const worker = this.worker;
         const onMessageFunc = function(event) {
@@ -45,7 +47,8 @@ class Controller {
                 this.aiThinking = false;
                 this.workerRetried = false;
                 if (data.move) this.doMove(data.move, data.stats);
-                else this.view.printMessage(this.view.gameLevel + " AI has no legal move");
+                else this.view.printMessage(this.game?.fourBots ? "The bot has no legal move"
+                    : this.view.gameLevel + " AI has no legal move");
             }
         }
         this.worker.onmessage = onMessageFunc.bind(this);
@@ -71,49 +74,53 @@ class Controller {
 
     resumeAfterAnalysis() {
         if (this.game === null || this.resigned || this.botResigned) return;
-        this.setNewWorker();
+        this.prepareWorker();
         // Keep a worker ready for undo from the result.
         if (this.game.winner !== null) return;
-        if (this.game.pawnOfTurn.isHumanPlayer) this.ponder();
-        else this.aiDo();
+        this.continueTurn();
+        this.ponder();
     }
 
     // An unfinished saved game, rebuilt move by move, so undo goes back through the whole game.
     resumeGame(record) {
+        this.online?.detach();
         const positions = QAnalysis.replay(record);
-        this.numOfMCTSSimulations = record.level === "expert" ? "expert" : Number(record.level);
+        this.numOfMCTSSimulations = record.level === "expert" || record.level === "perfect" ? record.level : Number(record.level);
         this.resigned = false;
         this.botResigned = false;
         this.giveUp = record.giveUp?.answer === "declined" ? "declined" : null;
-        this.setNewWorker();
         const m = record.map;
         this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : QMaps.clean(m.map)) : null;
         this.gameHistory = positions;
         this.gameHistoryTrashCan = [];
-        this.chances = [];
-        this.game = Game.clone(positions[positions.length - 1]);
+        this.chances = [undefined, ...record.moves.map(m => Controller.winChance(m.stats))];
+        const last = positions.at(-1);
+        this.game = last.constructor.clone(last);
+        this.prepareWorker();
         if (this.recorder) this.recorder.resume(record);
         this.view.game = this.game;
         this.view.render();
-        if (this.game.winner !== null) return;
-        if (this.game.pawnOfTurn.isHumanPlayer) this.ponder();
-        else this.aiDo();
+        this.continueTurn();
+        this.ponder();
     }
 
     // fences: {human, bot} starting fences for an odds game, or null for 10 each.
-    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1, headStart = 0) {
+    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1, headStart = 0, options = {}) {
+        this.online?.detach();
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
         this.botResigned = false;
         this.giveUp = null;
-        this.setNewWorker();
         this.map = map ? (side === 2 ? QMaps.rotate(map) : QMaps.clean(map)) : null;
         // Fence counts come per color, White's as human and Black's as bot, so playing Black (side 2) swaps them, as
         // QMaps.rotate does for a map's own counts (his asks, 2026-12-05: an asymmetric map balanced by giving one side
         // more fences; New game's counts are White's and Black's too).
         if (fences && side === 2) fences = {human: fences.bot, bot: fences.human};
         if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
-        this.game = new Game(isHumanPlayerFirst, false, fences, this.map, headStart);
+        const four = options.type === "local-four" || options.type === "local-hill";
+        this.game = four ? new FourPlayerGame(options.type, options)
+            : new Game(isHumanPlayerFirst, false, fences, this.map, headStart, options);
+        this.prepareWorker();
         this.gameHistory = [];
         this.gameHistoryTrashCan = [];
         this.chances = [];  // chances[k]: your chance to win after ply k, from the bot's estimate (view.js shows it)
@@ -121,44 +128,67 @@ class Controller {
             this.game.board.pawns[0].isHumanPlayer = true;
             this.game.board.pawns[1].isHumanPlayer = true;
         }
-        this.gameHistory.push(Game.clone(this.game));
-        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel, fences, map, side, headStart);
+        this.gameHistory.push(this.game.constructor.clone(this.game));
+        if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel, fences, map, side,
+            headStart, four ? {...options, fourBots: this.game.fourBots} : options);
         this.view.game = this.game;
         this.view.render();
         if (this.aiDevelopMode) {
             this.renderDistancesForAIDevelopMode();
         }
-        if (!this.aiDevelopMode && !isHumanPlayerFirst) {
-            this.aiDo();
-        }
+        this.continueTurn();
     }
 
-    doMove(move, stats) {
-        const by = this.game.pawnOfTurn.isHumanPlayer ? "human" : "bot";
+    isLocalGame() {
+        return !!this.game && this.game.type?.startsWith("local-");
+    }
+
+    prepareWorker() {
+        if (this.isLocalGame() && !this.game.fourBots) this.pauseForAnalysis();
+        else this.setNewWorker();
+    }
+
+    continueTurn() {
+        if (this.aiDevelopMode || this.game.winner !== null) return;
+        if (!this.game.pawnOfTurn.isHumanPlayer) this.aiDo();
+        else if (this.game.mustPass) this.doMove([null, null, null]);
+    }
+
+    static winChance(stats) {
+        if (typeof stats?.teamChance === "number") return stats.teamChance;
+        if (typeof stats?.winRate === "number" && (stats.iters > 0 || stats.solved)) return 1 - stats.winRate;
+        return undefined;
+    }
+
+    // remote: a move the online server sent (it is already checked and recorded there), not one played on this board.
+    doMove(move, stats, remote = false) {
+        if (!this.game || this.game.winner !== null) return;
+        if (this.online && !remote && !this.online.canMove()) return;
+        const local = this.isLocalGame(), pawn = this.game.pawnOfTurn;
+        const by = local ? "player" + (pawn.index + 1) : pawn.isHumanPlayer ? "human" : "bot";
         if (this.game.doMove(move, true)) {
-            this.gameHistory.push(Game.clone(this.game));
+            this.gameHistory.push(this.game.constructor.clone(this.game));
             this.gameHistoryTrashCan = [];
             // A new move drops the estimates of any undone line, then keeps the bot's view of this position.
             // Quick opening moves (no search, not solved) carry no real estimate, so they are skipped.
             this.chances.length = this.gameHistory.length;
-            if (stats && typeof stats.winRate === "number" && (stats.iters > 0 || stats.solved)) this.chances[this.gameHistory.length - 1] = 1 - stats.winRate;
+            this.chances[this.gameHistory.length - 1] = Controller.winChance(stats);
             if (this.recorder) {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
                 this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex,
-                    this.game.winMargin());
+                    this.game.winMargin?.());
             }
             if (by === "bot" && this.giveUp === null && this.game.winner === null && this.botIsLost()) {
                 this.giveUp = "offered";
                 if (this.recorder) this.recorder.giveUp({offeredAt: this.gameHistory.length - 1});
             }
+            if (this.online && !remote) this.online.send(move);
             this.view.render();
             if (this.aiDevelopMode) {
                 this.renderDistancesForAIDevelopMode();
             }
-            if (!this.game.pawnOfTurn.isHumanPlayer) {
-                this.aiDo();
-            }
+            this.continueTurn();
         } else {
             // suppose that pawnMove can not be return false, if make the View perfect.
             // so if doMove return false, it's from placeWalls.
@@ -169,6 +199,10 @@ class Controller {
     // Undo goes back to the last earlier position where it was your turn. With a head start the bot can make the
     // first moves itself, so there may be none yet (review 12/5: Undo then emptied the history and threw).
     canUndo() {
+        if (this.online) return false;  // no takebacks online
+        if (this.game?.board.pawns.length === 4) return this.gameHistory.slice(0, -1).some(game =>
+            game.pawnOfTurn.isHumanPlayer && !game.mustPass);
+        if (this.isLocalGame()) return this.gameHistory.length > 1;
         return this.gameHistory.length > 2 && this.gameHistory.slice(0, -1).some(game => game.pawnOfTurn.isHumanPlayer);
     }
 
@@ -182,12 +216,12 @@ class Controller {
         this.gameHistoryTrashCan.push(this.gameHistory.pop());  
         
         let game = this.gameHistory.pop(); // this pops one-turn-before game state
-        while (!game.pawnOfTurn.isHumanPlayer) {
+        while (!game.pawnOfTurn.isHumanPlayer || game.mustPass) {
             this.gameHistoryTrashCan.push(game);
             game = this.gameHistory.pop();  // this pops last game state
         }
         this.game = game;
-        this.gameHistory.push(Game.clone(this.game));
+        this.gameHistory.push(game.constructor.clone(game));
         if (this.giveUp === "offered") this.giveUp = null;  // asked again if the bot is still lost after its next move
         if (this.recorder) this.recorder.setLength(this.gameHistory.length - 1);
         this.view.game = this.game;
@@ -198,27 +232,30 @@ class Controller {
     // Redo steps forward to your next turn (or the end), the mirror of undo,
     // so the board never waits on an AI turn that nobody asked it to play.
     redo() {
+        if (this.online || !this.gameHistoryTrashCan?.length) return;
+        if (this.aiThinking) this.setNewWorker();
         do {
             this.game = this.gameHistoryTrashCan.pop();
-            this.gameHistory.push(Game.clone(this.game));
-        } while (!this.game.pawnOfTurn.isHumanPlayer && this.game.winner === null && this.gameHistoryTrashCan.length > 0);
+            this.gameHistory.push(this.game.constructor.clone(this.game));
+        } while (this.game.winner === null && this.gameHistoryTrashCan.length > 0 &&
+            (!this.game.pawnOfTurn.isHumanPlayer || this.game.mustPass));
         if (this.giveUp === "offered") this.giveUp = null;
         if (this.recorder) {
-            const result = this.game.winner === null ? null : (this.game.winner.isHumanPlayer ? "human" : "bot");
+            const winner = this.game.winner;
+            const result = !winner ? null : this.isLocalGame() ? "player" + (winner.index + 1)
+                : winner.isHumanPlayer ? "human" : "bot";
             this.recorder.setLength(this.gameHistory.length - 1, result);
         }
         this.view.game = this.game;
         this.view.render();
-        if (!this.aiDevelopMode && this.game.winner === null && !this.game.pawnOfTurn.isHumanPlayer) {
-            this.aiDo();
-        } else {
-            this.ponder();
-        }
+        this.continueTurn();
+        this.ponder();
     }
 
     // You give up: the bot wins, and the game ends where it stands (a new worker stops any thinking).
     resign() {
-        if (this.aiDevelopMode || this.resigned || this.game.winner !== null) return;
+        if (this.online) return this.online.resign();
+        if (this.aiDevelopMode || this.isLocalGame() || this.resigned || this.game.winner !== null) return;
         this.setNewWorker();
         this.view.adjustProgressBar(0);
         this.resigned = true;
@@ -233,15 +270,19 @@ class Controller {
     // and only before your third move (canAbort). The game is dropped, not lost, and New game opens.
     canAbort() {
         if (this.aiDevelopMode || !this.recorder?.rec || this.game === null || this.game.winner !== null) return false;
+        if (this.online) return this.online.isWaiting();  // only a game nobody has joined yet
+        if (this.isLocalGame()) return true;
         return this.recorder.rec.moves.filter(m => m.by === "human").length < Controller.ABORT_BEFORE;
     }
 
     abort() {
         if (!this.canAbort()) return;
+        const online = this.online;
         if (this.worker !== null) this.worker.terminate();
         this.worker = null;
         this.aiThinking = false;
         this.recorder.abort();
+        online?.cancel();
         this.recorder.rec = null;
         this.game = null;
         this.gameHistory = null;
@@ -287,13 +328,16 @@ class Controller {
 
     // Let the bot think about the position on your turn (the worker decides which levels do).
     ponder() {
-        if (this.aiDevelopMode || !this.game.engineCompatible || this.game.winner !== null || !this.game.pawnOfTurn.isHumanPlayer) return;
+        if (this.aiDevelopMode || this.isLocalGame() || !this.game.engineCompatible || this.game.winner !== null || !this.game.pawnOfTurn.isHumanPlayer) return;
         this.worker.postMessage({ponder: true, game: this.game, numOfMCTSSimulations: this.numOfMCTSSimulations});
     }
 
     aiDo() {
+        if (!this.worker || this.aiThinking || this.isLocalGame() && !this.game.fourBots) return;
         this.aiThinking = true;
-        this.worker.postMessage({game: this.game, numOfMCTSSimulations: this.numOfMCTSSimulations, uctConst: this.uctConst, aiDevelopMode: this.aiDevelopMode});
+        // Perfect play (labs) looks up the map's table, which is keyed by the game's start.
+        const start = this.numOfMCTSSimulations === "perfect" ? this.gameHistory[0] : undefined;
+        this.worker.postMessage({game: this.game, start, numOfMCTSSimulations: this.numOfMCTSSimulations, uctConst: this.uctConst, aiDevelopMode: this.aiDevelopMode});
     }
 
     renderDistancesForAIDevelopMode() {
