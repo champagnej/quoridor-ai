@@ -26,7 +26,9 @@ test("the 11x5 zugzwang game: lost at move 39, hc2 or vc3 kept it, in a few seco
     assert.strictEqual(last.ply, 39);
     assert.strictEqual(last.by, "human");
     assert.deepStrictEqual(last.wins.map(m => A.notation(m, size)).sort(), ["hc2", "vc3"]);
-    assert.ok(seconds < 5, "took " + seconds + " s");
+    // 30 s, not 5: it takes ~4 s alone but 6.7 s when other test files share the CPU, and GitHub's runners are
+    // slower (it failed the 1.0.10 deploy on 12/6). 30 s still catches a search that blows up.
+    assert.ok(seconds < 30, "took " + seconds + " s");
 });
 
 test("the 11x5 zugzwang game: every change of lead, 31 to 39", {todo: EARLY_TODO}, () => {
