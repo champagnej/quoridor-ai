@@ -34,43 +34,71 @@ function serve() {
 
 async function browser() {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), "qfirst-"));
-    const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,
-        "--no-first-run", "--window-size=1280,800", "about:blank"], {stdio: "ignore"});
-    let port;
-    for (let i = 0; i < 100 && !port; i++) {
-        try { port = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch (e) { await sleep(100); }
-    }
-    let page;
-    for (let i = 0; i < 50 && !page; i++) {
-        try { page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === "page"); } catch (e) { /* not up */ }
-        if (!page) await sleep(100);
-    }
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise(r => ws.addEventListener("open", r));
+    const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-pipe", "--user-data-dir=" + profile,
+        "--no-first-run", "--disable-gpu", "--window-size=1280,800", "about:blank"],
+    {stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"]});
     const pending = new Map();
-    let next = 1;
-    ws.addEventListener("message", e => {
-        const m = JSON.parse(e.data);
-        if (m.id && pending.has(m.id)) {
-            const p = pending.get(m.id);
+    let next = 1, sessionId, buffer = "";
+    chrome.stdio[4].setEncoding("utf8").on("data", chunk => {
+        buffer += chunk;
+        for (let end; (end = buffer.indexOf("\0")) >= 0;) {
+            const m = JSON.parse(buffer.slice(0, end));
+            buffer = buffer.slice(end + 1);
+            if (!pending.has(m.id)) continue;
+            const {resolve, reject, timeout} = pending.get(m.id);
             pending.delete(m.id);
-            m.error ? p.rej(new Error(m.error.message)) : p.res(m.result);
+            clearTimeout(timeout);
+            if (m.error) reject(new Error(m.error.message));
+            else resolve(m.result);
         }
     });
-    const send = (method, params = {}) => new Promise((res, rej) => {
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
         const id = next++;
-        pending.set(id, {res, rej});
-        ws.send(JSON.stringify({id, method, params}));
+        const timeout = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error("Chrome did not respond to " + method));
+        }, 5000);
+        pending.set(id, {resolve, reject, timeout});
+        chrome.stdio[3].write(JSON.stringify({id, method, params, sessionId}) + "\0");
     });
-    const evaluate = async expr => (await send("Runtime.evaluate", {expression: expr, awaitPromise: true, returnByValue: true})).result.value;
+    const evaluate = async expr => {
+        const {result, exceptionDetails} = await send("Runtime.evaluate", {expression: expr, awaitPromise: true, returnByValue: true});
+        if (exceptionDetails) throw new Error(result.description || exceptionDetails.text);
+        return result.value;
+    };
     const close = async () => {
-        ws.close();
         chrome.kill();
         for (let i = 0; i < 20; i++) {
             try { fs.rmSync(profile, {recursive: true, force: true}); break; } catch (e) { await sleep(200); }
         }
     };
+    try {
+        const {targetInfos} = await send("Target.getTargets");
+        const {targetId} = targetInfos.find(t => t.type === "page");
+        ({sessionId} = await send("Target.attachToTarget", {targetId, flatten: true}));
+        await send("Page.enable");
+        await send("Page.addScriptToEvaluateOnNewDocument", {source: `
+            window.addEventListener("error", e => { if (e.message) window.pageError = e.error?.stack || e.message; }, true);
+        `});
+    } catch (e) {
+        await close();
+        throw e;
+    }
     return {send, evaluate, close};
+}
+
+async function load(b, url) {
+    const {errorText} = await b.send("Page.navigate", {url});
+    if (errorText) throw new Error(errorText);
+    for (let i = 0; i < 50; i++) {
+        if (await b.evaluate(`typeof controller !== "undefined" && !!controller.view?.mapEditor && document.readyState === "complete"`).catch(() => false)) return;
+        await sleep(150);
+    }
+    const details = await b.evaluate(`({url: location.href, status: document.readyState, title: document.title,
+        error: window.pageError, scripts: typeof View + "/" + typeof Controller + "/" + typeof labsOn,
+        init: (() => { try { return !!controller.view; } catch (e) { return String(e); } })()})`)
+        .catch(e => e.message);
+    throw new Error("The page did not load: " + JSON.stringify(details));
 }
 
 const STATE = `(() => {
@@ -87,21 +115,15 @@ const STATE = `(() => {
 })()`;
 
 test("a first visit starts on the classic game, and a returning player keeps their choices", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
-    const server = await serve(), b = await browser();
+    const server = await serve();
+    let b;
     try {
+        b = await browser();
         const base = `http://127.0.0.1:${server.address().port}/`;
         await b.send("Network.enable");
         await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
         await b.send("Network.setBypassServiceWorker", {bypass: true});
-        const load = async url => {
-            await b.send("Page.navigate", {url});
-            for (let i = 0; i < 100; i++) {
-                if (await b.evaluate(`typeof controller !== "undefined" && !!controller.view?.mapEditor && document.readyState === "complete"`).catch(() => false)) return;
-                await sleep(150);
-            }
-            throw new Error("the page did not load");
-        };
-        await load(base);
+        await load(b, base);
         assert.equal(await b.evaluate("localStorage.getItem('quoridorRules') ?? localStorage.getItem('quoridorColorFences')"), null,
             "a fresh profile has no saved choices");
         const first = await b.evaluate(STATE);
@@ -129,7 +151,7 @@ test("a first visit starts on the classic game, and a returning player keeps the
         await b.evaluate(`localStorage.setItem("quoridorRules", "competitive"); localStorage.setItem("quoridorColorFences", "6,8");
             localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorLevel", "good_level"); localStorage.setItem("quoridorTheme", "light");
             localStorage.setItem("quoridorLook", JSON.stringify(${JSON.stringify({pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"})})); localStorage.setItem("quoridorMaps", JSON.stringify({saved: [], choice: "mode-center", modes: {center: {w: 11, h: 11}}})); true`);
-        await load(base + "?again");
+        await load(b, base + "?again");
         const back = await b.evaluate(STATE);
         assert.equal(back.choice, "mode-center");
         assert.deepEqual(back.fences, {human: 6, bot: 8});
@@ -139,7 +161,102 @@ test("a first visit starts on the classic game, and a returning player keeps the
         assert.deepEqual(back.shown, ["11", "11", "6", "8", "Black +2"]);
         assert.equal(back.look, "Paper", "a returning player keeps their theme");
     } finally {
-        await b.close();
+        if (b) await b.close();
+        server.close();
+    }
+});
+
+test("Labs local modes work on a phone and two-player Analysis shows win chances", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await b.send("Emulation.setTouchEmulationEnabled", {enabled: true});
+        await load(b, base + "?labs=1");
+        await b.evaluate('document.getElementById("welcome_close").click()');
+        const click = id => b.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
+        const pick = i => b.evaluate(`controller.view.modeTrack.buttons[${i}].click()`);
+        const tap = async (row, col) => {
+            const {x, y} = await b.evaluate(`(() => {
+                const r = document.getElementById("board_table").rows[${row}].cells[${col}].getBoundingClientRect();
+                return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+            })()`);
+            await b.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]});
+            await b.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+        };
+        const stripNames = `[...document.querySelectorAll(".player_panel:not([hidden]) .player_name")].map(el => el.textContent)`;
+        const active = 'document.querySelector(".player_panel.active .player_name")?.textContent';
+        await pick(1);
+        assert.equal(await b.evaluate('document.getElementById("ng_flip").checked'), false);
+        await click("ng_flip");
+        await click("play_local");
+        assert.deepEqual(await b.evaluate(stripNames), ["Black", "White"]);
+        assert.equal(await b.evaluate(active), "White");
+        await tap(16, 8);
+        await tap(14, 8);
+        assert.equal(await b.evaluate(active), "Black");
+        assert.equal(await b.evaluate('document.getElementById("board_table").classList.contains("flipped")'), true);
+        assert.deepEqual(await b.evaluate(stripNames), ["White", "Black"]);
+        await tap(1, 2);
+        assert.equal(await b.evaluate('document.getElementById("confirm_button").disabled'), false);
+        await click("confirm_button");
+        assert.equal(await b.evaluate('controller.game.board.walls.horizontal[0][1]'), true);
+        assert.equal(await b.evaluate('controller.worker'), null);
+        await load(b, base + "?again");
+        assert.equal(await b.evaluate("controller.game.turn"), 2);
+        assert.equal(await b.evaluate("controller.game.flipEachTurn"), true);
+        await click("resign_button");
+        await click("resign_button");
+
+        // Use a short saved map to finish through the normal result card.
+        await b.evaluate(`(() => {
+            const map = QMaps.clean({name: "Phone test", size: 5, width: 7, bottom: [4, 3], top: [0, 3],
+                goals: {bottom: [[3, 3]], top: [[4, 3]]}, walls: {bottom: 0, top: 0}});
+            const editor = controller.view.mapEditor;
+            editor.select(editor.keep(map));
+        })()`);
+        await click("play_local");
+        await tap(8, 6);
+        await tap(6, 6);
+        assert.match(await b.evaluate('document.getElementById("result_title").textContent'), /^White wins/);
+        await click("result_analyze");
+        for (let i = 0; i < 100; i++) {
+            if (await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")')) break;
+            await sleep(100);
+        }
+        assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /White win chance \d+%/);
+        assert.deepEqual(await b.evaluate(stripNames), ["Black", "White"]);
+        await click("analysis_exit");
+        await click("result_new_game");
+
+        await pick(2);
+        const startBottom = await b.evaluate('document.getElementById("play_local").getBoundingClientRect().bottom');
+        assert.ok(startBottom > 0 && startBottom <= 700, `Start game is visible at y=${startBottom}`);
+        await click("play_local");
+        assert.deepEqual(await b.evaluate(stripNames), ["Black", "Blue", "White", "Green"]);
+        assert.equal(await b.evaluate(active), "White");
+        const bounds = await b.evaluate(`[...document.querySelectorAll(".player_panel:not([hidden]), #board_table, .main_row")]
+            .map(el => el.getBoundingClientRect().toJSON())`);
+        assert.ok(bounds.every(r => r.width > 0 && r.left >= 0 && r.right <= 393 && r.bottom <= 700));
+        await tap(1, 2);
+        await click("confirm_button");
+        assert.equal(await b.evaluate(active), "Green");
+        assert.equal(await b.evaluate('document.querySelector(".player_panel.bottom .wall_num").textContent'), "4 fences");
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 1280, height: 800, deviceScaleFactor: 1, mobile: false});
+        const desktop = await b.evaluate(`[document.getElementById("board_table"), document.querySelector(".player_row.top")]
+            .map(el => el.getBoundingClientRect().toJSON())`);
+        assert.ok(desktop[0].right < desktop[1].left && desktop[1].right <= 1280);
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate('document.getElementById("ng_game_type").hidden'), true);
+        assert.equal(await b.evaluate('localStorage.getItem("quoridorLabs")'), null);
+        assert.equal(await b.evaluate('Object.values(GameRecorder.savedGames()).some(r => r.type === "local-four")'), true);
+    } finally {
+        if (b) await b.close();
         server.close();
     }
 });

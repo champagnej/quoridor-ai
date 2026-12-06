@@ -24,7 +24,7 @@ function summarize(records, maps = []) {
         return players.get(key);
     };
     for (const r of records) {
-        if (!r.moves || !r.moves.length) continue;
+        if ((r.type && r.type !== "bot") || !r.moves || !r.moves.length) continue;
         const p = of(r.guest);
         p.guests.add(String(r.guest).slice(0, 8));
         p.games.push(r);

@@ -1,5 +1,14 @@
 "use strict";
 
+function labsOn() {
+    const asked = new URLSearchParams(location.search).get("labs");
+    try {
+        if (asked === "1") localStorage.setItem("quoridorLabs", "1");
+        if (asked === "0") localStorage.removeItem("quoridorLabs");
+        return localStorage.getItem("quoridorLabs") === "1";
+    } catch (e) { return asked === "1"; }
+}
+
 // Less crowded pages (his round 3 picks, 2026-12-04): About has three tabs, and Analysis has two tabs (Analysis and
 // Moves). Only what is shown changes here: no game, bot or map logic.
 class Pages {

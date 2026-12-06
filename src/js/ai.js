@@ -33,6 +33,8 @@ Board.clone = function(board) {
 
 Game.clone = function(game) {
     const _clone = new Game(true, true);
+    _clone.type = game.type ?? "bot";
+    _clone.flipEachTurn = !!game.flipEachTurn;
     _clone.board = Board.clone(game.board);
     _clone.size = game.size ?? game._validNextPositions.length;
     _clone.width = game.width ?? _clone.size;

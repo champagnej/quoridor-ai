@@ -15,7 +15,7 @@ const path = require("path");
 const dir = path.join(__dirname, "..", "games");
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith(".json")) : [];
 const games = files.map(f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))
-    .filter(g => !/HeadlessChrome/.test(g.ua || ""))
+    .filter(g => (!g.type || g.type === "bot") && !/HeadlessChrome/.test(g.ua || ""))
     .sort((a, b) => a.started.localeCompare(b.started));
 
 const fmt = m => m[0] ? `pawn ${m[0][0]},${m[0][1]}` : m[1] ? `hwall ${m[1][0]},${m[1][1]}` : `vwall ${m[2][0]},${m[2][1]}`;

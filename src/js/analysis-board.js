@@ -101,6 +101,7 @@ class AnalysisBoard {
             }
         }
         if (this.positions) this.close();
+        if (GameRecorder.isLocal(record) && !this.view.labs) return;
         this.open(record, this.aboutButton);
         if (this.positions) this.jump(link.ply);
         if (record.shared) View.printNote(record.player ? "A game from " + record.player : "A shared game", "link_message_box");
@@ -110,7 +111,7 @@ class AnalysisBoard {
     // the game. Packing is async, so the clipboard gets a promise (ClipboardItem) to keep Safari's tap permission.
     async copyPositionLink() {
         const ply = this.ply, record = this.record;
-        const make = async () => location.origin + location.pathname + "#g="
+        const make = async () => location.origin + location.pathname + (GameRecorder.isLocal(record) ? "?labs=1" : "") + "#g="
             + await QAnalysis.packGame(record, GameRecorder.player()) + "&ply=" + ply;
         try {
             if (typeof ClipboardItem !== "undefined" && navigator.clipboard && navigator.clipboard.write) {
@@ -128,6 +129,9 @@ class AnalysisBoard {
     }
 
     levelName(record) {
+        if (record.type === "local-two") return "2 players";
+        if (record.type === "local-four") return "4 players";
+        if (record.type === "local-hill") return "King of the Hill";
         const level = Object.values(this.view.levelOptions).find(([, id]) => String(id) === String(record.level));
         return record.levelName || (level ? level[0] : "Unknown level");
     }
@@ -135,16 +139,21 @@ class AnalysisBoard {
     showSavedGames() {
         const list = document.getElementById("saved_games_list");
         list.replaceChildren();
-        const games = Object.values(GameRecorder.savedGames()).sort((a, b) => b.started.localeCompare(a.started));
+        const games = Object.values(GameRecorder.savedGames()).filter(record => this.view.labs || !GameRecorder.isLocal(record))
+            .sort((a, b) => b.started.localeCompare(a.started));
         for (const record of games) {
             const button = document.createElement("button");
             button.type = "button";
             const started = new Date(record.started);
             const when = started.toLocaleDateString() + " " + started.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
-            const result = record.aborted ? "Aborted" : record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
+            const localWinner = GameRecorder.isLocal(record) && record.result?.startsWith("player");
+            const result = localWinner ? View.pawnName(record.type, Number(record.result.slice(-1)) - 1) + " wins"
+                : record.aborted ? "Aborted" : record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : "Unfinished";
             const first = [when, this.levelName(record), result];
-            if (record.headStart) first.push(View.headStartLabel(record.headStart));
+            if (record.headStart) first.push(GameRecorder.isLocal(record)
+                ? View.colorHeadStartLabel(record.humanFirst ? record.headStart : -record.headStart)
+                : View.headStartLabel(record.headStart));
             if (record.botPick) first.push("Challenge the bot");
             // Second line: the board, the fences when they aren't the board's own, and the code a position link uses
             // (his ask, 2026-12-05: "how do i see which one is called").
@@ -181,13 +190,14 @@ class AnalysisBoard {
     }
 
     open(record, returnFocus) {
+        if (GameRecorder.isLocal(record) && !this.view.labs) return;
         try {
             this.positions = QAnalysis.replay(record);
         } catch (e) {
             alert("This saved game could not be replayed.");
             return;
         }
-        this.moves = record.moves;
+        this.moves = QAnalysis.sideMoves(record, this.positions);
         this.record = record;
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
@@ -216,13 +226,15 @@ class AnalysisBoard {
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("analyzing");
         this.panel.classList.toggle("replay_only", !this.canAnalyze);
+        document.getElementById("analysis_report").hidden = true;
+        document.getElementById("analysis_graph").setAttribute("aria-label", this.sideName("human", true) + " win chance by ply");
         this.copyLink.hidden = !record.id;
         this.exportButton.hidden = !record.id;
         this.panel.hidden = false;
         view.gameLevel = this.levelName(record);
         view.sharedName = record.shared ? GameRecorder.cleanName(record.player || "") || "Player" : null;
         document.getElementById("analysis_curve").removeAttribute("points");
-        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "This game can be replayed but not scored.";
+        this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "";
         this.progress.classList.remove("done");
         this.jump(0);
         this.exit.focus();
@@ -308,7 +320,8 @@ class AnalysisBoard {
         this.moves.forEach(({by, move}, i) => {
             const node = this.main[i + 1];
             const button = moveButton(node, (i + 1) + ". " + QAnalysis.notation(move, size));
-            button.title = by === "human" ? "You" : "Bot";
+            const game = this.positions[i];
+            button.title = GameRecorder.isLocal(this.record) ? View.pawnName(game.type, game.pawnIndexOfTurn) : this.sideName(by);
             const mark = document.createElement("span");
             mark.className = "analysis_mark " + by;
             mark.textContent = this.marks?.[i] || "";
@@ -358,7 +371,7 @@ class AnalysisBoard {
         const same = node.children.find(child => JSON.stringify(child.move) === JSON.stringify(move));
         if (same) return same;
         if (node.game.winner !== null) return null;
-        const game = Game.clone(node.game);
+        const game = node.game.constructor.clone(node.game);
         if (!game.doMove(move, true)) return null;
         const child = {id: this.nextId++, game, move, parent: node, children: [], main: false,
             mainPly: node.mainPly, ply: node.ply + 1};
@@ -516,10 +529,19 @@ class AnalysisBoard {
     }
 
     leadText(chance) {
+        const long = this.record.type !== "local-two";
         const result = this.leads?.get(this.liveKey());
-        if (result) return QAnalysis.leadWords(result.lead, chance, true);
+        if (result) return QAnalysis.leadWords(result.lead, chance, long);
         const race = View.raceLead(this.view.game);
-        return race === null ? "" : QAnalysis.leadWords(race, chance, true);
+        return race === null ? "" : QAnalysis.leadWords(race, chance, long);
+    }
+
+    sideName(by, possessive = false) {
+        if (this.record.type === "local-two") {
+            const white = (by === "human") === !!this.record.humanFirst;
+            return white ? "White" : "Black";
+        }
+        return by === "human" ? (possessive ? "Your" : "You") : "Bot";
     }
 
     stopLive() {
@@ -532,7 +554,8 @@ class AnalysisBoard {
         this.liveStatus.hidden = !live;
         if (!live) return;
         const searches = live.result ? (live.result.depth ? "depth " + live.result.depth + " · " : "") +
-            Math.round(live.result.searches / 1000) + "k searches · you " + Math.round(live.result.humanChance * 100) + "%" : "";
+            Math.round(live.result.searches / 1000) + "k searches · " + this.sideName("human") + " " +
+            Math.round(live.result.humanChance * 100) + "%" : "";
         this.liveStatus.textContent = live.failed ? "Infinite analysis stopped"
             : live.result?.solved ? "Infinite · solved"
             : live.done ? "Infinite · stopped at " + searches + (live.result?.searches < QAnalysis.LIVE_SEARCHES.at(-1) ? " (memory limit)" : "")
@@ -580,11 +603,12 @@ class AnalysisBoard {
     renderReport() {
         const el = document.getElementById("analysis_report");
         const sides = QAnalysis.report(this.chances, this.moves, this.losses);
-        const part = (name, side) => {
+        const part = (by, side) => {
             if (!side.moves) return null;
+            const name = this.sideName(by);
             const marks = Object.entries(side.marks).filter(([, n]) => n).map(([mark, n]) => n + mark).join(" ");
             const span = document.createElement("span");
-            const missed = this.moves.filter((m, i) => m.by === (name === "You" ? "human" : "bot") && this.misses?.[i]).length;
+            const missed = this.moves.filter((m, i) => m.by === by && this.misses?.[i]).length;
             span.textContent = name + " " + Math.round(side.accuracy) + "%" + (marks ? " · " + marks : "") +
                 (missed ? " · " + missed + "\u2691" : "");
             span.title = name + ": accuracy " + Math.round(side.accuracy) + "% over " + side.moves + " moves, " +
@@ -596,7 +620,7 @@ class AnalysisBoard {
             }
             return span;
         };
-        const parts = [part("You", sides.human), part("Bot", sides.bot)].filter(Boolean);
+        const parts = [part("human", sides.human), part("bot", sides.bot)].filter(Boolean);
         el.hidden = !parts.length;
         const label = document.createElement("span");
         label.textContent = "Accuracy";
@@ -607,7 +631,8 @@ class AnalysisBoard {
         if (last) {
             const size = this.positions[0].size, line = document.createElement("div");
             line.className = "analysis_turn link";
-            const who = last.by === "human" ? "you" : "the bot", count = this.turns.swings.length;
+            const who = this.record.type === "local-two" ? this.sideName(last.by) : last.by === "human" ? "you" : "the bot";
+            const count = this.turns.swings.length;
             line.textContent = "Lost by " + who + " at " + last.ply + ". " + QAnalysis.notation(last.move, size) +
                 (last.wins.length ? " · " + last.wins.slice(0, 3).map(m => QAnalysis.notation(m, size)).join(" or ") + " kept it" : "") +
                 (count > 1 ? " · the lead changed " + count + " times" : "");
@@ -638,9 +663,11 @@ class AnalysisBoard {
             ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
         // The summary and the graph show the same settled chance; only a side line off the game uses its own number.
         const chance = node.main ? this.chances[node.ply] : (live || pass)?.humanChance;
-        document.getElementById("analysis_chance").textContent = chance !== undefined
-            ? (this.leadText(chance) ? this.leadText(chance) + " · win chance " : "Your win chance ") +
-                Math.round(chance * 100) + "%" : "Your win chance …";
+        const name = this.sideName("human", true), lead = chance === undefined ? "" : this.leadText(chance);
+        const percent = chance === undefined ? "…" : Math.round(chance * 100) + "%";
+        document.getElementById("analysis_chance").textContent = this.record.type === "local-two"
+            ? name + " win chance " + percent + (lead ? " · " + lead : "")
+            : (lead ? lead + " · win chance " : name + " win chance ") + percent;
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 6V50");
@@ -722,7 +749,7 @@ class AnalysisBoard {
                     step.textContent = label;
                     line.appendChild(step);
                 });
-                button.title = "Your win chance " + chance.textContent + (share ? " · " + looked.textContent : "") +
+                button.title = this.sideName("human", true) + " win chance " + chance.textContent + (share ? " · " + looked.textContent : "") +
                     " · " + text.join(" · ");
                 button.append(chance, looked, line);
                 button.onclick = e => {

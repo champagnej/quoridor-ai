@@ -21,11 +21,14 @@ function recordMap(record) {
     return m.side === 2 ? Maps.rotate(m.map) : m.map;
 }
 
-function replay(record, Referee = Game) {
+function replay(record, Referee) {
     const map = recordMap(record);
     // A map game whose record has no fences used the map's fence counts.
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
-    const game = new Referee(record.humanFirst, false, fences, map, record.headStart);
+    const four = record.type === "local-four" || record.type === "local-hill";
+    Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
+    const game = four ? new Referee(record.type)
+        : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
         if (game.winner !== null || !game.doMove(move, true)) {
@@ -34,6 +37,12 @@ function replay(record, Referee = Game) {
         positions.push(Referee.clone(game));
     }
     return positions;
+}
+
+// Scores use the bottom side's perspective, independent of who controls either pawn.
+function sideMoves(record, positions) {
+    if (record.type !== "local-two") return record.moves;
+    return record.moves.map((move, ply) => ({...move, by: positions[ply].pawnOfTurn.isHumanSide ? "human" : "bot"}));
 }
 
 function mistakeMark(before, after, by) {
@@ -118,9 +127,9 @@ function score({bot, Q, random}, game, seed, depth = 6) {
         for (const line of lines) line.winRate = Number(wins(line.moves[0]));
         if (exact.moverWins && !lines.some(line => wins(line.moves[0]))) lines.unshift({moves: [bestMove], visits: 0, winRate: 1});
     }
-    const humanChance = game.pawnOfTurn.isHumanPlayer ? winRate : 1 - winRate;
+    const humanChance = game.pawnOfTurn.isHumanSide ? winRate : 1 - winRate;
     // Lines show your chance too, like the summary above them, whoever is to move.
-    for (const line of lines) line.humanChance = game.pawnOfTurn.isHumanPlayer ? line.winRate : 1 - line.winRate;
+    for (const line of lines) line.humanChance = game.pawnOfTurn.isHumanSide ? line.winRate : 1 - line.winRate;
     return {bestMove, winRate, humanChance, lines, solved};
 }
 
@@ -140,9 +149,9 @@ function locked(game) {
 // from move 31 to 39; the last turn is where the loser lost it. Unlocked stretches have no verdict and no swings yet.
 function turningPoints(positions, moves) {
     const humanWins = positions.map(game => {
-        if (game.winner) return game.winner.isHumanPlayer;
+        if (game.winner) return game.winner.isHumanSide;
         const exact = locked(game);
-        return exact ? exact.moverWins === game.pawnOfTurn.isHumanPlayer : undefined;
+        return exact ? exact.moverWins === game.pawnOfTurn.isHumanSide : undefined;
     });
     const swings = [];
     moves.forEach(({by, move}, i) => {
@@ -237,7 +246,7 @@ const LEAD_SEARCHES = 2000;
 function lead(game, searches = LEAD_SEARCHES) {
     const Any = node ? require("./engine-any.js") : root.QEngineAny;
     const {Bot} = node ? require("./bot.js") : root.QBot;
-    const you = game.board.pawns.findIndex(pawn => pawn.isHumanPlayer);
+    const you = game.board.pawns.findIndex(pawn => pawn.isHumanSide);
     if (you < 0 || game.winner !== null) return null;
     let seed = 1;
     const rand = () => {
@@ -375,6 +384,11 @@ async function packGame(record, player = null) {
     const data = {v: 1, t: record.started, l: record.level, n: record.levelName || null, f: record.fences || null,
         h: record.headStart || 0, hf: !!record.humanFirst, r: record.result || null, rs: record.resigned ? 1 : 0,
         m: record.map || null, p: player || record.player || null, mv: packMoves(record.moves)};
+    if (record.type?.startsWith("local-")) {
+        data.mode = record.type;
+        data.flip = !!record.flipEachTurn;
+        data.by = record.moves.map(m => m.by.slice(-1)).join("");
+    }
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     if (typeof CompressionStream === "undefined") return "0" + toBase64url(bytes);
     return "1" + toBase64url(await squeeze(bytes, new CompressionStream("deflate-raw")));
@@ -385,14 +399,19 @@ async function unpackGame(packed) {
     if (packed[0] === "1") bytes = await squeeze(bytes, new DecompressionStream("deflate-raw"));
     else if (packed[0] !== "0") throw new Error("unknown game link");
     const d = JSON.parse(new TextDecoder().decode(bytes));
+    const moves = unpackMoves(d.mv || "");
+    if (d.mode?.startsWith("local-")) moves.forEach((m, i) => { m.by = "player" + d.by[i]; });
     return {id: "shared-" + String(d.t || "game").replace(/[:.]/g, "-"), started: d.t, level: d.l, levelName: d.n,
         fences: d.f, headStart: d.h, humanFirst: d.hf, result: d.r, resigned: !!d.rs, map: d.m, player: d.p,
-        moves: unpackMoves(d.mv || ""), shared: true};
+        type: d.mode, flipEachTurn: !!d.flip, moves, shared: true};
 }
 
 // A saved game's board and fences for the Games list (his ask, 2026-12-05: "how do i see which one is called"):
 // "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
 function boardLabel(record) {
+    if (record.type === "local-four" || record.type === "local-hill") {
+        return {board: "9×9", fences: "5 fences each"};
+    }
     const map = recordMap(record), size = map ? map.size : 9, width = map ? map.width || map.size : 9;
     const name = map ? String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "") : "Standard";
     const own = map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : {human: 10, bot: 10};
@@ -402,7 +421,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

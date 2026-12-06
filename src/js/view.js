@@ -117,6 +117,10 @@ class View {
         this.aiDevelopMode = aiDevelopMode;
 
         this._game = null;
+        this.labs = labsOn();
+        this.setupType = "bot";
+        this.playerStrips = ["top", "bottom"].map(side => document.querySelector(".player_panel." + side));
+        this.localStart = document.getElementById("play_local");
         this.progressBarIntervalId = null;
         this.aiLevel = null;
         this.numOfMCTSSimulations = null;
@@ -127,7 +131,7 @@ class View {
         this.htmlBoardTable = document.getElementById("board_table");
         this.htmlBoardTable.addEventListener("click", e => this.snapToGroove(e), true);
         View.buildBoard(this.htmlBoardTable, 9);
-        this.htmlPawns = [0, 1].map(i => {
+        this.htmlPawns = [0, 1, 2, 3].map(i => {
             const pawn = document.createElement("div");
             pawn.id = "pawn" + i;
             pawn.className = "pawn pawn" + i + " hidden";
@@ -315,6 +319,21 @@ class View {
             this._renderWinChance();
         };
         this.setChallenge(false);
+        if (this.labs) {
+            const picker = document.getElementById("ng_game_type");
+            picker.hidden = false;
+            this.modeTrack = new SlideTrack(picker, ["Vs bot", "2 players", "4 players"], i =>
+                this.selectGameType(["bot", "local-two", "local-four"][i]));
+            this.modeTrack.set(0);
+            this.flipSetting = document.getElementById("ng_flip");
+            this.hillSetting = document.getElementById("ng_hill");
+            try { this.flipSetting.checked = localStorage.getItem("quoridorFlipLocal") === "1"; } catch (e) { /* storage blocked */ }
+            this.flipSetting.onchange = () => {
+                try { localStorage.setItem("quoridorFlipLocal", this.flipSetting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
+            };
+            this.hillSetting.onchange = () => this.selectGameType("local-four");
+            this.localStart.onclick = () => this.startLocalGame();
+        }
 
         this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
 
@@ -347,7 +366,9 @@ class View {
         const nameInput = document.getElementById("player_name_input");
         nameInput.placeholder = "Guest " + GameRecorder.guest().slice(0, 4);
         nameInput.value = GameRecorder.player() || "";
-        const showName = () => { document.querySelector(".player_panel.bottom .player_name").textContent = GameRecorder.player() || "You"; };
+        const showName = () => {
+            if (!this.isLocalGame()) this.playerStrips[1].querySelector(".player_name").textContent = GameRecorder.player() || "You";
+        };
         nameInput.addEventListener("input", () => { GameRecorder.setPlayer(nameInput.value); showName(); });
         nameInput.addEventListener("change", () => { nameInput.value = GameRecorder.setPlayer(nameInput.value); showName(); });
         // Tap your own name under the board to change it (his ask, 2026-12-05: "can you make it easy to change your name
@@ -355,7 +376,7 @@ class View {
         // field saves, Esc cancels, and an empty name goes back to "You". A shared game's sender isn't editable.
         const nameSpan = document.querySelector(".player_panel.bottom .player_name");
         nameSpan.addEventListener("click", () => {
-            if (this.sharedName || nameSpan.hidden) return;
+            if (this.isLocalGame() || this.sharedName || nameSpan.hidden) return;
             const field = document.createElement("input");
             Object.assign(field, {type: "text", className: "player_name_edit", value: GameRecorder.player() || "",
                 placeholder: "Your name", maxLength: 30, autocomplete: "nickname", enterKeyHint: "done"});
@@ -505,41 +526,71 @@ class View {
         View.buildBoard(this.htmlBoardTable, size, width);
 
         for (const wall of this.htmlBoardTable.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
-        for (const pawn of this.htmlPawns) pawn.classList.toggle("hidden", game === null);
+        this.markGameGoals(game);
+    }
 
-        // The strip above the board shows the pawn that starts at the top (the AI), the strip below shows you.
-        const top = game && !game.board.pawns[0].isHumanSide ? 0 : 1;
-        const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
-        this.htmlStrip = {};
-        this.htmlWallNum = {};
-        [top, 1 - top].forEach((pawnIndex, i) => {
-            const strip = strips[i];
-            for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
-                el.classList.remove("pawn0", "pawn1");
-                el.classList.add("pawn" + pawnIndex);
-            }
-            this.htmlStrip["pawn" + pawnIndex] = strip;
-            this.htmlWallNum["pawn" + pawnIndex] = strip.querySelector(".wall_num");
-        });
-        strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
-        // A shared game in Analysis names the sender (or "Player"), not you (his catch, 2026-12-05: Kevin's game said "You").
-        const myName = strips[1].querySelector(".player_name");
-        myName.textContent = this.sharedName || GameRecorder.player() || "You";
-        myName.classList.toggle("shared", !!this.sharedName);
-        myName.title = this.sharedName ? "" : "Change your name";
+    isLocalGame(game = this.game) {
+        return !!game?.type?.startsWith("local-");
+    }
 
-        // Goal colors follow the pawns when you change which one moves first.
-        const humanIsLight = game && game.board.pawns[0].isHumanSide;
-        this.htmlBoardTable.classList.toggle("human_light", !!humanIsLight);
-        this.htmlBoardTable.classList.toggle("human_dark", !!game && !humanIsLight);
-        const goals = QMaps.defaultGoals(size, width);
-        if (game) {
-            for (const p of game.board.pawns) {
-                if (p.goals) goals[p.isHumanSide ? "bottom" : "top"] = p.goals;
+    static pawnColor(game, index) {
+        return game?.board.pawns.length === 4 ? [0, 2, 1, 3][index] : index;
+    }
+
+    static pawnName(type, index) {
+        return (type === "local-two" ? ["White", "Black"] : ["White", "Green", "Black", "Blue"])[index];
+    }
+
+    markGameGoals(game) {
+        const table = this.htmlBoardTable, size = game?.size ?? 9, width = game?.width ?? size;
+        const four = game?.board.pawns.length === 4;
+        for (const cell of table.querySelectorAll(".goal0, .goal1, .goal2, .goal3, .goal_center")) {
+            cell.classList.remove("goal0", "goal1", "goal2", "goal3", "goal_center");
+        }
+        const humanIsLight = game?.board.pawns[0].isHumanSide;
+        table.classList.toggle("human_light", !four && (!game || !!humanIsLight));
+        table.classList.toggle("human_dark", !four && !!game && !humanIsLight);
+        const goals = four ? {bottom: [], top: []} : QMaps.defaultGoals(size, width);
+        if (!four && game) {
+            for (const p of game.board.pawns) if (p.goals) goals[p.isHumanSide ? "bottom" : "top"] = p.goals;
+        }
+        View.markSquares(table, game?.barriers ?? [], goals);
+        if (four) {
+            for (const pawn of game.board.pawns) for (const [r, c] of pawn.goals) {
+                table.rows[r * 2].cells[c * 2].classList.add(game.type === "local-hill" ? "goal_center" : "goal" + pawn.index);
             }
         }
-        View.markSquares(this.htmlBoardTable, game?.barriers ?? [], goals);
     }
+
+    renderPlayers() {
+        const game = this.game, four = game?.board.pawns.length === 4, local = this.isLocalGame();
+        const table = this.htmlBoardTable;
+        const flipped = !!game?.flipEachTurn && !this.analysis?.positions && !(game.winner ?? game.pawnOfTurn).isHumanSide;
+        table.classList.toggle("flipped", flipped);
+        table.closest(".app").classList.toggle("four_players", four);
+        const strips = [...this.playerStrips, document.getElementById("player_green"), document.getElementById("player_blue")];
+        strips[2].hidden = strips[3].hidden = !four;
+        const originalTop = game && !game.board.pawns[0].isHumanSide ? 0 : 1;
+        const top = flipped ? 1 - originalTop : originalTop;
+        this.htmlWallNum = [];
+        (four ? [2, 0, 1, 3] : [top, 1 - top]).forEach((index, i) => {
+            const strip = strips[i], name = strip.querySelector(".player_name");
+            for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
+                el.classList.remove("pawn0", "pawn1", "pawn2", "pawn3");
+                el.classList.add("pawn" + View.pawnColor(game, index));
+            }
+            name.textContent = local ? View.pawnName(game.type, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
+                : this.sharedName || GameRecorder.player() || "You";
+            name.classList.toggle("shared", local || !!this.sharedName);
+            name.title = i === 1 && !local && !this.sharedName ? "Change your name" : "";
+            const active = !!game && game.winner === null && game.pawnIndexOfTurn === index;
+            strip.classList.toggle("active", active);
+            if (local && active) strip.setAttribute("aria-current", "true");
+            else strip.removeAttribute("aria-current");
+            this.htmlWallNum[index] = strip.querySelector(".wall_num");
+        });
+    }
+
     get game() {
         return this._game;
     }
@@ -624,9 +675,14 @@ class View {
     // unfinished games piled up).
     // White moves first and plays a map's bottom piece as drawn; Black plays its top piece, so the map is turned
     // around (side 2) to put your piece at the bottom of the screen (his call, 2026-12-05: "white goes first").
-    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, botPick = null) {
+    startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, botPick = null, options = {}) {
+        const local = !!options.type;
+        const four = local && options.type !== "local-two";
         const side = isHumanPlayerFirst ? 1 : 2;
-        if (this.gameInProgress()) this.controller.resign();
+        if (this.gameInProgress()) {
+            if (this.controller.isLocalGame()) this.controller.abort();
+            else this.controller.resign();
+        }
         this.welcomed?.();
         // The first two games show how to move under the status line.
         try {
@@ -640,13 +696,13 @@ class View {
         // Challenge the bot always plays Expert, whatever level is picked (his call, 2026-12-04: "yeah it should always play
         // expert"), so every win there is a real result against the strongest bot.
         if (botPick) [this.gameLevel, numOfMCTSSimulations] = this.levelOptions.expert_level;
-        else this.gameLevel = this.aiLevel;
+        else this.gameLevel = local ? null : this.aiLevel;
         this.humanFirst = isHumanPlayerFirst;
         // Counts and head start are White's and Black's; the controller turns the counts into yours and the bot's.
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, {...this.fences}, this.mapEditor.map, side,
-            View.humanHeadStart(this.headStart, side));
         // Challenge the bot always plays Casual, since the taunt promises takebacks and its thought process.
-        this.setCompetitive(!botPick && this.competitive);
+        this.setCompetitive(!local && !botPick && this.competitive);
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, four ? null : {...this.fences},
+            four ? null : this.mapEditor.map, side, four ? 0 : View.humanHeadStart(this.headStart, side), options);
         if (this.gameCompetitive && this.controller.recorder?.rec) {
             this.controller.recorder.rec.competitive = true;
             this.controller.recorder.save();
@@ -658,6 +714,36 @@ class View {
             this.controller.recorder.save();
         }
         this.render();
+    }
+
+    selectGameType(type) {
+        if (type !== "bot") this.cancelBotPick?.();
+        this.setupType = type;
+        const local = type !== "bot", four = type === "local-four";
+        this.modeTrack.set(four ? 2 : local ? 1 : 0);
+        this.setChallenge(false);
+        this.htmlNewGameBox.dataset.gameType = type;
+        document.getElementById("ng_local_actions").hidden = !local;
+        document.getElementById("ng_flip_setting").hidden = type !== "local-two";
+        document.getElementById("ng_hill_setting").hidden = !four;
+        const rules = document.getElementById("ng_four_rules");
+        rules.hidden = !four;
+        rules.textContent = this.hillSetting.checked ? "First to the center wins. 5 fences each."
+            : "Race to the opposite edge. 5 fences each.";
+        this.localStart.disabled = !four && !this.mapStartable;
+        this.previewMap();
+    }
+
+    startLocalGame() {
+        const four = this.setupType === "local-four";
+        const type = four && this.hillSetting.checked ? "local-hill" : this.setupType;
+        this.startNewGame(true, null, null, {type, flipEachTurn: !four && this.flipSetting.checked});
+    }
+
+    playSelectedMap() {
+        if (this.setupType === "local-four") this.selectGameType("local-two");
+        if (this.setupType === "local-two") this.startLocalGame();
+        else this.startNewGame(this.humanFirst ?? true, this.numOfMCTSSimulations);
     }
 
     // The bot picks its side (his idea, 2026-12-04: "I design a map however I want... the bot looks and sees which side
@@ -684,10 +770,18 @@ class View {
         const options = [true, false].map(humanFirst => ({humanFirst, side: humanFirst ? 1 : 2}));
         document.getElementById("map_import_status").textContent = "";
         button.disabled = true;
+        const pick = new AbortController();
+        this.cancelBotPick = () => pick.abort();
         const look = (list, searches) => Promise.all(list.map(o => new Promise(resolve => {
             let worker;
-            const done = humanChance => { if (worker) worker.terminate(); resolve({...o, humanChance}); };
+            const cancel = () => done(0.5);
+            const done = humanChance => {
+                pick.signal.removeEventListener("abort", cancel);
+                if (worker) worker.terminate();
+                resolve({...o, humanChance});
+            };
             try { worker = new Worker("js/analysis-worker.js"); } catch (e) { done(0.5); return; }
+            pick.signal.addEventListener("abort", cancel, {once: true});
             worker.onmessage = ({data}) => done(data.humanChance);
             worker.onerror = () => done(0.5);
             worker.postMessage({humanFirst: o.humanFirst, fences: fencesFor(o.side), map: map ? {map, side: o.side} : null,
@@ -697,6 +791,7 @@ class View {
         (async () => {
             label.textContent = "The bot is picking its side…";
             const quick = (await look(options, QAnalysis.QUICK_SEARCHES)).sort(byChance);
+            if (pick.signal.aborted) return;
             let results = quick, best = quick[0];
             const close = quick.filter(o => o.humanChance - best.humanChance < View.SIDE_PICK_CLOSE);
             if (symmetric && close.length > 1) {
@@ -704,12 +799,17 @@ class View {
             } else if (close.length > 1) {
                 label.textContent = "A close call, thinking longer…";
                 results = (await look(options, QAnalysis.DEEP_SEARCHES)).sort(byChance);
+                if (pick.signal.aborted) return;
                 best = results[0];
             }
             button.disabled = false;
             this.startNewGame(best.humanFirst, this.numOfMCTSSimulations,
                 {botChance: 1 - best.humanChance, options: results, symmetric});
-        })().catch(() => { button.disabled = false; label.textContent = "Accept the challenge"; });
+        })().catch(() => {}).finally(() => {
+            this.cancelBotPick = null;
+            button.disabled = !this.mapStartable;
+            this.setChallenge(this.challenge);
+        });
     }
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
@@ -717,9 +817,13 @@ class View {
         for (const box of [this.htmlAboutBox, this.htmlNewGameBox, this.htmlResultBox]) box.classList.add("hidden");
         View.removePreviousFadeInoutBox();
         this.resultShownAt = null;
+        if (this.labs) {
+            this.hillSetting.checked = record.type === "local-hill";
+            this.selectGameType(GameRecorder.isLocal(record) && record.type !== "local-two" ? "local-four" : record.type ?? "bot");
+        }
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
         this.humanFirst = record.humanFirst;
-        this.setCompetitive(!!record.competitive);
+        this.setCompetitive(!GameRecorder.isLocal(record) && !!record.competitive);
         // A saved game this version can't replay opens New game instead of a blank screen (v1.0.0 code review).
         try {
             this.controller.resumeGame(record);
@@ -754,7 +858,7 @@ class View {
     // exact once they can't change anything; the win chance next to it is the bot's guess that counts them.
     // An earlier version read the lead off the win chance, and it said "10+ moves behind" when he was 3 behind.
     static raceLead(game) {
-        const you = game.board.pawns.find(p => p.isHumanPlayer), bot = game.board.pawns.find(p => !p.isHumanPlayer);
+        const you = game.board.pawns.find(p => p.isHumanSide), bot = game.board.pawns.find(p => !p.isHumanSide);
         if (!you || !bot || game.winner !== null) return null;
         // Walk it out with real pawn moves, so jumps count (his 5x5 game: a jump turned "1 ahead" into a loss).
         const g = Game.clone(game);
@@ -767,7 +871,7 @@ class View {
         }
         if (g.winner === null) return null;
         const loser = g.board.pawns.find(p => p !== g.winner), left = g.distancesToGoal(loser)[loser.position.row][loser.position.col];
-        return g.winner.isHumanPlayer ? left : -left;
+        return g.winner.isHumanSide ? left : -left;
     }
 
     static raceLabel(game) {
@@ -1001,24 +1105,40 @@ class View {
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
         if (game && (game.winner === null && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;
+        const table = this.htmlBoardTable;
+        table.classList.remove("flipped");
+        this.htmlPawns.forEach(pawn => pawn.classList.add("hidden"));
+        if (hover === undefined && this.setupType === "local-four" && this.mapEditor.list.hidden) {
+            const preview = new FourPlayerGame(this.hillSetting.checked ? "local-hill" : "local-four");
+            View.buildBoard(table, preview.size);
+            this._removePreviousRender();
+            for (const wall of table.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
+            this.markGameGoals(preview);
+            this._renderPawnPositions(preview);
+            return;
+        }
         const shown = hover === undefined ? this.mapEditor.map : hover;
         const map = shown ? QMaps.clean(shown) : null;
         const fences = hover === undefined ? this.fences : map ? {human: map.walls.bottom, bot: map.walls.top} : this.standardFences;
-        const size = map?.size ?? 9, width = map?.width ?? size, table = this.htmlBoardTable;
+        const size = map?.size ?? 9, width = map?.width ?? size;
         View.buildBoard(table, size, width);
         this._removePreviousRender();
         for (const el of table.querySelectorAll(".horizontal_wall, .vertical_wall")) el.remove();
         table.classList.add("human_light");
         table.classList.remove("human_dark");
+        for (const cell of table.querySelectorAll(".goal0, .goal1, .goal2, .goal3, .goal_center")) {
+            cell.classList.remove("goal0", "goal1", "goal2", "goal3", "goal_center");
+        }
         View.markSquares(table, map?.barriers ?? [], map?.goals ?? QMaps.defaultGoals(size, width));
         for (const [t, r, c] of map?.fences ?? []) View.addWall(table, t, r, c, true);
         const mid = Math.floor(width / 2), starts = [map?.bottom ?? [size - 1, mid], map?.top ?? [0, mid]];
         starts.forEach(([r, c], i) => {
+            this.htmlPawns[i].classList.remove("pawn0", "pawn1", "pawn2", "pawn3");
+            this.htmlPawns[i].classList.add("pawn" + i);
             table.rows[r * 2].cells[c * 2].appendChild(this.htmlPawns[i]);
             this.htmlPawns[i].classList.remove("hidden");
         });
-        const strips = [document.querySelector(".player_panel.top"), document.querySelector(".player_panel.bottom")];
-        strips.forEach((strip, i) => {
+        this.playerStrips.forEach((strip, i) => {
             for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
                 el.classList.remove("pawn0", "pawn1");
                 el.classList.add("pawn" + (1 - i));
@@ -1026,7 +1146,7 @@ class View {
             strip.classList.remove("active");
             View.renderFenceCount(strip.querySelector(".wall_num"), i ? fences.human : fences.bot);
         });
-        strips[0].querySelector(".player_name").textContent = this.aiLevel ? this.aiLevel + " AI" : "AI";
+        this.playerStrips[0].querySelector(".player_name").textContent = this.aiLevel ? this.aiLevel + " AI" : "AI";
         document.getElementById("win_chance").classList.add("hidden");
     }
 
@@ -1060,6 +1180,8 @@ class View {
 
     // With an empty My maps there is nothing to play, so the start buttons wait (dimmed, in place).
     setStartable(on) {
+        this.mapStartable = on;
+        this.localStart.disabled = !on && this.setupType !== "local-four";
         for (const id of ["play_first", "play_second", "play_bot_picks"]) {
             const b = document.getElementById(id);
             b.disabled = !on;
@@ -1237,8 +1359,13 @@ class View {
             : this.controller.botResigned ? level + " AI resigned. You win!"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
-        document.getElementById("result_analyze").hidden = !rec;
-        this.htmlResultBox.classList.toggle("unrated", !!rec && GameRecorder.isOdds(rec));
+        const local = this.isLocalGame(), four = this.game.board.pawns.length === 4;
+        if (local) document.getElementById("result_title").textContent = View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
+        const review = document.getElementById("result_analyze");
+        review.hidden = !rec;
+        review.textContent = four ? "Review game" : "Analyze game";
+        this.htmlResultBox.querySelector(".result_analyze_hint").hidden = four;
+        this.htmlResultBox.classList.toggle("unrated", local || !!rec && GameRecorder.isOdds(rec));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
     }
@@ -1250,8 +1377,10 @@ class View {
     measureDeviceSpeed() {
         let w;
         try { w = new Worker("js/bench-worker.js"); } catch (e) { return; }
+        this.speedWorker = w;
         w.onmessage = e => {
             w.terminate();
+            this.speedWorker = null;
             const rate = e.data && e.data.rate;
             if (!rate) return;
             self.QDeviceRate = rate;
@@ -1261,13 +1390,13 @@ class View {
             note.textContent = `This device runs the bot at about ${shown} positions a second, so Strong and Expert play weaker here than on a fast computer.`;
             note.classList.remove("hidden");
         };
-        w.onerror = () => w.terminate();
+        w.onerror = () => { w.terminate(); this.speedWorker = null; };
         w.postMessage({quick: true});
     }
 
     static winMargin(game) {
         if (game.winner === null) return null;
-        return game.winMargin();
+        return game.winMargin?.() ?? null;
     }
 
     showRating(value) {
@@ -1288,7 +1417,7 @@ class View {
             + " your pawn to see where it can go" + (canFence ? ", or the line between two squares to place a fence." : ".")
             + (this.instantMove || !canFence ? "" : " A fence waits for Confirm, or a second tap.")
             // What the bubble by your name means (fresh-visitor test, 2026-12-05: nothing said what the % was).
-            + (this.gameCompetitive || this.evalHidden ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
+            + (this.isLocalGame() || this.gameCompetitive || this.evalHidden ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
         hint.hidden = !show;
     }
 
@@ -1330,14 +1459,10 @@ class View {
         this.button.confirm.disabled = true;
         this.button.cancel.disabled = true;
         this._removePreviousRender();
+        this.renderPlayers();
         this._renderNumberOfLeftWalls();
-        if (this.game) {
-            this._renderPawnPositions();
-            this._renderWalls();
-        }
-        const turnIndex = this.game && this.game.winner === null ? this.game.pawnIndexOfTurn : -1;
-        this.htmlStrip.pawn0.classList.toggle("active", turnIndex === 0);
-        this.htmlStrip.pawn1.classList.toggle("active", turnIndex === 1);
+        this._renderPawnPositions(this.game);
+        if (this.game) this._renderWalls();
     }
 
     render() {
@@ -1347,8 +1472,9 @@ class View {
         if (this.game.winner !== null) {
             this.showFirstHint(null);
             const humanWon = this.game.winner.isHumanPlayer;
-            this.printMessage(this.controller.resigned ? "You resigned" : this.controller.botResigned ? this.gameLevel + " AI resigned"
-                : humanWon ? "You win!" : this.gameLevel + " AI wins");
+            this.printMessage(this.isLocalGame() ? View.pawnName(this.game.type, this.game.winner.index) + " wins!"
+                : this.controller.resigned ? "You resigned" : this.controller.botResigned ? this.gameLevel + " AI resigned"
+                    : humanWon ? "You win!" : this.gameLevel + " AI wins");
             // Open the result card once per finish (not again after "See the board").
             if (this.resultShownAt !== this.controller.gameHistory.length) {
                 this.resultShownAt = this.controller.gameHistory.length;
@@ -1364,9 +1490,11 @@ class View {
                 const canFence = this._renderValidNextWalls();
                 const extra = this.game.extraMoves?.[this.game.pawnIndexOfTurn];
                 this.showFirstHint(canFence);
-                this.printMessage((!canStep && !canFence ? "You have no legal move"
-                    : extra ? "Your turn, " + extra + (extra === 1 ? " extra move" : " extra moves") + " after this" : "Your turn")
-                    + this._pickNote());
+                const local = this.isLocalGame(), name = local && View.pawnName(this.game.type, this.game.pawnIndexOfTurn);
+                const turn = local ? name + " to move" : "Your turn";
+                this.printMessage((!canStep && !canFence ? (local ? name + " has no legal move" : "You have no legal move")
+                    : extra ? turn + ", " + extra + (extra === 1 ? " extra move" : " extra moves") + " after this" : turn)
+                    + (local ? "" : this._pickNote()));
             } else {
                 this.showFirstHint(null);
                 this.printMessage(this.gameLevel + " AI is thinking" + this._pickNote());
@@ -1389,7 +1517,8 @@ class View {
         if (this.button.resign.dataset.label !== label) {
             this.disarmResign();
             this.button.resign.dataset.label = this.button.resign.textContent = label;
-            this.button.resign.title = label === "Abort" ? "Drop this game with no result (until you've made 3 moves)" : "Give up this game";
+            this.button.resign.title = label === "Abort" ? (this.isLocalGame() ? "End this game with no result"
+                : "Drop this game with no result (until you've made 3 moves)") : "Give up this game";
         }
         if (this.controller.canUndo() && !resigned) {
             this.button.undo.disabled = false;
@@ -1424,6 +1553,14 @@ class View {
     // Keep showing the latest estimate while the bot thinks.
     _renderWinChance() {
         const el = document.getElementById("win_chance");
+        if (this.isLocalGame()) {
+            el.classList.add("hidden");
+            if (this.speedWorker) this.speedWorker.terminate();
+            this.speedWorker = null;
+            if (this.leadWork) this.leadWork.worker.terminate();
+            this.leadWork = null;
+            return;
+        }
         let chance = this.game.winner === null ? null : Number(this.game.winner.isHumanPlayer);
         const chances = this.controller.chances || [];
         for (let k = Math.min(this.controller.gameHistory.length, chances.length) - 1; k >= 0 && chance === null; k--) {
@@ -1484,17 +1621,24 @@ class View {
     }
 
     _renderNumberOfLeftWalls() {
-        for (const i of [0, 1]) {
+        for (const [i, wallNum] of this.htmlWallNum.entries()) {
             const left = this.game ? this.game.board.pawns[i].numberOfLeftWalls : 10;
             // The game's first position (Analysis has its own) says whether this side started unlimited.
             const first = (this.analysis?.positions ?? this.controller.gameHistory)?.[0];
-            View.renderFenceCount(this.htmlWallNum["pawn" + i], left, first ? first.board.pawns[i].numberOfLeftWalls : left);
+            View.renderFenceCount(wallNum, left, first?.board.pawns[i]?.numberOfLeftWalls ?? left);
         }
     }
 
-    _renderPawnPositions() {
-        this.htmlBoardTable.rows[this.game.board.pawns[0].position.row * 2].cells[this.game.board.pawns[0].position.col * 2].appendChild(this.htmlPawns[0]);
-        this.htmlBoardTable.rows[this.game.board.pawns[1].position.row * 2].cells[this.game.board.pawns[1].position.col * 2].appendChild(this.htmlPawns[1]);
+    _renderPawnPositions(game) {
+        this.htmlPawns.forEach((pawn, index) => {
+            const player = game?.board.pawns[index];
+            pawn.classList.toggle("hidden", !player);
+            if (!player) return;
+            pawn.classList.remove("pawn0", "pawn1", "pawn2", "pawn3");
+            pawn.classList.add("pawn" + View.pawnColor(game, index));
+            const {row, col} = player.position;
+            this.htmlBoardTable.rows[row * 2].cells[col * 2].appendChild(pawn);
+        });
     }
 
     pawnPicked() { return this.htmlBoardTable.classList.contains("pawn_picked"); }
@@ -1536,7 +1680,8 @@ class View {
         if (!drag.moved && Math.hypot(dx, dy) < 8) return;  // the carousel's threshold: a shaky tap is still a tap
         drag.moved = true;
         drag.pawn.classList.add("dragging");
-        drag.pawn.style.transform = `translate(${dx}px, ${dy}px)`;
+        const direction = this.htmlBoardTable.classList.contains("flipped") ? -1 : 1;
+        drag.pawn.style.transform = `translate(${direction * dx}px, ${direction * dy}px)`;
     }
 
     // A drop on a lit square moves there. A drop anywhere else snaps back and leaves the pawn picked. A plain click on
@@ -1570,7 +1715,7 @@ class View {
             if (!valid[r][c]) continue;
             const cell = this.htmlBoardTable.rows[r * 2].cells[c * 2];
             const shadow = document.createElement("div");
-            shadow.className = "pawn pawn" + game.pawnIndexOfTurn + " shadow";
+            shadow.className = "pawn pawn" + View.pawnColor(game, game.pawnIndexOfTurn) + " shadow";
             cell.appendChild(shadow);
             cell.classList.add("pawn_move");
             cell.onclick = click;
@@ -1612,10 +1757,11 @@ class View {
         const nearest = (lines, v) => lines.reduce((best, line, k) => Math.abs(v - line) < Math.abs(v - lines[best]) ? k : best, 0);
         const col = nearest(xs, e.clientX), row = nearest(ys, e.clientY);
         const across = Math.abs(e.clientY - ys[row]), along = Math.abs(e.clientX - xs[col]);
+        const direction = table.classList.contains("flipped") ? -1 : 1;
         // A horizontal fence lies on line `row`, centred on line `col`; the other choice slides it one square toward the finger.
         const tries = across <= along
-            ? [col, e.clientX < xs[col] ? col - 1 : col + 1].filter(j => j >= 0 && j < width - 1).map(j => ["h", row, j])
-            : [row, e.clientY < ys[row] ? row - 1 : row + 1].filter(i => i >= 0 && i < size - 1).map(i => ["v", i, col]);
+            ? [col, col + (e.clientX < xs[col] ? -direction : direction)].filter(j => j >= 0 && j < width - 1).map(j => ["h", row, j])
+            : [row, row + (e.clientY < ys[row] ? -direction : direction)].filter(i => i >= 0 && i < size - 1).map(i => ["v", i, col]);
         // Only the very middle of a square is left alone, so a tap on a pawn still does nothing.
         const pitch = table.rows[0].cells[0].getBoundingClientRect().width + table.rows[0].cells[1].getBoundingClientRect().width;
         if (Math.min(across, along) > 0.43 * pitch) return;
@@ -1767,7 +1913,7 @@ class View {
     enableUndoRedoButtonIfNecessary() {
         if (this.gameClosed() || this.gameCompetitive) return;
         const gameHistory = this.controller.gameHistory;
-        if (gameHistory !== null && gameHistory.length > 2) {
+        if (gameHistory !== null && this.controller.canUndo()) {
             this.button.undo.disabled = false;
         }
 

@@ -249,9 +249,9 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
     padding: max(8px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom));
 }
 .topbar { grid-area: top; }
-.player_panel.top { grid-area: opp; }
+.player_row.top { grid-area: opp; }
 #board_table_container { grid-area: board; }
-.player_panel.bottom { grid-area: you; }
+.player_row.bottom { grid-area: you; }
 #message_box { grid-area: msg; }
 .controls { grid-area: controls; }
 #new_game_box, #customize_box, #about_box { grid-area: setup; }
@@ -269,7 +269,7 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
     align-content: start;
     row-gap: 12px;
 }
-.app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) :is(.player_panel, #message_box, .controls) { display: none; }
+.app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) :is(.player_row, #message_box, .controls) { display: none; }
 /* New game holds the most, so its preview gives up a little more room: everything fits one phone screen (his rule). */
 .app:has(> #new_game_box:not(.hidden)) { --board-table-side-length: min(72vw, max(170px, calc(100svh - 630px)), 300px); }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #board_table_container { justify-self: center; }
@@ -343,6 +343,10 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 
 /* ---------- player strips ---------- */
 .player_panel { display: flex; align-items: center; gap: 8px; height: 36px; color: var(--muted); }
+.player_panel[hidden] { display: none; }
+.four_players .player_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.four_players .player_panel { gap: 6px; }
+.four_players .wall_pips { display: none; }
 .player_name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; transition: color 0.2s; }
 .player_panel.active .player_name { color: var(--text); }
 /* Your own name opens for editing on a tap. A computer shows a faint underline on hover, and nothing else. */
@@ -396,6 +400,8 @@ div.pawn {
 }
 div.pawn.pawn0 { background: var(--pawn-light); box-shadow: var(--pawn-light-shadow); }
 div.pawn.pawn1 { background: var(--pawn-dark); box-shadow: var(--pawn-dark-shadow); }
+div.pawn.pawn2 { background: var(--pawn-green); box-shadow: var(--pawn-light-shadow); }
+div.pawn.pawn3 { background: var(--pawn-blue); box-shadow: var(--pawn-dark-shadow); }
 div.pawn.shadow { opacity: 0.35; box-shadow: var(--symbol-light-shadow); cursor: pointer; }
 div.pawn.clicked { opacity: 0.75; }
 div.pawn.hidden { visibility: hidden; }
@@ -403,6 +409,18 @@ table .pawn { position: absolute; inset: 0; margin: auto; pointer-events: none; 
 td.pawn_move { cursor: pointer; }
 #board_table :is(.horizontal_wall, .vertical_wall) { pointer-events: none; }
 #board_table { margin: 0 auto; touch-action: manipulation; }
+#board_table.flipped { transform: rotate(180deg); }
+.app { --pawn-green: #91ab72; --pawn-blue: #527caa; }
+[data-theme="light"] .app { --pawn-green: #63874c; --pawn-blue: #426893; }
+#board_table :is(.goal0, .goal1, .goal2, .goal3, .goal_center) {
+    box-shadow: var(--goal-mark-top, 0 0 transparent), var(--goal-mark-right, 0 0 transparent),
+        var(--goal-mark-bottom, 0 0 transparent), var(--goal-mark-left, 0 0 transparent);
+}
+#board_table .goal0 { --goal-mark-top: inset 0 3px var(--pawn-light); }
+#board_table .goal1 { --goal-mark-right: inset -3px 0 var(--pawn-green); }
+#board_table .goal2 { --goal-mark-bottom: inset 0 -3px var(--pawn-dark); }
+#board_table .goal3 { --goal-mark-left: inset 3px 0 var(--pawn-blue); }
+#board_table .goal_center { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 div.horizontal_wall, div.vertical_wall {
     display: inline-block;
@@ -1283,6 +1301,14 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_more::after { content: "›"; display: inline-block; width: 1ch; margin-left: 2px; text-align: center; transition: transform .15s; }
 .ng_more[aria-expanded="true"]::after { transform: rotate(90deg); }
 .ng_more[hidden] { display: none; }
+
+#ng_game_type { margin-bottom: 8px; }
+#ng_local_actions { display: grid; gap: 8px; margin-top: 12px; }
+#ng_local_actions .setting { margin: 0; }
+#ng_local_actions .ng_hint { margin: 0; }
+:is(#ng_game_type, #ng_local_actions, #ng_local_actions *)[hidden] { display: none; }
+#new_game_box[data-game-type^="local-"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
+#new_game_box[data-game-type="local-four"] :is(.ng_map, #ng_settings) { display: none; }
 /* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My
    maps or Public, and opens the editor (his ask, 2026-12-05). */
 .map_custom { display: grid; gap: 6px; margin-top: 6px; }

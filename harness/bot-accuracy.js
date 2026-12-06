@@ -12,7 +12,7 @@ const versions = require("./bot-versions.json").apps;
 const dir = process.argv[2] || "games/remote", searches = Number(process.argv[3] || A.QUICK_SEARCHES);
 for (const file of fs.readdirSync(dir).filter(f => f.endsWith(".json")).sort()) {
     const record = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
-    if (!record.result || record.moves.length < 10) continue;
+    if ((record.type && record.type !== "bot") || !record.result || record.moves.length < 10) continue;
     let positions;
     try { positions = A.replay(record, Game); } catch (e) { continue; }
     const results = [];
