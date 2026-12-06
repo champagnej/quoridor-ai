@@ -233,6 +233,21 @@ class Customize {
         let blocked = false;
         for (const field of Customize.FIELDS) {
             const box = document.getElementById("look_" + field.key);
+            // Raised / Outlined is a sliding pill like the others (his ask, 2026-12-05: "make it consistent with the others").
+            if (!field.swatch) {
+                const values = field.options.map(([value]) => value);
+                this.tracks ??= {};
+                if (!this.tracks[field.key]) {
+                    box.classList.remove("segmented");
+                    this.tracks[field.key] = new SlideTrack(box, field.options.map(([, name]) => name), i => this.set(field.key, values[i]));
+                }
+                const off = values.map((value, i) => [i, value]).filter(([, value]) => value !== now[field.key]
+                    && !Customize.readable(this.probe({...now, [field.key]: value}))).map(([i]) => i);
+                if (off.length) blocked = true;
+                this.tracks[field.key].set(values.indexOf(now[field.key]), off);
+                continue;
+            }
+            this.wireDrag(box, field.key);
             box.replaceChildren();
             for (const [value, name] of field.options) {
                 const colors = this.probe({...now, [field.key]: value});
@@ -253,13 +268,44 @@ class Customize {
                     b.disabled = true;
                     blocked = true;
                 }
-                b.onclick = () => this.set(field.key, value);
+                b.dataset.value = value;
+                b.onclick = e => { if (e.detail === 0) this.set(field.key, value); };  // Enter or Space; pointers go through wireDrag
                 box.appendChild(b);
             }
             const label = document.querySelector(`[data-look-name="${field.key}"]`);
             if (label) label.textContent = field.options.find(([value]) => value === now[field.key])?.[1] ?? "";
         }
         this.note.hidden = !blocked;
+    }
+
+    // Press on a swatch row and drag: the ring follows the pointer from swatch to swatch, picking as it goes, and skips
+    // the crossed-out ones (his ask, 2026-12-05: "the only thing that needs changing is the drag feature to make it
+    // consistent with the others"). The row is rebuilt after each pick, so the swatch is found from the pointer's spot.
+    wireDrag(box, key) {
+        if (box.dataset.drag) return;
+        box.dataset.drag = "1";
+        let held = null;
+        const pickAt = e => {
+            const r = box.getBoundingClientRect(), y = Math.max(r.top + 1, Math.min(r.bottom - 1, e.clientY));
+            let best = null, far = Infinity;
+            for (const b of box.querySelectorAll("button:not(:disabled)")) {
+                const q = b.getBoundingClientRect();
+                const dx = Math.max(q.left - e.clientX, 0, e.clientX - q.right), dy = Math.max(q.top - y, 0, y - q.bottom);
+                const d = dx * dx + 4 * dy * dy;
+                if (d < far) { far = d; best = b; }
+            }
+            if (best && !best.classList.contains("selected")) this.set(key, best.dataset.value);
+        };
+        box.addEventListener("pointerdown", e => {
+            if (e.button !== 0) return;
+            held = e.pointerId;
+            try { box.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
+            pickAt(e);
+        });
+        box.addEventListener("pointermove", e => { if (held === e.pointerId) pickAt(e); });
+        const end = () => { held = null; };
+        box.addEventListener("pointerup", end);
+        box.addEventListener("pointercancel", end);
     }
 
     static paint(key, c) {

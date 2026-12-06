@@ -5,6 +5,13 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.103 (2026-12-05 6:44 PM)
+
+- **Theme's Fine-tune rows drag.** Press on Background, Board, Piece colors, Goal rows or Your fences and drag
+  across: the ring follows the pointer from swatch to swatch, picking as it goes, and skips the crossed-out ones.
+  Raised / Outlined slides and drags like the other pills. Each pick takes about 6 ms, so a fast sweep doesn't lag.
+- **Arrow keys on the side bar.** With Play, Theme or About focused, Up and Down open the place above or below.
+
 ## 0.17.102 (2026-12-05 6:40 PM)
 
 - **My maps starts empty, not with someone else's map.** With no maps of your own, Custom shows one "Create a map"

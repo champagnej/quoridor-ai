@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Fine-tune rows: "the only thing that needs changing is the drag feature" | shipped v0.17.103 (same look; drag picks as it goes, skips crossed-out; about 6 ms a pick) | none |
+| Side nav: "pressing up/down should go up to theme/play, or down" | shipped v0.17.103 (stops at the ends, skips Zen) | none |
 | Map fix B1: empty My maps shows "Create a map", no Corner run; start buttons wait | shipped v0.17.102 | none |
 | Map fix B2: growing the board leaves the start pawns behind | shipped v0.17.102 (edge and centre pawns follow) | none |
 | Map fix B3: delete confirm resets too fast; link half behind the bottom bar | shipped v0.17.102 (8 s countdown, real button) | none |

@@ -560,6 +560,12 @@ button.button.hidden, input.hidden { display: none; }
 .look_name { font-weight: 400; color: var(--text); }
 .look_name::before { content: "· "; color: var(--muted); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Raised / Outlined slides and drags like the other pills but keeps its own look (his ask, 2026-12-05: "keep the same
+   style and everything"). */
+#look_pieceStyle .slide_pill { background: var(--selected-bg); }
+#look_pieceStyle button.selected { color: var(--selected-text); }
+/* Swatch rows take a sideways drag; an up-and-down swipe still scrolls the page. */
+.swatches { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .look_swatch {
     position: relative;
     display: grid;

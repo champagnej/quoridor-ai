@@ -237,6 +237,18 @@ class View {
         // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
         // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
         const rail = document.querySelector(".rail");
+        // With a rail place focused, Up and Down move to the place above or below and open it, stopping at the ends (his ask,
+        // 2026-12-05: "pressing up/down should go up to theme/play, or down"). Zen is a mode, not a place, so it is skipped.
+        if (rail) rail.addEventListener("keydown", e => {
+            const dir = {ArrowUp: -1, ArrowDown: 1}[e.key], here = e.target.closest?.("button[data-go]");
+            if (!dir || !here || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const places = [...rail.querySelectorAll("button[data-go]")].filter(b => b.dataset.go !== "zen" && !b.hidden && b.offsetParent);
+            const next = places[places.indexOf(here) + dir];
+            e.preventDefault();
+            if (!next) return;
+            next.click();
+            next.focus();
+        });
         if (rail) rail.onclick = (e) => {
             let go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
