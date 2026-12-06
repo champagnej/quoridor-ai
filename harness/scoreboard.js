@@ -21,16 +21,26 @@ const MAP_SET = path.join(__dirname, "scoreboard-maps-v1.json");
 const OPENINGS = [null, 3200, 3201];
 const MAX_PLIES = 400;
 const PROTOCOL = 1;
+const SPRT_NULL = 0.50;
+const SPRT_GAIN = 0.53;
+const SPRT_ALPHA = 0.05;
+const SPRT_BETA = 0.05;
+const SPRT_LOWER = Math.log(SPRT_BETA / (1 - SPRT_ALPHA));
+const SPRT_UPPER = Math.log((1 - SPRT_BETA) / SPRT_ALPHA);
 const digest = data => createHash("sha256").update(data).digest("hex");
 
 function parseArgs(argv) {
     const args = {threads: 3, scale: 50, out: "log/scoreboard.jsonl"};
-    for (let i = 0; i < argv.length; i += 2) {
+    for (let i = 0; i < argv.length; i++) {
+        if (argv[i] === "--sprt") {
+            args.sprt = true;
+            continue;
+        }
         const key = argv[i].slice(2);
         if (!/^--(a|b|out|map|threads|scale)$/.test(argv[i]) || !argv[i + 1] || argv[i + 1].startsWith("--")) {
-            throw new Error("Use --a <bot> --b <bot> [--out <jsonl>] [--map <id>] [--threads 1-3] [--scale <number>]");
+            throw new Error("Use --a <bot> --b <bot> [--sprt] [--out <jsonl>] [--map <id>] [--threads 1-3] [--scale <number>]");
         }
-        args[key] = argv[i + 1];
+        args[key] = argv[++i];
     }
     args.threads = Number(args.threads);
     args.scale = Number(args.scale);
@@ -56,6 +66,45 @@ function jobsFor(entries) {
         OPENINGS.flatMap(seed => [0, 1].map(aSeat => ({
             id: `${id}/${variant}/${seed ?? "start"}/${aSeat}`, map: id, board, start, variant, seed, aSeat,
         })))));
+}
+
+function sprtLlr(counts) {
+    // Fishtest's expected-score model fits each hypothesis to the five pair
+    // buckets. A small pseudocount keeps empty buckets in the support.
+    const weights = counts.map(count => count || 0.001);
+    function likelihoodPenalty(target) {
+        const offsets = weights.map((_, i) => i / 4 - target);
+        let lo = -1 / (1 - target), hi = 1 / target;
+        // The constrained probabilities are proportional to weight/(1 + x*offset).
+        // The root makes their weighted mean equal to the target.
+        for (let step = 0; step < 50; step++) {
+            const x = (lo + hi) / 2;
+            const excess = weights.reduce((sum, weight, i) =>
+                sum + weight * offsets[i] / (1 + x * offsets[i]), 0);
+            if (excess > 0) lo = x;
+            else hi = x;
+        }
+        const x = (lo + hi) / 2;
+        return weights.reduce((sum, weight, i) => sum + weight * Math.log1p(x * offsets[i]), 0);
+    }
+    return likelihoodPenalty(SPRT_NULL) - likelihoodPenalty(SPRT_GAIN);
+}
+
+function sprtProgress(pairs, rows) {
+    const counts = [0, 0, 0, 0, 0];
+    const points = {B: 0, draw: 1, A: 2};
+    let games = 0, llr = 0, decision = null;
+    for (const [first, second] of pairs) {
+        const a = rows.get(first.id), b = rows.get(second.id);
+        if (!a || !b) break;
+        counts[points[a.winner] + points[b.winner]]++;
+        games += 2;
+        llr = sprtLlr(counts);
+        if (llr <= SPRT_LOWER) decision = "H0";
+        if (llr >= SPRT_UPPER) decision = "H1";
+        if (decision) break;
+    }
+    return {games, llr, decision};
 }
 
 function position(Game, {board, start, seed}) {
@@ -193,26 +242,46 @@ function acquire(file) {
     return () => fs.unlinkSync(lock);
 }
 
-async function runWorkers(data, jobs, threads, onRow) {
+async function runWorkers(data, batches, threads, onRow, stopAfterBatch) {
+    if (!batches.length) return;
     const workers = [];
-    let next = 0;
     try {
-        for (let i = 0; i < Math.min(threads, jobs.length); i++) workers.push(new Worker(__filename, {workerData: data}));
-        await Promise.all(workers.map(worker => new Promise((resolve, reject) => {
-            function dispatch() {
-                if (next >= jobs.length) resolve();
-                else worker.postMessage(jobs[next++]);
+        const workerCount = Math.min(threads, Math.max(...batches.map(batch => batch.length)));
+        for (let i = 0; i < workerCount; i++) workers.push(new Worker(__filename, {workerData: data}));
+        await new Promise((resolve, reject) => {
+            const idle = workers.slice();
+            let batch = 0, next = 0, failed = false;
+            function fail(error) {
+                failed = true;
+                reject(error);
             }
-            worker.on("error", reject);
-            worker.on("exit", code => reject(new Error("Scoreboard worker stopped: " + code)));
-            worker.on("message", row => {
-                try {
-                    onRow(row);
-                    dispatch();
-                } catch (error) { reject(error); }
-            });
+            function dispatch() {
+                if (failed) return;
+                if (next === batches[batch].length && idle.length === workers.length) {
+                    if (stopAfterBatch?.() || ++batch === batches.length) {
+                        resolve();
+                        return;
+                    }
+                    next = 0;
+                }
+                while (idle.length && next < batches[batch].length) {
+                    idle.pop().postMessage(batches[batch][next++]);
+                }
+            }
+            for (const worker of workers) {
+                worker.on("error", fail);
+                worker.on("exit", code => fail(new Error("Scoreboard worker stopped: " + code)));
+                worker.on("message", row => {
+                    if (failed) return;
+                    try {
+                        onRow(row);
+                        idle.push(worker);
+                        dispatch();
+                    } catch (error) { fail(error); }
+                });
+            }
             dispatch();
-        })));
+        });
     } finally {
         await Promise.all(workers.map(worker => worker.terminate()));
     }
@@ -239,19 +308,39 @@ async function main() {
     const begin = performance.now();
     try {
         const rows = resume(args.out, header, jobs);
-        console.log(`A ${args.a} vs B ${args.b} | ${jobs.length} games on ${entries.length} maps | ${rows.size} already done | ${args.threads} threads`);
-        await runWorkers({bots, scale: args.scale}, jobs.filter(job => !rows.has(job.id)), args.threads, row => {
+        const alreadyDone = rows.size;
+        const missing = batch => batch.filter(job => !rows.has(job.id));
+        const pairs = args.sprt ? jobs.filter(job => job.aSeat === 0).map((job, i) => [job, jobs[2 * i + 1]]) : [];
+        const threads = args.sprt ? Math.min(args.threads, 2) : args.threads;
+        let progress = args.sprt ? sprtProgress(pairs, rows) : null;
+        const batches = (args.sprt ? pairs : [jobs]).map(missing).filter(batch => batch.length);
+        console.log(`A ${args.a} vs B ${args.b} | ${jobs.length} games on ${entries.length} maps | ${alreadyDone} already done | up to ${threads} threads`);
+        const onRow = row => {
             fs.appendFileSync(args.out, JSON.stringify(row) + "\n");
             rows.set(row.id, row);
             if (rows.size % 10 === 0 || row.illegal) console.log(`${rows.size}/${jobs.length} games | ${row.id} ${row.winner}${row.illegal ? " by illegal move" : ""}`);
-        });
-        const {maps, aScore, interval, aWins, bWins, draws, illegal} = summarize(Array.from(rows.values()));
+        };
+        if (!progress?.decision) {
+            await runWorkers({bots, scale: args.scale}, batches, threads, onRow, args.sprt ? () => {
+                progress = sprtProgress(pairs, rows);
+                return progress.decision !== null;
+            } : null);
+        }
+        const reportRows = args.sprt ? jobs.slice(0, progress.games).map(job => rows.get(job.id)) : Array.from(rows.values());
+        const {maps, aScore, interval, aWins, bWins, draws, illegal} = summarize(reportRows);
         const percent = score => (score * 100).toFixed(1) + "%";
         for (const m of maps) console.log(`${m.map}: A ${m.A}, B ${m.B}, draws ${m.draw}, A score ${percent(m.score)}`);
         console.log(`Total: A ${aWins}, B ${bWins}, draws ${draws}, illegal ${illegal}`);
         console.log(`A score ${percent(aScore)} | rough 95% interval ${interval.map(percent).join("–")} | ${Math.round((performance.now() - begin) / 1000)} s`);
-        console.log("Verdict: " + (illegal ? "Illegal moves recorded, inspect the JSONL." :
-            interval[0] > 0.5 ? "A leads on this suite." : interval[1] < 0.5 ? "B leads on this suite." : "No clear lead on this suite."));
+        if (args.sprt) {
+            const decision = progress.decision === "H1" ? "H1 accepted (53% score)" :
+                progress.decision === "H0" ? "H0 accepted (50% score)" : "inconclusive at suite limit";
+            const score = percent((aWins + draws / 2) / progress.games);
+            console.log(`SPRT: ${progress.games}/${jobs.length} games evaluated (${rows.size - alreadyDone} newly played) | A pair score ${score} | LLR ${progress.llr.toFixed(3)} | ${decision}`);
+        } else {
+            console.log("Verdict: " + (illegal ? "Illegal moves recorded, inspect the JSONL." :
+                interval[0] > 0.5 ? "A leads on this suite." : interval[1] < 0.5 ? "B leads on this suite." : "No clear lead on this suite."));
+        }
         if (illegal) process.exitCode = 1;
     } finally {
         process.removeListener("exit", release);
@@ -267,4 +356,4 @@ if (!isMainThread) {
     main().catch(error => { console.error(error.stack); process.exitCode = 1; });
 }
 
-module.exports = {jobsFor, position, play, summarize, resume};
+module.exports = {jobsFor, position, play, summarize, resume, sprtLlr, sprtProgress};

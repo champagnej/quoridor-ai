@@ -10,7 +10,7 @@ const any = require("../src/js/engine-any.js");
 const {isLegal} = require("../harness/match.js");
 const {loadReferee} = require("../harness/map-start.js");
 const {build} = require("../harness/make-scoreboard-set.js");
-const {jobsFor, position, play, summarize, resume} = require("../harness/scoreboard.js");
+const {jobsFor, position, play, summarize, resume, sprtLlr, sprtProgress} = require("../harness/scoreboard.js");
 const set = require("../harness/scoreboard-maps-v1.json");
 const {Game} = loadReferee(path.resolve(__dirname, "../src/js"));
 
@@ -106,4 +106,41 @@ test("JSONL resume retains finished games and repairs a partial last write", t =
     assert.throws(() => resume(file, {...header, scale: 40}, jobs), /different scoreboard run/);
     fs.appendFileSync(file, JSON.stringify(row) + "\n");
     assert.throws(() => resume(file, header, jobs), /duplicate game/);
+});
+
+test("SPRT fits both score hypotheses to the five pair outcomes", () => {
+    assert.ok(Math.abs(sprtLlr([4, 10, 20, 10, 4]) - (-0.3177082644)) < 1e-9);
+    assert.ok(sprtLlr([4, 10, 20, 10, 20]) > 0);
+    assert.ok(sprtLlr([20, 10, 20, 10, 4]) < 0);
+});
+
+const sprtJobs = jobsFor(set.entries);
+const sprtPairs = sprtJobs.filter(job => job.aSeat === 0).map((job, i) => [job, sprtJobs[2 * i + 1]]);
+
+test("SPRT uses the contiguous prefix of complete seat swaps and scores draws as half a win", () => {
+    const rows = new Map();
+    const outcomes = [["B", "B"], ["B", "draw"], ["B", "A"], ["draw", "draw"], ["draw", "A"], ["A", "A"]];
+    for (let i = outcomes.length - 1; i >= 0; i--) {
+        for (const seat of [1, 0]) rows.set(sprtPairs[i][seat].id, {winner: outcomes[i][seat]});
+    }
+    const missing = sprtPairs[1][1].id;
+    rows.delete(missing);
+    assert.deepEqual(sprtProgress(sprtPairs, rows), {games: 2, llr: sprtLlr([1, 0, 0, 0, 0]), decision: null});
+    rows.set(missing, {winner: "draw"});
+    assert.deepEqual(sprtProgress(sprtPairs, rows), {games: 12, llr: sprtLlr([1, 1, 2, 1, 1]), decision: null});
+});
+
+test("SPRT stops at the first upper or lower crossing even with later games saved", () => {
+    const bound = Math.log(19);
+    for (const [winner, stop, decision] of [["A", 51, "H1"], ["B", 48, "H0"]]) {
+        const rows = new Map(sprtJobs.map((job, i) =>
+            [job.id, {winner: i < 2 * stop ? winner : (winner === "A" ? "B" : "A")}]));
+        const before = sprtProgress(sprtPairs.slice(0, stop - 1), rows);
+        const after = sprtProgress(sprtPairs, rows);
+        assert.equal(before.decision, null);
+        assert.ok(Math.abs(before.llr) < bound);
+        assert.equal(after.games, 2 * stop);
+        assert.equal(after.decision, decision);
+        assert.ok(decision === "H1" ? after.llr >= bound : after.llr <= -bound);
+    }
 });
