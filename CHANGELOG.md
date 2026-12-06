@@ -5,6 +5,12 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.110 (2026-12-05 7:21 PM)
+
+- **Goal squares stand out from the board.** On the default Walnut look, the near goal row was almost the same
+  brown as the plain squares. It is lighter now. Night, Paper and Card table had the same problem and got clearer
+  goal shades too. Fine-tune now crosses out any goal color too close to the squares.
+
 ## 0.17.109 (2026-12-05 7:16 PM)
 
 - **How to play stays its own tab.** Jason picked the version with every rule on one page, so the card-deck version

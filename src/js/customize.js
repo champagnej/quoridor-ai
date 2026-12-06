@@ -222,7 +222,7 @@ class Customize {
             : squares.every(sq => Customize.contrast(c["pawn-light"], sq) >= 1.2);
         const darkOk = squares.every(sq => Customize.contrast(c["pawn-dark"], sq) >= 2);
         const pawnsDiffer = Customize.contrast(c["pawn-light"], c["pawn-dark"]) >= 3;
-        const goalsOk = Customize.distance(c["goal-light"], c.cell) >= 15 && Customize.distance(c["goal-dark"], c.cell) >= 15;
+        const goalsOk = Customize.distance(c["goal-light"], c.cell) >= 40 && Customize.distance(c["goal-dark"], c.cell) >= 40;  // was 15 (12/5)
         const fencesOk = Customize.distance(c.wall, c.groove) >= 60 && Customize.distance(c.wall, c.cell) >= 60
             && Customize.distance(c.wall, c["map-wall"]) >= 60;
         return lightOk && darkOk && pawnsDiffer && goalsOk && fencesOk;

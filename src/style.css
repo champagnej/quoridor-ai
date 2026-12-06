@@ -180,6 +180,13 @@
 :root[data-goals="mint"]   { --goal-light: #d2ead4; --goal-dark: #86b290; }
 /* Moss matches Card table's felt (his ask, 2026-12-05: "a bit more greenish to match the game board theme"). */
 :root[data-goals="moss"]   { --goal-light: #c4dbb0; --goal-dark: #5f9a6c; }
+/* Goal squares must read as goals at a glance (his ask, 2026-12-05: "the square color looks too similar to the goal
+   color", "i can't even tell the difference in this theme"). On these boards a shade sat 17-42 away from the plain
+   squares (RGB distance). Every preset's pairing is now 45 or more, and Customize.readable() needs 40. */
+:root[data-board="walnut"][data-goals="honey"] { --goal-dark: #d4ad78; }
+:root[data-board="slate"][data-goals="sky"]    { --goal-dark: #5f7fa3; }
+:root[data-board="paper"][data-goals="cream"]  { --goal-light: #ecd9ad; --goal-dark: #cfc6b4; }
+:root[data-board="felt"][data-goals="moss"]    { --goal-dark: #4f8a5c; }
 :root[data-fences="amber"]      { --wall: #e9a23b; }
 :root[data-fences="terracotta"] { --wall: #b9572e; }
 :root[data-fences="ink"]        { --wall: #1c1b19; }
