@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| "can you make it easy to change your name like possibly by just clicking on it?" | shipped v1.0.5 (tap your name in the bottom strip to edit it in place; same name as ?from= and About > Settings; Enter or leaving saves, Esc cancels, empty goes back to "You"; a shared game's sender isn't editable; dotted underline on hover on a computer) | none |
 | Shared game (#g= link) said "You" for the sender's side (found opening Kevin's games, 12/5) | shipped v1.0.4 (the strip shows the sender's name, or "Player" when the link has none; back to "You" when Analysis closes) | none |
 | Welcome card one word wide on his iPhone's New game page (screenshot, 12/5) | shipped v1.0.3 (on a phone the card is centered on the screen at its own width, over a light dim) | none |
 | Review of 0.17.118 to 1.0.1 UI changes (Sol, read-only) | shipped v1.0.2 (6 of 6 findings fixed: stale rail drag, rail arrows leaking to the pager and Analysis, editor over Analysis lit nothing, swipe touch-action, desktop panel scroll reset, observer narrowed to the page elements) | none |

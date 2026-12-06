@@ -5,6 +5,11 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.5 (2026-12-05 11:06 PM)
+
+- **Tap your name under the board to change it.** Enter saves, Esc cancels, and an empty name goes back to "You".
+  It is the same name a tester link sets, so your games carry it from then on.
+
 ## 1.0.4 (2026-12-05 11:00 PM)
 
 - **A shared game names the player who sent it.** When you open a game from a shared link, the strip under the board
