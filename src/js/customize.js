@@ -15,19 +15,27 @@ class Customize {
         // Presets (his ask, 2026-12-05: "have like a presets... and then give the player to tune anything specifically
         // about those presets only if it bothers them"). The parts stay under Fine-tune ("i do like the board layouts").
         // He picked this layout, mini boards with Fine-tune folded under them, from three (12/5: "A is by far the cleanest").
-        // The presets are one sliding row like New game's (his ask, 2026-12-05: "make it consistent with the new game
-        // page"). Dragging along it tries each one on the whole page; letting go keeps it. The board is the preview.
+        // The cards slide like New game's rows (his ask, 2026-12-05: "i want the sliding function, but i liked what the
+        // cards showed"): the outline moves card to card, dragging along them tries each on the whole page, and letting
+        // go keeps it. The cards themselves are as before.
         const names = Customize.PRESETS.map(p => p.name);
+        // Quick clicks through the cards (his bug, 2026-12-05: "there's lag if you click through these quickly"): the
+        // outline moves at once, and only the last pick in a frame is applied.
         this.presetTrack = new SlideTrack(document.getElementById("look_presets"), names, i => {
-            if (this.trying && i === this.trying.from) this.restore(this.trying.look);  // dragged back to where it was
-            else this.applyPreset(Customize.PRESETS[i]);
+            const trying = this.trying;
             this.trying = null;
+            cancelAnimationFrame(this.pickFrame);
+            this.pickFrame = requestAnimationFrame(() => {
+                if (trying && i === trying.from) this.restore(trying.look);  // dragged back to where it was
+                else this.applyPreset(Customize.PRESETS[i]);
+            });
         }, i => {
             this.trying ??= {from: this.presetTrack.at, look: this.snapshot()};
-            this.fade();
             if (i === this.trying.from) this.restore(this.trying.look, false);
             else this.tryPreset(Customize.PRESETS[i]);
         });
+        this.presetTrack.el.classList.add("look_track");
+        this.presetTrack.buttons.forEach((b, i) => b.classList.add("look_preset", Customize.PRESETS[i].look.theme));
         this.fineOpen = false;
         this.fineToggle = document.getElementById("look_fine_toggle");
         this.fineToggle.onclick = () => {
@@ -56,13 +64,27 @@ class Customize {
     // A preset brings its own background (Walnut black, Night and Card table dark blue: his ask, 2026-12-05). Fine-tune can change it,
     // and the preset still counts as picked, since match() only checks light or dark.
     applyPreset(p) {
-        this.fade();
         for (const k of Customize.LOOK_KEYS) if (k !== "theme") this.root.dataset[k] = p.look[k];
         this.save();
         this.set("theme", p.look.theme);
     }
 
     static mode(theme) { return theme === "light" ? "light" : "dark"; }
+
+    // A small picture of a preset: goal rows, squares, both pawns and one of your fences, in its own colors.
+    static miniBoard(c) {
+        const step = 20, rects = [];
+        for (let r = 0; r < 5; r++) {
+            for (let col = 0; col < 5; col++) {
+                const fill = r === 0 ? c["goal-light"] : r === 4 ? c["goal-dark"] : c.cell;
+                rects.push(`<rect x="${4 + col * step}" y="${4 + r * step}" width="16" height="16" rx="1.5" fill="${fill}"/>`);
+            }
+        }
+        const ring = c.outlined === "1" ? ` stroke="${c["pawn-ring"]}" stroke-width="1.4"` : "";
+        return `<svg class="look_mini" viewBox="0 0 104 104" aria-hidden="true"><rect width="104" height="104" rx="6" fill="${c.groove}"/>`
+            + rects.join("") + `<rect x="24" y="40.5" width="36" height="3" rx="1" fill="${c.wall}"/>`
+            + `<circle cx="52" cy="32" r="6" fill="${c["pawn-dark"]}"/><circle cx="32" cy="72" r="6" fill="${c["pawn-light"]}"${ring}/></svg>`;
+    }
 
     // The look as it is now, to put back after a drag that ends where it started.
     snapshot() {
@@ -88,23 +110,24 @@ class Customize {
         for (const k of Customize.LOOK_KEYS) this.root.dataset[k] = p.look[k];
     }
 
-    // A short cross-fade when the page changes theme mid-drag, so sliding onto Paper (light) doesn't flash.
-    fade() {
-        this.root.classList.add("theme_fade");
-        clearTimeout(this.fadeTimer);
-        this.fadeTimer = setTimeout(() => this.root.classList.remove("theme_fade"), 400);
-    }
-
     renderPresets() {
         const {preset, edits} = this.match();
         this.box.classList.toggle("fine_open", this.fineOpen);
         this.fineToggle.textContent = (this.fineOpen ? "Hide fine-tune" : "Fine-tune") + (edits ? " · " + this.label() : "");
         this.fineToggle.setAttribute("aria-expanded", this.fineOpen);
-        if (!this.presetTrack.drag) this.presetTrack.set(Customize.PRESETS.indexOf(preset));
+        Customize.PRESETS.forEach((p, i) => {
+            const b = this.presetTrack.buttons[i];
+            if (!b.querySelector(".look_mini")) b.innerHTML = Customize.miniBoard(this.probe(p.look)) + `<span class="look_preset_name"></span>`;
+            b.querySelector(".look_preset_name").textContent = p.name + (p === preset && edits && edits <= 2 ? ", edited" : "");
+        });
+        // The outline shows only on an unedited preset, as before.
+        const at = Customize.PRESETS.indexOf(preset);
+        this.presetTrack.el.classList.toggle("no_pick", at < 0 || edits > 0);
+        if (!this.presetTrack.drag) this.presetTrack.set(Math.max(0, at));
     }
 
     render() {
-        this.renderParts();
+        if (this.fineOpen) this.renderParts();  // folded away, they wait until Fine-tune opens
         this.renderPresets();
     }
 
@@ -117,22 +140,54 @@ class Customize {
         return state;
     }
 
-    // The colors a state would give, read from the stylesheet. Attributes are swapped and put back in one go, so
-    // nothing paints in between.
+    // The colors a state would give, read from the stylesheet. Reading them off the page itself made the browser restyle
+    // the whole page each time, about 30 times per click (2 s on his laptop, 2026-12-05), so they are read in a hidden
+    // page holding only the stylesheet, and each answer is kept. Until that page loads, the real page answers.
     probe(state) {
         const keys = ["theme", ...Customize.FIELDS.map(f => f.key).filter(k => k !== "theme")];
-        const old = {};
-        for (const k of keys) old[k] = this.root.dataset[k];
-        for (const k of keys) this.root.dataset[k] = state[k];
-        const css = getComputedStyle(this.root), colors = {};
+        const id = keys.map(k => state[k] ?? "").join("|");
+        this.probed ??= new Map();
+        if (this.probed.has(id)) return this.probed.get(id);
+        const root = this.probeRoot(), own = root === this.root, old = {};
+        if (own) for (const k of keys) old[k] = root.dataset[k];
+        for (const k of keys) {
+            if (state[k] === undefined) delete root.dataset[k];
+            else root.dataset[k] = state[k];
+        }
+        const css = getComputedStyle(root), colors = {};
         for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
             colors[name] = css.getPropertyValue("--" + name).trim();
         }
-        for (const k of keys) {
-            if (old[k] === undefined) delete this.root.dataset[k];
-            else this.root.dataset[k] = old[k];
-        }
+        if (own) {
+            for (const k of keys) {
+                if (old[k] === undefined) delete root.dataset[k];
+                else root.dataset[k] = old[k];
+            }
+        } else this.probed.set(id, colors);
         return colors;
+    }
+
+    probeRoot() {
+        if (this.probePage) return this.probePage;
+        if (!this.probeFrame && document.body) {
+            const frame = this.probeFrame = document.createElement("iframe"), sheet = document.querySelector('link[rel="stylesheet"][href*="style.css"]');
+            frame.setAttribute("aria-hidden", "true");
+            frame.tabIndex = -1;
+            frame.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden;pointer-events:none";
+            document.body.appendChild(frame);
+            const doc = frame.contentDocument;
+            doc.open();
+            doc.write('<!doctype html><html><head><link rel="stylesheet"></head><body></body></html>');
+            doc.close();
+            const link = doc.querySelector("link");
+            link.onload = () => {
+                this.probePage = doc.documentElement;
+                this.probed = new Map();
+                this.render();
+            };
+            link.href = sheet ? sheet.href : "style.css";
+        }
+        return this.root;
     }
 
     static rgb(hex) {
@@ -240,10 +295,9 @@ class Customize {
     }
 
     // Back to the current mode's own look. The mode itself stays as chosen.
+    // Reset to default is Walnut, the new-player look (his pick, 2026-12-05).
     reset() {
-        for (const {key} of Customize.FIELDS) if (key !== "theme") delete this.root.dataset[key];
-        this.save();
-        this.render();
+        this.applyPreset(Customize.PRESETS.find(p => p.key === "walnut"));
     }
 }
 
@@ -257,15 +311,16 @@ Customize.IMPLIED = {
 // Walnut in its place.
 Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences"];
 Customize.PRESETS = [
-    {key: "maple", name: "Maple", note: "Maple squares, amber fences",
-        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
-    // Maple's look on the darker wood (his ask, 2026-12-05: "a player may reasonably prefer maple vs walnut").
+    // Walnut first: the look a new player starts on (his order and pick, 2026-12-05: "Walnut, Maple, Card table, Night,
+    // Paper", "I'd like Walnut to be default for a new player"). Maple's look on the darker wood.
     {key: "walnut", name: "Walnut", note: "Walnut squares, amber fences",
         look: {theme: "black", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
-    {key: "night", name: "Night", note: "Slate and navy, crimson fences",
-        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
+    {key: "maple", name: "Maple", note: "Maple squares, amber fences",
+        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
     {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
         look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "moss", fences: "amber"}},
+    {key: "night", name: "Night", note: "Slate and navy, crimson fences",
+        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
     // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
     {key: "paper", name: "Paper", note: "Ink on warm paper",
         look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},

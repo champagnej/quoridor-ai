@@ -132,11 +132,11 @@ class View {
             }, n => this.setFences(who, n), () => this.renderFencePicker());
         }
         this.headStartInput = document.getElementById("head_start_value");
-        this.headStartInput.oninput = () => {
-            this.headStart = Number(this.headStartInput.value);
+        View.smoothRange(this.headStartInput, () => {
+            this.headStart = Number(this.headStartInput.dataset.value);
             try { localStorage.setItem("quoridorColorHeadStart", this.headStart); } catch (e) { /* storage blocked */ }
             this.renderFencePicker();
-        };
+        });
         for (const row of document.querySelectorAll(".ng_setting")) View.wireSettingRow(row);
         this.mapEditor = new MapEditor(this);
         this.mapEditor.load();
@@ -146,17 +146,26 @@ class View {
         this.challenge = false;
         document.getElementById("play_first").onclick = () => this.startNewGame(true, this.numOfMCTSSimulations);
         document.getElementById("play_second").onclick = () => this.startNewGame(false, this.numOfMCTSSimulations);
-        const pick = document.getElementById("play_bot_picks");
+        // The card is its own Accept: the first tap shows the taunt and turns it into Accept the challenge in the same
+        // spot, the second starts the game, so a double click or double tap plays at once.
+        const pick = this.startButton = document.getElementById("play_bot_picks");
         pick.onclick = () => {
-            this.setChallenge(!this.challenge);
+            if (this.challenge) {
+                this.botPicksSide();
+                return;
+            }
+            this.setChallenge(true);
             pick.classList.remove("fresh");
-            // On a phone the taunt and Accept land below the fold, so bring them up.
-            if (this.challenge) this.startButton.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+            // On a phone I decline can sit below the fold, so bring it up, but only after a double tap's second tap
+            // would have landed, so the card never slides out from under it.
+            setTimeout(() => {
+                if (this.challenge) this.declineButton.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+            }, 400);
             try { localStorage.setItem("quoridorChallengeSeen", "1"); } catch (e) { /* storage blocked */ }
         };
         try { if (!localStorage.getItem("quoridorChallengeSeen")) pick.classList.add("fresh"); } catch (e) { /* storage blocked */ }
-        this.startButton = document.getElementById("ng_start");
-        this.startButton.onclick = () => this.botPicksSide();
+        this.declineButton = document.getElementById("ng_decline");
+        this.declineButton.onclick = () => this.setChallenge(false);
         // Casual (takebacks, the bot's read on show) or Competitive (neither until the game ends). His ask, 2026-12-05.
         try { this.competitive = localStorage.getItem("quoridorRules") === "competitive"; } catch (e) { this.competitive = false; }
         // The same sliding control as Bot level and Map (his ask, 2026-12-05: "for consistency").
@@ -429,7 +438,7 @@ class View {
     // - Fence counts belong to the map's sides, so the side it picks carries that side's count (his ask, 12/5: "an
     //   asymmetric map can be balanced by giving one color more starting fences... the bot considers this offset").
     botPicksSide() {
-        const button = this.startButton, label = button;
+        const button = this.startButton, label = button.querySelector(".ng_challenge_name");
         const map = this.mapEditor.map, f = this.fences, colorHead = this.headStart;
         // Each setup carries its color's fences and head start: White's as White, Black's as Black.
         const fencesFor = side => (side === 2 ? {human: f.bot, bot: f.human} : {human: f.human, bot: f.bot});
@@ -530,7 +539,7 @@ class View {
     // reasonable number i want"), 0 to 99, so he can step the bot from 20 fences toward unlimited.
     static wireFenceSlider(box, onChange) {
         const slider = box.querySelector("input[type=range]"), output = box.querySelector("output");
-        slider.oninput = () => onChange(View.FENCE_STEPS[Number(slider.value)]);
+        View.smoothRange(slider, i => onChange(View.FENCE_STEPS[i]));
         if (!output) return;  // New game types its counts in the value column instead
         output.tabIndex = 0;
         output.title = "Type a number, 0 to " + View.MAX_TYPED_FENCES;
@@ -580,7 +589,7 @@ class View {
         const output = box.querySelector("output");
         if (output) output.textContent = label;
         // A typed count past 20 rests the slider on 20, its last number; the far right stays ∞ only.
-        slider.value = unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20);
+        View.setRange(slider, unlimited ? View.FENCE_STEPS.length - 1 : Math.min(count, 20));
         slider.setAttribute("aria-valuetext", unlimited ? "unlimited" : label);
     }
 
@@ -600,12 +609,54 @@ class View {
         View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(black));
         const label = View.colorHeadStartLabel(this.headStart);
         document.getElementById("ng_head_value").textContent = label;
-        this.headStartInput.value = this.headStart;
+        View.setRange(this.headStartInput, this.headStart);
         this.headStartInput.setAttribute("aria-valuetext", label);
         // Odds and map games stay out of ratings; said on the value, not as a line of its own.
         const map = this.mapEditor.map, odds = this.headStart || white !== 10 || black !== 10;
         document.getElementById("ng_fences_typed").title = map ? "Map game, not rated" : odds ? "Odds game, not rated" : "";
         this.previewMap();
+    }
+
+    // A slider whose thumb glides with the pointer while its value moves in whole steps (his bug, 2026-12-05: "it'll
+    // switch rapidly between even and black +1 if you're in the middle... it doesn't feel smooth"). The value changes
+    // only once the thumb is well past halfway to the next step, so a shaky hand at a boundary doesn't flip it back and
+    // forth; letting go snaps the thumb onto the value. onValue gets the new value; input.dataset.value holds it.
+    static smoothRange(input, onValue) {
+        const step = Number(input.step) || 1, min = Number(input.min), max = Number(input.max);
+        input.step = "any";
+        input.dataset.step = step;
+        input.dataset.value = input.value;
+        const send = v => {
+            if (v === Number(input.dataset.value)) return;
+            input.dataset.value = v;
+            onValue(v);
+        };
+        input.addEventListener("input", () => {
+            const at = (Number(input.value) - min) / step, now = (Number(input.dataset.value) - min) / step;
+            if (Math.abs(at - now) >= 0.65) send(min + Math.round(at) * step);
+        });
+        const snap = () => {
+            delete input.dataset.held;
+            input.value = input.dataset.value;
+        };
+        input.addEventListener("pointerdown", () => { input.dataset.held = "1"; });
+        input.addEventListener("change", snap);
+        input.addEventListener("pointerup", snap);
+        input.addEventListener("pointercancel", snap);
+        input.addEventListener("keydown", e => {
+            const dir = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            const v = Math.max(min, Math.min(max, Number(input.dataset.value) + dir * step));
+            input.value = v;
+            send(v);
+        });
+    }
+
+    // Sets a smooth slider's value, leaving the thumb alone while it is held.
+    static setRange(input, v) {
+        input.dataset.value = v;
+        if (!input.dataset.held) input.value = v;
     }
 
     // A number typed in a New game value column. Each keystroke that makes a usable value applies it, so the slider
@@ -738,15 +789,18 @@ class View {
         document.getElementById("level_lock").hidden = !this.challenge;
     }
 
+    // Declining brings back the level picked before (renderLevel slides back to it).
     setChallenge(on) {
         this.challenge = on;
         this.htmlNewGameBox.classList.toggle("challenge", on);
-        const pick = document.getElementById("play_bot_picks");
+        const pick = this.startButton;
         pick.classList.toggle("selected", on);
-        pick.setAttribute("aria-pressed", on);
         document.getElementById("ng_taunt").hidden = !on;
-        this.startButton.hidden = !on;
-        if (!this.startButton.disabled) this.startButton.textContent = "Accept the challenge";
+        this.declineButton.hidden = !on;
+        if (!pick.disabled) {
+            pick.querySelector(".ng_challenge_name").textContent = on ? "Accept the challenge" : "Challenge the bot";
+            pick.querySelector("small").textContent = on ? "The bot picks the sides" : "Think you can win?";
+        }
         this.renderLevel();
     }
 

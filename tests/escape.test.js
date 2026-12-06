@@ -19,7 +19,7 @@ const edges = (w, h) => {
     return out.sort();
 };
 
-for (const [w, h, bottom, top] of [[18, 18, [8, 8], [9, 9]], [9, 9, [3, 3], [5, 5]], [5, 11, [4, 1], [6, 3]]]) {
+for (const [w, h, bottom, top] of [[18, 18, [8, 8], [9, 9]], [8, 8, [3, 3], [4, 4]], [8, 12, [5, 3], [6, 4]]]) {
     test(`Escape ${w}x${h}: starts and goals`, () => {
         const map = M.escapeMap(w, h);
         assert.equal(map.size, h);

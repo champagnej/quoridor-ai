@@ -8,7 +8,9 @@ class Pages {
 
         // About.
         this.about = document.getElementById("about_box");
-        for (const b of this.about.querySelectorAll(".about_tabs button")) b.onclick = () => this.showAboutTab(b.dataset.tab);
+        this.aboutTabs = ["games", "settings", "info"];
+        this.aboutTrack = new SlideTrack(document.getElementById("about_tabs"), ["Games", "Settings", "About"],
+            i => this.showAboutTab(this.aboutTabs[i]));
         this.showAboutTab("games");
 
         // Analysis.
@@ -39,10 +41,7 @@ class Pages {
 
     showAboutTab(tab) {
         this.about.dataset.tab = tab;
-        for (const b of this.about.querySelectorAll(".about_tabs button")) {
-            b.classList.toggle("selected", b.dataset.tab === tab);
-            b.setAttribute("aria-pressed", b.dataset.tab === tab);
-        }
+        this.aboutTrack.set(this.aboutTabs.indexOf(tab));
         this.about.querySelector(".card").scrollTop = 0;
     }
 

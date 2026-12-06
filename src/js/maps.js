@@ -56,11 +56,11 @@ function clean(map) {
 }
 
 // Escape (his mode, 2026-12-05: "the players start out in the center and need to reach the edge"): every edge square
-// is a goal for both, and the pawns start diagonal neighbors through the middle. On each axis an even length n gives
-// n/2-1 and n/2; an odd one gives (n-1)/2-1 and (n-1)/2+1, leaving the center square between them. White (bottom)
-// takes the lower pair. 18x18 gives [8,8] and [9,9], like his "bot test 3".
+// is a goal for both. Sizes are even, so the middle is four squares (his call: "it should be even number sizes...
+// because there are 4 center squares"), and the pawns start on two diagonal ones: White (bottom) on the lower pair,
+// n/2-1, and Black on n/2. 18x18 gives [8,8] and [9,9], like his "bot test 3".
 function escapeStarts(n) {
-    return n % 2 ? [(n - 1) / 2 - 1, (n - 1) / 2 + 1] : [n / 2 - 1, n / 2];
+    return [n / 2 - 1, n / 2];
 }
 
 function escapeMap(width, size = width) {
@@ -249,9 +249,9 @@ const STARTERS = [
 const SAMPLES = STARTERS.filter(m => m.name === "Corner run");
 const RETIRED = STARTERS.filter(m => m.name !== "Corner run");
 
-const ALL_SIZES = Array.from({length: MAX_SIZE - MIN_SIZE + 1}, (_, i) => MIN_SIZE + i);  // Escape needs no center square
+const EVEN_SIZES = [8, 10, 12, 14, 16, 18];  // Escape: a middle of four squares, 8x8 to 18x18 (his range, 2026-12-05)
 
-const api = {VERSION, SIZES, ALL_SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, symmetric, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES, escapeMap};
+const api = {VERSION, SIZES, EVEN_SIZES, RETIRED, MIN_SIZE, MAX_SIZE, defaultGoals, resize, rotate, symmetric, problem, clean, encode, decode, fromHash, findIdentical, SAMPLES, escapeMap};
 root.QMaps = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 

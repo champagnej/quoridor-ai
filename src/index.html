@@ -14,14 +14,23 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#151617">
-    <!-- Dark mode (Tabletop) is the default for everyone; About > Settings can switch to the light Paper look. Set before
-         the stylesheet loads, so the page never flashes the other theme. -->
+    <!-- A new player starts on Walnut: the black background and walnut board (his pick, 2026-12-05). Saved choices win.
+         Set before the stylesheet loads, so the page never flashes the other theme. -->
     <script>
         (function () {
             let theme = "dark";
             // The background: charcoal ("dark"), dark blue, black or light (js/customize.js BACKGROUNDS).
             const bars = {dark: "#151617", navy: "#0f1724", black: "#000000", light: "#f7f5f0"};
-            try { const saved = localStorage.getItem("quoridorTheme"); if (bars[saved]) theme = saved; } catch (e) { /* storage blocked */ }
+            let fresh = false;
+            try {
+                const saved = localStorage.getItem("quoridorTheme");
+                if (bars[saved]) theme = saved;
+                fresh = saved === null && localStorage.getItem("quoridorLook") === null;
+            } catch (e) { /* storage blocked */ }
+            if (fresh) {
+                theme = "black";
+                document.documentElement.dataset.board = "walnut";
+            }
             document.documentElement.dataset.theme = theme;
             document.querySelector('meta[name="theme-color"]').content = bars[theme];
             // Customize's board, pieces, goal rows and fences, on top of the theme (js/customize.js).
@@ -115,15 +124,12 @@
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
-                        <!-- Custom maps: one map at a time on the board above, arrows and dots to browse, My maps or
-                             Public, and the editor one tap away (his ask, 2026-12-05: "it shows one map and the player can
-                             click left/right... have little dots... sorta like a slideshow"). -->
+                        <!-- Custom maps: one map at a time, swiped like photos, with dots that drag like the sliders; My
+                             maps or Public; the editor one tap away (his asks, 2026-12-05: "sorta like a slideshow",
+                             "should feel like the iphone photos app", "a small version of the map... between the name of the
+                             map and the dot slider thing"). -->
                         <div class="map_custom" id="map_custom" hidden>
-                            <div class="map_browse" id="map_browse">
-                                <button type="button" class="map_arrow" id="map_prev" aria-label="Previous map">‹</button>
-                                <div class="map_browse_text"><b id="map_browse_name"></b><small id="map_browse_info"></small></div>
-                                <button type="button" class="map_arrow" id="map_next" aria-label="Next map">›</button>
-                            </div>
+                            <div class="map_carousel" id="map_carousel" tabindex="0" aria-label="Custom maps: swipe, or use the arrow keys"><div class="map_strip" id="map_strip"></div></div>
                             <div class="map_dots" id="map_dots" role="group" aria-label="Jump to a map"></div>
                             <div class="map_custom_foot">
                                 <div id="map_source" aria-label="Which maps"></div>
@@ -133,6 +139,9 @@
                         </div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
                     </div>
+                    <!-- Challenge the bot's taunt covers this whole zone, so the card under it never moves (his ask, 2026-12-05:
+                         "have that turn into Accept the challenge... that doesn't move"). -->
+                    <div class="ng_zone" id="ng_zone">
                     <!-- Size, Fences, Head start: three lines, each opening in place when pointed at or tapped, and
                          staying open after a click until the next one (his ask, 2026-12-05: "3 lines... each expanding as you
                          hover over them", "if you click one, it stays expanded till you click again"). -->
@@ -172,8 +181,6 @@
                     <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
-                        <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05). -->
-                        <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Challenge the bot</span><small>Think you can win?</small></span><span class="ng_close" aria-hidden="true">×</span></button>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->
@@ -184,7 +191,12 @@
                         <p>My one condition is I get to choose the starting side.</p>
                         <footer>The bot, at Expert</footer>
                     </blockquote>
-                    <button type="button" class="primary_button ng_start" id="ng_start" hidden>Accept the challenge</button>
+                    </div>
+                    <!-- The challenge is a surprise: only this teaser on the button, the rest after the tap (his ask, 2026-12-05).
+                         The first tap turns this same card into Accept, so a double click starts the challenge ("they just
+                         double click the button"). -->
+                    <button type="button" class="side_button challenge_button" id="play_bot_picks"><svg class="ng_icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" class="fill"/></svg><span><span class="ng_challenge_name">Challenge the bot</span><small>Think you can win?</small></span></button>
+                    <button type="button" class="ng_decline" id="ng_decline" hidden>I decline</button>
                     </div>
                     <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
                     <div class="map_page" id="map_list" hidden>
@@ -258,12 +270,9 @@
                 <div class="card">
                     <button type="button" id="about_close_button" class="close" aria-label="Close">&times;</button>
                     <h2 id="about_title">About</h2>
-                    <!-- Three short tabs instead of one long page (his round 3 pick, 2026-12-04). -->
-                    <div class="segmented about_tabs" role="group" aria-label="Section">
-                        <button type="button" data-tab="games">Games</button>
-                        <button type="button" data-tab="settings">Settings</button>
-                        <button type="button" data-tab="info">About</button>
-                    </div>
+                    <!-- Three short tabs instead of one long page (his round 3 pick, 2026-12-04), on the same sliding control as
+                         New game's (his ask, 2026-12-05: "this slider should be like the others"). -->
+                    <div class="about_tabs" id="about_tabs" aria-label="Section"></div>
                     <section class="about_section" data-tab="games">
                         <h3>Your games</h3>
                         <p>
