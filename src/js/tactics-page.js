@@ -5,6 +5,8 @@ class TacticsPage {
         this.view = view;
         this.app = document.querySelector(".app");
         this.panel = document.getElementById("tactics_panel");
+        this.confirmRow = document.querySelector(".confirm_row");
+        this.playControls = this.confirmRow.parentElement;
         this.title = document.getElementById("tactics_title");
         this.status = document.getElementById("tactics_status");
         this.detail = document.getElementById("tactics_detail");
@@ -44,6 +46,7 @@ class TacticsPage {
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("tactics");
         this.panel.hidden = false;
+        this.line.before(this.confirmRow);
         view.moveHandler = move => this.play(move);
         view.game = null;
         view.renderBoard();
@@ -79,6 +82,7 @@ class TacticsPage {
         this.opened = null;
         this.accepting = false;
         this.panel.hidden = true;
+        this.playControls.insertBefore(this.confirmRow, this.playControls.querySelector(".main_row"));
         this.app.classList.remove("tactics");
         const view = this.view;
         view.moveHandler = null;

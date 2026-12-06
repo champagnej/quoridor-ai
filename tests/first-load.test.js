@@ -295,6 +295,29 @@ test("Labs two-player Analysis and public four-player modes work on a phone", {s
         assert.equal(await b.evaluate("controller.game.turn"), 1);
         assert.equal(await b.evaluate('localStorage.getItem("quoridorLabs")'), null);
         assert.equal(await b.evaluate('Object.values(GameRecorder.savedGames()).some(r => r.type === "local-four")'), true);
+
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, base + "?labs=0");
+        await b.evaluate(`controller.view.showAbout(); controller.view.pages.showAboutTab("settings");`);
+        assert.equal(await b.evaluate('document.getElementById("confirm_moves").checkVisibility()'), true);
+        await click("confirm_moves");
+        await click("about_close_button");
+        assert.equal(await b.evaluate('document.getElementById("confirm_button").checkVisibility()'), false);
+        await tap(1, 6);
+        assert.equal(await b.evaluate("controller.game.turn"), 2);
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate('document.getElementById("confirm_moves").checked'), false);
+
+        const [row, col] = await b.evaluate(`(async () => {
+            const tactics = controller.view.tactics;
+            await tactics.open();
+            const puzzle = tactics.puzzles.find(p => p.move[1] && !tactics.progress.results[p.id]);
+            tactics.pick(puzzle);
+            const [r, c] = puzzle.move[1];
+            return [2 * r + 1, 2 * c];
+        })()`);
+        await tap(row, col);
+        assert.equal(await b.evaluate("controller.view.tactics.result"), "solved");
     } finally {
         if (b) await b.close();
         server.close();

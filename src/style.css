@@ -488,7 +488,6 @@ button.button.hidden, input.hidden { display: none; }
 }
 
 @media (hover: hover) {
-    #confirm_button, #cancel_button { display: none; }
     .confirm_row { display: none; }
     body.touch .confirm_row { display: grid; }
     :is(button.button, .secondary_button, .nav_button, .icon_button, .stepper button, .segmented button, .rating button,
@@ -496,6 +495,7 @@ button.button.hidden, input.hidden { display: none; }
     :is(button.button.confirm, .primary_button, .back_button, #play_first):not(:disabled):hover { filter: var(--hover-primary); }
     div.pawn.shadow:hover { opacity: 0.7; }
 }
+body.no_move_confirm .confirm_row { display: none; }
 
 /* ---------- cards over the board (the update notice) ---------- */
 .fade_box { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: -1; visibility: hidden; opacity: 0; }
@@ -1137,6 +1137,7 @@ dialog.map_dialog[data-ed="2"][open] { grid-template-rows: auto minmax(0, 1fr) a
 #versions_more[open] summary { margin-bottom: 4px; }
 p.setting_note { font-size: 13px; color: var(--muted); margin: 4px 0 12px 26px; }
 label.setting { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+label.setting[hidden] { display: none; }
 .setting_name { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
 .setting_name input { flex: 1; min-width: 0; max-width: 240px; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px;
     background: var(--surface-2); color: var(--text); font: inherit; }
@@ -1297,7 +1298,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .rail [data-go="tactics"][hidden], .tactics .rail [data-go="zen"],
 .tactics > :is(.controls, #message_box, .zen_exit), .tactics #win_chance { display: none; }
 #tactics_panel { grid-area: controls; min-width: 0; align-self: start; }
-#tactics_panel [hidden] { display: none; }
+#tactics_panel [hidden], #tactics_panel .confirm_row:has(#confirm_button:disabled) { display: none; }
+#tactics_panel .confirm_row { margin-bottom: 8px; }
 #tactics_status { margin: 6px 0 10px; }
 #tactics_detail { color: var(--muted); }
 .tactics_actions, #tactics_line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }

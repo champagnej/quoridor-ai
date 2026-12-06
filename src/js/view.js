@@ -544,12 +544,10 @@ class View {
             this.button.aiDo.classList.remove("hidden");
         }
 
-        const htmlConfirmButtonStyle = window.getComputedStyle(this.button.confirm);
-        // decide whether it is touch device or not, this display attribute is under css media query.
-        this.isHoverPossible = (htmlConfirmButtonStyle.display === "none");
+        this.isHoverPossible = window.matchMedia("(hover: hover)").matches;
         this.pointerType = null;  // "mouse", "pen" or "touch": the last press, set in index.html
 
-        // set UI for touch device
+        this.initMoveConfirmation();
         if (!this.isHoverPossible) {
             this.setUIForTouchDevice();
         }
@@ -645,13 +643,26 @@ class View {
         return this._game;
     }
     
-    // A mouse or pen moves at once. A finger tap, or any tap on a screen that can't hover, previews and waits for
-    // Confirm.
+    initMoveConfirmation() {
+        const setting = this.confirmMovesSetting = document.getElementById("confirm_moves");
+        setting.parentElement.hidden = this.isHoverPossible && !navigator.maxTouchPoints;
+        try { setting.checked = localStorage.getItem("quoridorConfirmMoves") !== "0"; } catch (e) { /* storage blocked */ }
+        document.body.classList.toggle("no_move_confirm", !setting.checked);
+        setting.onchange = () => {
+            try { localStorage.setItem("quoridorConfirmMoves", setting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
+            document.body.classList.toggle("no_move_confirm", !setting.checked);
+            this.button.cancel.click();
+            this.showFirstHint(this.firstHintCanFence ?? null);
+        };
+    }
+
+    // A finger tap previews a fence when confirmation is enabled. A mouse or pen on a hover device moves at once.
     get instantMove() {
-        return this.tactics?.accepting || (this.isHoverPossible && this.pointerType !== "touch");
+        return !this.confirmMovesSetting.checked || (this.isHoverPossible && this.pointerType !== "touch");
     }
 
     setUIForTouchDevice() {
+        this.confirmMovesSetting.parentElement.hidden = false;
         const onclickConfirmButton = function(e) {
             this.button.confirm.disabled = true;
             this.button.cancel.disabled = true;
@@ -1496,6 +1507,7 @@ class View {
     // During the first two games, how to move (first-visitor review: a stranger didn't know fences were placed by tapping
     // the lines). Hidden on the bot's turn so the line doesn't jump.
     showFirstHint(canFence) {
+        this.firstHintCanFence = canFence;
         const hint = document.getElementById("first_hint");
         const show = canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
         hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
