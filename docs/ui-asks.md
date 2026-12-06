@@ -16,6 +16,8 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Unexplained controls: Casual/Competitive, Head start, Fences, Zen, Abort→Resign (fresh-visitor test 6) | shipped v0.17.108 (How to play lines plus hover notes; nothing added to the screens; Challenge stays a surprise) | none |
+| Games list shows a bare code like "r5f1" (fresh-visitor test 7) | shipped v0.17.108 ("Game r5f1") | the mid-session resize tap is in docs/known-limits.md |
 | Status chip jargon: say what the % and the lead mean (fresh-visitor test 3) | shipped v0.17.107 (explained in the first-games hint; the chip stays one line) | none |
 | End screen: New game first, rating optional and smaller, explain Analyze (fresh-visitor test 4) | shipped v0.17.107 | none |
 | Board shifted right after About > Games > Play (fresh-visitor test 5) | not reproduced at 375 px | logged in docs/known-limits.md |

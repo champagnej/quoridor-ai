@@ -183,7 +183,7 @@
                         </div>
                         <!-- Fences and head start belong to a color, like the map editor's (his ask, 2026-12-05). -->
                         <div class="ng_setting" id="set_fences">
-                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_fences">Fences</button>
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_fences" title="How many fences White and Black start with">Fences</button>
                             <div class="ng_set_inline" id="ng_fences" inert>
                                 <div class="stepper fence_slider" id="fences_human"><span class="stepper_label" title="White"><span class="swatch light"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"></div>
                                 <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label" title="Black"><span class="swatch dark"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"></div>
@@ -191,7 +191,7 @@
                             <div class="ng_set_value ng_typed" id="ng_fences_typed"><input class="ng_num" id="ng_fences_w" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for White, 0 to 99, or ∞"><span>/</span><input class="ng_num" id="ng_fences_b" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for Black, 0 to 99, or ∞"><button type="button" class="ng_more ng_set_toggle" aria-expanded="false" aria-controls="ng_fences" aria-label="Fence sliders"></button></div>
                         </div>
                         <div class="ng_setting" id="set_head">
-                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_head">Head start</button>
+                            <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_head" title="Extra moves at the start for White or Black">Head start</button>
                             <div class="ng_set_inline" id="ng_head" inert>
                                 <div class="stepper fence_slider" id="head_start"><input type="range" id="head_start_value" min="-4" max="4" step="1" value="0" aria-label="Head start" aria-valuetext="Even"></div>
                             </div>
@@ -201,7 +201,7 @@
                     <!-- Casual is the default; Competitive turns off takebacks and the bot's read until the game ends (his ask, 2026-12-05). -->
                     <div class="ng_group ng_rules" id="ng_rules">
                         <div class="field_row">
-                            <div class="field_label" id="rules_label">Rules</div>
+                            <div class="field_label" id="rules_label" title="Casual: takebacks and the bot's read. Competitive: neither until the end.">Rules</div>
                             <div class="ng_rules_pick" id="ng_rules_pick" aria-labelledby="rules_label"></div>
                         </div>
                         <p class="ng_hint" id="ng_rules_hint"></p>

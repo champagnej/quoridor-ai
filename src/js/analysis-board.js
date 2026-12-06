@@ -140,7 +140,8 @@ class AnalysisBoard {
                 return span;
             };
             const details = line("game_details", second);
-            if (code) details.append(second ? " · " : "", line("game_code", code));
+            // "Game r5f1", so the code reads as a name (fresh-visitor test, 2026-12-05).
+            if (code) details.append(second ? " · " : "", line("game_code", "Game " + code));
             button.append(line("game_title", first.join(" · ")), details);
             button.setAttribute("aria-label", first.join(", ") + (second ? ", " + second.replaceAll(" · ", ", ") : "") + (code ? ", game " + code : ""));
             button.onclick = () => this.open(record, this.aboutButton);

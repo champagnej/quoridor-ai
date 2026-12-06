@@ -1170,6 +1170,7 @@ class View {
         if (this.button.resign.dataset.label !== label) {
             this.disarmResign();
             this.button.resign.dataset.label = this.button.resign.textContent = label;
+            this.button.resign.title = label === "Abort" ? "Drop this game with no result (until you've made 3 moves)" : "Give up this game";
         }
         if (this.controller.canUndo() && !resigned) {
             this.button.undo.disabled = false;

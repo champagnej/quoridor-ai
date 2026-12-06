@@ -5,6 +5,13 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.108 (2026-12-05 7:13 PM)
+
+- **How to play explains more of the app.** New lines cover Casual or Competitive, Abort or Resign, and Zen. The
+  touch line mentions tapping a preview again to confirm.
+- **Hover notes on a computer.** Pointing at Fences, Head start, Rules or Abort says what it does.
+- **Games list.** A game's code reads "Game r5f1" instead of a bare "r5f1".
+
 ## 0.17.107 (2026-12-05 7:10 PM)
 
 - **End of a game.** New game comes first, full width, then Analyze game and Close. A short line says what Analyze

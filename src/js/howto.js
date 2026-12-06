@@ -60,11 +60,15 @@ class HowTo {
             ["Escape", "both pawns start in the middle, and every edge square is a goal."],
             ["Fences", "give each side its own count, from none to unlimited."],
             ["Head start", "one side gets extra moves at the start."],
+            // The controls a fresh tester couldn't place (2026-12-05), explained here rather than on the screens themselves.
+            ["Casual or Competitive", "Casual lets you take back moves and shows the bot's read of the game. Competitive turns both off until the game ends."],
+            ["Abort or Resign", "until you've made 3 moves, Abort drops the game with no result. After that the same button reads Resign."],
+            ["Zen", "hides everything but the board while you play. Press Z, or Leave Zen, to come back."],
         ];
     }
 
     static controls() {
-        return "Tap a square to move, or tap the line between two squares to place a fence. With a mouse it happens at once; on a touch screen, press Confirm.";
+        return "Tap a square to move, or tap the line between two squares to place a fence. With a mouse it happens at once. On a touch screen, press Confirm or tap it again.";
     }
 
     constructor(section, pages) {

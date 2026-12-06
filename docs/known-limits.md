@@ -32,6 +32,9 @@ A reload fixed it, and it didn't come back.
   game and from New game, drew the board normally (UI thread, 0.17.106).
 - Fix idea: if it comes back, note the screen size and whether a game was on, then check `.app`'s grid areas.
 
+**A tap once landed on the wrong About tab after the page resized mid-session.** One report, no steps.
+- Source: the fresh-visitor test of 0.17.101, 12/5, finding 7. Not reproduced.
+
 **There are no accounts.** A player is a random guest id kept in one browser. Clearing site data or switching
 devices makes a new player, and games don't follow. Guest profiles part 1 is open in docs/ui-asks.md.
 
