@@ -86,6 +86,7 @@ const DEFAULTS = {
                           // 8 behind with nothing to change read 1.6% a leaf, 2.6% at the root (0 = off)
     bigAttackTerms: 1,    // ...0: the open room (regionBalance) alone counts what the other side's fences can still do (no spare-fence and threat terms)
     boxPriorVisits: 64,   // ...given once a node has this many visits
+    variety: 0,          // 1 = sample well-searched root moves with nearly equal values
     robustPick: 0.05,     // boards of robustMinCells+: a root move with robustShare of the top visits that reads this much higher is played instead (0 = off). 10/16 vs 0.17.53 on 15x15+19x19
     robustShare: 0.5,
     robustMinCells: 121,  // ...from 11x11 (0.17.55: 6/8 on 13x13, 10/20 on his 11x11 starts vs 0.17.54)
@@ -123,6 +124,7 @@ const DEFAULTS = {
 //   0 = normal, 1 = terminal (win for mover), 2 = exact 0, 3 = exact 0.5, 4 = exact 1.
 const FLAG_NORMAL = 0;
 const FLAG_TERMINAL = 1;
+const FLAG_EXACT_WIN = 4;
 
 // Module-level shared distMap cache (pure function of wall bitmasks + goal[0], safe per worker thread).
 // A separate 2-hit filter (seenHash) prevents one-off leaf layouts from evicting hot tree layouts.
@@ -556,12 +558,13 @@ class Bot {
         // A locked waiting game, where no fence can lengthen either route: solved exactly (waiting.js), so Strong and
         // Expert stop throwing won zugzwang games (his 11x5 game, 2026-12-04: Expert gave the win back three times,
         // and at 80,000 searches it still missed the only winning fence). A lost one is left to the search.
+        let waiting = null;
         if (rootState.generic && o.waitingPlay && W) {
-            const r = W.solveState(rootState);
-            if (r?.moverWins && r.wins.length) {
+            waiting = W.solveState(rootState);
+            if (waiting?.moverWins && waiting.wins.length) {
                 this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: 1, solved: true };
-                return r.wins[0];
+                return waiting.wins[0];
             }
         }
 
@@ -627,15 +630,23 @@ class Bot {
             const bn = nN[bestIdx];
             if (ni > bn || (ni === bn && ni > 0 && this._nodeMean(pool, i) > this._nodeMean(pool, bestIdx))) bestIdx = i;
         }
+        const visitLeader = bestIdx;
         // A move nearly as explored as the most-visited one but clearly better takes its place. At g15 ply 37 (15x15)
         // hf10 had 27,105 visits at 50.9% and ha14 24,885 at 63.5%, and a search 6 times longer agreed with ha14.
         if (o.robustPick > 0 && rootState.generic && rootState.shape.cells >= o.robustMinCells && nN[bestIdx] > 0) {
             bestIdx = robustChoice(nN, nW, rFirst, rLen, bestIdx, o.robustPick, o.robustShare);
         }
         const delaying = pool.score?.delaySide === rootState.toMove;
-        const best = delaying
-            ? this._dropEmptyWall({ children: rootChildren }, rootState, rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst])
-            : this.preferProgress({ children: rootChildren }, rootState, rootChildren[bestIdx - rFirst]);
+        const root = { children: rootChildren };
+        const leader = rootChildren[bestIdx - rFirst];
+        let best = delaying
+            ? this._dropEmptyWall(root, rootState, rootChildren[this._delayChoice(pool, rFirst, rLen, bestIdx) - rFirst])
+            : this.preferProgress(root, rootState, leader);
+        if (o.variety && !waiting && !delaying && bestIdx === visitLeader && best === leader &&
+            (rootState.wallsLeft[0] > 0 || rootState.wallsLeft[1] > 0)) {
+            const choice = rootChildren[this._varietyChoice(pool, rFirst, rLen, bestIdx) - rFirst];
+            if (choice !== best && this.preferProgress(root, rootState, choice) === choice) best = choice;
+        }
         const bestMove = best.move;
         const winRate = best.n ? best.w / best.n : 0.5;
         this.lastStats = {
@@ -651,7 +662,7 @@ class Bot {
         if (iters > 200) this.lastRate = iters / Math.max(1, now() - t0);
         this.ponderState = null;
         this.ponderIters = 0;
-        this.prevRoot = { children: rootChildren };
+        this.prevRoot = root;
         this.lastSearchPool = pool;
         this.lastSearchRootId = rootId;
         pool.finishedRoot = this.prevRoot;
@@ -659,6 +670,29 @@ class Bot {
         this.prevState = o.reuse ? rootState.clone() : null;
         this.lastMove = bestMove;
         return bestMove;
+    }
+
+    _varietyChoice(pool, first, count, leader) {
+        const {nN, nW, nFlags} = pool;
+        if (!nN[leader] || nFlags[leader] !== FLAG_NORMAL) return leader;
+
+        // Require half the leader's visits and a gap of at most 1.5 points in both win chance and search value.
+        const minVisits = nN[leader] * 0.5, margin = 0.015;
+        const explored = [];
+        const leaderWin = nW[leader] / nN[leader], leaderValue = this._nodeMean(pool, leader);
+        let bestWin = leaderWin, bestValue = leaderValue;
+        for (let i = first; i < first + count; i++) {
+            if (nFlags[i] === FLAG_TERMINAL || nFlags[i] === FLAG_EXACT_WIN) return leader;
+            if (nFlags[i] !== FLAG_NORMAL || nN[i] < minVisits) continue;
+            const win = nW[i] / nN[i], value = this._nodeMean(pool, i);
+            explored.push({i, win, value});
+            bestWin = Math.max(bestWin, win);
+            bestValue = Math.max(bestValue, value);
+        }
+        const close = ({win, value}) => win >= bestWin - margin && value >= bestValue - margin;
+        if (!close({win: leaderWin, value: leaderValue})) return leader;
+        const choices = explored.filter(close);
+        return choices.length > 1 ? choices[Math.floor(this.rand() * choices.length)].i : leader;
     }
 
     // Side p's tube (State.tubeCost: fences, steps) and its seal cost: the tube's fences, or with sealRace 3 the lesser of
