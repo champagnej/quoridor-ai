@@ -23,8 +23,7 @@ that the human-move model needs later.
   they already are for level tuning. Each map family can get its own pool later, as lichess does per variant.
 - **The anchor:** the Average bot level is pinned at 1200. Every other number is measured against it, so the scale
   can't drift.
-- **Targets for the levels (default, his call to change):** Novice 800, Average 1200, Good 1500, Strong 1800.
-  Expert is the strongest bot, so its rating is measured, not set.
+- **Targets for the levels (his call 12/6: "aim to have the bot strengths ~300 elo apart"):** Novice 900, Average 1200, Good 1500, Strong 1800, Expert about 2100. A 300 gap means the stronger level scores about 85%. Expert is the strongest bot, so its rating is measured, not set: if it lands far from 2100, report the gap to Strong.
 - The model includes a first-move advantage, measured from the games, so a win as White counts a little less.
 
 ## Done means
