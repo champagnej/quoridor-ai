@@ -323,8 +323,8 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 /* Pips are the fences left. The number only shows for unlimited fences, for none, and past 20 (a typed count). */
 .wall_pips { display: flex; gap: 3px; }
 .wall_pips i { display: block; width: 4px; height: 16px; border-radius: 1px; background: var(--wall); }
-span.wall_num { display: none; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.walls_left:is([data-left="unlimited"], [data-left="many"], [data-left="0"]) span.wall_num { display: inline; }
+/* The bars are labelled, "10 fences", so a first-time player knows what they count (first-visitor review). */
+span.wall_num { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- board ---------- */
 #board_table_container { position: relative; width: var(--board-table-side-length); height: var(--board-height); }
@@ -397,6 +397,7 @@ div.pawn.symbol.pawn1 { box-shadow: var(--symbol-dark-shadow); }
     color: var(--muted);
     text-align: center;
 }
+.app > #message_box:has(> .first_hint:not([hidden])) { flex-direction: column; height: auto; min-height: 28px; }
 #progress_bar { position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 1px; background-color: var(--accent); }
 
 /* ---------- buttons: filled shapes, no outlines ---------- */
@@ -1412,3 +1413,62 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
         grid-template-columns: var(--board-table-side-length) 280px;
     }
 }
+
+/* How to play (howto.js): two versions, "tab" and "deck". */
+.ht_board { display: block; flex: none; }
+.ht_groove { fill: var(--groove); }
+.ht_cell { fill: var(--cell); }
+.ht_goal_top { fill: var(--goal-light); }
+.ht_goal_bottom { fill: var(--goal-dark); }
+.ht_fence { fill: var(--wall); }
+.ht_bad { fill: none; stroke: #d9534a; stroke-width: 1.2; stroke-dasharray: 2 1.5; }
+.ht_cross { stroke: #d9534a; stroke-width: 1.6; stroke-linecap: round; }
+.ht_dot { fill: var(--pawn-light); opacity: 0.7; stroke: var(--pawn-dark); stroke-width: 0.6; }
+.ht_pawn.light { fill: var(--pawn-light); stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.6; }
+.ht_pawn.dark { fill: var(--pawn-dark); stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.6; }
+.ht_section b { color: var(--text); }
+.ht_section p, .ht_section li { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.ht_section h4 { margin: 14px 0 4px; font-size: 14px; }
+.ht_extras { margin: 0; padding-left: 18px; }
+.ht_controls { margin-top: 12px !important; }
+/* Tab: every rule on one page, two columns when there is room. */
+.ht_list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
+.ht_rule { display: flex; gap: 12px; align-items: flex-start; }
+.ht_rule .ht_board { width: 76px; height: 76px; }
+.ht_rule > div { min-width: 0; font-size: 14px; }
+#about_box[data-tab="howto"] .ht_section > h3:first-child { display: none; }
+#about_box[data-tab="howto"] .about_section[data-tab="howto"] { display: block; }
+/* Deck: the first thing on About's About tab, one rule per card. */
+#about_box[data-howto="deck"][data-tab="info"] .about_section[data-tab="howto"] { display: block; margin-bottom: 18px; }
+.ht_deck { overflow: hidden; border-radius: 14px; background: var(--surface-2); touch-action: pan-y; outline: none; }
+.ht_deck:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.ht_strip { display: flex; }
+@media (prefers-reduced-motion: no-preference) { .ht_strip { transition: transform .2s ease-out; } }
+.ht_card { flex: 0 0 100%; min-width: 0; display: flex; gap: 16px; align-items: center; padding: 16px; box-sizing: border-box; min-height: 172px; }
+.ht_card .ht_board { width: 140px; height: 140px; }
+.ht_words { min-width: 0; font-size: 15px; }
+.ht_card_list { align-items: flex-start; }
+@media (max-width: 420px) {
+    .ht_card { flex-direction: column; text-align: center; min-height: 290px; }
+    .ht_card_list { text-align: left; }
+}
+.ht_nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+.ht_step { width: 36px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
+.ht_step:disabled { opacity: 0.25; cursor: default; }
+.ht_dots { display: flex; gap: 2px; }
+.ht_dots button { width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ht_dots button::before { content: ""; display: block; width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--muted); opacity: 0.45; }
+.ht_dots button[aria-current="true"]::before { background: var(--accent); opacity: 1; }
+/* New game's link to the rules, and the first-visit welcome over the board preview. */
+.ng_head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ng_howto { padding: 4px 2px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ng_howto:hover { text-decoration: underline; text-underline-offset: 3px; }
+.welcome_card { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, calc(100% - 24px)); box-sizing: border-box;
+    padding: 14px 16px; border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.4; }
+.welcome_card[hidden], .app:has(> #new_game_box.hidden) .welcome_card { display: none; }
+.welcome_card p { margin: 0 0 12px; }
+.welcome_actions { display: flex; gap: 8px; }
+.welcome_actions button { flex: 1; height: 38px; font-size: 14px; }
+.first_hint[hidden] { display: none; }
+.first_hint { display: block; margin: 6px auto 0; max-width: 36em; padding: 0 16px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.map_tool_hint { min-height: 2.8em; margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }

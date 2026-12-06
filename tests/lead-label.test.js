@@ -30,6 +30,6 @@ test("a sure win is at least 1+ moves ahead, and the count is kept when the two 
     assert.strictEqual(A.leadWords(0, 0, true), "You're 1+ moves behind");
     assert.strictEqual(A.leadWords(3, 0.9, true), "You're 3 moves ahead");
     assert.strictEqual(A.leadWords(1, 0.8, true), "You're 1 move ahead");
-    assert.strictEqual(A.leadWords(-2, 0.2), "2 behind");
+    assert.strictEqual(A.leadWords(-2, 0.2), "2 moves behind");
     assert.strictEqual(A.leadWords(0, 0.5), "even");
 });

@@ -8,8 +8,12 @@ class Pages {
 
         // About.
         this.about = document.getElementById("about_box");
-        this.aboutTabs = ["games", "settings", "info"];
-        this.aboutTrack = new SlideTrack(document.getElementById("about_tabs"), ["Games", "Settings", "About"],
+        // How to play is its own tab, or the first thing on the About tab (the two versions, HowTo.variant).
+        this.howTo = new HowTo(document.getElementById("how_to_play"), this);
+        this.about.dataset.howto = this.howTo.variant;
+        const tab = this.howTo.variant === "tab";
+        this.aboutTabs = tab ? ["howto", "games", "settings", "info"] : ["games", "settings", "info"];
+        this.aboutTrack = new SlideTrack(document.getElementById("about_tabs"), (tab ? ["How to play"] : []).concat(["Games", "Settings", "About"]),
             i => this.showAboutTab(this.aboutTabs[i]));
         this.showAboutTab("games");
 
@@ -37,6 +41,13 @@ class Pages {
         this.zen = on;
         document.documentElement.classList.toggle("zen", on);
         try { localStorage.setItem("quoridorZen", on ? "1" : "0"); } catch (e) { /* storage blocked */ }
+    }
+
+    // From the welcome card and New game's How to play link.
+    openHowTo() {
+        this.view.showAbout();
+        this.showAboutTab(this.howTo.variant === "tab" ? "howto" : "info");
+        this.howTo.go(0);
     }
 
     showAboutTab(tab) {

@@ -14,6 +14,7 @@ class View {
         this.numOfMCTSSimulations = null;
 
         this.htmlBoardTable = document.getElementById("board_table");
+        this.htmlBoardTable.addEventListener("click", e => this.snapToGroove(e), true);
         View.buildBoard(this.htmlBoardTable, 9);
         this.htmlPawns = [0, 1].map(i => {
             const pawn = document.createElement("div");
@@ -219,6 +220,19 @@ class View {
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
         this.pages = new Pages(this);
+        document.getElementById("ng_howto").onclick = () => this.pages.openHowTo();
+        // The welcome shows until it is closed or a game starts, and never to someone with saved games.
+        const welcome = document.getElementById("welcome_card");
+        const welcomed = () => {
+            welcome.hidden = true;
+            try { localStorage.setItem("quoridorWelcomed", "1"); } catch (e) { /* storage blocked */ }
+        };
+        try {
+            welcome.hidden = !!localStorage.getItem("quoridorWelcomed") || Object.keys(GameRecorder.savedGames()).length > 0;
+        } catch (e) { welcome.hidden = true; }
+        document.getElementById("welcome_close").onclick = welcomed;
+        document.getElementById("welcome_rules").onclick = () => { welcomed(); this.pages.openHowTo(); };
+        this.welcomed = welcomed;
         // The rail: Play, Theme, About, and Zen while a game is on (his calls, 2026-12-05: "you either are playing a game or
         // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
         // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
@@ -396,6 +410,12 @@ class View {
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, botPick = null) {
         const side = isHumanPlayerFirst ? 1 : 2;
         if (this.gameInProgress()) this.controller.resign();
+        this.welcomed?.();
+        // The first two games show how to move under the status line.
+        try {
+            this.gamesStarted = Number(localStorage.getItem("quoridorGamesStarted") || 0) + 1;
+            localStorage.setItem("quoridorGamesStarted", this.gamesStarted);
+        } catch (e) { this.gamesStarted = 99; }
         this.setChallenge(false);
         this.htmlNewGameBox.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
@@ -765,7 +785,7 @@ class View {
     // that started unlimited. start is that side's starting count.
     static renderFenceCount(num, left, start = left) {
         const unlimited = start >= View.UNLIMITED_FENCES;
-        num.textContent = View.fenceLabel(left, start);
+        num.textContent = View.fenceLabel(left, start) + (left === 1 && !unlimited ? " fence" : " fences");
         const box = num.parentElement;
         box.dataset.left = unlimited ? "unlimited" : left > 20 ? "many" : left;
         box.setAttribute("aria-label", (unlimited ? "Unlimited" : left) + (left === 1 ? " fence left" : " fences left"));
@@ -979,6 +999,17 @@ class View {
         return this.botPickNote && this.controller.gameHistory.length <= 3 ? " · " + this.botPickNote : "";
     }
 
+    // During the first two games, how to move (first-visitor review: a stranger didn't know fences were placed by tapping
+    // the lines). Hidden on the bot's turn so the line doesn't jump.
+    showFirstHint(canFence) {
+        const hint = document.getElementById("first_hint");
+        const show = canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
+        hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
+            + " a lit square to move" + (canFence ? ", or the line between two squares to place a fence." : ".")
+            + (this.instantMove ? "" : " Then press Confirm.");
+        hint.hidden = !show;
+    }
+
     printMessage(message) {
         let textNode;
         for (let i = 0; i < this.htmlMessageBox.childNodes.length; i++) {
@@ -1032,6 +1063,7 @@ class View {
         this.renderBoard();
         this._renderWinChance();
         if (this.game.winner !== null) {
+            this.showFirstHint(null);
             const humanWon = this.game.winner.isHumanPlayer;
             this.printMessage(this.controller.resigned ? "You resigned" : this.controller.botResigned ? this.gameLevel + " AI resigned"
                 : humanWon ? "You win!" : this.gameLevel + " AI wins");
@@ -1047,10 +1079,12 @@ class View {
                 const canStep = this._renderValidNextPawnPositions();
                 const canFence = this._renderValidNextWalls();
                 const extra = this.game.extraMoves?.[this.game.pawnIndexOfTurn];
+                this.showFirstHint(canFence);
                 this.printMessage((!canStep && !canFence ? "You have no legal move"
                     : extra ? "Your turn, " + extra + (extra === 1 ? " extra move" : " extra moves") + " after this" : "Your turn")
                     + this._pickNote());
             } else {
+                this.showFirstHint(null);
                 this.printMessage(this.gameLevel + " AI is thinking" + this._pickNote());
             }
 
@@ -1217,6 +1251,30 @@ class View {
                 if (walls[r][c] && !View.wallCell(this.htmlBoardTable, t, r, c).hasChildNodes()) {
                     View.addWall(this.htmlBoardTable, t, r, c, permanent.has([t, r, c].join(",")));
                 }
+            }
+        }
+    }
+
+    // The grooves are 9 px on a phone, too thin for a finger (first-visitor review, 2026-12-05). A tap in the outer part of
+    // a square that isn't a move goes to the nearest groove: the fence centred on the nearer corner, else the other one.
+    snapToGroove(e) {
+        if (this.pointerType !== "touch" || !e.isTrusted) return;
+        const cell = e.target.closest?.("td");
+        if (!cell || !this.htmlBoardTable.contains(cell) || cell.onclick) return;
+        const ri = cell.parentElement.rowIndex, ci = cell.cellIndex;
+        if (ri % 2 || ci % 2) return;
+        const box = cell.getBoundingClientRect(), fx = (e.clientX - box.left) / box.width, fy = (e.clientY - box.top) / box.height;
+        const r = ri / 2, c = ci / 2, dy = Math.min(fy, 1 - fy), dx = Math.min(fx, 1 - fx), BAND = 0.34;
+        if (Math.min(dx, dy) > BAND) return;
+        const tries = dy <= dx
+            ? (fx >= 0.5 ? [c, c - 1] : [c - 1, c]).map(j => ["h", fy < 0.5 ? r - 1 : r, j])
+            : (fy >= 0.5 ? [r, r - 1] : [r - 1, r]).map(i => ["v", i, fx < 0.5 ? c - 1 : c]);
+        for (const [t, i, j] of tries) {
+            const slot = i >= 0 && j >= 0 && i < this.game.size - 1 && j < this.game.width - 1 && View.wallCell(this.htmlBoardTable, t, i, j);
+            if (slot?.onclick) {
+                e.stopPropagation();
+                slot.click();
+                return;
             }
         }
     }

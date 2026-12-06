@@ -90,6 +90,16 @@ class SlideTrack {
 }
 
 class MapEditor {
+    static TOOL_HINTS = {
+        fence: "Tap or drag along the lines between squares. These fences are there from the start and don't use up anyone's fences.",
+        barriers: "Tap squares to block them. No pawn can stand on a blocked square. Tap again to clear one.",
+        bottom: "Tap a square to put White's pawn there.",
+        top: "Tap a square to put Black's pawn there.",
+        "bottom-goals": "Tap squares White must reach to win. Tap a goal again to remove it.",
+        "top-goals": "Tap squares Black must reach to win. Tap a goal again to remove it.",
+        erase: "Tap or drag to remove fences, blocked squares and goals.",
+    };
+
     constructor(view) {
         this.view = view;
         this.saved = [];
@@ -926,6 +936,9 @@ class MapEditor {
 
     selectTool(tool) {
         this.board.dataset.tool = tool;
+        // One plain line per tool (first-visitor review: "Barrier" and the goal tools were jargon, and a goal tap on a
+        // goal removed it with no hint).
+        document.getElementById("map_tool_hint").textContent = MapEditor.TOOL_HINTS[tool] || "";
         for (const button of this.tools) {
             const selected = button.dataset.tool === tool;
             button.classList.toggle("selected", selected);
@@ -950,13 +963,30 @@ class MapEditor {
     // The board is rebuilt after each change, so the cell is found from the pointer's spot, not the event target.
     editBoard(e) {
         const stroke = this.stroke;
-        const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest("td");
+        const cell = e.slot || document.elementFromPoint(e.clientX, e.clientY)?.closest("td");
         if (!cell || !this.board.contains(cell)) return;
         const row = cell.parentElement.rowIndex, col = cell.cellIndex, tool = this.board.dataset.tool;
         if (stroke.last === row + "," + col) return;
         const first = stroke.last === null;
         stroke.last = row + "," + col;
         const before = structuredClone(this.draft);
+        // With Fence, a tap or drag near a square's edge counts as the groove beside it, since the grooves are thin.
+        if (row % 2 === 0 && col % 2 === 0 && tool === "fence") {
+            const box = cell.getBoundingClientRect(), fx = (e.clientX - box.left) / box.width, fy = (e.clientY - box.top) / box.height;
+            const dy = Math.min(fy, 1 - fy), dx = Math.min(fx, 1 - fx), r = row / 2, c = col / 2;
+            const {size, width = size} = this.draft;
+            if (Math.min(dx, dy) > 0.3) return;
+            let slot = null;
+            const tries = dy <= dx
+                ? (fx >= 0.5 ? [c, c - 1] : [c - 1, c]).map(j => [2 * (fy < 0.5 ? r - 1 : r) + 1, 2 * j])
+                : (fy >= 0.5 ? [r, r - 1] : [r - 1, r]).map(i => [2 * i, 2 * (fx < 0.5 ? c - 1 : c) + 1]);
+            for (const [rr, cc] of tries) {
+                const td = rr >= 0 && cc >= 0 && rr < 2 * size - 1 && cc < 2 * width - 1 && this.board.rows[rr]?.cells[cc];
+                if (td?.classList.contains("wall_slot")) { slot = td; break; }
+            }
+            if (!slot) return;
+            return this.editBoard({clientX: 0, clientY: 0, slot});
+        }
         if (row % 2 === 0 && col % 2 === 0) {
             const square = [row / 2, col / 2];
             const atSquare = ([r, c]) => r === square[0] && c === square[1];

@@ -56,6 +56,7 @@
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
     <script src="js/customize.js"></script>
+    <script src="js/howto.js"></script>
     <script src="js/pages.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
@@ -103,6 +104,11 @@
                 </div>
             </div>
             <!-- Toasts made by view.js: .fade_box.inout #note_message_box -->
+            <!-- A first visit gets the game in two lines and a way to the rules (first-visitor review, 2026-12-05). -->
+            <div class="welcome_card" id="welcome_card" hidden>
+                <p><b>New to Quoridor?</b> Race your pawn to the far side before the bot. Each turn, move one square or place a fence to slow it down.</p>
+                <div class="welcome_actions"><button type="button" class="secondary_button" id="welcome_rules">How to play</button><button type="button" class="primary_button" id="welcome_close">Got it</button></div>
+            </div>
             <table id="board_table" aria-label="Game board"></table>
             <svg id="analysis_hints" aria-hidden="true" hidden></svg>
         </div>
@@ -111,6 +117,7 @@
                     <div id="new_game_main">
                     <div class="ng_head">
                         <h2>New game</h2>
+                        <button type="button" class="ng_howto" id="ng_howto">How to play</button>
                     </div>
                     <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one"). -->
                     <div class="ng_group ng_level">
@@ -179,8 +186,8 @@
                         <p class="ng_hint" id="ng_rules_hint"></p>
                     </div>
                     <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
-                        <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>White<small>moves first</small></span></button>
-                        <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Black<small>moves second</small></span></button>
+                        <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Play as White<small>moves first</small></span></button>
+                        <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Play as Black<small>moves second</small></span></button>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->
@@ -299,18 +306,8 @@
                             </details>
                         </div>
                     </section>
-                    <section class="about_section" data-tab="rules">
-                        <h3>How to play</h3>
-                    <p>
-                        Get your pawn to the far side of the board before the AI does. On your turn, either move your pawn one square
-                        or place a wall to slow the AI down, as long as both pawns still have a path. Full rules are
-                        <a href="https://en.wikipedia.org/wiki/Quoridor#Rules_of_the_game" target="_blank" rel="noopener">here</a>.
-                        The tinted row at each end is that pawn's goal.
-                    </p>
-                    <p>
-                        Choose <span class="no_wrap">"Add to Home Screen"</span> in your phone's browser and the game becomes an app that works offline.
-                    </p>
-                    </section>
+                    <!-- How to play: filled by howto.js (his ask, 2026-12-05: "a page explaining the rules"). -->
+                    <section class="about_section ht_section" data-tab="howto" id="how_to_play"></section>
                     <section class="about_section" data-tab="info">
                         <h3>Play Quoridor against AI</h3>
                         <!-- Kept short (his ask, 2026-12-05: "a link to the original works, and keep it brief"). The MIT
@@ -320,6 +317,7 @@
                             by <a href="https://gorisanson.github.io/" target="_blank" rel="noopener">Kyutae Lee</a> (2019, <a href="https://github.com/champagnej/quoridor-ai/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>).
                             <a href="https://gorisanson.github.io/quoridor-ai/" target="_blank" rel="noopener">Play the original here</a>.
                         </p>
+                        <p class="small">Choose <span class="no_wrap">"Add to Home Screen"</span> in your phone's browser and the game becomes an app that works offline.</p>
                         <p class="small">This version, with a faster bot and a new look, is by champagnej: <a href="https://github.com/champagnej/quoridor-ai" target="_blank" rel="noopener">source code</a>.</p>
                     </section>
                 </div>
@@ -333,7 +331,7 @@
         </div>
 
         <button type="button" class="zen_exit" id="zen_exit" title="Leave Zen (Z or Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Leave Zen</button>
-        <div id="message_box">Choose a level to start<div id="progress_bar" style="width:0%;"></div></div>
+        <div id="message_box">Choose a level to start<span class="first_hint" id="first_hint" hidden></span><div id="progress_bar" style="width:0%;"></div></div>
 
         <div class="controls">
             <!-- The bot offers to give up when it is fully lost (his ask, 2026-12-04). Not a popup: the board stays free. -->
@@ -435,6 +433,7 @@
             <button type="button" data-tool="top-goals">Black goal</button>
             <button type="button" data-tool="erase">Erase</button>
         </div>
+        <p class="map_tool_hint" id="map_tool_hint" role="status"></p>
         <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
         <label class="map_switch"><input type="checkbox" id="map_public" checked> Public: anyone can find and play it</label>
         <div class="map_board_box"><table id="map_editor_board" class="human_light" aria-label="Map board"></table></div>

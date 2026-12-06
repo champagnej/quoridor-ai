@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| How to play page, 2 versions (own About tab, or a card deck on About) | shipped v0.17.101 with the tab version; Pick page sent | his pick |
 | Changelog: "can you put a time associated with each update?" | shipped v0.17.100 | none |
 | About tabs: "this slider should be like the others" | shipped v0.17.99 | none |
 | Challenge card turns into "Accept the challenge" in place; "I decline" under it; double click plays | shipped v0.17.98 | none |
@@ -62,4 +63,4 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 | Taunt copy: "In order to prove your dominance... My one condition is I get to choose the starting side" | shipped v0.17.79 | none |
 | Casual vs Competitive: no takebacks or evaluation in Competitive; eval on/off switch in Casual | shipped v0.17.79 | none |
 | Guest profiles part 1: "Guest12345", change the name anytime, tester links set it | open | Build after New game; parts 2-3 (accounts) later |
-| First-visit fixes (how-to-play card, fence tap targets, More options, pip labels, editor hints) | waiting on his pick | One build or 2-3 versions? |
+| First-visit fixes (how-to-play card, fence tap targets, More options, pip labels, editor hints) | decided: one build; shipped v0.17.101 (More options left out: the three setting lines already fold away) | none |

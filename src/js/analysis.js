@@ -314,7 +314,7 @@ function leadWords(lead, chance, long) {
     const [n, side] = leadSide(lead, chance);
     if (!side) return long ? "You're even" : "even";
     const word = side > 0 ? "ahead" : "behind";
-    return long ? "You're " + n + (n === 1 ? " move " : " moves ") + word : n + " " + word;
+    return (long ? "You're " : "") + n + (n === 1 ? " move " : " moves ") + word;
 }
 
 // Position links, #game=9qmm&ply=8 (2026-12-05): the code is the last part of a saved record's id.

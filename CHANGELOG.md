@@ -5,6 +5,18 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.101 (2026-12-05 6:33 PM)
+
+- **New players get the game explained.** A first visit shows a short welcome over the board, with a way to the
+  rules. The first two games say how to move and place a fence under the status line.
+- **How to play.** A new How to play page in About, with a small board for each rule: the goal, a step, fences,
+  jumps, the side step when a jump is blocked, and what fences can't do. Then one line each on custom maps, Escape,
+  fence counts and head start. New game has a How to play link by its title.
+- **Easier fences on a phone.** A tap near the edge of a square places the fence in the line beside it, in a game
+  and in the map editor, since the lines are only about 9 px wide.
+- **Clearer labels.** The start buttons say "Play as White" and "Play as Black". The fence bars read "10 fences", and
+  the lead reads "2 moves ahead". The map editor explains each tool in one line.
+
 ## 0.17.100 (2026-12-05 6:14 PM)
 
 - **The changelog shows each update's time.** Every version now reads like "2026-12-05 6:00 PM", taken from when
