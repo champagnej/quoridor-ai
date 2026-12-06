@@ -90,6 +90,7 @@ class SlideTrack {
 }
 
 class MapEditor {
+    static EMPTY = "mine-empty";  // Custom, My maps, with no maps yet
     static TOOL_HINTS = {
         fence: "Tap or drag along the lines between squares. These fences are there from the start and don't use up anyone's fences.",
         barriers: "Tap squares to block them. No pawn can stand on a blocked square. Tap again to clear one.",
@@ -174,6 +175,7 @@ class MapEditor {
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
         this.source = new SlideTrack(document.getElementById("map_source"), ["My maps", "Public"], i => this.showSource(i ? "public" : "mine"));
         document.getElementById("map_new").onclick = () => this.edit();
+        document.getElementById("map_create").onclick = () => this.edit();
         document.getElementById("map_edit").onclick = () => {
             const mine = this.shownMine();
             if (mine) this.edit(mine.id, mine.map);
@@ -216,7 +218,7 @@ class MapEditor {
             if (this.choice === id) this.select(null);
             else this.persist();
             this.editor.close();
-        });
+        }, 8);
         // The editor is a page, not a popup, so the rail stays usable (his ask, 2026-12-04). Escape still backs out.
         this.editor.addEventListener("keydown", event => { if (event.key === "Escape") this.editor.close(); });
         // The editor goes back to New game, where the Custom maps panel shows the map just saved.
@@ -287,7 +289,7 @@ class MapEditor {
     }
 
     modeIndex() {
-        return this.customMap ? MapEditor.MODES.length : MapEditor.MODES.findIndex(m => m.key === this.modeKey());
+        return this.customMap || this.choice === MapEditor.EMPTY ? MapEditor.MODES.length : MapEditor.MODES.findIndex(m => m.key === this.modeKey());
     }
 
     // Custom maps for the panel: My maps, or the built-in maps then everyone's public ones.
@@ -336,6 +338,7 @@ class MapEditor {
         const last = this.saved.find(item => item.id === this.lastCustom);
         if (last) return last.map;
         const list = this.customList(this.tab ?? (this.saved.length ? "mine" : "public"));
+        if (!list.length) return undefined;  // an empty My maps: the board keeps showing the picked map
         return list[0]?.map || QMaps.clean(QMaps.SAMPLES[0]);
     }
 
@@ -352,7 +355,7 @@ class MapEditor {
         try { localStorage.setItem("quoridorMapTab", tab); } catch (e) { /* storage blocked */ }
         const list = this.customList();
         if (this.browseIndex(list) < 0 && list.length) this.pickAt(list, 0);
-        else if (!list.length && !this.customMap) this.pickAt(this.customList("public"), 0);
+        else if (!list.length) this.select(MapEditor.EMPTY);  // My maps with none yet: the Create a map card
         this.renderCustom();
     }
 
@@ -363,11 +366,20 @@ class MapEditor {
     }
 
     renderCustom() {
-        const panel = document.getElementById("map_custom"), map = this.customMap;
-        panel.hidden = !map;
+        const panel = document.getElementById("map_custom"), map = this.customMap, empty = this.choice === MapEditor.EMPTY;
+        panel.hidden = !map && !empty;
         if (panel.hidden) return;
         this.source.set(this.tab === "public" ? 1 : 0);
         document.getElementById("map_edit").hidden = !this.shownMine();
+        // One way to make a map while there are none: the card, not also "+ New map".
+        document.getElementById("map_create").hidden = !empty;
+        document.getElementById("map_new").hidden = empty;
+        for (const id of ["map_carousel", "map_dots"]) document.getElementById(id).hidden = empty;
+        if (empty) {
+            this.slideList = [];
+            this.slideIndex = -1;
+            return;
+        }
         const list = this.customList(), i = this.browseIndex(list), n = list.length;
         // The shown map with its neighbors on either side, ready to slide in; a longer slide adds the ones between.
         this.slideList = list;
@@ -598,7 +610,7 @@ class MapEditor {
     // when space runs low, and send a backup copy with the games (recorder.js backupMaps).
     persist() {
         try {
-            localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice,
+            localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice === MapEditor.EMPTY ? null : this.choice,
                 modes: this.modes, publicPick: this.choice === "public" ? this.publicPick : undefined}));
         } catch (e) { /* storage blocked */ }
         this.publish();
@@ -677,10 +689,12 @@ class MapEditor {
     select(id) {
         this.choice = id;
         const saved = this.customMap;
-        if (!saved && !MapEditor.MODES.some(m => m.id && m.id === id)) this.choice = null;
+        const empty = id === MapEditor.EMPTY && !this.saved.length;
+        if (!saved && !empty && !MapEditor.MODES.some(m => m.id && m.id === id)) this.choice = null;
+        this.view.setStartable(!empty);
         // Standard | Center | Custom maps on New game itself (his ask, 2026-12-05: "merge 'Game modes' to the maps bar"),
         // with each mode's size beside Size. Custom maps opens its panel under the row.
-        const picked = saved ? "custom" : this.modeKey();
+        const picked = saved || empty ? "custom" : this.modeKey();
         if (this.savedMap) {
             this.lastCustom = this.choice;
             this.tab = "mine";
@@ -1093,7 +1107,11 @@ class MapEditor {
         this.returnToList = false;
         this.closeList();
         this.editor.close();
-        this.slider.buttons[2].focus();
+        this.slider.buttons[MapEditor.MODES.length].focus();
+        const status = document.getElementById("map_import_status");
+        status.textContent = "Saved: " + (map.name || "Untitled map");
+        clearTimeout(this.importNotice);
+        this.importNotice = setTimeout(() => { if (status.textContent.startsWith("Saved: ")) status.textContent = ""; }, 4000);
         return true;
     }
 

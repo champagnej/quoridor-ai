@@ -380,20 +380,25 @@ class View {
 
     // A press-twice button: the first press arms it (red, new label), the second within 3 seconds acts.
     // It replaces confirm() popups, which some installed apps never show (his report, 2026-12-03).
-    static pressTwice(button, armedLabel, action) {
-        let timer = null;
+    // seconds > 0 counts down on the button, for a step that can't be undone (a tester missed a 3 s delete three times).
+    static pressTwice(button, armedLabel, action, seconds = 0) {
+        let timer = null, tick = null;
         button.dataset.label = button.textContent;  // the label to show when not armed; callers may change it
         const disarm = () => {
             clearTimeout(timer);
+            clearInterval(tick);
             timer = null;
             button.textContent = button.dataset.label;
             button.classList.remove("armed");
         };
         button.addEventListener("click", () => {
             if (timer === null) {
-                button.textContent = armedLabel;
+                let left = seconds;
+                const label = () => { button.textContent = armedLabel + (seconds ? " (" + left + ")" : ""); };
+                label();
                 button.classList.add("armed");
-                timer = setTimeout(disarm, 3000);
+                timer = setTimeout(disarm, (seconds || 3) * 1000);
+                if (seconds) tick = setInterval(() => { left--; label(); }, 1000);
                 return;
             }
             disarm();
@@ -807,6 +812,15 @@ class View {
         if (this.challenge) this.levelTrack.set(expert, this.levelIds.slice(0, expert).map((_, i) => i));
         else this.levelTrack.set(this.levelIds.indexOf(this.levelId));
         document.getElementById("level_lock").hidden = !this.challenge;
+    }
+
+    // With an empty My maps there is nothing to play, so the start buttons wait (dimmed, in place).
+    setStartable(on) {
+        for (const id of ["play_first", "play_second", "play_bot_picks"]) {
+            const b = document.getElementById(id);
+            b.disabled = !on;
+            b.title = on ? "" : "Make a map first, or pick another map";
+        }
     }
 
     // Declining brings back the level picked before (renderLevel slides back to it).

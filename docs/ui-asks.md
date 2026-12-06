@@ -16,6 +16,12 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Map fix B1: empty My maps shows "Create a map", no Corner run; start buttons wait | shipped v0.17.102 | none |
+| Map fix B2: growing the board leaves the start pawns behind | shipped v0.17.102 (edge and centre pawns follow) | none |
+| Map fix B3: delete confirm resets too fast; link half behind the bottom bar | shipped v0.17.102 (8 s countdown, real button) | none |
+| Map fix B4: no "Saved" note | shipped v0.17.102 | none |
+| Map fix B5: White/Black below the fold, mixed up with Challenge | shipped v0.17.101 ("Play as White/Black"; on a 375x812 phone they show without scrolling) | none |
+| Map fix B6: a goal tap on a goal removes it with no hint | shipped v0.17.101 (editor hint line per tool) | none |
 | How to play page, 2 versions (own About tab, or a card deck on About) | shipped v0.17.101 with the tab version; Pick page sent | his pick |
 | Changelog: "can you put a time associated with each update?" | shipped v0.17.100 | none |
 | About tabs: "this slider should be like the others" | shipped v0.17.99 | none |

@@ -687,7 +687,10 @@ dialog.map_dialog {
 .map_dialog::backdrop { background: var(--bg); }
 .map_dialog button:disabled { opacity: 0.35; }
 .map_dialog h2 { display: flex; align-items: center; height: 44px; margin: 0 0 8px; }
-.map_dialog .map_delete { display: block; margin: 12px auto 0; padding: 8px 12px; border: 0; background: none; color: var(--danger); font-size: 13px; }
+/* Delete is a real button, clear of the bottom bar on a phone (a tester found it half hidden). */
+.map_dialog .map_delete { display: block; margin: 16px auto 24px; padding: 10px 16px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+    border-radius: 10px; background: none; color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; }
+.map_dialog .map_delete.armed { background: var(--danger); color: #fff; }
 .map_dialog .map_delete[hidden] { display: none; }
 .map_switch { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; cursor: pointer; }
 #map_editor .map_switch input { flex: none; width: 18px; height: 18px; margin: 0; }
@@ -1138,6 +1141,13 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
    maps or Public, and opens the editor (his ask, 2026-12-05). */
 .map_custom { display: grid; gap: 6px; margin-top: 6px; }
 .map_custom[hidden] { display: none; }
+.map_create { display: grid; place-content: center; gap: 2px; width: 100%; height: 124px; border: 1.5px dashed var(--accent); border-radius: 12px;
+    background: none; color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation; }
+.map_create b { font-size: 15px; }
+.map_create small { font-size: 12px; color: var(--muted); }
+.map_create[hidden], .map_carousel[hidden], .map_dots[hidden] { display: none; }
+@media (hover: hover) { .map_create:hover { border-style: solid; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); } }
+.side_button:disabled { opacity: 0.4; cursor: not-allowed; }
 .map_carousel { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; border-radius: 8px; }
 .map_carousel:active { cursor: grabbing; }
 .map_carousel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -5,6 +5,16 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.102 (2026-12-05 6:40 PM)
+
+- **My maps starts empty, not with someone else's map.** With no maps of your own, Custom shows one "Create a map"
+  card where the map would be, and the start buttons wait until there is a map to play.
+- **Growing a board keeps the pawns home.** A pawn on its home edge stays on the edge, and one in the centre column
+  stays centred, when the map editor's board gets bigger or smaller.
+- **Deleting a map is easier to finish.** "Tap again to delete for good" now waits 8 seconds and counts down, and the
+  Delete button is a full button clear of the bottom bar.
+- **Saving says so.** New game shows "Saved:" and the map's name after you save.
+
 ## 0.17.101 (2026-12-05 6:33 PM)
 
 - **New players get the game explained.** A first visit shows a short welcome over the board, with a way to the

@@ -101,9 +101,11 @@ function resize(map, size, width = size) {
         // Full default goal rows grow or shrink with the board. Any other goals are kept where they still fit, and
         // none are added, so goals you erased stay erased (his ask, 2026-12-03).
         if (!Game.isGoalRow(map.goals[side], oldWidth, oldGoalRow)) goals[side] = map.goals[side].filter(inside);
-        // A start still on the old board's default square moves to the new one, so a bigger board doesn't start mid-board.
-        const atDefault = String(map[side]) === String(defaultStart(side, map.size, oldWidth));
-        next[side] = inside(map[side]) && !atDefault ? map[side] : defaultStart(side, size, width);
+        // A start on its home edge stays on the edge, and one on the centre column stays centred, so a bigger board
+        // doesn't leave a pawn a row short of the edge or off to one side (a tester's report, 2026-12-05).
+        const [r, c] = map[side], edge = side === "bottom" ? map.size - 1 : 0;
+        const moved = [r === edge ? (side === "bottom" ? size - 1 : 0) : r, c === Math.floor(oldWidth / 2) ? Math.floor(width / 2) : c];
+        next[side] = inside(moved) ? moved : defaultStart(side, size, width);
         walls[side] = map.walls[side] === defaultWalls(map.size, oldWidth) ? defaultWalls(size, width) : map.walls[side];
     }
     return next;
