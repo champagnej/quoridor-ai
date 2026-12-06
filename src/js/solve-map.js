@@ -1,0 +1,464 @@
+"use strict";
+
+/*
+* solve-map.js: solves a small map completely, so every position reachable from its start has a proven result.
+*
+* The idea follows Grant Slatton's "Solving Quoridor" (2026): on a small board the set of fence layouts is small
+* enough to list, and for each layout a table says which squares can still reach each side's goal. A fence is legal
+* exactly when both pawns stand on squares that can still reach their goals after it goes down.
+*
+* Fences never come off the board, so the game splits into layers, one per (fence layout, fences each side has left).
+* A fence move always goes to a layer with one more fence. Layers are solved from the fullest layout back to the
+* start. Inside one layer only the pawns move, which is a small graph of (pawn 0 square, pawn 1 square, side to
+* move) nodes, and it can loop. Each layer is solved by retrograde analysis: a node is a win if some move reaches a
+* lost node, and a loss if every move reaches a won node. Nodes never resolved are draws (both sides can avoid
+* losing forever, which Slatton found on 8x3 with 3 fences).
+*
+* Every node stores one byte, its distance to the end with best play (the winner hurries, the loser stalls):
+*   0 = draw, 1..127 = the side to move wins in 2b-1 plies, 128..255 = it loses in 2(b-128) plies.
+*
+* Works in node (require) and in a browser worker (self.QSolveMap, after engine-any.js).
+*/
+(function (root) {
+
+const Any = root.QEngineAny || (typeof require === "function" ? require("./engine-any.js") : null);
+const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8;
+const DEFAULT_CAP = 256 * 1024 * 1024;     // bytes of value tables
+const MAX_DIST = 253;
+
+function decode(b) {
+    if (b === 0) return {result: "draw", plies: null};
+    if (b < 128) return {result: "win", plies: 2 * b - 1};
+    return {result: "loss", plies: 2 * (b - 128)};
+}
+
+function popcount(x) {
+    x -= (x >>> 1) & 0x55555555;
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return (Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24);
+}
+
+// Everything about the map that the table depends on. Two states with the same frame share a table.
+function frameOf(state) {
+    const {shape, rules} = state;
+    const free = [];
+    for (let id = 0; id < state.fences.length; id++) if (state.fences[id] === 0) free.push(id);
+    return {shape, rules, open: Uint8Array.from(state.open), free, walls: [state.wallsLeft[0], state.wallsLeft[1]]};
+}
+
+class MapSolution {
+    // Builds the frame from a root position (normally the map's start). Nothing is solved until solve().
+    constructor(state, opts = {}) {
+        if (state.extra && (state.extra[0] || state.extra[1])) state = MapSolution.withoutHeadStart(state);
+        const f = this.frame = frameOf(state);
+        const {shape, rules} = f;
+        this.cap = opts.cap ?? DEFAULT_CAP;
+        this.maxLayouts = opts.maxLayouts ?? 4e6;
+        if (f.free.length > 52) throw new Error(`too many fence spots (${f.free.length}, at most 52)`);
+        // Squares a pawn can ever stand on: those connected to either start at the root.
+        const reach = new Uint8Array(shape.cells), queue = [];
+        for (const p of [0, 1]) if (!reach[state.pos[p]]) { reach[state.pos[p]] = 1; queue.push(state.pos[p]); }
+        for (let i = 0; i < queue.length; i++) {
+            const c = queue[i], b = f.open[c];
+            for (let d = 0; d < 4; d++) if (b & (1 << d)) {
+                const n = c + shape.delta[d];
+                if (!reach[n]) { reach[n] = 1; queue.push(n); }
+            }
+        }
+        const cells = [], index = new Int16Array(shape.cells).fill(-1);
+        for (let c = 0; c < shape.cells; c++) if (reach[c]) { index[c] = cells.length; cells.push(c); }
+        if (cells.length > 32) throw new Error(`too many squares (${cells.length}, at most 32)`);
+        this.cells = cells; this.index = index; this.n = cells.length;
+        this.N = this.n * this.n * 2;
+        // Goal masks over the compact squares.
+        this.goalMask = [0, 1].map(p => cells.reduce((m, c, i) => (rules.wins[c] >> p) & 1 ? m | (1 << i) : m, 0) | 0);
+        this.slotOf = new Int16Array(state.fences.length).fill(-1);
+        f.free.forEach((id, i) => { this.slotOf[id] = i; });
+        this.layouts = null;
+        this.solved = false;
+    }
+
+    static withoutHeadStart(state) {
+        const s = state.clone();
+        s.extra[0] = s.extra[1] = 0;
+        return s;
+    }
+
+    // ---------- fence layouts ----------
+    // A layout is a set of free fence spots, kept as a number (spot i is bit i, up to 52 spots).
+    static bit(i) { return i < 32 ? (1 << i) >>> 0 : 2 ** i; }
+    static has(key, i) { return i < 32 ? ((key % 4294967296) >>> i) & 1 : Math.floor(key / 2 ** i) % 2; }
+
+    // Open-edge bits for a layout (base board plus its fences).
+    openFor(key, out) {
+        const {open, free, shape} = this.frame;
+        out.set(open);
+        for (let i = 0; i < free.length; i++) if (MapSolution.has(key, i)) closeInto(out, shape, free[i]);
+        return out;
+    }
+
+    // Squares (compact mask) from which pawn p can still reach its goal.
+    reachMask(open, p) {
+        const {shape} = this.frame, cells = this.cells, index = this.index, q = this.q || (this.q = new Int16Array(64));
+        let mask = this.goalMask[p], tail = 0;
+        for (let i = 0; i < this.n; i++) if ((mask >>> i) & 1) q[tail++] = cells[i];
+        for (let head = 0; head < tail; head++) {
+            const c = q[head], b = open[c];
+            for (let d = 0; d < 4; d++) if (b & (1 << d)) {
+                const nb = c + shape.delta[d], j = index[nb];
+                if (j >= 0 && !((mask >>> j) & 1)) { mask |= 1 << j; q[tail++] = nb; }
+            }
+        }
+        return mask | 0;
+    }
+
+    // Lists every layout the game can reach: no crossing or overlapping fences, both sides keep a path to a goal,
+    // and at most (fences of side 0 + fences of side 1) placed. Throws if the tables would pass the memory cap.
+    enumerate() {
+        const {free, shape, walls} = this.frame, total = walls[0] + walls[1];
+        const conflictSpots = free.map(id => {
+            const out = [];
+            for (let k = id * 3; k < id * 3 + 3; k++) { const o = shape.conflicts[k]; if (o >= 0 && this.slotOf[o] >= 0) out.push(this.slotOf[o]); }
+            return out;
+        });
+        this.conflictSpots = conflictSpots;
+        const keys = [0], level = [0], r0 = [], r1 = [], byKey = new Map([[0, 0]]);
+        const open = new Uint8Array(shape.cells);
+        const addMasks = key => { this.openFor(key, open); r0.push(this.reachMask(open, 0)); r1.push(this.reachMask(open, 1)); };
+        addMasks(0);
+        let start = 0;
+        for (let lv = 0; lv < total; lv++) {
+            const end = keys.length;
+            for (let k = start; k < end; k++) {
+                const key = keys[k];
+                for (let i = 0; i < free.length; i++) {
+                    if (MapSolution.has(key, i) || conflictSpots[i].some(j => MapSolution.has(key, j))) continue;
+                    const next = key + MapSolution.bit(i);
+                    if (byKey.has(next)) continue;
+                    this.openFor(next, open);
+                    const m0 = this.reachMask(open, 0), m1 = this.reachMask(open, 1);
+                    // Some pair of squares must still work for both pawns (they also need to differ).
+                    if (!m0 || !m1 || (popcount(m0 | m1) < 2)) continue;
+                    byKey.set(next, keys.length);
+                    keys.push(next); level.push(lv + 1); r0.push(m0); r1.push(m1);
+                    if (keys.length > this.maxLayouts) throw new Error(`more than ${this.maxLayouts} fence layouts`);
+                }
+            }
+            start = end;
+        }
+        // One table per (layout, fences side 0 has placed).
+        const offset = new Float64Array(keys.length + 1), aMin = new Uint8Array(keys.length);
+        let bytes = 0;
+        for (let k = 0; k < keys.length; k++) {
+            const lo = Math.max(0, level[k] - walls[1]), hi = Math.min(level[k], walls[0]);
+            aMin[k] = lo; offset[k] = bytes; bytes += (hi - lo + 1) * this.N;
+        }
+        offset[keys.length] = bytes;
+        this.layouts = {keys, level: Uint8Array.from(level), r0: Int32Array.from(r0), r1: Int32Array.from(r1), byKey, offset, aMin};
+        this.bytes = bytes;
+        return {layouts: keys.length, positions: bytes, bytes};
+    }
+
+    // Estimated size without solving (the layout count is exact).
+    estimate() { return this.layouts ? {layouts: this.layouts.keys.length, bytes: this.bytes} : this.enumerate(); }
+
+    // ---------- solving ----------
+    solve(onProgress = null) {
+        if (!this.layouts) this.enumerate();
+        if (this.bytes > this.cap) throw new Error(`needs ${(this.bytes / 1048576).toFixed(0)} MB, over the ${(this.cap / 1048576).toFixed(0)} MB cap`);
+        const L = this.layouts, {keys, level} = L, n = this.n, N = this.N, {walls, free, shape} = this.frame;
+        const val = this.values = new Uint8Array(this.bytes);
+        const open = new Uint8Array(shape.cells);
+        // Scratch for one layer.
+        const moveStart = new Int32Array(N + 1), moves = new Int32Array(N * 8);
+        const predStart = new Int32Array(N + 1), preds = new Int32Array(N * 8), predFill = new Int32Array(N);
+        const cnt = new Int16Array(N), maxWin = new Int16Array(N), flags = new Uint8Array(N);   // 1 valid, 2 draw option, 4 win option, 8 resolved
+        const bestWin = new Int16Array(N);
+        const buckets = Array.from({length: MAX_DIST + 3}, () => []);
+        const order = Array.from(keys.keys()).sort((a, b) => level[b] - level[a]);
+        const t0 = Date.now();
+        let done = 0;
+        for (const k of order) {
+            const key = keys[k], lv = level[k], m0 = L.r0[k], m1 = L.r1[k];
+            this.openFor(key, open);
+            const edges = this.pawnGraph(open, m0, m1, moveStart, moves);
+            // Predecessors.
+            predStart.fill(0);
+            for (let e = 0; e < edges; e++) predStart[moves[e] + 1]++;
+            for (let i = 0; i < N; i++) predStart[i + 1] += predStart[i];
+            predFill.set(predStart.subarray(0, N));
+            for (let x = 0; x < N; x++) for (let e = moveStart[x]; e < moveStart[x + 1]; e++) preds[predFill[moves[e]]++] = x;
+            // Child layouts (one more fence) for each free spot.
+            const children = [];
+            if (lv < walls[0] + walls[1]) {
+                for (let i = 0; i < free.length; i++) {
+                    if (MapSolution.has(key, i)) continue;
+                    const c = L.byKey.get(key + MapSolution.bit(i));
+                    if (c !== undefined && !this.conflictSpots[i].some(j => MapSolution.has(key, j))) children.push(c);
+                }
+            }
+            const lo = L.aMin[k], hi = Math.min(lv, walls[0]);
+            for (let a = lo; a <= hi; a++) {
+                const left0 = walls[0] - a, left1 = walls[1] - (lv - a);
+                const base = L.offset[k] + (a - lo) * N;
+                // Seed: validity, terminal losses and pawn-move counts.
+                for (let x = 0; x < N; x++) {
+                    flags[x] = moveStart[x + 1] > moveStart[x] ? 1 : this.isTerminal(x, m0, m1) ? 17 : (this.isValid(x, m0, m1) ? 1 : 0);
+                    cnt[x] = moveStart[x + 1] - moveStart[x]; maxWin[x] = -1; bestWin[x] = 32767;
+                }
+                // Fence options from the finished child layers.
+                for (const c of children) {
+                    const cm0 = L.r0[c], cm1 = L.r1[c];
+                    for (let t = 0; t < 2; t++) {
+                        if ((t === 0 ? left0 : left1) <= 0) continue;
+                        const ca = a + (t === 0 ? 1 : 0), clo = L.aMin[c];
+                        const cbase = L.offset[c] + (ca - clo) * N;
+                        for (let p0 = 0; p0 < n; p0++) {
+                            if (!((cm0 >>> p0) & 1)) continue;
+                            for (let p1 = 0; p1 < n; p1++) {
+                                if (p1 === p0 || !((cm1 >>> p1) & 1)) continue;
+                                const x = (p0 * n + p1) * 2 + t;
+                                if (!(flags[x] & 1) || (flags[x] & 16)) continue;
+                                const b = val[cbase + (x ^ 1)];
+                                if (b === 0) flags[x] |= 2;
+                                else if (b >= 128) { const d = 2 * (b - 128) + 1; if (d < bestWin[x]) bestWin[x] = d; flags[x] |= 4; }
+                                else { const d = 2 * b - 1; if (d > maxWin[x]) maxWin[x] = d; }
+                            }
+                        }
+                    }
+                }
+                // Retrograde inside the layer, by increasing distance.
+                for (let x = 0; x < N; x++) {
+                    const f = flags[x];
+                    if (!(f & 1)) continue;
+                    if (f & 16) buckets[0].push(x << 1);
+                    else if (f & 4) buckets[bestWin[x]].push((x << 1) | 1);
+                    else if (cnt[x] === 0 && !(f & 2)) buckets[maxWin[x] + 1].push(x << 1);
+                }
+                for (let d = 0; d < buckets.length; d++) {
+                    const list = buckets[d];
+                    for (let i = 0; i < list.length; i++) {
+                        const ev = list[i], x = ev >> 1;
+                        if (flags[x] & 8) continue;
+                        if (d > ((ev & 1) ? MAX_DIST : MAX_DIST + 1)) throw new Error("a game lasts over 253 plies with best play");
+                        flags[x] |= 8;
+                        if (ev & 1) {
+                            val[base + x] = (d + 1) >> 1;
+                            for (let e = predStart[x]; e < predStart[x + 1]; e++) {
+                                const y = preds[e];
+                                if (flags[y] & 8) continue;
+                                if (d > maxWin[y]) maxWin[y] = d;
+                                if (--cnt[y] === 0 && !(flags[y] & 6)) buckets[maxWin[y] + 1].push(y << 1);
+                            }
+                        } else {
+                            val[base + x] = 128 + (d >> 1);
+                            for (let e = predStart[x]; e < predStart[x + 1]; e++) {
+                                const y = preds[e];
+                                if (!(flags[y] & 8)) buckets[d + 1].push((y << 1) | 1);
+                            }
+                        }
+                    }
+                    list.length = 0;
+                }
+            }
+            done++;
+            if (onProgress && (done & 1023) === 0) onProgress(done / keys.length, Date.now() - t0);
+        }
+        this.solved = true;
+        this.ms = Date.now() - t0;
+        return this;
+    }
+
+    // Node x = (p0 * n + p1) * 2 + turn. Valid when the pawns differ, each can reach its goal, and the side to move
+    // is not already on its goal. Terminal (a loss now) when the other side stands on its goal.
+    isValid(x, m0, m1) {
+        const t = x & 1, p1 = (x >> 1) % this.n, p0 = ((x >> 1) - p1) / this.n;
+        if (p0 === p1 || !((m0 >>> p0) & 1) || !((m1 >>> p1) & 1)) return false;
+        return !((this.goalMask[t] >>> (t === 0 ? p0 : p1)) & 1);
+    }
+    isTerminal(x, m0, m1) {
+        if (!this.isValid(x, m0, m1)) return false;
+        const t = x & 1, p1 = (x >> 1) % this.n, p0 = ((x >> 1) - p1) / this.n;
+        return ((this.goalMask[t ^ 1] >>> (t === 0 ? p1 : p0)) & 1) === 1;
+    }
+
+    // Pawn moves (with jumps) for every valid, non-terminal node of one layout. Returns the edge count.
+    pawnGraph(open, m0, m1, moveStart, moves) {
+        const n = this.n, cells = this.cells, index = this.index, {delta} = this.frame.shape;
+        let e = 0;
+        for (let x = 0; x < this.N; x++) {
+            moveStart[x] = e;
+            if (!this.isValid(x, m0, m1) || this.isTerminal(x, m0, m1)) continue;
+            const t = x & 1, p1 = (x >> 1) % n, p0 = ((x >> 1) - p1) / n;
+            const cell = cells[t === 0 ? p0 : p1], other = cells[t === 0 ? p1 : p0];
+            const push = to => {
+                const j = index[to];
+                const q0 = t === 0 ? j : p0, q1 = t === 0 ? p1 : j;
+                moves[e++] = ((q0 * n + q1) * 2) + (t ^ 1);
+            };
+            for (let d = 0; d < 4; d++) {
+                const bit = 1 << d;
+                if (!(open[cell] & bit)) continue;
+                const next = cell + delta[d];
+                if (next !== other) push(next);
+                else if (open[other] & bit) push(other + delta[d]);
+                else {
+                    const across = d < 2 ? 2 : 0;
+                    if (open[other] & (1 << across)) push(other + delta[across]);
+                    if (open[other] & (2 << across)) push(other + delta[across + 1]);
+                }
+            }
+        }
+        moveStart[this.N] = e;
+        return e;
+    }
+
+    // ---------- lookups ----------
+    // Where a position sits in the table, or null if it is not from this map (other fences, more fences left...).
+    locate(state) {
+        const {walls} = this.frame, L = this.layouts;
+        let key = 0;
+        for (let id = 0; id < state.fences.length; id++) {
+            const i = this.slotOf[id];
+            if (state.fences[id] === 2) {
+                if (i < 0) continue;            // already on the board at the root
+                key += MapSolution.bit(i);
+            }
+        }
+        const k = L.byKey.get(key);
+        if (k === undefined) return null;
+        const a = walls[0] - state.wallsLeft[0], b = walls[1] - state.wallsLeft[1];
+        if (a < 0 || b < 0 || a + b !== L.level[k] || a < L.aMin[k] || a > Math.min(L.level[k], walls[0])) return null;
+        const i0 = this.index[state.pos[0]], i1 = this.index[state.pos[1]];
+        if (i0 < 0 || i1 < 0) return null;
+        const x = (i0 * this.n + i1) * 2 + state.toMove;
+        return {k, a, x, at: L.offset[k] + (a - L.aMin[k]) * this.N + x};
+    }
+
+    // Result for the side to move: {result: "win" | "loss" | "draw", plies}, or null if the position is not covered.
+    // A head start (extra moves in a row) is searched on top of the table.
+    probe(state) {
+        if (state.winner !== -1) return {result: state.winner === state.toMove ? "win" : "loss", plies: 0};
+        if (state.extra[0] || state.extra[1]) return this.searchExtra(state);
+        const at = this.locate(state);
+        return at ? decode(this.values[at.at]) : null;
+    }
+
+    // Every legal move with its proven result for the player making it. Sorted best first.
+    moveValues(state) {
+        const out = [], me = state.toMove, buf = new Int16Array(8);
+        const n = state.pawnMoves(buf);
+        const consider = move => {
+            const s = state.clone();
+            s.play(move);
+            const r = this.probe(s);
+            if (!r) return false;
+            const same = s.winner === -1 && s.toMove === me;
+            const mine = s.winner !== -1 ? {result: s.winner === me ? "win" : "loss", plies: 1}
+                : same ? {result: r.result, plies: r.plies === null ? null : r.plies + 1}
+                    : {result: r.result === "win" ? "loss" : r.result === "loss" ? "win" : "draw", plies: r.plies === null ? null : r.plies + 1};
+            out.push({move, ...mine});
+            return true;
+        };
+        for (let i = 0; i < n; i++) if (!consider(buf[i])) return null;
+        if (state.wallsLeft[me] > 0) {
+            for (const id of this.legalFences(state)) if (!consider(state.H0 + id)) return null;
+        }
+        out.sort(compareResults);
+        return out;
+    }
+
+    legalFences(state) {
+        const out = [];
+        for (let id = 0; id < state.fences.length; id++) {
+            if (state.fences[id] !== 0) continue;
+            const before = state.closeFence(id);
+            const m0 = this.reachMask(state.open, 0), m1 = this.reachMask(state.open, 1);
+            state.restoreFence(id, before);
+            const i0 = this.index[state.pos[0]], i1 = this.index[state.pos[1]];
+            if (i0 >= 0 && i1 >= 0 && ((m0 >>> i0) & 1) && ((m1 >>> i1) & 1)) out.push(id);
+        }
+        return out;
+    }
+
+    bestMove(state) {
+        const list = this.moveValues(state);
+        return list && list.length ? list[0] : null;
+    }
+
+    searchExtra(state) {
+        const list = this.moveValues(state);
+        if (!list) return null;
+        if (!list.length) return {result: "loss", plies: 0};
+        const best = list[0];
+        return {result: best.result, plies: best.plies};
+    }
+
+    // ---------- storage ----------
+    // One ArrayBuffer: a small JSON header, then the layout keys, then the value bytes.
+    toBuffer() {
+        const L = this.layouts, header = JSON.stringify({v: 1, key: MapSolution.frameKey(this.frame), layouts: L.keys.length, bytes: this.bytes, ms: this.ms});
+        const head = new TextEncoder().encode(header);
+        const pad = (8 - ((4 + head.length) % 8)) % 8;
+        const out = new Uint8Array(4 + head.length + pad + 8 * L.keys.length + this.bytes);
+        new DataView(out.buffer).setUint32(0, head.length + pad, true);
+        out.set(head, 4);
+        out.fill(32, 4 + head.length, 4 + head.length + pad);
+        new Float64Array(out.buffer, 4 + head.length + pad, L.keys.length).set(L.keys);
+        out.set(this.values, 4 + head.length + pad + 8 * L.keys.length);
+        return out.buffer;
+    }
+
+    // Rebuilds a solution from toBuffer() output for the same root position. Layout masks are recomputed (cheap).
+    static fromBuffer(state, buffer, opts = {}) {
+        const sol = new MapSolution(state, opts);
+        const bytes = new Uint8Array(buffer), len = new DataView(buffer).getUint32(0, true);
+        const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + len)));
+        if (header.key !== MapSolution.frameKey(sol.frame)) throw new Error("solution is for another map");
+        sol.enumerate();
+        const keys = new Float64Array(buffer, 4 + len, header.layouts);
+        if (keys.length !== sol.layouts.keys.length || keys.some((k, i) => k !== sol.layouts.keys[i])) throw new Error("layout list differs");
+        sol.values = bytes.subarray(4 + len + 8 * header.layouts);
+        sol.ms = header.ms;
+        sol.solved = true;
+        return sol;
+    }
+
+    // A short text that names the map's board, fences and goals, used as the cache key.
+    static frameKey(frame) {
+        const {shape, rules, open, free, walls} = frame;
+        let h = 2166136261;
+        for (const b of open) h = Math.imul(h ^ b, 16777619);
+        for (const id of free) h = Math.imul(h ^ (id + 7), 16777619);
+        return `${shape.rows}x${shape.cols}:${rules.goals[0]}:${rules.goals[1]}:${walls[0]}+${walls[1]}:${(h >>> 0).toString(36)}`;
+    }
+    static keyFor(state) {
+        const s = state.extra && (state.extra[0] || state.extra[1]) ? MapSolution.withoutHeadStart(state) : state;
+        return MapSolution.frameKey(frameOf(s));
+    }
+
+    // Who wins the root position with perfect play.
+    rootResult(state) { return this.probe(state); }
+}
+
+function compareResults(a, b) {
+    const rank = r => r.result === "win" ? 0 : r.result === "draw" ? 1 : 2;
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.result === "win") return a.plies - b.plies;
+    if (a.result === "loss") return b.plies - a.plies;
+    return 0;
+}
+
+function closeInto(open, shape, id) {
+    const {cols, slots, anchors} = shape, a = anchors[id];
+    const vertical = id >= slots;
+    const along = vertical ? cols : 1, across = vertical ? 1 : cols;
+    const b = a + along, c = a + across, d = b + across;
+    const forward = vertical ? RIGHT : DOWN, back = vertical ? LEFT : UP;
+    open[a] &= ~forward; open[b] &= ~forward; open[c] &= ~back; open[d] &= ~back;
+}
+
+const api = {MapSolution, decode, compareResults, DEFAULT_CAP};
+if (typeof module !== "undefined" && module.exports) module.exports = api;
+else root.QSolveMap = api;
+})(typeof self !== "undefined" ? self : globalThis);
