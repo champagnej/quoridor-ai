@@ -114,6 +114,50 @@ const STATE = `(() => {
     };
 })()`;
 
+test("Labs shows saved ratings and updates them on a standard game's result", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate("document.getElementById('player_rating').hidden"), true);
+        await b.evaluate(`
+            localStorage.setItem('quoridorShareGames', '0');
+            localStorage.setItem('quoridorName', 'Tester');
+            localStorage.setItem('quoridorGames', JSON.stringify({older: {id: 'older', level: '7500',
+                started: '2026-12-05T00:00:00.000Z', humanFirst: true, result: 'human', moves: []}}));
+        `);
+        await load(b, base + "?labs=1");
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.ratingCalibration"); i++) await sleep(100);
+        const label = "document.getElementById('player_rating')";
+        const delta = "document.getElementById('player_rating_change')";
+        const initial = await b.evaluate(label + ".textContent");
+        assert.match(initial, /^\d+\?$/);
+        assert.ok(parseInt(initial) > 1200, "saved Average win counts");
+        assert.equal(await b.evaluate("document.querySelector('.player_panel.bottom .player_name').textContent"), "Tester");
+        await b.evaluate("controller.view.selectLevel('average_level'); controller.view.startNewGame(true, 7500); controller.resign()");
+        const loss = await b.evaluate(`[${label}.textContent, ${delta}.textContent, ${delta}.hidden]`);
+        assert.ok(parseInt(loss[0]) < parseInt(initial));
+        assert.equal(Number(loss[1]), parseInt(loss[0]) - parseInt(initial));
+        assert.equal(loss[2], false);
+        await b.evaluate("controller.view.startNewGame(true, 7500); controller.abort()");
+        assert.equal(await b.evaluate(label + ".textContent"), loss[0], "aborting leaves the rating alone");
+        await load(b, base);
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.ratingCalibration"); i++) await sleep(100);
+        assert.equal(await b.evaluate(label + ".textContent"), loss[0], "flag and rated history survive a reload");
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate(label + ".hidden"), true);
+    } finally {
+        if (b) await b.close();
+        await new Promise(resolve => server.close(resolve));
+    }
+});
+
 test("a first visit starts on the classic game, and a returning player keeps their choices", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
     const server = await serve();
     let b;

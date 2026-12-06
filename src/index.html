@@ -82,6 +82,7 @@
     <script src="js/tactics-page.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
+    <script src="js/ratings.js"></script>
     <script src="js/engine-any.js"></script>
     <script src="js/solve-map.js"></script>
     <script src="js/solve-card.js"></script>
@@ -284,7 +285,7 @@
         <!-- The result is part of the page under the board, like New game, not a box over it (his ask, 2026-12-04). -->
         <div class="fade_box in result_panel hidden" id="result_box" role="region" aria-labelledby="result_title">
             <div class="card">
-                <h2 id="result_title">You win!</h2>
+                <h2 id="result_title"><span id="result_message">You win!</span><span id="player_rating_change" hidden></span></h2>
                 <!-- New game first, the rating optional and smaller below (fresh-visitor test, 2026-12-05). -->
                 <div class="card_actions">
                     <button type="button" class="secondary_button" id="result_close">Close</button>
@@ -393,6 +394,7 @@
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
+            <span id="player_rating" hidden></span>
             <button type="button" class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></button>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
         </div>

@@ -349,6 +349,8 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 .four_players .wall_pips { display: none; }
 .player_name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; transition: color 0.2s; }
 .player_panel.active .player_name { color: var(--text); }
+#player_rating, #player_rating_change { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#player_rating_change { margin-inline-start: 8px; }
 /* Your own name opens for editing on a tap. A computer shows a faint underline on hover, and nothing else. */
 .player_panel.bottom .player_name:not(.shared) { cursor: text; }
 .player_panel.bottom .player_name[hidden] { display: none; }

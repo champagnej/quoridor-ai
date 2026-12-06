@@ -393,6 +393,7 @@ class View {
         const showName = () => {
             if (!this.isLocalGame()) this.playerStrips[1].querySelector(".player_name").textContent = GameRecorder.player() || "You";
         };
+        if (this.labs) showName();
         nameInput.addEventListener("input", () => { GameRecorder.setPlayer(nameInput.value); showName(); });
         nameInput.addEventListener("change", () => { nameInput.value = GameRecorder.setPlayer(nameInput.value); showName(); });
         // Tap your own name under the board to change it (his ask, 2026-12-05: "can you make it easy to change your name
@@ -552,6 +553,19 @@ class View {
         if (!this.isHoverPossible) {
             this.setUIForTouchDevice();
         }
+        if (!aiDevelopMode && this.labs) {
+            fetch("data/rating-calibration.json").then(response => response.ok ? response.json() : null).then(calibration => {
+                if (!calibration) return;
+                this.ratingCalibration = calibration;
+                this.renderPlayerRating();
+                if (this.analysis?.positions && this.analysis.chances.length) this.analysis.renderReport();
+            }).catch(() => { /* rating data unavailable */ });
+            addEventListener("storage", event => {
+                if (event.key !== "quoridorGames" && event.key !== null) return;
+                this.playerRatingCache = null;
+                this.renderPlayerRating();
+            });
+        }
     }
 
     set game(game) {
@@ -629,6 +643,31 @@ class View {
             this.htmlWallNum[index] = strip.querySelector(".wall_num");
         });
         this.controller.online?.paint();
+        this.renderPlayerRating();
+    }
+
+    renderPlayerRating() {
+        if (!this.ratingCalibration) return;
+        const label = document.getElementById("player_rating"), change = document.getElementById("player_rating_change");
+        const current = this.controller.recorder?.rec;
+        const visible = !this.isLocalGame() && !this.analysis?.positions;
+        const wasHidden = label.hidden;
+        label.hidden = !visible;
+        if (!visible) { change.hidden = true; return; }
+        // Recorder saves on each ply. Recompute only on the game's start, outcome or rating eligibility change.
+        const key = current && [current.id, current.result, current.resigned, current.botResigned,
+            current.aborted, !!current.undos, !!current.redos].join("|");
+        if (this.playerRatingCache?.key === key && !wasHidden) return;
+        if (!this.playerRatingCache || this.playerRatingCache.key !== key) {
+            this.playerRatingCache = {key, value: QRatings.playerRating(GameRecorder.savedGames(), this.ratingCalibration, current)};
+        }
+        const rating = this.playerRatingCache.value;
+        label.textContent = rating.label;
+        label.title = "Player rating, 95% interval " + rating.interval.map(Math.round).join(" to ");
+        label.setAttribute("aria-label", label.title + (rating.provisional ? ", provisional " : ", ") + Math.round(rating.rating));
+        change.hidden = rating.change === null;
+        change.textContent = rating.change === null ? "" : (rating.change >= 0 ? "+" : "") + rating.change;
+        change.title = "Player rating change";
     }
 
     get game() {
@@ -1409,13 +1448,14 @@ class View {
         // Maps and head starts show the margin too (his ask, 2026-12-03); odds games still stay out of the averages.
         const m = this.gameClosed() ? null : View.winMargin(this.game);
         const by = m ? " by " + m + (m === 1 ? " step" : " steps") : "";
-        document.getElementById("result_title").textContent = this.controller.resigned ? "You resigned"
+        let message = this.controller.resigned ? "You resigned"
             : this.controller.botResigned ? level + " AI resigned. You win!"
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const local = this.isLocalGame(), four = this.game.board.pawns.length === 4;
-        if (local) document.getElementById("result_title").textContent = View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
-        if (this.controller.online?.s) document.getElementById("result_title").textContent = this.controller.online.resultMessage();
+        if (local) message = View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
+        if (this.controller.online?.s) message = this.controller.online.resultMessage();
+        document.getElementById("result_message").textContent = message;
         const review = document.getElementById("result_analyze");
         review.hidden = !rec;
         review.textContent = four ? "Review game" : "Analyze game";
