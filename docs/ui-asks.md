@@ -16,6 +16,10 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Status chip jargon: say what the % and the lead mean (fresh-visitor test 3) | shipped v0.17.107 (explained in the first-games hint; the chip stays one line) | none |
+| End screen: New game first, rating optional and smaller, explain Analyze (fresh-visitor test 4) | shipped v0.17.107 | none |
+| Board shifted right after About > Games > Play (fresh-visitor test 5) | not reproduced at 375 px | logged in docs/known-limits.md |
+| Stray orange dash left of the hint (fresh-visitor test 7) | shipped v0.17.107 (thinking bar reset on your turn) | none |
 | Phone: fence taps fail silently, near misses miss, wrong direction near crossings (fresh-visitor test 1) | shipped v0.17.106 | none |
 | Phone: Confirm far below the board; tap the preview again to confirm (fresh-visitor test 2) | shipped v0.17.106 | none |
 | Maps page: one "Map Editor" button in Custom, a tap on the shown map, a Maps side-bar item, Create card opens it ready to draw | shipped v0.17.105 | none |

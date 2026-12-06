@@ -5,6 +5,15 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.107 (2026-12-05 7:10 PM)
+
+- **End of a game.** New game comes first, full width, then Analyze game and Close. A short line says what Analyze
+  does. The level rating is marked optional and sits smaller below.
+- **The bubble by your name.** In your first two games, the hint under the status line now says what it shows: your
+  chance to win as the bot sees it, and your lead in the race. It also mentions you can tap a preview again to
+  confirm.
+- **A stray orange dash** left over from the bot's thinking bar is cleared when your turn starts.
+
 ## 0.17.106 (2026-12-05 7:05 PM)
 
 - **Fences on a phone.** A tap goes to the nearest line between squares, horizontal or vertical by whichever is

@@ -244,7 +244,14 @@
         <div class="fade_box in result_panel hidden" id="result_box" role="region" aria-labelledby="result_title">
             <div class="card">
                 <h2 id="result_title">You win!</h2>
-                <p class="rating_question">How did <span id="rate_level">this level</span> feel for its level?</p>
+                <!-- New game first, the rating optional and smaller below (fresh-visitor test, 2026-12-05). -->
+                <div class="card_actions">
+                    <button type="button" class="secondary_button" id="result_close">Close</button>
+                    <button type="button" class="primary_button" id="result_new_game">New game</button>
+                    <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
+                </div>
+                <p class="result_analyze_hint">Analyze game replays it move by move, with the bot's view of each move.</p>
+                <p class="rating_question">Optional: how did <span id="rate_level">this level</span> feel for its level?</p>
                 <div class="rating" id="rating_buttons">
                     <button type="button" data-value="1" aria-label="1, too easy">1</button>
                     <button type="button" data-value="2" aria-label="2, a bit easy">2</button>
@@ -254,11 +261,6 @@
                 </div>
                 <div class="rating_scale"><span>too easy</span><span>about right</span><span>too hard</span></div>
                 <p class="rating_saved" id="rating_saved">&nbsp;</p>
-                <div class="card_actions">
-                    <button type="button" class="secondary_button" id="result_close">Close</button>
-                    <button type="button" class="primary_button" id="result_new_game">New game</button>
-                    <button type="button" class="secondary_button" id="result_analyze" hidden>Analyze game</button>
-                </div>
             </div>
         </div>
 

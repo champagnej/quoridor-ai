@@ -616,22 +616,20 @@ button.button.hidden, input.hidden { display: none; }
 
 /* ---------- result: under the board, in the buttons' place ---------- */
 .result_panel h2 { margin: 0 0 4px; font-size: 22px; }
-.rating_question { margin: 0 0 12px; color: var(--muted); }
-.rating button { font-size: 15px; }
+.rating_question { margin: 14px 0 8px; font-size: 13px; color: var(--muted); }
+.rating button { font-size: 14px; }
+.result_panel .rating button { height: 36px; }
+.result_analyze_hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.card:has(#result_analyze[hidden]) .result_analyze_hint { display: none; }
 .rating_scale { display: flex; justify-content: space-between; margin-top: 4px; padding: 0 4px; font-size: 13px; color: var(--muted); }
 .rating_saved { min-height: 1.4em; margin: 4px 0 0 !important; font-size: 13px; color: var(--muted); }
 #result_box.unrated :is(.rating_question, .rating, .rating_scale, .rating_saved) { display: none; }
-.result_panel .card_actions { display: flex; margin-top: 12px; }
-.result_panel .card_actions button { flex: 1 1 auto; padding: 0 10px; }
-#result_close { order: 1; }
-#result_analyze { order: 2; }
-#result_new_game { order: 3; }
+.result_panel .card_actions { display: flex; flex-wrap: wrap; margin-top: 12px; }
+.result_panel .card_actions button { flex: 1 1 40%; padding: 0 10px; }
+#result_new_game { order: 0; flex-basis: 100%; }
+#result_analyze { order: 1; }
+#result_close { order: 2; }
 #result_analyze[hidden] { display: none; }
-@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
-    .result_panel .card_actions { flex-wrap: wrap; }
-    .result_panel .card_actions button { flex-basis: 40%; }
-    #result_new_game { order: 0; flex-basis: 100%; }
-}
 
 /* ---------- map list ---------- */
 .card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }

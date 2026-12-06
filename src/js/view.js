@@ -1068,7 +1068,9 @@ class View {
         const show = canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
         hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
             + " a lit square to move" + (canFence ? ", or the line between two squares to place a fence." : ".")
-            + (this.instantMove ? "" : " Then press Confirm.");
+            + (this.instantMove ? "" : " Then press Confirm, or tap it again.")
+            // What the bubble by your name means (fresh-visitor test, 2026-12-05: nothing said what the % was).
+            + (this.gameCompetitive || this.evalHidden ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
         hint.hidden = !show;
     }
 
@@ -1138,6 +1140,7 @@ class View {
             this.resultShownAt = null;
             this.htmlResultBox.classList.add("hidden");
             if (this.game.pawnOfTurn.isHumanPlayer) {
+                this.resetProgressBar();  // a bot that stopped early left a stray stub of it (fresh-visitor test, 2026-12-05)
                 const canStep = this._renderValidNextPawnPositions();
                 const canFence = this._renderValidNextWalls();
                 const extra = this.game.extraMoves?.[this.game.pawnIndexOfTurn];
@@ -1452,6 +1455,12 @@ class View {
                 }
             }
         }
+    }
+
+    resetProgressBar() {
+        clearInterval(this.progressBarIntervalId);
+        this.progressBarIntervalId = null;
+        document.getElementById("progress_bar").style.width = "0%";
     }
 
     adjustProgressBar(percentage) {
