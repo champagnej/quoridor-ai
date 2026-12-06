@@ -1,15 +1,16 @@
 "use strict";
 
 // Puzzles, round 2: proven with src/js/prover.js and kept only when a quick look gets them wrong.
-//   node harness/prove-puzzles.js [--games DIR] [--self-play 600] [--minutes 120] [--ms 2000] [--threads 3]
+//   node harness/prove-puzzles.js [--games DIR] [--self-play 600] [--small 0] [--minutes 120] [--ms 3000] [--threads 3]
 //                                 [--out src/data/puzzles.json]
-// Sources: Jason's saved games (read only) and bot self-play from standard 9x9 starts with 2-4 fences each.
+// Sources: Jason's saved games (read only), bot self-play from standard 9x9 starts with 2-4 fences each, and games on
+// the solved 5x5 map with 2 fences each (--small, played from src/js/solve-map.js's table).
 // A position is a puzzle when the side to move has exactly one winning move and every other legal move is proven to
 // lose (Prover.unique): proven endgames, "win in N" (his steer, 2026-12-06: "start with solved positions.. maybe
 // endgame type"). Each one is sorted by how visible the answer is, as in the chess tracker's mistake_scan.py: "hard
 // to see" when the quick bot (200 searches) plays a wrong move or rates the tempting one about as well, "should see
-// it" when it plays the key move and rates the tempting one clearly lower. Should-see positions whose key move also
-// has a 20%+ prior are trivia and dropped. Each puzzle stores the candidate pool (key move and the wrong moves the
+// it" when it plays the key move and rates the tempting one clearly lower. Should-see positions whose answer is a
+// plain step along the route, or gets half the prior, are trivia and dropped. Each puzzle stores the candidate pool (key move and the wrong moves the
 // quick search liked, with shallow values and proven results), the tempting move's refutation, "win in N", the
 // smallest search of 200, 800, 3,200 or 12,800 that plays the key move (difficulty 1-4, 5 when none does), and
 // theme tags.
@@ -32,7 +33,8 @@ globalThis.self = globalThis;
 require(path.join(dir, "net-weights.js"));
 
 const LOOKS = [200, 800, 3200, 12800];
-const PER_GAME = 2, MAX_FENCES = 10, SCAN_BACK = 24, GAP = 0.15;
+const stat = {examined: 0, unique: 0, trivia: 0};
+const PER_GAME = 2, MAX_FENCES = 12, SCAN_BACK = 30, GAP = 0.15;
 
 function seeded(seed) {
     let x = seed >>> 0 || 1;
@@ -87,8 +89,10 @@ function examine(game, record, ply, kind, ms) {
     const state = Any.State.fromOriginal(game);
     if (state.extra[0] || state.extra[1] || state.wallsLeft[0] + state.wallsLeft[1] > MAX_FENCES) return null;
     if (state.dist(state.toMove) <= 1) return null;
+    stat.examined++;
     const result = new Prover(state, {ms}).unique(7);
     if (!result || result.plies <= 1) return null;
+    stat.unique++;
     const rows = game.size, cols = game.width, orig = code => Any.toOriginalMove(code, rows, cols);
     const key = JSON.stringify(orig(result.move));
     const seed = (ply + 1) * 2654435761 ^ record.id.length * 40503;
@@ -104,9 +108,13 @@ function examine(game, record, ply, kind, ms) {
     // "should see it": the quick search plays the key move and rates the tempting move clearly below it.
     // "hard to see": the quick search plays a wrong move, or rates the tempting move about as well; only the proof
     // shows it loses. A should-see position whose key move also gets a big prior is trivia, and is dropped.
-    const gap = (shallow(key) ?? 0) - (shallow(tempting) ?? 0);
+    // With no search values the bot answered from an exact table (a pawn race), so a right pick there was plain to it.
+    const gap = quick.values.size ? (shallow(key) ?? 0) - (shallow(tempting) ?? 0) : Infinity;
     const visibility = quick.move === key && gap > GAP ? "should see it" : "hard to see";
-    if (visibility === "should see it" && !(prior < 0.2)) return null;
+    // Trivia: the quick search sees it and the answer is a plain step along the route, or a move it gives half its
+    // prior to. A fence, a sidestep or a jump it finds stays, as a "should see it" puzzle.
+    const tags = themes(state, result.move, result);
+    if (visibility === "should see it" && (tags.includes("walk") || prior >= 0.5)) { stat.trivia++; return null; }
     let found = null;
     if (quick.move === key) found = LOOKS[0];
     else for (let k = 1; k < LOOKS.length && !found; k++) if (look(game, LOOKS[k], seed).move === key) found = LOOKS[k];
@@ -127,7 +135,7 @@ function examine(game, record, ply, kind, ms) {
         prior: round(prior), quick: quick.move ? JSON.parse(quick.move) : null,
         values: {key: {shallow: round(shallow(key)), deep: 1}, tempt: {shallow: round(shallow(tempting)), deep: 0}},
         tempt: refutes.length ? {move: refutes[0][0], reply: refutes[0][1]} : null, refutes, candidates,
-        themes: themes(state, result.move, result), position: snapshot(game, record)};
+        themes: tags, position: snapshot(game, record)};
 }
 
 function selfPlayGame(seed, deadline) {
@@ -155,7 +163,35 @@ function selfPlayGame(seed, deadline) {
     return game.winner === null ? null : {record, positions};
 }
 
-function work({files, gamesDir, seeds, ms, deadline}, report) {
+// A game on a small solved map (src/js/solve-map.js): mostly best moves, some random ones, so its late positions are
+// realistic and varied. The prover still proves every puzzle from it; the table only plays the game.
+let small = null;
+function smallGame(seed, deadline) {
+    const {MapSolution} = require(path.join(dir, "solve-map.js"));
+    const QMaps = require(path.join(dir, "maps.js"));
+    const map = QMaps.clean({name: "5 × 5, 2 fences", size: 5, width: 5, bottom: [4, 2], top: [0, 2], walls: {bottom: 2, top: 2}});
+    const rand = seeded(seed * 0x85ebca6b);
+    const humanFirst = rand() < 0.5;
+    const game = new Game(humanFirst, false, {human: 2, bot: 2}, humanFirst ? map : QMaps.rotate(map));
+    const state = Any.State.fromOriginal(game);
+    if (!small) small = new MapSolution(state).solve();
+    const sol = small.forStart(state);
+    const record = {id: `small-5x5-${seed}`, humanFirst, fences: {human: 2, bot: 2}, map: {map}, moves: []};
+    const positions = [Game.clone(game)];
+    for (let ply = 0; ply < 80 && game.winner === null && Date.now() < deadline; ply++) {
+        const list = sol.moveValues(state);
+        if (!list || !list.length) return null;
+        const move = (rand() < 0.75 ? sol.bestMove(state, n => Math.floor(rand() * n)) : list[Math.floor(rand() * list.length)]).move;
+        const original = Any.toOriginalMove(move, game.size, game.width);
+        if (!game.doMove(original, true)) throw new Error("illegal small-map move");
+        state.play(move);
+        record.moves.push({move: original});
+        positions.push(Game.clone(game));
+    }
+    return game.winner === null ? null : {record, positions};
+}
+
+function work({files, gamesDir, seeds, smallSeeds, ms, deadline}, report) {
     const scan = (record, positions, kind) => {
         let kept = 0;
         for (let back = 1; back <= SCAN_BACK && kept < PER_GAME; back++) {
@@ -166,7 +202,8 @@ function work({files, gamesDir, seeds, ms, deadline}, report) {
             const puzzle = examine(game, record, ply, kind, ms);
             if (puzzle) { kept++; report({puzzle}); }
         }
-        report({done: kind});
+        report({done: kind, stat: {...stat}});
+        stat.examined = stat.unique = stat.trivia = 0;
     };
     for (const file of files) {
         if (Date.now() > deadline) break;
@@ -178,18 +215,20 @@ function work({files, gamesDir, seeds, ms, deadline}, report) {
         try { positions = Analysis.replay(record, Game); } catch { continue; }
         scan(record, positions, "game");
     }
-    for (const seed of seeds) {
-        if (Date.now() > deadline) break;
-        const g = selfPlayGame(seed, deadline);
+    // Self-play and small-map games take turns, so a time limit leaves some of each.
+    for (let i = 0; i < Math.max(seeds.length, smallSeeds.length) && Date.now() < deadline; i++) {
+        const g = i < seeds.length ? selfPlayGame(seeds[i], deadline) : null;
         if (g) scan(g.record, g.positions, "selfplay");
+        const h = i < smallSeeds.length && Date.now() < deadline ? smallGame(smallSeeds[i], deadline) : null;
+        if (h) scan(h.record, h.positions, "small");
     }
 }
 
 async function main() {
     const {values: args} = parseArgs({options: {
         games: {type: "string", default: path.resolve(__dirname, "../../quoridor-walk/games/remote")},
-        "self-play": {type: "string", default: "600"}, minutes: {type: "string", default: "120"},
-        ms: {type: "string", default: "2000"}, threads: {type: "string", default: "3"},
+        "self-play": {type: "string", default: "600"}, small: {type: "string", default: "0"}, minutes: {type: "string", default: "120"},
+        ms: {type: "string", default: "3000"}, threads: {type: "string", default: "3"},
         out: {type: "string", default: path.resolve(__dirname, "../src/data/puzzles.json")}
     }});
     os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
@@ -197,19 +236,23 @@ async function main() {
     const deadline = Date.now() + Number(args.minutes) * 60000;
     const files = fs.readdirSync(args.games).filter(f => f.endsWith(".json")).sort();
     const seeds = Array.from({length: Number(args["self-play"])}, (_, i) => i + 1);
-    const puzzles = [], done = {game: 0, selfplay: 0};
+    const smallSeeds = Array.from({length: Number(args.small)}, (_, i) => i + 1);
+    const puzzles = [], done = {game: 0, selfplay: 0, small: 0}, stats = {examined: 0, unique: 0, trivia: 0};
     const partial = args.out + ".partial.jsonl";
     fs.writeFileSync(partial, "");
     await Promise.all(Array.from({length: threads}, (_, t) => new Promise((resolve, reject) => {
         const worker = new Worker(__filename, {workerData: {files: files.filter((_, i) => i % threads === t),
-            gamesDir: args.games, seeds: seeds.filter((_, i) => i % threads === t), ms: Number(args.ms), deadline}});
+            gamesDir: args.games, seeds: seeds.filter((_, i) => i % threads === t),
+            smallSeeds: smallSeeds.filter((_, i) => i % threads === t), ms: Number(args.ms), deadline}});
         worker.on("message", m => {
             if (m.puzzle) { puzzles.push(m.puzzle); fs.appendFileSync(partial, JSON.stringify(m.puzzle) + "\n"); }
             else {
                 done[m.done]++;
-                if ((done.game + done.selfplay) % 20 === 0) {
-                    console.log(`games ${done.game}, self-play ${done.selfplay}: ${puzzles.length} puzzles ` +
-                        `(${puzzles.filter(p => p.source.kind === "game").length} from real games)`);
+                for (const k in stats) stats[k] += m.stat[k];
+                if ((done.game + done.selfplay + done.small) % 20 === 0) {
+                    console.log(`games ${done.game}, self-play ${done.selfplay}, small ${done.small}: ${puzzles.length} puzzles ` +
+                        `(${puzzles.filter(p => p.source.kind === "game").length} from real games); positions examined ` +
+                        `${stats.examined}, proven one-move ${stats.unique}, trivia ${stats.trivia}`);
                 }
             }
         });

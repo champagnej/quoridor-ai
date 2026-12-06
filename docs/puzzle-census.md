@@ -43,15 +43,13 @@ long pawn races with fences still in hand on both sides.
 ## Soundness gate (`node harness/prover-gate.js`, 2026-12-06)
 
 10,000 random positions (5x5 to 7x7, 0-3 fences left each, from an empty board to a nearly full one, a quarter with
-one side out of fences). Brute force (`harness/advisor/exact.js`, every move for both sides) solved 9,519; 480 hit
-its node limit and 1 hung on a repeated position. The prover proved 8,167. Of those, 8,115 could be checked against
-brute force: 8,115 agreed and **0 disagreed**. Each "win within N plies" claim with N up to 11 was also checked by
-round 1's exact search at depth N: 7,017 confirmed, **0 wrong**, 48 timed out. Rule A ended 4,731 of the proofs'
-main lines and rule B 1,123. 1,348 s on 3 threads.
+one side out of fences), run against the fixed `harness/advisor/exact.js` from night-solved (it had skipped some pawn
+moves and mixed up positions with the same fences but different fences left). Brute force solved 9,519; 481 hit its
+node limit. The prover proved 8,158. Of those, 8,105 could be checked against brute force: 8,105 agreed and
+**0 disagreed**. Each "win within N plies" claim with N up to 11 was also checked by round 1's exact search at depth
+N: 7,008 confirmed, **0 wrong**, 57 timed out. Rule A ended 4,722 of the proofs' main lines and rule B 1,123.
+1,866 s on 3 threads. (The run before the exact.js fix gave the same picture: 8,115 checked, 0 disagreed.)
 
 **Rule C is off.** With it on, the first 600 positions gave 2 disagreements, both from `waiting.js` (`solveState`)
 calling a position lost for the side that brute force shows wins with a pawn step. In both, no fence was legal at
 that moment, but a pawn step makes an old slot legal again, so the locked waiting game it assumes comes apart.
-
-`exact.js` itself had a key bug, fixed here: its table key held the fences on the board but not how many each side
-had left, and the same fences can be down after different splits.

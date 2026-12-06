@@ -2,6 +2,7 @@
 
 // The prover's soundness gate (advisor notes, "Proving puzzles past the endgame", main risk).
 //   node harness/prover-gate.js [--count 10000] [--threads 3] [--seed 1] [--ms 3000] [--locked]
+//   node harness/prover-gate.js --solved 2000      (one thread: against src/js/solve-map.js on 5x5, 2 fences each)
 // Random small positions (5x5 to 7x7, 0-3 fences left each, from an empty board to a nearly full one) are solved by
 // plain brute force (harness/advisor/exact.js: every move for both sides, no stop rules) and by src/js/prover.js.
 // A disagreement is the prover calling a side the winner when brute force proves the other side wins. Each win the
@@ -109,11 +110,63 @@ function check(from, to, seed, ms, locked, report) {
     }
 }
 
+// The second ground truth: src/js/solve-map.js solves a whole small map, every position with its exact result and
+// length. Random positions from random play on 5x5 with 2 fences each: the prover's winner must match, its "within N
+// plies" must be at least the exact length, and a puzzle it calls unique must have exactly one winning move.
+function solvedCheck(count, seed, ms) {
+    const {MapSolution} = require(path.join(dir, "solve-map.js"));
+    const QMaps = require(path.join(dir, "maps.js"));
+    const map = QMaps.clean({size: 5, width: 5, bottom: [4, 2], top: [0, 2], walls: {bottom: 2, top: 2}});
+    const root = Any.State.fromOriginal(new Game(true, false, {human: 2, bot: 2}, map));
+    const sol = new MapSolution(root).solve();
+    const rand = random(seed);
+    const stats = {positions: 0, proven: 0, agree: 0, disagree: 0, longer: 0, shorter: 0, unique: 0, uniqueOk: 0, uniqueBad: 0};
+    for (let g = 0; stats.positions < count && g < count * 20; g++) {
+        const s = root.clone();
+        for (let i = Math.floor(rand() * 18); i > 0 && s.winner === -1; i--) {
+            const moves = sol.moveValues(s);
+            s.play(moves[Math.floor(rand() * moves.length)].move);
+        }
+        if (s.winner !== -1) continue;
+        const truth = sol.probe(s);
+        if (!truth || truth.result === "draw") continue;
+        stats.positions++;
+        const winner = truth.result === "win" ? s.toMove : s.toMove ^ 1;
+        const v = new Prover(s, {ms}).verdict(7);
+        if (v) {
+            stats.proven++;
+            if (v.winner !== winner) { stats.disagree++; console.log("BAD solved", g, JSON.stringify(v)); }
+            else {
+                stats.agree++;
+                if (v.plies < truth.plies) { stats.shorter++; console.log("BAD plies", g, v.plies, truth.plies); }
+                else if (v.plies > truth.plies) stats.longer++;
+            }
+        }
+        if (winner === s.toMove) {
+            const u = new Prover(s, {ms}).unique(7);
+            if (u) {
+                stats.unique++;
+                const wins = sol.moveValues(s).filter(m => m.result === "win").map(m => m.move);
+                if (wins.length === 1 && wins[0] === u.move) stats.uniqueOk++;
+                else { stats.uniqueBad++; console.log("BAD unique", g, wins, u.move); }
+            }
+        }
+    }
+    console.log(JSON.stringify(stats));
+    if (stats.disagree || stats.shorter || stats.uniqueBad) process.exitCode = 1;
+}
+
 async function main() {
     const {values: args} = parseArgs({options: {
         count: {type: "string", default: "10000"}, threads: {type: "string", default: "3"},
-        seed: {type: "string", default: "1"}, ms: {type: "string", default: "3000"}, locked: {type: "boolean", default: false}
+        seed: {type: "string", default: "1"}, ms: {type: "string", default: "3000"}, locked: {type: "boolean", default: false},
+        solved: {type: "string"}
     }});
+    if (args.solved) {
+        os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        solvedCheck(Number(args.solved), Number(args.seed), Math.min(Number(args.ms), 1000));
+        return;
+    }
     const count = Number(args.count), threads = Math.min(3, Math.max(1, Number(args.threads)));
     const seed = Number(args.seed), ms = Number(args.ms);
     os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
