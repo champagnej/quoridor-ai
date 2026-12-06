@@ -211,7 +211,7 @@ class AnalysisBoard {
         this.chances = [];
         this.marks = [];
         this.turns = null;
-        this.proven = [];
+        this.proofs = [];
         this.ply = null;
         // The game and every side line he plays form one tree, like lichess (his ask, 2026-12-04: "it's hard for me
         // to explore my own variations"). this.main[ply] is the game's own position after ply moves.
@@ -259,7 +259,7 @@ class AnalysisBoard {
                     this.turns = data;
                     this.renderReport();
                 } else if (data.proven) {
-                    this.proven[data.ply] = data;
+                    this.proofs[data.ply] = data;
                     if (this.node?.main && (this.node.ply === data.ply || this.node.ply === data.ply + 1)) this.renderCurrent();
                 } else this.receive(data);
             };
@@ -695,7 +695,8 @@ class AnalysisBoard {
     // "Proven: White wins in 9 (b3) · 2 of 14 moves keep it · played c2 loses in 6".
     provenText(node) {
         const game = node.game;
-        if (!this.proven || game.winner !== null) return "";
+        if (!this.proven) return this.proofText(node);
+        if (game.winner !== null) return "";
         const state = QEngineAny.State.fromOriginal(game), list = this.proven.moveValues(state);
         if (!list || !list.length) return "";
         const size = game.size, name = code => QAnalysis.notation(QEngineAny.toOriginalMove(code, size, game.width), size);
@@ -732,9 +733,9 @@ class AnalysisBoard {
         const chance = node.main ? this.chances[node.ply] : (live || pass)?.humanChance;
         const name = this.sideName("human", true), lead = chance === undefined ? "" : this.leadText(chance);
         const percent = chance === undefined ? "…" : Math.round(chance * 100) + "%";
-        document.getElementById("analysis_chance").textContent = this.record.type === "local-two"
+        document.getElementById("analysis_chance").textContent = (this.record.type === "local-two"
             ? name + " win chance " + percent + (lead ? " · " + lead : "")
-            : (lead ? lead + " · win chance " : name + " win chance ") + percent;
+            : (lead ? lead + " · win chance " : name + " win chance ") + percent);
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 6V50");
@@ -747,20 +748,20 @@ class AnalysisBoard {
         }
     }
 
-    // Labs: what the prover showed for this game position, next to the win chance (which always stays). Only proofs
-    // arrive here, so the word "proven" never stands on a guess.
-    provenText(node) {
-        const p = node.main ? this.proven?.[node.ply] : null;
+    // Labs, any map: what the prover showed for this game position (analysis.js proveLate), under the win chance,
+    // which always stays. Only proofs arrive here, so the word "proven" never stands on a guess.
+    proofText(node) {
+        const p = node.main ? this.proofs?.[node.ply] : null;
         if (!p) return "";
         const who = by => this.record.type === "local-two" ? this.sideName(by) : by === "human" ? "you" : "the bot";
         const winner = who(p.human ? "human" : "bot");
-        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? " in " + p.moves : "");
+        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? " in " + p.moves + (p.moves === 1 ? " move" : " moves") : "");
         // The move into this position threw away a proven win: it lost the game.
-        const before = this.proven[node.ply - 1], move = this.moves[node.ply - 1];
+        const before = this.proofs[node.ply - 1], move = this.moves[node.ply - 1];
         if (before && move && before.human === (move.by === "human") && p.human !== before.human) {
-            return " · this move lost the game: proven, " + wins;
+            return "This move lost the game: proven, " + wins;
         }
-        return " · proven: " + wins;
+        return "Proven: " + wins;
     }
 
     turnPawn() {
