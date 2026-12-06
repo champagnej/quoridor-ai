@@ -76,6 +76,8 @@
     <script src="js/customize.js"></script>
     <script src="js/howto.js"></script>
     <script src="js/pages.js"></script>
+    <script src="js/tactics.js"></script>
+    <script src="js/tactics-page.js"></script>
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
     <script src="js/engine-any.js"></script>
@@ -100,6 +102,7 @@
             <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
             <!-- Maps: the map editor page, second in the rail (his ask, 2026-12-05: "consider making map editor somewhere here"). -->
             <button type="button" data-go="maps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/><path d="M3 9h12M9 3v12M13.5 21l.7-3.2 5.6-5.6a1.6 1.6 0 0 1 2.3 2.3l-5.6 5.6z"/></svg>Maps</button>
+            <button type="button" data-go="tactics" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 1 1 6 0v3h3v7H6V9h3zM5 20h14"/></svg>Tactics</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Theme</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="5" cy="12" r="1.9"/><circle class="fill" cx="12" cy="12" r="1.9"/><circle class="fill" cx="19" cy="12" r="1.9"/></svg>More</button>
             <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
@@ -386,6 +389,24 @@
             </div>
         </div>
 
+        <section id="tactics_panel" aria-labelledby="tactics_title" hidden>
+            <div class="analysis_header">
+                <strong id="tactics_title">Tactics</strong>
+                <span id="tactics_detail" class="small"></span>
+            </div>
+            <p id="tactics_status" role="status"></p>
+            <div id="tactics_line" aria-label="Winning line" hidden>
+                <button type="button" class="secondary_button" id="tactics_back" aria-label="Previous move">&lsaquo;</button>
+                <span id="tactics_step" aria-live="polite"></span>
+                <button type="button" class="secondary_button" id="tactics_forward" aria-label="Next move">&rsaquo;</button>
+            </div>
+            <div class="tactics_actions">
+                <button type="button" class="primary_button" id="tactics_next">Next puzzle</button>
+                <button type="button" class="secondary_button" id="tactics_daily">Daily puzzle</button>
+                <button type="button" class="secondary_button" id="tactics_retry">Retry</button>
+                <button type="button" class="text_button" id="tactics_answer">Show answer</button>
+            </div>
+        </section>
         <section id="analysis_panel" aria-label="Game analysis" hidden>
             <div class="analysis_header">
                 <strong id="analysis_ply"></strong>

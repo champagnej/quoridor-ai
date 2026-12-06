@@ -1,5 +1,16 @@
 "use strict";
 
+function labsOn() {
+    const flag = new URLSearchParams(location.search).get("labs");
+    try {
+        if (flag === "1") localStorage.setItem("quoridorLabs", "1");
+        if (flag === "0") localStorage.removeItem("quoridorLabs");
+        return localStorage.getItem("quoridorLabs") === "1";
+    } catch (error) {
+        return flag === "1";
+    }
+}
+
 // Less crowded pages (his round 3 picks, 2026-12-04): About has three tabs, and Analysis has two tabs (Analysis and
 // Moves). Only what is shown changes here: no game, bot or map logic.
 class Pages {
@@ -29,7 +40,8 @@ class Pages {
         this.setZen(zen);
         document.getElementById("zen_exit").onclick = () => this.setZen(false);
         document.addEventListener("keydown", e => {
-            if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, dialog")) return;
+            if (this.view.tactics?.opened || e.altKey || e.ctrlKey || e.metaKey ||
+                e.target.closest?.("input, textarea, select, dialog")) return;
             if (e.key === "z" || e.key === "Z") this.setZen(!this.zen);
             else if (e.key === "Escape" && this.zen) this.setZen(false);
         });

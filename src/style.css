@@ -1273,6 +1273,35 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .app .topbar { display: none; }
 .analyzing .rail { display: flex; }
 
+/* Tactics uses the play board and the same two-column frame. */
+.rail [data-go="tactics"][hidden], .tactics .rail [data-go="zen"],
+.tactics > :is(.controls, #message_box, .zen_exit), .tactics #win_chance { display: none; }
+#tactics_panel { grid-area: controls; min-width: 0; align-self: start; }
+#tactics_panel [hidden] { display: none; }
+#tactics_status { margin: 6px 0 10px; }
+#tactics_detail { color: var(--muted); }
+.tactics_actions, #tactics_line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+#tactics_line { margin-bottom: 8px; }
+#tactics_step { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app.tactics:not(.analyzing) {
+        --board-table-side-length: min(92vw, calc(100svh - 330px), 720px);
+        grid-template-areas: "opp" "board" "you" "controls";
+        grid-template-rows: auto auto auto auto;
+        align-content: start;
+        row-gap: 6px;
+    }
+    .tactics .player_panel { height: 32px; }
+}
+
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .app.tactics:not(.analyzing) {
+        grid-template-areas: "board opp" "board you" "board controls" "board .";
+        grid-template-rows: auto auto auto 1fr;
+    }
+}
+
 /* ---------- New game ---------- */
 #new_game_main .field_label:first-child { margin-top: 12px; }
 /* A label with its fold-out on the right: Map ... Size 9×9, Starting fences ... Handicap off. */
