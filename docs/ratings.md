@@ -137,3 +137,71 @@ Check 3, split halves: FAIL (112 and 112 games).
   Strong: 1729.1 / 1613.0, gap 116.1: FAIL
   Expert: 2128.9 / 1858.0, gap 270.9: FAIL
 ```
+
+## R2 cap-trial results
+
+The trials saved 1,144 games with one worker.
+
+- Novice (target 800). Cap 68 scored 0/64 and cap 69 scored 64/64.
+  Their 95% bounds end at 710.9 and start at 1689.1 respectively.
+  No tested cap landed within 50 Elo of 800.
+- Good (target 1500). Cap 2,000 scored 27/32 for 1493.3 Elo
+  with a 95% interval of 1333.1 to 1653.4.
+- Strong (target 1800). Cap 2,300 scored 31/32 for 1797.0 Elo
+  with a 95% interval of 1491.7 to 2102.1.
+
+The Good and Strong caps are candidates for retesting. Each interval
+extends more than 50 Elo from its target. These trials cover offline
+cap analysis. Average is the 1200 anchor, and Expert's rating comes
+from the R1 round robin.
+
+```text
+Cap trials vs Average 1200: 1144 games. First-move term: -12.5.
+  Novice target 800: no measured cap within 50.
+    8: 0/4 (2 first), -inf Elo [-inf to 1193.0], 5.0 mean searches/move
+    24: 0/4 (2 first), -inf Elo [-inf to 1193.0], 14.5 mean searches/move
+    60: 0/4 (2 first), -inf Elo [-inf to 1193.0], 36.0 mean searches/move
+    64: 0/32 (16 first), -inf Elo [-inf to 831.4], 38.5 mean searches/move
+    65: 0/32 (16 first), -inf Elo [-inf to 831.4], 39.0 mean searches/move
+    66: 0/32 (16 first), -inf Elo [-inf to 831.4], 39.5 mean searches/move
+    67: 0/32 (16 first), -inf Elo [-inf to 831.4], 40.0 mean searches/move
+    68: 0/64 (32 first), -inf Elo [-inf to 710.9], 41.0 mean searches/move
+    69: 64/64 (32 first), +inf Elo [1689.1 to +inf], 53.8 mean searches/move
+    70: 32/32 (16 first), +inf Elo [1568.6 to +inf], 56.0 mean searches/move
+    71: 32/32 (16 first), +inf Elo [1568.6 to +inf], 56.1 mean searches/move
+    72: 32/32 (16 first), +inf Elo [1568.6 to +inf], 57.3 mean searches/move
+    80: 32/32 (16 first), +inf Elo [1568.6 to +inf], 63.3 mean searches/move
+    88: 29/32 (16 first), 1594.5 Elo [1398.4 to 1790.5], 68.1 mean searches/move
+    96: 32/32 (16 first), +inf Elo [1568.6 to +inf], 75.3 mean searches/move
+    100: 12/12 (6 first), +inf Elo [1398.1 to +inf], 76.0 mean searches/move
+    120: 8/12 (6 first), 1320.6 Elo [1122.6 to 1518.4], 103.2 mean searches/move
+    140: 9/12 (6 first), 1391.1 Elo [1177.5 to 1604.5], 115.5 mean searches/move
+    160: 9/12 (6 first), 1391.1 Elo [1177.5 to 1604.5], 114.5 mean searches/move
+    200: 9/12 (6 first), 1391.1 Elo [1177.5 to 1604.5], 156.5 mean searches/move
+  Good target 1500: cap 2000 (point estimate).
+    500: 3/4 (2 first), 1391.1 Elo [1053.2 to 1728.8], 376.3 mean searches/move
+    950: 29/32 (16 first), 1594.5 Elo [1398.4 to 1790.5], 743.7 mean searches/move
+    1200: 31/32 (16 first), 1797.0 Elo [1491.7 to 2102.1], 951.4 mean searches/move
+    2000: 27/32 (16 first), 1493.3 Elo [1333.1 to 1653.4], 1494.4 mean searches/move
+    3500: 28/32 (16 first), 1538.4 Elo [1363.7 to 1713.0], 2505.2 mean searches/move
+    7000: 4/4 (2 first), +inf Elo [1207.0 to +inf], 4617.3 mean searches/move
+  Strong target 1800: cap 2300 (point estimate).
+    480: 6/12 (6 first), 1200.0 Elo [1012.4 to 1387.6], 208.8 mean searches/move
+    650: 10/12 (6 first), 1479.9 Elo [1236.3 to 1723.3], 306.3 mean searches/move
+    800: 7/12 (6 first), 1258.5 Elo [1068.5 to 1448.5], 423.3 mean searches/move
+    900: 26/32 (16 first), 1455.0 Elo [1305.3 to 1604.6], 465.4 mean searches/move
+    1000: 27/32 (16 first), 1493.3 Elo [1333.1 to 1653.4], 515.2 mean searches/move
+    1200: 27/32 (16 first), 1493.3 Elo [1333.1 to 1653.4], 607.4 mean searches/move
+    1400: 20/32 (16 first), 1288.9 Elo [1166.9 to 1410.8], 668.6 mean searches/move
+    1600: 29/32 (16 first), 1594.5 Elo [1398.4 to 1790.5], 748.3 mean searches/move
+    2000: 28/32 (16 first), 1538.4 Elo [1363.7 to 1713.0], 964.6 mean searches/move
+    2100: 26/32 (16 first), 1455.0 Elo [1305.3 to 1604.6], 970.6 mean searches/move
+    2200: 21/32 (16 first), 1312.5 Elo [1188.2 to 1436.7], 1036.0 mean searches/move
+    2300: 31/32 (16 first), 1797.0 Elo [1491.7 to 2102.1], 1217.8 mean searches/move
+    2400: 27/32 (16 first), 1493.3 Elo [1333.1 to 1653.4], 1193.6 mean searches/move
+    2500: 32/32 (16 first), +inf Elo [1568.6 to +inf], 1267.5 mean searches/move
+    2600: 32/32 (16 first), +inf Elo [1568.6 to +inf], 1329.0 mean searches/move
+    3000: 28/32 (16 first), 1538.4 Elo [1363.7 to 1713.0], 1513.3 mean searches/move
+    4000: 23/32 (16 first), 1363.2 Elo [1232.3 to 1494.1], 2049.6 mean searches/move
+    16000: 4/4 (2 first), +inf Elo [1207.0 to +inf], 7803.8 mean searches/move
+```
