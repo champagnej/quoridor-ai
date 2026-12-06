@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.17.111";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.17.112";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "0.17.90";
@@ -79,6 +79,64 @@ class GameRecorder {
 
     static player() {
         try { return localStorage.getItem("quoridorName") || null; } catch (e) { return null; }
+    }
+
+    // A save link, ?save=<guest id> (his ask, 2026-12-05: "People will want their games to be saved like on a server
+    // But they may not want to deal with the hassle of making an account"). The guest id is the key. Opening the link
+    // on another device makes it the same player and brings that player's games and maps down from the server. This
+    // device's own games stay, and get sent again under the shared id, so the server ends up with both devices' games.
+    static saveLink() {
+        return location.origin + location.pathname + "?save=" + GameRecorder.guest();
+    }
+
+    // Resolves true when it changed this device's player, so the page reloads to show it.
+    static async readSaveLink() {
+        let url, id;
+        try { url = new URL(location.href); id = url.searchParams.get("save"); } catch (e) { return false; }
+        if (id === null) return false;
+        url.searchParams.delete("save");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+        if (!/^[a-z0-9]{16,40}$/.test(id) || id === GameRecorder.guest()) return false;
+        if (!confirm("Use this save on this device? Its games and maps will show here, and this device's games join it.")) return false;
+        let data;
+        try {
+            const r = await fetch(REMOTE_GAMES + "games?guest=" + id, {cache: "no-store"});
+            if (!r.ok) throw new Error(r.status);
+            data = await r.json();
+        } catch (e) {
+            alert("The save couldn't be loaded. Check your connection and open the link again.");
+            return false;
+        }
+        try {
+            const all = GameRecorder.savedGames();
+            for (const key of Object.keys(all)) all[key].sent = false;  // sent again under the shared id
+            for (const g of data.games || []) {
+                if (g && g.kind === "maps") { GameRecorder.mergeMaps(g.maps); continue; }
+                if (!g || typeof g.id !== "string" || !Array.isArray(g.moves)) continue;
+                if (all[g.id] && (all[g.id].seq || 0) >= (g.seq || 0)) continue;
+                all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true});
+            }
+            const ids = Object.keys(all).sort();
+            while (ids.length > 200) delete all[ids.shift()];
+            localStorage.setItem("quoridorGames", JSON.stringify(all));
+            localStorage.setItem("quoridorGuest", id);
+            localStorage.removeItem("quoridorMapsPublished");  // publish the merged maps under the shared id
+        } catch (e) {
+            alert("The save couldn't be stored on this device.");
+            return false;
+        }
+        return true;
+    }
+
+    // Maps from a save join this device's maps. A map with the same id keeps this device's copy.
+    static mergeMaps(maps) {
+        if (!Array.isArray(maps)) return;
+        const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
+        const saved = Array.isArray(stored.saved) ? stored.saved : [];
+        const have = new Set(saved.map(item => item && item.id));
+        for (const item of maps) if (item && item.id && item.map && !have.has(item.id)) saved.push(item);
+        stored.saved = saved;
+        localStorage.setItem("quoridorMaps", JSON.stringify(stored));
     }
 
     // "Send my games" in About: on unless the player turned it off.

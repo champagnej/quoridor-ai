@@ -223,7 +223,19 @@ class View {
         nameInput.addEventListener("change", () => { nameInput.value = GameRecorder.setPlayer(nameInput.value); showName(); });
         const share = document.getElementById("share_games");
         share.checked = GameRecorder.sharing();
-        share.onchange = () => GameRecorder.setSharing(share.checked);
+        // The save link needs the server copy, so it shows only while games are sent (2026-12-05).
+        const saveNote = document.getElementById("save_link_note");
+        saveNote.hidden = !share.checked;
+        share.onchange = () => { GameRecorder.setSharing(share.checked); saveNote.hidden = !share.checked; };
+        const saveCopy = document.getElementById("save_link_copy");
+        saveCopy.onclick = async () => {
+            const link = GameRecorder.saveLink();
+            try {
+                await navigator.clipboard.writeText(link);
+                saveCopy.textContent = "Save link copied";
+                setTimeout(() => { saveCopy.textContent = "Copy save link"; }, 2000);
+            } catch (e) { prompt("Copy your save link", link); }
+        };
         // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
         this.customize = new Customize(this);
         document.getElementById("customize_button").onclick = () => this.showCustomize();
