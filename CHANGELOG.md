@@ -5,6 +5,12 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.7 (2026-12-06 12:40 AM)
+
+- **The code is now free under the AGPL, the license lichess uses.** Anyone may use, change and share it. Anyone
+  who runs a changed version for others must publish their source code too, so no one can take it private. Kyutae
+  Lee's original 2019 code keeps its MIT notice in LICENSE-MIT. More links to both.
+
 ## 1.0.6 (2026-12-05 11:55 PM)
 
 - **The bot no longer replays the same game.** When two moves are almost equally good, it now picks one at random.

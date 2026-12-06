@@ -4,5 +4,6 @@
   "description": "Faster, stronger Quoridor bot built on gorisanson/quoridor-ai (MIT)",
   "scripts": {
     "test": "node --test \"tests/*.test.js\""
-  }
+  },
+  "license": "AGPL-3.0-or-later"
 }

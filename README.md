@@ -1,6 +1,11 @@
 # Quoridor AI: a faster, stronger fork
 
-This is a fork of [gorisanson/quoridor-ai](https://github.com/gorisanson/quoridor-ai) by Kyutae Lee (MIT license, kept as is).
+This is a fork of [gorisanson/quoridor-ai](https://github.com/gorisanson/quoridor-ai) by Kyutae Lee (MIT license, kept as is in [LICENSE-MIT](LICENSE-MIT)).
+
+**License:** everything else is free software under the GNU Affero General Public License v3.0 or later
+([LICENSE](LICENSE)), the same license lichess uses. Copyright (C) 2026 champagnej. You may use, change and share
+it, but anyone who runs a changed version for others, including as a website or app, must publish their source
+code under the same license.
 The rules, the board and the page are his. The bot behind every level is new.
 
 Play it in a phone or desktop browser: https://champagnej.github.io/quoridor-ai/
