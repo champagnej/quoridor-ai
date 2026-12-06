@@ -3,6 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {INITIAL, update, ratedGame, playerRating, reviewRating} = require("../src/js/ratings.js");
+const {fitStrength} = require("../harness/player-rating-check.js");
+const {fitReview} = require("../harness/review-rating-check.js");
 
 const calibration = {levels: {Average: 1200, Good: 1500}, firstMoveAdvantage: 40};
 const record = {id: "a", type: "bot", levelName: "Average", humanFirst: true, result: "human"};
@@ -74,4 +76,15 @@ test("review rating interpolates measured points and needs enough moves", () => 
     assert.equal(reviewRating({moves: 10, accuracy: 0}, review), 800);
     assert.equal(reviewRating({moves: 7, accuracy: 95}, review), null);
     assert.equal(reviewRating({moves: 10, accuracy: 95}, null), null);
+});
+
+test("the mystery strength fit uses the independently measured opponents", () => {
+    assert.ok(Math.abs(fitStrength([{rating: 1100, score: 1}, {rating: 1300, score: 0}]) - 1200) < 0.001);
+    assert.throws(() => fitStrength([{rating: 1100, score: 1}]), /unbounded/);
+});
+
+test("review calibration averages conflicting neighboring accuracy scores", () => {
+    const review = fitReview([{accuracy: 60, rating: 1200}, {accuracy: 70, rating: 800}, {accuracy: 90, rating: 1600}]);
+    assert.deepEqual(review.points, [[60, 1000], [70, 1000], [90, 1600]]);
+    assert.equal(reviewRating({moves: 10, accuracy: 80}, review), 1300);
 });

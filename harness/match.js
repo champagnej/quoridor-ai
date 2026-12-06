@@ -167,4 +167,4 @@ if (isMainThread && require.main === module) {
     parentPort.postMessage(playGame(workerData.index, workerData.a, workerData.b));
 }
 
-module.exports = { wilson, summarize, isLegal };
+module.exports = { wilson, summarize, isLegal, playGame };
