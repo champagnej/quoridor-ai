@@ -5,6 +5,12 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.119 (2026-12-05 8:36 PM)
+
+- **The highlight in the side rail and the bottom bar now slides between places.** Tap a place and the box glides
+  there, like the other sliding switches. Drag along the rail and each place opens as you pass it. The arrow keys
+  move it too.
+
 ## 0.17.118 (2026-12-05 8:28 PM)
 
 - **How to play now fits on two pages.** Page 1 has the six rules. Page 2 shows how to move your pawn and place a
