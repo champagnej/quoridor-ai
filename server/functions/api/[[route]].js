@@ -26,7 +26,7 @@ export async function onRequest(ctx) {
     const req = ctx.request, env = ctx.env;
     const path = new URL(req.url).pathname;
     if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: cors(req)});
-    if (path === "/api/ping") return reply(req, 200, {collectsGames: true});
+    if (path === "/api/ping") return reply(req, 200, {collectsGames: true, onlineGames: true});
     if (path === "/api/maps") return maps(req, env);
     // Online play (labs): friend links, live games with clocks, correspondence games. See lib/online.mjs.
     if (path.startsWith("/api/online/")) {

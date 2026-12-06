@@ -31,7 +31,7 @@ async function browser(server, name, storage = new Map(), now = Date.now) {
         View: {printNote: text => notes.push(text)},
         setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
         fetch: async (url, opts) => {
-            if (url.endsWith("ping")) return {ok: true, json: async () => ({collectsGames: true})};
+            if (url.endsWith("ping")) return {ok: true, json: async () => ({collectsGames: true, onlineGames: true})};
             const op = url.split("/online/")[1];
             let out;
             await handleOnline({method: "POST", text: async () => opts.body}, {DB: server}, op, (status, obj) => { out = {status, obj}; }, now());
@@ -248,4 +248,19 @@ test("the client shows the server's opening deadline through a head start and th
     offset(30000);
     assert.equal(ann.online.s.openingDeadline, null);
     assert.equal(ann.online.clockText(0), "2:30");
+});
+
+test("Online explains when the local server only collects games", async () => {
+    const {online, notes, context} = await browser(fakeD1(), "Ann");
+    const requests = [];
+    context.fetch = async url => {
+        requests.push(url);
+        return {ok: url === "api/ping", status: url === "api/ping" ? 200 : 404,
+            json: async () => ({collectsGames: true})};
+    };
+    await online.create("3+2");
+    await online.join("abcdefghjk");
+    assert.deepEqual(requests, ["api/ping"]);
+    assert.equal(notes.length, 2);
+    assert.ok(notes.every(note => note === "This local server does not support online games."));
 });

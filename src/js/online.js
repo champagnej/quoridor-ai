@@ -25,14 +25,18 @@ class OnlineGames {
         this.baseUrl = null;
     }
 
-    // Where the server is: this page's own (harness/serve.py, wrangler pages dev) if it answers, else the live one.
+    // Use the page's own server if it supports online games. Static hosting uses the remote server.
     base() {
         if (!this.baseUrl) {
             this.baseUrl = (async () => {
                 if (location.protocol !== "file:") {
                     try {
                         const res = await fetch("api/ping", {cache: "no-store"});
-                        if (res.ok && (await res.json()).collectsGames) return "api/";
+                        if (res.ok) {
+                            const caps = await res.json();
+                            if (caps.onlineGames) return "api/";
+                            if (caps.collectsGames) return null;
+                        }
                     } catch (e) { /* no server here */ }
                 }
                 return REMOTE_GAMES;
@@ -42,7 +46,9 @@ class OnlineGames {
     }
 
     async api(op, body = {}) {
-        const res = await fetch((await this.base()) + "online/" + op, {
+        const base = await this.base();
+        if (base === null) return {ok: false, unsupported: true};
+        const res = await fetch(base + "online/" + op, {
             method: "POST", cache: "no-store", headers: {"Content-Type": "application/json"},
             body: JSON.stringify({...body, guest: GameRecorder.guest(), name: GameRecorder.player() || ""}),
         });
@@ -65,6 +71,7 @@ class OnlineGames {
         const v = this.view;
         const settings = {fences: {...v.fences}, map: v.mapEditor.map || null, headStart: v.headStart};
         const res = await this.api("create", {time, settings});
+        if (res.unsupported) return this.noteUnsupported();
         if (!res.ok) return this.note(res.data?.error === "too many games waiting for a friend"
             ? "You have 20 games waiting for a friend. Cancel some first." : "Couldn't make the game. Check your connection.");
         await this.open(res.data);
@@ -74,6 +81,7 @@ class OnlineGames {
     async join(id) {
         let res;
         try { res = await this.api("join", {id}); } catch (e) { return this.note("Couldn't reach the game server. Open the link again when you're online."); }
+        if (res.unsupported) return this.noteUnsupported();
         if (!res.ok) {
             return this.note(res.status === 404 ? "That game link doesn't exist."
                 : res.data?.error === "cancelled" ? "That game was cancelled." : "That game already has two players.");
@@ -84,6 +92,7 @@ class OnlineGames {
     async resume(id) {
         let res;
         try { res = await this.api("state", {id}); } catch (e) { return this.note("Couldn't reach the game server. Try again when you're online."); }
+        if (res.unsupported) return this.noteUnsupported();
         if (!res.ok) return this.note("That online game couldn't be opened.");
         await this.open(res.data);
     }
@@ -513,6 +522,8 @@ class OnlineGames {
         }
         box.hidden = !open.length;
     }
+
+    noteUnsupported() { this.note("This local server does not support online games."); }
 
     note(text) { View.printNote(text); }
 }
