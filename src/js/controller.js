@@ -83,7 +83,7 @@ class Controller {
 
     // An unfinished saved game, rebuilt move by move, so undo goes back through the whole game.
     resumeGame(record) {
-        this.online = null;
+        this.online?.detach();
         const positions = QAnalysis.replay(record);
         this.numOfMCTSSimulations = record.level === "expert" || record.level === "perfect" ? record.level : Number(record.level);
         this.resigned = false;
@@ -106,7 +106,7 @@ class Controller {
 
     // fences: {human, bot} starting fences for an odds game, or null for 10 each.
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1, headStart = 0, options = {}) {
-        this.online = null;
+        this.online?.detach();
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
         this.botResigned = false;
@@ -272,15 +272,12 @@ class Controller {
 
     abort() {
         if (!this.canAbort()) return;
-        if (this.online) {
-            const online = this.online;
-            this.online = null;
-            online.cancel();
-        }
+        const online = this.online;
         if (this.worker !== null) this.worker.terminate();
         this.worker = null;
         this.aiThinking = false;
         this.recorder.abort();
+        online?.cancel();
         this.recorder.rec = null;
         this.game = null;
         this.gameHistory = null;

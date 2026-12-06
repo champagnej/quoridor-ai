@@ -14,6 +14,7 @@
 class OnlineGames {
     constructor(view) {
         this.view = view;
+        this.session = 0;       // changes each time a game leaves the board
         this.s = null;          // the latest state from the server, or null when no online game is on the board
         this.receivedAt = 0;    // when this page got it (Date.now()), for the clocks
         this.timer = null;
@@ -147,22 +148,30 @@ class OnlineGames {
     }
 
     detach() {
+        this.session++;
+        this.busy = false;
         clearTimeout(this.timer);
         clearInterval(this.ticker);
         this.timer = this.ticker = null;
         this.s = null;
         this.pending = null;
         const c = this.view.controller;
-        if (c.online === this) c.online = null;
         // The online game leaves the board but stays a saved, unfinished game (it goes on in your online games). The
         // board is emptied so starting another game doesn't resign or abort it.
-        if (c.recorder?.rec?.online && this.view.game) {
-            c.recorder.rec = null;
-            c.game = null;
-            this.view.game = null;
+        if (c.online === this) {
+            c.online = null;
+            if (c.recorder?.rec?.online) {
+                c.recorder.rec = null;
+                c.game = null;
+                this.view.game = null;
+            }
         }
         this.showInvite();
         this.paint();
+    }
+
+    ownsBoard(session) {
+        return session === this.session && this.s !== null && this.view.controller.online === this;
     }
 
     // ---- what the board needs to know ----
@@ -284,8 +293,9 @@ class OnlineGames {
     }
 
     async poll() {
-        const id = this.s?.id;
-        if (!id || this.busy) return;
+        const session = this.session;
+        if (!this.ownsBoard(session) || this.busy) return;
+        const id = this.s.id;
         this.busy = true;
         try {
             const pending = this.pending;
@@ -293,27 +303,34 @@ class OnlineGames {
                 await this.post(pending.ply, pending.move);
             } else {
                 const res = await this.api("state", {id, seq: this.s.seq});
-                if (this.s?.id !== id) return;
+                if (!this.ownsBoard(session)) return;
                 if (res.ok && res.data.same) { this.failures = 0; }
                 else if (res.ok) this.apply(res.data);
                 else if (res.status === 404 || res.status === 403) { this.failures = 0; return; }
                 else throw new Error("poll " + res.status);
             }
-            this.failures = 0;
+            if (this.ownsBoard(session)) this.failures = 0;
         } catch (e) {
-            this.failures++;
-            if (this.failures === 2) this.view.render();
+            if (this.ownsBoard(session)) {
+                this.failures++;
+                if (this.failures === 2) this.view.render();
+            }
         } finally {
-            this.busy = false;
-            this.schedule(this.nextDelay());
+            this.finishRequest(session);
         }
+    }
+
+    finishRequest(session) {
+        if (!this.ownsBoard(session)) return;
+        this.busy = false;
+        this.schedule(this.nextDelay());
     }
 
     // ---- state in ----
 
     // Bring the board up to a server state: new moves are played in, a finished game is closed.
     apply(state) {
-        if (!this.s || state.id !== this.s.id) return;
+        if (!this.ownsBoard(this.session) || state.id !== this.s.id) return;
         if (state.seq < this.s.seq) return;
         const before = this.s;
         this.s = state;
@@ -362,14 +379,20 @@ class OnlineGames {
 
     // Called by the controller after your move is on the board.
     send(move) {
+        const session = this.session;
+        if (!this.ownsBoard(session)) return;
         const ply = this.s.moves.length;
         this.pending = {ply, move};
         this.busy = true;
-        this.post(ply, move).catch(() => { this.failures++; }).finally(() => { this.busy = false; this.schedule(this.nextDelay()); });
+        this.post(ply, move).catch(() => {
+            if (this.ownsBoard(session)) this.failures++;
+        }).finally(() => this.finishRequest(session));
     }
 
     async post(ply, move) {
-        const res = await this.api("move", {id: this.s.id, ply, move});
+        const session = this.session, id = this.s.id;
+        const res = await this.api("move", {id, ply, move});
+        if (!this.ownsBoard(session)) return;
         if (res.ok) {
             this.pending = null;
             this.failures = 0;
@@ -384,8 +407,8 @@ class OnlineGames {
         }
         if (res.status >= 400 && res.status < 500) {
             this.pending = null;
-            const fresh = await this.api("state", {id: this.s.id});
-            if (fresh.ok) this.apply(fresh.data);
+            const fresh = await this.api("state", {id});
+            if (this.ownsBoard(session) && fresh.ok) this.apply(fresh.data);
             return;
         }
         throw new Error("move " + res.status);
@@ -393,7 +416,7 @@ class OnlineGames {
 
     // The reply to your own move: the board already shows it, so only the clocks and the seq are news.
     accept(state) {
-        if (!this.s || state.id !== this.s.id) return;
+        if (!this.ownsBoard(this.session) || state.id !== this.s.id) return;
         this.s = state;
         this.receivedAt = Date.now();
         const c = this.view.controller;
@@ -404,18 +427,21 @@ class OnlineGames {
     }
 
     async resign() {
-        if (!this.s || this.s.status !== "playing") return;
+        const session = this.session;
+        if (!this.ownsBoard(session) || !this.playing) return;
         try {
             const res = await this.api("resign", {id: this.s.id});
-            if (res.ok) this.apply(res.data);
-        } catch (e) { this.note("Couldn't reach the server. Try again when you're back online."); }
+            if (this.ownsBoard(session) && res.ok) this.apply(res.data);
+        } catch (e) {
+            if (this.ownsBoard(session)) this.note("Couldn't reach the server. Try again when you're back online.");
+        }
     }
 
     async cancel() {
         const id = this.s?.id;
         if (!id) return;
-        try { await this.api("cancel", {id}); } catch (e) { /* the game just stays waiting */ }
         this.detach();
+        try { await this.api("cancel", {id}); } catch (e) { /* the game just stays waiting */ }
     }
 
     // ---- the link ----

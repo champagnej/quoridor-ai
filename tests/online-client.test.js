@@ -164,3 +164,39 @@ test("a move the server refuses is taken back by the refresh", async () => {
     assert.equal(white.controller.game.winner?.index, white.online.s.seat, "White learns the game was over");
     assert.equal(white.online.s.status, "finished");
 });
+
+for (const change of ["move", "resign"]) {
+    test(`a pending online poll cannot apply a remote ${change} to a continued local game`, async () => {
+        const server = fakeD1();
+        const ann = await browser(server, "Ann"), bo = await browser(server, "Bo");
+        ann.controller.startNewGame(true, null, null, null, 1, 0, {type: "local-two"});
+        ann.controller.doMove(step(7, 4));
+        const local = plain(ann.controller.recorder.rec);
+        const call = ann.online.api.bind(ann.online);
+        ann.online.api = (op, body) => call(op, op === "create" ? {...body, seat: 0} : body);
+        await ann.online.create("3d");
+        await bo.online.join(ann.online.s.id);
+        await ann.online.poll();
+        ann.controller.doMove(step(7, 4));
+        for (let i = 0; i < 20 && ann.online.pending; i++) await new Promise(r => setImmediate(r));
+        if (change === "resign") await bo.online.resign();
+        else {
+            await bo.online.poll();
+            bo.controller.doMove(step(1, 4));
+            for (let i = 0; i < 20 && bo.online.pending; i++) await new Promise(r => setImmediate(r));
+        }
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        ann.online.api = async (...args) => { const reply = await call(...args); await gate; return reply; };
+        const poll = ann.online.poll();
+        ann.view.showSavedGame(local);
+        release();
+        await poll;
+        const saved = ann.GameRecorder.savedGames()[local.id];
+        assert.deepEqual(plain(saved.moves), local.moves);
+        assert.equal(saved.result, local.result);
+        assert.equal(saved.online, null);
+        assert.equal(ann.online.s, null);
+        assert.equal(ann.online.timer, null);
+    });
+}
