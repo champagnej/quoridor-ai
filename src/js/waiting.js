@@ -230,7 +230,8 @@ function raceTable(s, top, w, model) {
 // out too: the table is swept whole, which is quick on his 11x5 map but not on 19x19 (Fable: fill it backward
 // like endgame.js for those). Returns whether the side to move wins and the engine move codes that win. A result is
 // only returned when one of the two one-sided tables above proves it (harness/waiting-gate.js checks every claim
-// against brute force), so many locked positions, his 11x5 game's among them, get null and are left to the search.
+// against brute force), so many locked positions, his 11x5 game's among them, get null here (solveDeep below then tries
+// an exact search).
 const TABLE_LIMIT = 4e6;
 function solveState(s) {
     if (s.winner !== -1 || s.extra[0] || s.extra[1]) return null;  // the table assumes the sides take turns
@@ -270,13 +271,30 @@ function solveState(s) {
     return {moverWins: win === 1, wins, g, spots: w.spots};
 }
 
+// No legal fence changes either route (and the sides take turns): the fences left are waiting moves.
+function isLocked(s) {
+    return s.winner === -1 && !s.extra[0] && !s.extra[1] && !graph(s).changes.length;
+}
+
+// solveState, and when its tables prove nothing on a locked position, an exact search under a cap (exact.js: every
+// move of both sides, with the pockets' waiting fences as one Nim heap). Its claims are exact, and a search that hits
+// its cap claims nothing (null). limits: {maxNodes, timeMs, first} (first: only the first winning move is listed).
+// Without limits it is solveState.
+function solveDeep(s, limits) {
+    const r = solveState(s);
+    const E = node ? require("./exact.js") : root.QExact;
+    if (r || !limits || !E || !isLocked(s)) return r;
+    const e = E.solve(s, limits);
+    return e && {moverWins: e.moverWins, wins: e.wins, searched: e.nodes, complete: e.complete};
+}
+
 // The same for a game in the page's format, with the winning moves in that format.
-function solveLocked(game) {
-    const r = solveState(Any.State.fromOriginal(game));
+function solveLocked(game, limits) {
+    const r = solveDeep(Any.State.fromOriginal(game), limits);
     return r && {...r, wins: r.wins.map(code => Any.toOriginalMove(code, game.size, game.width))};
 }
 
-const api = {graph, kayles, waitingValue, trust, raceTable, solveState, solveLocked};
+const api = {graph, kayles, waitingValue, trust, raceTable, solveState, isLocked, solveDeep, solveLocked};
 if (node) module.exports = api;
 else root.QWaiting = api;
 })(typeof self !== "undefined" ? self : globalThis);

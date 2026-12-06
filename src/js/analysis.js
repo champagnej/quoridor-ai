@@ -124,21 +124,44 @@ function score({bot, Q, random}, game, seed, depth = 6) {
     return {bestMove, winRate, humanChance, lines, solved};
 }
 
-// Exact verdicts for locked positions (waiting.js), kept per position since both passes ask for the same ones.
+// Exact verdicts for locked positions (waiting.js), kept per position since both passes ask for the same ones. When
+// the waiting tables prove nothing, an exact search (exact.js) gets EXACT_LIMITS per position. Its claims are exact
+// too; one that hits its cap claims nothing. deep = false asks the tables only.
+const EXACT_LIMITS = {maxNodes: 400000, timeMs: 1500};
 const lockedCache = new WeakMap();
-function locked(game) {
+function locked(game, deep = true, limits = EXACT_LIMITS) {
     const W = node ? require("./waiting.js") : root.QWaiting;
     if (!W) return null;
-    if (!lockedCache.has(game)) lockedCache.set(game, W.solveLocked(game));
+    if (!lockedCache.has(game)) lockedCache.set(game, W.solveLocked(game, deep ? limits : undefined));
     return lockedCache.get(game);
+}
+
+// Exact verdicts for a whole game, from the end back (the late positions are the quick ones). The exact search stops
+// after EXACT_MISSES positions in a row it couldn't finish, or at EXACT_TOTAL_MS: earlier positions are bigger still.
+const EXACT_MISSES = 1, EXACT_TOTAL_MS = 3500;
+function lockedAll(positions) {
+    const W = node ? require("./waiting.js") : root.QWaiting, Any = node ? require("./engine-any.js") : root.QEngineAny;
+    if (!W) return;
+    const t0 = Date.now();
+    let misses = 0;
+    for (let i = positions.length - 1; i >= 0; i--) {
+        const game = positions[i];
+        if (game.winner || lockedCache.has(game)) continue;
+        const left = EXACT_TOTAL_MS - (Date.now() - t0);
+        const deep = misses < EXACT_MISSES && left > 0 && W.isLocked(Any.State.fromOriginal(game));
+        if (!locked(game, deep, {...EXACT_LIMITS, timeMs: Math.min(EXACT_LIMITS.timeMs, left)}) && deep) misses++;
+        else if (deep) misses = 0;
+    }
 }
 
 // Where the game turned (his words, 2026-12-04: "if we know the result, couldn't it use that information somehow to
 // come up with a better picture of where i messed up?" and "the analysis in general should be able to find the move
-// where i lost it more quickly"). Every locked position has an exact verdict in milliseconds, so each move that
-// changed who wins is read off directly, with the moves that would have kept it. His 11x5 game turned seven times
-// from move 31 to 39; the last turn is where the loser lost it. Unlocked stretches have no verdict and no swings yet.
+// where i lost it more quickly"). Locked positions get exact verdicts (the waiting tables, or an exact search under a
+// cap), so each move that changed who wins is read off directly, with the moves that would have kept it. His 11x5
+// game turned seven times from move 31 to 39; the last turn is where the loser lost it. Positions with no verdict
+// (unlocked, or too big to search: his game before move 34) give no swings.
 function turningPoints(positions, moves) {
+    lockedAll(positions);
     const humanWins = positions.map(game => {
         if (game.winner) return game.winner.isHumanPlayer;
         const exact = locked(game);
