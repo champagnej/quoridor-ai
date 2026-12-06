@@ -5,6 +5,14 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.2 (2026-12-05 8:49 PM)
+
+- **Fixes for the sliding rail and How to play.** A drag that ended off the rail no longer opens pages when the
+  mouse passes over the rail later. The arrow keys on the rail no longer also turn the How to play page or step
+  through a game in Analysis. Maps stays lit while the map editor is open over Analysis. A sideways swipe turns the
+  How to play page on a phone. More opens at the top again on a short computer window. Board moves no longer make
+  the rail check its place.
+
 ## 1.0.1 (2026-12-05 8:41 PM)
 
 - **How to play fits a computer screen with no scrollbar.** The rule rows are a little tighter, so the page buttons
