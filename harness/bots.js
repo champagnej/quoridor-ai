@@ -25,8 +25,14 @@ function parseSpec(spec) {
     return { kind, opts };
 }
 
-function makeBot(spec) {
+let ratedBot;
+function makeBot(spec, seed) {
     const { kind, opts } = parseSpec(spec);
+    if (kind === "rated") {
+        const {ratedBotFactory} = require("./rated-bots.js");
+        ratedBot ??= ratedBotFactory(dir, Q, Bot);
+        return ratedBot(opts.level, opts.cap, seed);
+    }
     if (kind === "ab") {
       const search = new (require("../src/js/search").Search)();
       return {choose(game){return Q.toOriginalMove(search.chooseMove(Q.State.fromOriginal(game),opts))},stats:()=>search.lastStats};

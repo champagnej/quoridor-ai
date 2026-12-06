@@ -35,10 +35,10 @@ function wilson(k, n) {
     return [Math.max(0, mid - half), Math.min(1, mid + half)];
 }
 
-function playGame(index, specA, specB) {
+function playGame(index, specA, specB, seed) {
     const { makeBot, original } = require("./bots.js");
     const { Game } = original;
-    const bots = [makeBot(specA), makeBot(specB)];
+    const bots = [makeBot(specA, seed), makeBot(specB, seed === undefined ? undefined : seed ^ 0x9e3779b9)];
     // Even games: A is pawn 0 (moves first). Odd games: B moves first.
     const seat = index % 2 === 0 ? [0, 1] : [1, 0]; // seat[pawnIndex] = bot index
     const game = new Game(true);
@@ -131,7 +131,7 @@ if (isMainThread && require.main === module) {
     if (args.out) fs.mkdirSync(path.dirname(args.out), { recursive: true });
     // Snapshot the bot code so later edits cannot leak into games still to be played.
     const snap = fs.mkdtempSync(path.join(os.tmpdir(), "qbot-"));
-    for (const f of ["engine.js", "engine-any.js", "endgame.js", "waiting.js", "bot.js", "neteval.js"]) fs.copyFileSync(path.join(__dirname, "..", "src", "js", f), path.join(snap, f));
+    for (const f of ["engine.js", "engine-any.js", "endgame.js", "waiting.js", "bot.js", "neteval.js", "worker.js", "net-weights.js"]) fs.copyFileSync(path.join(__dirname, "..", "src", "js", f), path.join(snap, f));
     process.env.QBOT_DIR = snap;
     const started = Date.now();
     let running = 0;
@@ -163,7 +163,7 @@ if (isMainThread && require.main === module) {
         w.on("exit", () => { running--; startWorker(); });
     };
     for (let i = 0; i < Math.min(args.threads, todo.length); i++) startWorker();
-} else if (!isMainThread) {
+} else if (!isMainThread && require.main === module) {
     parentPort.postMessage(playGame(workerData.index, workerData.a, workerData.b));
 }
 
