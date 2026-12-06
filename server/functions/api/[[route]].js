@@ -8,7 +8,7 @@
 // map a browser sends, public or private, is kept in map_archive. Deleting a map or making it private only takes it
 // off the public list. Opting out is "Send my games" in About: the app then sends nothing.
 // Limits only refuse new data, never delete old data: 300 KB a game (as harness/serve.py), 100,000 games in all
-// (about 5 KB each on 12/5, so about 500 MB, D1's free database size), 50,000 archived map versions.
+// (about 5 KB each on 12/5, so about 500 MB, roughly D1's free database size, unchecked), 50,000 archived map versions.
 const MAX_BODY = 300000, MAX_GAMES = 100000;
 const MAPS_PER_GUEST = 300, MAX_MAP = 20000, MAX_MAPS = 5000, LIST_MAPS = 300, MAX_ARCHIVE = 50000;
 
