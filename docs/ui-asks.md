@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Night sky light goal vs the ivory pawn (1.14 < 1.2) | shipped v0.17.116 (Night's light goal #c3d9ee: ivory 1.22, navy 1.30) | none |
 | Fences "Same" box, ticked by default; W group moves left when Square/Same is unticked | shipped v0.17.115 | none |
 | Pawn selection like lichess/chess.com: dots only after picking, click-click, drag with snap-back | shipped v0.17.114 (touch steps skip Confirm; fences keep the preview) | none |
 | Design-first Map Editor: 2 versions + Pick page; board biggest, tools/size/Undo/check/Play/Save always in reach, settings one tap away, my-maps switcher | shipped v0.17.113 (version 1 live, ?editor=2 for version 2; Pick page sent) | his picks on the Pick page |

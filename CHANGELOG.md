@@ -5,6 +5,11 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.116 (2026-12-05 8:09 PM)
+
+- **Night's goal row works with Ivory pieces.** The light goal shade on Night is a touch deeper, so an ivory pawn
+  still stands out on it. Fine-tune no longer crosses out Ivory on Night.
+
 ## 0.17.115 (2026-12-05 8:07 PM)
 
 - **Fences: one slider for both sides.** New game's Fences row now has a "Same" box, ticked by default, so one

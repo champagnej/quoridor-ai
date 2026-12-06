@@ -184,7 +184,7 @@
    color", "i can't even tell the difference in this theme"). On these boards a shade sat 17-42 away from the plain
    squares (RGB distance). Every preset's pairing is now 45 or more, and Customize.readable() needs 40. */
 :root[data-board="walnut"][data-goals="honey"] { --goal-dark: #d4ad78; }
-:root[data-board="slate"][data-goals="sky"]    { --goal-dark: #5f7fa3; }
+:root[data-board="slate"][data-goals="sky"]    { --goal-light: #c3d9ee; --goal-dark: #5f7fa3; }  /* light: an ivory pawn still reads on it (1.22, was 1.14) */
 :root[data-board="paper"][data-goals="cream"]  { --goal-light: #ecd9ad; --goal-dark: #cfc6b4; }
 :root[data-board="felt"][data-goals="moss"]    { --goal-dark: #4f8a5c; }
 :root[data-fences="amber"]      { --wall: #e9a23b; }
