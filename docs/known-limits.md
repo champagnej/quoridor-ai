@@ -26,13 +26,13 @@ resuming the game and results stop saving, and the catch hides the error.
 - Source: the v1.0.0 code review, finding 12. Plausible.
 - Fix idea: one storage key per game, and a visible note when a save fails.
 
-**The board once showed shifted right, cut to 3 columns.** That was after About > Games, then Play, at about 411 px.
+**The board once showed shifted right, cut to 3 columns.** That was after More > Games, then Play, at about 411 px.
 A reload fixed it, and it didn't come back.
 - Source: the fresh-visitor test of 0.17.101, 12/5, finding 5. Not reproduced: a 375x812 phone retry, both from a
   game and from New game, drew the board normally (UI thread, 0.17.106).
 - Fix idea: if it comes back, note the screen size and whether a game was on, then check `.app`'s grid areas.
 
-**A tap once landed on the wrong About tab after the page resized mid-session.** One report, no steps.
+**A tap once landed on the wrong More tab after the page resized mid-session.** One report, no steps.
 - Source: the fresh-visitor test of 0.17.101, 12/5, finding 7. Not reproduced.
 
 **An edited featured map shows twice on the Public tab.** His 7 public maps are built into the app (maps.js

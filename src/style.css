@@ -38,7 +38,7 @@
     --text: #ece6da;
     --muted: #958e82;
     --line: #34363a;
-    --accent: #e9a23b;          /* amber: your fences, the main button, the current move */
+    --accent: #c27a45;          /* amber (a muted copper since 12/5): the main button, the current move */
     --accent-text: #1c1306;
     --danger: #e0674a;
     --analysis-hint: #e9a23b;
@@ -51,8 +51,8 @@
     --toast-text: #ece6da;
     --hover: brightness(1.25);
     --hover-primary: brightness(1.08);
-    --selected-bg: var(--text);
-    --selected-text: var(--bg);
+    --selected-bg: var(--accent);       /* a picked chip is the accent (his ask, 2026-12-05: "rn it's always white") */
+    --selected-text: var(--accent-text);
     --selected-shadow: none;
 
     /* the board: maple squares in walnut grooves, with a walnut frame */
@@ -121,8 +121,8 @@
     --toast-text: #fdfcf9;
     --hover: brightness(0.95);
     --hover-primary: opacity(0.88);
-    --selected-bg: var(--surface);
-    --selected-text: var(--text);
+    --selected-bg: var(--accent);
+    --selected-text: var(--accent-text);
     --selected-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 
     /* the board: flat and quiet, terracotta is the one game color */
@@ -195,7 +195,7 @@
 :root[data-fences="ivory"]      { --wall: #f5efe2; }
 /* Accent: the slider pills, the main buttons, focus rings and dots (his ask, 2026-12-05: "the theme is black and
    yellow/orangish kinda... can you make that customizable?"). After the themes, so it wins over a theme's own. */
-:root[data-accent="amber"] { --accent: #e9a23b; --accent-text: #1c1306; }
+:root[data-accent="amber"] { --accent: #c27a45; --accent-text: #1c1306; }  /* a muted copper since 12/5 ("maybe try a bit darker, more muted orange?") */
 :root[data-accent="honey"] { --accent: #d8b878; --accent-text: #1c1609; }
 :root[data-accent="cream"] { --accent: #e9dfc8; --accent-text: #1c1a14; }
 :root[data-accent="sage"]  { --accent: #a9c79b; --accent-text: #102010; }
@@ -220,6 +220,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
+/* Sliders drawn by the app, so the knob and the filled part are the accent everywhere; Safari on an iPhone ignores
+   accent-color and drew a white knob (his ask, 2026-12-05). --fill is set by View.paintRange. */
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; --fill: 50%;
+    --range-track: color-mix(in srgb, var(--text) 22%, transparent); }
+input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--accent) var(--fill), var(--range-track) var(--fill)); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin-top: -7px; border: 0;
+    border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--range-track); }
+input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+input[type="range"]:focus-visible { outline: none; }
+input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--text); outline-offset: 2px; }
+input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--text); outline-offset: 2px; }
+input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 
 /* ---------- page layout ---------- */
 .app {

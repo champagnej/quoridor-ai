@@ -13,6 +13,9 @@ class View {
         this.aiLevel = null;
         this.numOfMCTSSimulations = null;
 
+        // Every slider's accent fill follows its knob (see View.paintRange).
+        document.addEventListener("input", e => { if (e.target.type === "range") View.paintRange(e.target); }, true);
+        setTimeout(() => document.querySelectorAll('input[type="range"]').forEach(View.paintRange));
         this.htmlBoardTable = document.getElementById("board_table");
         this.htmlBoardTable.addEventListener("click", e => this.snapToGroove(e), true);
         View.buildBoard(this.htmlBoardTable, 9);
@@ -736,6 +739,7 @@ class View {
         const snap = () => {
             delete input.dataset.held;
             input.value = input.dataset.value;
+            View.paintRange(input);
         };
         input.addEventListener("pointerdown", () => { input.dataset.held = "1"; });
         input.addEventListener("change", snap);
@@ -747,14 +751,23 @@ class View {
             e.preventDefault();
             const v = Math.max(min, Math.min(max, Number(input.dataset.value) + dir * step));
             input.value = v;
+            View.paintRange(input);
             send(v);
         });
+        View.paintRange(input);
     }
 
     // Sets a smooth slider's value, leaving the thumb alone while it is held.
     static setRange(input, v) {
         input.dataset.value = v;
         if (!input.dataset.held) input.value = v;
+        View.paintRange(input);
+    }
+
+    // How far along a slider is, for its accent-colored fill (style.css draws the track).
+    static paintRange(input) {
+        const min = Number(input.min) || 0, max = Number(input.max), span = (Number.isFinite(max) ? max : 100) - min;
+        input.style.setProperty("--fill", (span ? (Number(input.value) - min) / span * 100 : 0) + "%");
     }
 
     // A number typed in a New game value column. Each keystroke that makes a usable value applies it, so the slider

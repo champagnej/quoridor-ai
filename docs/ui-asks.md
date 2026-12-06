@@ -16,6 +16,9 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Switch chips and slider knobs match the accent ("rn it's always white") | shipped v0.17.117 (custom slider drawing, since iPhone Safari ignores accent-color) | his approval for 1.0.0 |
+| Amber darker, more muted ("i don't like the amber/maple combo") | shipped v0.17.117 (copper #c27a45; burnt orange #cc7a3d and muted amber #c98a4b sent as options) | his pick of the shade |
+| Rename About to More | shipped v0.17.117 (heading, rail, bottom bar with a dots icon, welcome note; inner tabs unchanged) | none |
 | Night sky light goal vs the ivory pawn (1.14 < 1.2) | shipped v0.17.116 (Night's light goal #c3d9ee: ivory 1.22, navy 1.30) | none |
 | Fences "Same" box, ticked by default; W group moves left when Square/Same is unticked | shipped v0.17.115 | none |
 | Pawn selection like lichess/chess.com: dots only after picking, click-click, drag with snap-back | shipped v0.17.114 (touch steps skip Confirm; fences keep the preview) | none |

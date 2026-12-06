@@ -5,6 +5,16 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.117 (2026-12-05 8:19 PM)
+
+- **Switches and sliders now use your accent color.** The picked option on every switch, like Raised or Outlined,
+  used to be white or cream whatever the accent. Slider knobs and their filled part follow the accent too, also in
+  Safari on an iPhone, which drew them white before.
+- **The Amber accent is a softer copper.** It was a bright orange that clashed with the Maple board. Text on it still
+  reads clearly in light and dark mode.
+- **The About page is now called More.** It holds How to play, your games, Settings and About, so one name covers
+  them all. The bottom bar and the side rail say More, with a new icon.
+
 ## 0.17.116 (2026-12-05 8:09 PM)
 
 - **Night's goal row works with Ivory pieces.** The light goal shade on Night is a touch deeper, so an ivory pawn
