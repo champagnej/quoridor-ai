@@ -350,6 +350,37 @@ class View {
         const showName = () => { document.querySelector(".player_panel.bottom .player_name").textContent = GameRecorder.player() || "You"; };
         nameInput.addEventListener("input", () => { GameRecorder.setPlayer(nameInput.value); showName(); });
         nameInput.addEventListener("change", () => { nameInput.value = GameRecorder.setPlayer(nameInput.value); showName(); });
+        // Tap your own name under the board to change it (his ask, 2026-12-05: "can you make it easy to change your name
+        // like possibly by just clicking on it?"). It sets the same name a ?from= tester link does. Enter or leaving the
+        // field saves, Esc cancels, and an empty name goes back to "You". A shared game's sender isn't editable.
+        const nameSpan = document.querySelector(".player_panel.bottom .player_name");
+        nameSpan.addEventListener("click", () => {
+            if (this.sharedName || nameSpan.hidden) return;
+            const field = document.createElement("input");
+            Object.assign(field, {type: "text", className: "player_name_edit", value: GameRecorder.player() || "",
+                placeholder: "Your name", maxLength: 30, autocomplete: "nickname", enterKeyHint: "done"});
+            field.setAttribute("aria-label", "Your name");
+            field.spellcheck = false;
+            let done = false;
+            const finish = save => {
+                if (done) return;
+                done = true;
+                if (save) nameInput.value = GameRecorder.setPlayer(field.value);
+                field.remove();
+                nameSpan.hidden = false;
+                showName();
+            };
+            field.addEventListener("keydown", e => {
+                e.stopPropagation();  // arrows and Z stay in the field
+                if (e.key === "Enter") { e.preventDefault(); finish(true); }
+                else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+            });
+            field.addEventListener("blur", () => finish(true));
+            nameSpan.hidden = true;
+            nameSpan.after(field);
+            field.focus();
+            field.select();
+        });
         const share = document.getElementById("share_games");
         share.checked = GameRecorder.sharing();
         // The save link needs the server copy, so it shows only while games are sent (2026-12-05).
@@ -492,7 +523,10 @@ class View {
         });
         strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
         // A shared game in Analysis names the sender (or "Player"), not you (his catch, 2026-12-05: Kevin's game said "You").
-        strips[1].querySelector(".player_name").textContent = this.sharedName || GameRecorder.player() || "You";
+        const myName = strips[1].querySelector(".player_name");
+        myName.textContent = this.sharedName || GameRecorder.player() || "You";
+        myName.classList.toggle("shared", !!this.sharedName);
+        myName.title = this.sharedName ? "" : "Change your name";
 
         // Goal colors follow the pawns when you change which one moves first.
         const humanIsLight = game && game.board.pawns[0].isHumanSide;
