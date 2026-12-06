@@ -33,6 +33,7 @@ const urlsToCache = [
     './js/engine.js',
     './js/engine-any.js',
     './js/waiting.js',
+    './js/prover.js',
     './js/endgame.js',
     './js/bot.js',
     './js/recorder.js',

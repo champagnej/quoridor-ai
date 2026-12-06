@@ -1,0 +1,57 @@
+# Puzzle census (2026-12-06)
+
+300 positions from Jason's saved games (`quoridor-walk/games/remote`, two-player only), spread evenly
+over fences left (both sides together) and, inside each bucket, over board size ("smaller" is under 81 squares,
+"larger" over). Each position got 5 s per prover on one thread. Made by `node harness/puzzle-census.js`.
+For part of the run the machine was busier than planned, which can only lower both columns.
+
+- **Before**: round 1's exact search (both sides try every move, depth 1 to 13 plies).
+- **After**: `src/js/prover.js` (the winner tries its best 3, then 8, then all moves; the loser tries all; stop
+  rules A, B and C end lines early; 1 to 7 plies of search).
+- **One move**: the side to move wins, and every other legal move is proven to lose (a puzzle candidate).
+
+| Bucket | Positions | Proven before | Proven after | One move | s per proof after |
+|---|---|---|---|---|---|
+| 0-2 fences, smaller | 30 | 27 (90%) | 28 (93%) | 16 | 0.00 |
+| 0-2 fences, 9x9 | 30 | 17 (57%) | 18 (60%) | 3 | 0.42 |
+| **0-2 fences, all** | 60 | 44 (73%) | 46 (77%) | 19 | 0.16 |
+| 3-4 fences, smaller | 30 | 13 (43%) | 11 (37%) | 2 | 0.00 |
+| 3-4 fences, 9x9 | 30 | 4 (13%) | 17 (57%) | 0 | 0.65 |
+| **3-4 fences, all** | 60 | 17 (28%) | 28 (47%) | 2 | 0.40 |
+| 5-8 fences, smaller | 20 | 7 (35%) | 7 (35%) | 2 | 0.03 |
+| 5-8 fences, 9x9 | 20 | 2 (10%) | 5 (25%) | 0 | 1.91 |
+| 5-8 fences, larger | 20 | 1 (5%) | 13 (65%) | 0 | 1.65 |
+| **5-8 fences, all** | 60 | 10 (17%) | 25 (42%) | 2 | 1.25 |
+| 9-14 fences, smaller | 20 | 2 (10%) | 6 (30%) | 0 | 0.63 |
+| 9-14 fences, 9x9 | 20 | 1 (5%) | 4 (20%) | 0 | 1.05 |
+| 9-14 fences, larger | 20 | 0 (0%) | 12 (60%) | 0 | 2.65 |
+| **9-14 fences, all** | 60 | 3 (5%) | 22 (37%) | 0 | 1.81 |
+| 15+ fences, smaller | 20 | 4 (20%) | 4 (20%) | 1 | 0.00 |
+| 15+ fences, 9x9 | 20 | 2 (10%) | 3 (15%) | 0 | 0.00 |
+| 15+ fences, larger | 20 | 1 (5%) | 6 (30%) | 0 | 0.18 |
+| **15+ fences, all** | 60 | 7 (12%) | 13 (22%) | 1 | 0.09 |
+| **All** | 300 | 81 (27%) | 134 (45%) | 24 | 0.68 |
+
+Before and after disagreed on 0 positions where both found a proof (must be 0).
+Proofs that used each stop rule on the main line: A (out of fences) 33, B (immune route) 86,
+C (waiting game) 0.
+
+Where "before" proved more (3-4 fences on small boards, 13 against 11): round 1 searches up to 13 plies with both
+sides complete, and the new prover stops at 7 plies of search unless a stop rule ends the line. Those positions are
+long pawn races with fences still in hand on both sides.
+
+## Soundness gate (`node harness/prover-gate.js`, 2026-12-06)
+
+10,000 random positions (5x5 to 7x7, 0-3 fences left each, from an empty board to a nearly full one, a quarter with
+one side out of fences). Brute force (`harness/advisor/exact.js`, every move for both sides) solved 9,519; 480 hit
+its node limit and 1 hung on a repeated position. The prover proved 8,167. Of those, 8,115 could be checked against
+brute force: 8,115 agreed and **0 disagreed**. Each "win within N plies" claim with N up to 11 was also checked by
+round 1's exact search at depth N: 7,017 confirmed, **0 wrong**, 48 timed out. Rule A ended 4,731 of the proofs'
+main lines and rule B 1,123. 1,348 s on 3 threads.
+
+**Rule C is off.** With it on, the first 600 positions gave 2 disagreements, both from `waiting.js` (`solveState`)
+calling a position lost for the side that brute force shows wins with a pawn step. In both, no fence was legal at
+that moment, but a pawn step makes an old slot legal again, so the locked waiting game it assumes comes apart.
+
+`exact.js` itself had a key bug, fixed here: its table key held the fences on the board but not how many each side
+had left, and the same fences can be down after different splits.

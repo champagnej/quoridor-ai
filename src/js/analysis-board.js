@@ -205,6 +205,7 @@ class AnalysisBoard {
         this.chances = [];
         this.marks = [];
         this.turns = null;
+        this.proven = [];
         this.ply = null;
         // The game and every side line he plays form one tree, like lichess (his ask, 2026-12-04: "it's hard for me
         // to explore my own variations"). this.main[ply] is the game's own position after ply moves.
@@ -248,13 +249,16 @@ class AnalysisBoard {
                 if (data.turns) {
                     this.turns = data;
                     this.renderReport();
+                } else if (data.proven) {
+                    this.proven[data.ply] = data;
+                    if (this.node?.main && (this.node.ply === data.ply || this.node.ply === data.ply + 1)) this.renderCurrent();
                 } else this.receive(data);
             };
             worker.onerror = () => {
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
             };
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, moves: this.moves});
+                headStart: record.headStart, moves: this.moves, proven: !!this.view.labs});
         } catch (e) {
             this.progress.textContent = "Analysis could not start.";
         }
@@ -678,6 +682,22 @@ class AnalysisBoard {
             point.setAttribute("cx", x);
             point.setAttribute("cy", this.graphY(settled));
         }
+    }
+
+    // Labs: what the prover showed for this game position, next to the win chance (which always stays). Only proofs
+    // arrive here, so the word "proven" never stands on a guess.
+    provenText(node) {
+        const p = node.main ? this.proven?.[node.ply] : null;
+        if (!p) return "";
+        const who = by => this.record.type === "local-two" ? this.sideName(by) : by === "human" ? "you" : "the bot";
+        const winner = who(p.human ? "human" : "bot");
+        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? " in " + p.moves : "");
+        // The move into this position threw away a proven win: it lost the game.
+        const before = this.proven[node.ply - 1], move = this.moves[node.ply - 1];
+        if (before && move && before.human === (move.by === "human") && p.human !== before.human) {
+            return " · this move lost the game: proven, " + wins;
+        }
+        return " · proven: " + wins;
     }
 
     turnPawn() {

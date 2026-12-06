@@ -238,6 +238,27 @@ function deepen(game, weights, nodeLimit, report) {
     }
 }
 
+// Proven results for the late positions of a game (Labs, src/js/prover.js). From the last position back, each one
+// with few fences left gets a short proof search; only proofs are reported, so an unknown never reads as a result.
+// report({ply, human, moves, rules}): human = the winner is the human side, moves = its moves to win (null when only
+// the winner is known).
+const PROVE_FENCES = 8, PROVE_MS = 1500, PROVE_BUDGET_MS = 40000;
+function proveLate(positions, report, {fences = PROVE_FENCES, ms = PROVE_MS, budget = PROVE_BUDGET_MS} = {}) {
+    const Any = node ? require("./engine-any.js") : root.QEngineAny;
+    const {Prover, movesToWin} = node ? require("./prover.js") : root.QProver;
+    const end = performance.now() + budget;
+    for (let ply = positions.length - 1; ply >= 0 && performance.now() < end; ply--) {
+        const game = positions[ply];
+        if (game.winner !== null || game.board.pawns.length !== 2) continue;
+        const state = Any.State.fromOriginal(game);
+        if (state.extra[0] || state.extra[1] || state.wallsLeft[0] + state.wallsLeft[1] > fences) continue;
+        const v = new Prover(state, {ms: Math.min(ms, end - performance.now())}).verdict(7);
+        if (!v) continue;
+        report({ply, human: game.board.pawns[v.winner].isHumanSide, moves: movesToWin(v.plies, v.winner === state.toMove),
+            rules: v.rules});
+    }
+}
+
 // Your lead in moves, fences counted (his idea, 2026-12-04: "assume it gives me x moves, what would it take for it to
 // be losing, and binary search type thing and see how many till it's about equilibrium"). Give the side that is
 // behind k free moves and search again; the k where its chance crosses 50% is how far behind it was. Same idea as a
@@ -421,7 +442,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

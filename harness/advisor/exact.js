@@ -26,6 +26,9 @@ class Solver {
         this.mask = (1 << bits) - 1;
         this.k0 = new Uint32Array(1 << bits); this.k1 = new Uint32Array(1 << bits); this.k2 = new Uint32Array(1 << bits);
         this.val = new Uint8Array(1 << bits);
+        // Fences left per side are part of the position too: the same fences can be down after different splits
+        // (one side placed both, or one each), so the key must hold both counts (fixed 2026-12-06).
+        this.w = new Uint8Array(1 << bits);
         this.used = 0; this.nodes = 0; this.maxNodes = Infinity;
         this.dist = [new Int16Array(cells), new Int16Array(cells)];
         this.queue = new Int16Array(cells);
@@ -43,12 +46,13 @@ class Solver {
         // Stored keys are offset by one in k2's top bit so an empty slot (all zero) never matches.
         const tag = (k2 | 0x80000000) >>> 0;
         while (this.k2[i] !== 0) {
-            if (this.k2[i] === tag && this.k0[i] === k[0] && this.k1[i] === k[1]) return i;
+            if (this.k2[i] === tag && this.k0[i] === k[0] && this.k1[i] === k[1] && this.w[i] === this.wallKey()) return i;
             i = (i + 1) & this.mask;
         }
         this.tag = tag;
         return ~i;
     }
+    wallKey() { return Math.min(this.walls[0], 15) | (Math.min(this.walls[1], 15) << 4); }
     bfs(p) {    // distance to p's goal from every cell
         const {open} = this.s, {cols} = this.s.shape, dist = this.dist[p], q = this.queue;
         dist.fill(-1);
@@ -109,7 +113,7 @@ class Solver {
         for (let i = 0; i < pawns; i++) if (s.rules.wins[buf.pawn[i]] & (1 << me)) { this.store(~at, WIN); if (!depth) this.best = buf.pawn[i]; return WIN; }
         // Mark this position as on the current line.
         const here = ~at;
-        this.k0[here] = this.key[0]; this.k1[here] = this.key[1]; this.k2[here] = this.tag; this.val[here] = BUSY; this.used++;
+        this.k0[here] = this.key[0]; this.k1[here] = this.key[1]; this.k2[here] = this.tag; this.w[here] = this.wallKey(); this.val[here] = BUSY; this.used++;
         const k0 = this.key[0], k1 = this.key[1], tag = this.tag;
         // Order: pawn steps toward the goal first when ahead in the race, else fences first.
         this.bfs(me);
@@ -164,7 +168,7 @@ class Solver {
         scored.sort((a, b) => a[0] - b[0]);
         for (let i = 0; i < count; i++) ids[i] = scored[i][1];
     }
-    store(i, v) { this.k0[i] = this.key[0]; this.k1[i] = this.key[1]; this.k2[i] = this.tag; this.val[i] = v; this.used++; }
+    store(i, v) { this.k0[i] = this.key[0]; this.k1[i] = this.key[1]; this.k2[i] = this.tag; this.w[i] = this.wallKey(); this.val[i] = v; this.used++; }
 }
 
 if (require.main === module) {
