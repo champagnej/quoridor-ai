@@ -5,6 +5,12 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.3 (2026-12-05 10:46 PM)
+
+- **The first-visit welcome card is readable on short phone screens.** It used to take the width of the small board
+  picture, which on some phones left it one word wide behind the New game options. It now sits in the middle of the
+  screen at full width.
+
 ## 1.0.2 (2026-12-05 8:49 PM)
 
 - **Fixes for the sliding rail and How to play.** A drag that ended off the rail no longer opens pages when the
