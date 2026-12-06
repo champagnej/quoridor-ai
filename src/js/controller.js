@@ -43,6 +43,7 @@ class Controller {
             } else {
                 // Worker replies can carry a win estimate.
                 this.aiThinking = false;
+                this.workerRetried = false;
                 if (data.move) this.doMove(data.move, data.stats);
                 else this.view.printMessage(this.view.gameLevel + " AI has no legal move");
             }
@@ -52,7 +53,12 @@ class Controller {
             // A worker replaced by undo or a new game can still report a load error: ignore it.
             if (worker !== this.worker) return;
             console.log('Worker error: ' + error.message + '\n');
-            throw error;
+            // A crashed bot used to leave the game stuck on its turn (review 12/5). Start a fresh worker and ask again,
+            // once. A second crash in a row says so instead of looping.
+            const retry = this.aiThinking && !this.workerRetried;
+            this.setNewWorker();
+            if (retry) { this.workerRetried = true; this.aiDo(); }
+            else this.view.printMessage("The bot ran into a problem. Try Undo, or start a new game.");
         }.bind(this);
     }
 
@@ -160,7 +166,14 @@ class Controller {
         }
     }
 
+    // Undo goes back to the last earlier position where it was your turn. With a head start the bot can make the
+    // first moves itself, so there may be none yet (review 12/5: Undo then emptied the history and threw).
+    canUndo() {
+        return this.gameHistory.length > 2 && this.gameHistory.slice(0, -1).some(game => game.pawnOfTurn.isHumanPlayer);
+    }
+
     undo() {
+        if (!this.canUndo()) return;
         // Keep the worker, and the bot's search tree in it, unless it is busy on a move we are undoing.
         if (this.aiThinking) this.setNewWorker();
         this.view.adjustProgressBar(0);

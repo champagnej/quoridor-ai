@@ -1132,7 +1132,7 @@ class View {
             this.disarmResign();
             this.button.resign.dataset.label = this.button.resign.textContent = label;
         }
-        if (this.controller.gameHistory.length > 2 && !resigned) {
+        if (this.controller.canUndo() && !resigned) {
             this.button.undo.disabled = false;
         } else {
             this.button.undo.disabled = true;
