@@ -42,8 +42,11 @@ const small = {size: 5, width: 5, bottom: [4, 2], top: [0, 2], walls: {bottom: 1
 const odd = {size: 5, width: 6, bottom: [4, 1], top: [0, 4], walls: {bottom: 1, top: 2},
     barriers: [[2, 0], [2, 5], [1, 3]], goals: {bottom: [[0, 0], [0, 1], [0, 2]], top: [[4, 3], [4, 4], [4, 5]]}};
 
+// Build each table once, even when several tests query different starts or round-trip it.
+let smallSolution, oddSolution;
+
 test("5x5 with one fence each: the second player wins (Slatton's table) and every checked position agrees with exact.js", () => {
-    const root = start(small), sol = new MapSolution(root).solve();
+    const root = start(small), sol = smallSolution ??= new MapSolution(root).solve();
     assert.deepEqual(sol.probe(root), {result: "loss", plies: 12});
     agreeWithExact(sol, root, 30, 5);
 });
@@ -51,7 +54,7 @@ test("5x5 with one fence each: the second player wins (Slatton's table) and ever
 test("an odd map: both sides share one table, and it agrees with exact.js from either side", () => {
     const a = start(odd, true), b = start(odd, false);
     assert.equal(MapSolution.keyFor(a), MapSolution.keyFor(b));
-    const sol = new MapSolution(a).solve();
+    const sol = oddSolution ??= new MapSolution(a).solve();
     agreeWithExact(sol, a, 10, 9);
     // The turned map's start is the same game seen from the other side.
     const other = sol.forStart(b);
@@ -60,7 +63,7 @@ test("an odd map: both sides share one table, and it agrees with exact.js from e
 });
 
 test("a saved table reads back the same", () => {
-    const root = start(odd), sol = new MapSolution(root).solve();
+    const sol = oddSolution ??= new MapSolution(start(odd)).solve();
     const record = structuredClone(sol.toRecord());
     const back = MapSolution.fromRecord(start(odd, false), record);
     assert.deepEqual(back.values, sol.values);
@@ -69,7 +72,7 @@ test("a saved table reads back the same", () => {
 });
 
 test("a head start is searched on top of the table", () => {
-    const plain = start(small), sol = new MapSolution(plain).solve();
+    const sol = smallSolution ??= new MapSolution(start(small)).solve();
     const ahead = start(small, true, 1);
     assert.equal(ahead.extra[0] + ahead.extra[1], 1);
     const r = sol.probe(ahead), best = sol.moveValues(ahead)[0];

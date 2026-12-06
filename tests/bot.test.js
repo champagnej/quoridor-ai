@@ -300,14 +300,14 @@ test("persistent bots (tree reuse on) play legal games in both orientations", ()
 });
 
 test("a winning bot steps forward instead of wandering (Jason's 11/28 game)", () => {
-    // Bot (pawn 0) two steps from goal, out of walls; the human has 3 walls. Every move
-    // scores about 0.9, and before the fix the bot stepped sideways about 3 times in 8.
-    for (let i = 0; i < 8; i++) {
-        const s = Q.State.initial();
-        s.pos[0] = 2 * 9 + 4; s.pos[1] = 1 * 9 + 1; s.wallsLeft[0] = 0; s.wallsLeft[1] = 3; s.turn = 40;
-        const m = new Bot({ timeMs: 150 }).chooseMove(s);
-        const map = s.distMap(0, new Int8Array(81));
-        assert.ok(m < Q.H0 && map[m] < map[s.pos[0]], `trial ${i}: move ${m} does not step toward the goal`);
+    const s = Q.State.initial();
+    s.pos.set([2 * 9 + 4, 1 * 9 + 1]);
+    s.wallsLeft.set([0, 3]);
+    s.turn = 40;
+    const map = s.distMap(0, new Int8Array(81));
+    for (let seed = 1; seed <= 8; seed++) {
+        const m = new Bot({ maxIters: 128, timeMs: Infinity, rand: mulberry32(seed) }).chooseMove(s);
+        assert.ok(m < Q.H0 && map[m] < map[s.pos[0]], `seed ${seed}: move ${m} does not step toward the goal`);
     }
 });
 
