@@ -952,3 +952,267 @@ this to 300+ cells. T1 matters most. It is his own diagnosis, "it didn't try to 
 on the bot, and he netted 22. Its greedy pairs can't see a serpentine that needs three setup fences first.
 
 — Fable 5.2, 2026-12-05
+
+---
+
+## Proving puzzles past the endgame, one network for every map, a 4-player bot, priorities
+
+For Opus 5.5 (coordinator), design brief of 2026-12-05 (night). I read `endgame.js`, `waiting.js`, `exact.js`,
+`neteval.js`, `learn-map.js`, `sealing-territory.md` section 7 and `plan-1.1.md`. One thing was measured tonight:
+the speed of a plain-JS conv net on this laptop (section 2). The rest is design. Every number marked "guess" is
+unchecked, and each section ends with the experiment that replaces the guess with a measurement.
+
+**Short answers.**
+1. Puzzles: the stop rules matter more than the search type. Prove a win with a one-sided search (the winner tries
+   its best few moves, the loser tries every move) and stop early with two sound rules. Proof-number search is step 2.
+2. Network: a small conv net with a board mask, policy and value, trained on random maps from the current bot's own
+   searches. It corrects the hand-made prior and score instead of replacing them, so day 0 equals today's bot.
+3. Four players: the same MCTS with one win chance per player. Start with a rule-based "stop the leader" player.
+4. Priorities: online play and a 9x9 strength check against Barricade's top bot matter more than more 19x19 terms.
+
+### 1. Proving "exactly one move wins" in richer positions
+
+**What a puzzle proof is.** It has one hard part and about 100 easy parts. The hard part shows the key move wins
+against every reply. The easy parts show each other move loses, and each needs only one refutation, usually the same
+one. So a prover needs three verdicts: proven win, proven loss, unknown. A position is a puzzle only when the key
+move is a proven win and every other move is a proven loss. One "unknown" sends it to a second pile ("likely"),
+which never carries the word "proven".
+
+**Recommendation: build these in order.**
+
+1. **One-sided proof search.** `exact.js` tries every legal move for both sides. A win proof doesn't need that. The
+   side being proven to win may try any subset of its moves, and the proof stays sound. Only the losing side's list
+   must be complete. So the winner tries the bot's top 3-5 moves (root visits, then a killer move), and the loser
+   tries all ~130. If no proof comes out, widen to 8, then to all. The cost per two plies drops from about 130×130
+   to about 4×130.
+2. **A key for any size.** The solver's key stops at 64 cells and 80 slots (`exact.js` constructor). Use a Zobrist
+   hash so 9x9 to 19x19 work.
+3. **Stop rule A, "the other side is out of fences".** Build the pawn-only table (`endgame.js`) for the current
+   board on any map. It has cells² × 2 states, which is 260,000 on 19x19. If the other side has no fences and the
+   table says the mover wins the pawn-only game, the mover wins. Its own fences are extra options it can leave
+   unused, so the table is a floor for it. With both sides at zero the table is exact, as today.
+4. **Stop rule B, "immune route".** Defined below. It ends a proof the moment one side's route can't be touched
+   and it is ahead in the count.
+5. **Stop rule C, the waiting game.** `waiting.js` as a leaf whenever no legal fence changes either route.
+6. **Search by depth.** Prove "wins within N plies" for N = 1, 3, 5, 7. This gives the shortest win, the puzzle's
+   "win in N" label and the main line for free. It also can't loop on repeated positions.
+7. **Proof-number search (df-pn) only if needed.** It helps when the loser's width is the limit. Steps 1-6 already
+   get most of its gain, and they reuse code that has been checked against his 11x5 game.
+
+**What I would not build.**
+- **Forced-walk and min-cut bounds as proofs.** They freeze the pawn. A pawn that walks 5 steps toward a gap that
+  then closes has lost about 10 steps, which is more than any frozen-pawn number allows. The 19x19 notes saw this
+  already (forced-lib said he could net 6, and he netted 22). They are good for move ordering and never as a proof.
+- **Retrograde over a chosen set of fences.** A proof must answer every reply, so the chosen set would have to be
+  every legal fence. The table of solved positions already gives the same saving without the risk.
+
+**Rule B, exactly.** Let R be one shortest route of the side being tested, from its pawn r0 to a goal square. R is
+immune when both of these hold.
+- (i) Take every free fence slot f that blocks an edge of R. Take every square rj of R at or before the last edge
+  that f blocks. Placing f must leave rj with no way to the goal. So f is illegal for as long as it could matter.
+- (ii) No contact. The other pawn can't get next to this pawn anywhere along R in time. One BFS from the other
+  pawn checks it. Without contact there are no jumps and no blocked steps.
+
+Why (i) lasts for the rest of the game: fences only remove ways through. A fence that walls the pawn in now still
+walls it in after any other fences go down. So no fence can ever land on R ahead of the pawn. The side then needs
+exactly its route length in moves. The other side can't shorten its own route, because fences never shorten a route
+and there are no jumps. So if the immune side is ahead in the count (ties go to the side to move), it wins by
+walking, whatever the fence counts are. The cost is one BFS per fence slot touching R.
+
+Rule B is strict on purpose. It covers one-wide corridors and routes hemmed in by placed fences. His "sealed"
+(no single fence adds a step) is wider, but it isn't safe as a rule, because two fences can add steps where one
+can't. A wider version can come later. My guess is that rule A and the one-sided search give most of the gain on
+standard boards, and rule B matters on lane maps and in his big-board sealing style.
+
+**How far this reaches (guesses, 60 s per position, 9x9).** A win in N plies costs about 4^((N+1)/2) × 130^((N-1)/2)
+positions before the table helps. That is about 1 million for N = 5 and 560 million for N = 7. `exact.js` did 30
+million in 100 s. So a real fence fight is provable about 5 plies deep in 60 s. Seven plies needs the table and
+ordering to save 20×, or a longer limit. The fight ends sooner when the loser runs out of fences, because its width
+drops from 130 to about 5.
+
+| Position | Provable (guess) |
+|---|---|
+| Both sides have 0 fences | 100% (today) |
+| One side has 0, the other up to 4 | about 95% |
+| 1-4 fences left in total | about 90% |
+| 5-8 fences left in total | 30-50% with rules A and B, under 10% today |
+| 9-14 fences left in total | 5-15%: short forced wins and sealed lanes only |
+| 15 or more on an open board | under 2%, apart from locked waiting games |
+
+On 11x11 and up, read one row lower (200 fence slots on 11x11, 648 on 19x19). On 19x19 expect only the first two
+rows and waiting games. Of the turning points the bot flags in real 9x9 games with 10 fences, my guess is 20-35%
+prove out. He keeps fences late, which lowers it for his games. Small boards and low-fence maps prove far more.
+
+**Keeping puzzles interesting.**
+- **Take them from mistakes.** The best source is a position where the player in the real game missed the only
+  win, or where the move before it was the blunder that allowed it. That is how Lichess picks puzzles.
+- **A quick look must get it wrong.** Keep a position only if the bot at 200 looks picks a different move, or the
+  key move's prior is under 20%. Drop "step forward to win".
+- **Rate by search size.** Difficulty is the smallest search (200, 800, 3,200, 12,800 looks) that finds the key
+  move and keeps it. Replace it with real solve rates once people play them.
+- **Store the tempting move.** Save the losing move the quick look likes, with its refutation. Feedback then reads
+  "hb3 looks right, but it loses to vc4".
+- **Play the line on.** The other side answers with the reply that holds out longest. The puzzle continues while
+  the solver's winning move is still the only one, and stops at the first position with two.
+- **Tag the theme from the proof.** Which rule ended it and what kind of move the key was give tags for free:
+  "seal your route", "the last fence wins the race", "waiting move", "just walk", "block his fence".
+- **At most two per game,** and none whose proof leans on a repeated position.
+- **More supply:** bot self-play from starts with 2-4 fences each makes thousands of provable positions a night.
+  Keep them in their own pile, marked by source.
+
+**Main risk.** An unsound rule gives a puzzle with a wrong answer, and one wrong "proven" puzzle costs the trust of
+the whole set. So each new rule (the one-sided search, A, B) is checked against plain `exact.js` on 10,000 random
+small positions (5x5 to 7x7, up to 3 fences each) and must disagree zero times. That is the same bar the waiting
+theory met (advisor notes, section 1 of the 11x5 note). Rule B's contact check is the likeliest place for a bug.
+
+**First experiment: a census.** Take 300 positions from saved games, spread over fences left (0-2, 3-4, 5-8, 9-14,
+15+) and board size. Run today's `exact.js` at 60 s each. Record proven share, positions searched and one-move
+share per row. Then add the one-sided search and rule A and run the same 300. The table of before and after
+replaces my guesses, and it shows whether rule B and df-pn are worth building. Then he looks at 10 of the one-move
+positions for 10 minutes. Pass: he calls at least 7 real tactics.
+
+### 2. One network for every map
+
+**Where it starts (read in the code).** The shipped net is a value-only 474→32→16→1 network for 9x9 boards with
+far-row goals (`neteval.js`). Every other board uses the hand-made `evaluateAny` with no net (`bot.js:2003`).
+"Learn map" tunes the 9x9 net for 90 s on one 9x9 map (`learn-map.js`). So the general net is also the first net
+the any-size bot gets.
+
+**Recommendation.** A small fully convolutional net over the cell grid, with a mask for squares that aren't on the
+board. One network works on every size and shape, because a conv layer doesn't care how big the grid is. KataGo
+plays Go on every size from 7x7 to 19x19 with one net built this way. A graph net is more general, but every map
+the editor can make is a set of squares on a grid, and a graph net is slower and harder to write in JS.
+
+- **Input planes** (side to move's view, padded to the bounding box): on-board mask, my pawn, his pawn, my goal
+  squares, his goal squares, fence on each of the 4 sides of a square, my distance-to-goal map, his distance map,
+  squares on one of my shortest routes, the same for him. Four more planes hold one number each: my fences left,
+  his fences left, the race gap, and a flag for unlimited fences. That is 17 planes.
+- **Why the distance maps go in.** A route is a long-range fact, and a small conv net can't work it out. The 9x9
+  net already showed this: without the race as an input it won 1 of 24 (`neteval.js` header).
+- **Outputs.** Policy: one plane for the pawn's landing square and two for fences (flat and upright, at the slot's
+  corner square), with a softmax over the legal moves only. Value: pooled over the board (mean and max), then a
+  win chance and the final margin in steps as a side target.
+- **The net corrects, it doesn't replace.** Value = hand-made score + net output, both before the sigmoid. Policy =
+  hand-made prior + net output, both as logits. Start the last layer at zero. Then the untrained net plays exactly
+  like today's bot, and training can only move it from there. Every hand-made term (region, seal, box) keeps
+  working, and far less data is needed.
+- **Use it only where it pays.** Run the net when a node gets its 8th visit, and keep the cheap hand-made score for
+  the rest. This targets problem 18 (quiet maze fences invisible below the root). The root tries every move, so
+  root searches find those fences. Training on root visit counts copies that knowledge into the prior at every depth.
+
+**Size limits (measured tonight, laptop, plain JS, one thread, random weights).** Script:
+`fable-design-scripts/convtime.js` in the shared notes folder.
+
+| Net | Weights | 9x9 | 13x13 | 19x19 |
+|---|---|---|---|---|
+| 16 channels, 8 layers | 18,000 (74 KB) | 1.0 ms | 2.5 ms | 5.7 ms |
+| 24 channels, 8 layers | 40,000 (160 KB) | 2.7 ms | 5.4 ms | 12.0 ms |
+| 32 channels, 12 layers | 106,000 (424 KB) | 6.9 ms | 14.2 ms | 31.8 ms |
+
+Download size is not the limit. Time is. A phone is perhaps 3-5× slower (guess, measure on his phone first). If the
+net may use 30% of a 1 s move, the 16×8 net gets about 60-100 runs a move on 9x9 and 10-18 on 19x19. That is enough
+for the well-visited replies on boards up to 13x13 and thin on 19x19. So start with 16×8. WASM with SIMD should
+give 3-4× more (guess). Build it only if the equal-time matches say speed is what holds the net back.
+
+**Training data.**
+- **Teacher:** the current any-size bot at 2,000 looks a move. For each position save the root visit counts (top
+  32), the root's win chance, the game result and the final margin. This is `selfplay.js` on the any-size engine.
+- **Map mix:** sizes 5-13 per side for 85% of games and 15-19 for 15%. Non-square boards in half of them. Goals on
+  the far row 60%, a center or custom goal set 40%. No starting barriers 50%, a few random legal fences 30%, lane
+  and box layouts 20%. A few squares removed in 20%. Fences per side: 0-3 (10%), 4-10 (50%), 11-20 (25%),
+  unlimited (15%). Uneven fence counts in a quarter of games. Two to six random opening moves.
+- **Free data:** all 8 turns and flips of every position. A turned map is just another map, because the goals are
+  input planes.
+- **Held out:** the ~25 scoreboard maps never appear in training. That keeps the claim "it plays maps it has never
+  seen" honest.
+- **Beyond the teacher:** his own wins, searched again at 40,000 looks and weighted 10×, since they hold the plans
+  the bot never plays. Add positions the puzzle prover solved, since a proven result is a perfect label.
+
+**First overnight experiment (laptop CPU).**
+1. Before the night (1 hour): run `convtime.js` in his phone's browser. This fixes the net size.
+2. Self-play for about 6 hours on 10 threads at BelowNormal priority, sizes 5-11 only. Learn map makes about 1,500
+   9x9 games in 90 s at 800 looks (`learn-map.js` comment). At 2,000 looks on mixed sizes my guess is 2-4 games a
+   second, so 40,000-80,000 games and 2-5 million positions.
+3. Train the 16×8 net for about an hour in PyTorch on the CPU: policy loss + value loss (result and root value
+   mixed 50/50, as `--zw 0.5` does today) + 0.1 × margin loss. Batch by board size.
+4. Offline checks, before any match. On held-out maps, how often is the deep search's best move in the net prior's
+   top 5, against the hand-made prior? Then the known positions: c51i move 11, where hd7 had prior 0.04% and rank
+   36 of 68. Pass: hd7 in the top 5.
+5. Scoreboard match at equal time per move, both seats, 400 games: bot + net against today's bot. Pass: 55% or
+   better overall, no map under 40%, and no fewer Tactics positions solved.
+
+**How we'd know it beats Learn map.** Three arms on the 9x9 maps Learn map supports, at equal time: (a) today's
+net + Learn map, (b) the general net with no tuning, (c) the general net + 90 s of Learn map. The goal is b ≥ a.
+If only c beats a, the general net is a better starting point and Learn map stays. On every other map the test is
+step 5, since those maps have no net today.
+
+**If there is a GPU.** His hub runs ComfyUI, so the PC may have one (unchecked). Then train a big teacher net
+(64 channels, 10 blocks) in minutes per round, let it play itself with the net in the loop, and distill it into the
+phone-size net. Without a GPU, skip the big teacher and run 2-3 rounds where the small net's bot makes the next
+round's data.
+
+**Main risk.** The net copies the teacher's blind spots. Neither bot builds a maze (section 7, problem 1), so
+self-play data holds none. His games and the proven positions are the fix, and each round's search has to find a
+little more than the net knew. The second risk is speed: fewer looks can cancel the better prior, which is why
+every match is at equal time, not equal looks.
+
+### 3. A 4-player bot
+
+**Recommendation.** Keep MCTS and give every node one win chance per player. At each node the player to move picks
+the child that is best for that player. This is the max-n rule inside MCTS, and it is the usual choice for
+multi-player MCTS. Papers from memory, unchecked: Sturtevant 2008, Nijssen and Winands 2013.
+
+- **Not paranoid search.** It assumes all three others play only against the bot. That makes the bot passive, and
+  three bots that all gang up on the human feel unfair in a casual game.
+- **Not best-reply search** (only the most dangerous opponent answers). It was made to keep alpha-beta pruning,
+  and this bot doesn't use alpha-beta.
+- **The real problem is who pays to stop the leader.** A fence against the leader helps everyone else and costs
+  only the one who places it. The player in second place gains most from it. The player in last place mostly helps
+  second place. A first version has to get this one thing right.
+
+**What carries over:** route finding and fence legality, the MCTS tree and time control, fence priors by route gain,
+the level settings. **What doesn't:** the single win chance (it becomes four numbers), the 2-player net, the exact
+solvers and the waiting game (there is no single "correct result" with four players), and the seal-race math.
+
+**Good enough for casual players, in two steps.**
+1. **A rule player (an afternoon).** Count each pawn's steps to its goal plus a part-step for turn order. The
+   lowest count is the leader. If I can win now, I win. If I'm the leader, I walk. Otherwise I find my best fence
+   against the leader: the most steps added to the leader and none to me. I place it when it adds 2 or more and
+   either I'm in second place or the leader is within 2 steps of its goal. Otherwise I walk. I keep my last fence
+   for a leader within 2 steps.
+2. **MCTS on top of it.** The bot's own moves branch as today. The other three players' moves are drawn from the
+   rule player with some noise. That keeps the tree narrow, like best-reply search does. The leaf score is a
+   softmax over the four step counts.
+
+**Main risk.** Max-n assumes the others play for themselves. When they don't, the bot wastes fences or lets a
+leader walk in. The noise in step 2 and the "second place pays" rule are the guard.
+
+**First experiment.** Build the rule player and a harness for four-bot games. Then seat one MCTS bot against three
+rule players, rotate the seat, and play 400 games. An even field wins 25%. Pass: 35% or more. For humans the test
+is simpler: does a 4-player game against three rule players feel fair and not silly?
+
+### 4. What would change the priorities
+
+Online play is the gap that decides "at least as good as Barricade", and it has the longest lead time (accounts,
+then friend links, then matchmaking), so accounts should start now in parallel with the bot work. Second, the bot
+effort of the last two days went into 19x19 and unlimited-fence games that only he plays, while "as good as
+anything" will first be judged on standard 9x9. So play Expert against Barricade's top bot by hand for 10 games,
+5 per seat. If Expert wins that, the standard game is at the bar, and big-board strength moves to the network
+project, where the scoreboard decides and no new hand-made term gets added for one lost game. Third, the exact
+tools are the one thing no rival has. Put "proven" into game review as well as puzzles ("this move lost the game:
+proven"), because that is the feature a free, open app can be known for. Barricade's feature list here comes from
+`plan-1.1.md`, and I did not check their site.
+
+### For Jason, in plain words
+
+- **Puzzles:** the trick is to stop each proof early. If one side's path can't be touched and it is ahead, the game
+  is over, and nothing more needs searching. With that, positions with up to about 8 fences left become provable,
+  not just the last few moves. A census of 300 positions will give the real share.
+- **One network:** a small net that looks at the board like a picture works on any size. It starts as a correction
+  to today's bot, so it can't start out worse. The first night of training shows whether it finds your quiet maze
+  fences.
+- **Four players:** the hard part is who stops the leader. A simple rule player comes first, and a search on top.
+- **Priorities:** online play and a head-to-head against Barricade's best bot on the normal board come before more
+  19x19 tuning.
+
+— Fable 5.2, 2026-12-05
