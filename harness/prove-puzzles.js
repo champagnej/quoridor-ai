@@ -85,11 +85,23 @@ function themes(state, key, result) {
     return tags;
 }
 
+function isWalk(state, move) {
+    const side = state.toMove, from = state.pos[side], cols = state.shape.cols, map = state.distanceMap(side);
+    return move >= 0 && move < state.H0 && map[move] < map[from] &&
+        Math.abs(Math.floor(move / cols) - Math.floor(from / cols)) + Math.abs(move % cols - from % cols) === 1;
+}
+
 function examine(game, record, ply, kind, ms) {
     const state = Any.State.fromOriginal(game);
     if (state.extra[0] || state.extra[1] || state.wallsLeft[0] + state.wallsLeft[1] > MAX_FENCES) return null;
     if (state.dist(state.toMove) <= 1) return null;
     stat.examined++;
+    // Who wins first, both sides in turn: most positions are lost for the mover or not provable, and that shows fast.
+    const v = new Prover(state, {ms: Math.min(ms, 1000)}).verdict(7);
+    if (!v || v.winner !== state.toMove) return null;
+    // A plain step forward that wins would be the answer if the position is a puzzle at all, and that is trivia, so
+    // skip the costly uniqueness proof (real games still go on: the player may have missed it).
+    if (kind !== "game" && isWalk(state, v.line[0])) { stat.trivia++; return null; }
     const result = new Prover(state, {ms}).unique(7);
     if (!result || result.plies <= 1) return null;
     stat.unique++;
@@ -114,7 +126,12 @@ function examine(game, record, ply, kind, ms) {
     // Trivia: the quick search sees it and the answer is a plain step along the route, or a move it gives half its
     // prior to. A fence, a sidestep or a jump it finds stays, as a "should see it" puzzle.
     const tags = themes(state, result.move, result);
-    if (visibility === "should see it" && (tags.includes("walk") || prior >= 0.5)) { stat.trivia++; return null; }
+    // In a real game, a player who missed the only win makes the position worth keeping even if the bot sees it
+    // (Lichess picks its puzzles this way).
+    const played = kind === "game" ? record.played?.[ply] ?? null : null;
+    const missed = played !== null && played !== key;
+    if (missed) tags.push("missed in the game");
+    if (visibility === "should see it" && !missed && (tags.includes("walk") || prior >= 0.5)) { stat.trivia++; return null; }
     let found = null;
     if (quick.move === key) found = LOOKS[0];
     else for (let k = 1; k < LOOKS.length && !found; k++) if (look(game, LOOKS[k], seed).move === key) found = LOOKS[k];
@@ -144,7 +161,7 @@ function selfPlayGame(seed, deadline) {
     const record = {id: `selfplay-9x9-${seed}`, humanFirst: rand() < 0.5, fences, map: null, moves: []};
     const game = new Game(record.humanFirst, false, fences, null);
     const state = Any.State.fromOriginal(game);
-    const bots = [0, 1].map(() => new Bot({maxIters: 300 + Math.floor(rand() * 500), timeMs: Infinity, rand, reuse: 0, variety: 1}));
+    const bots = [0, 1].map(() => new Bot({maxIters: 150 + Math.floor(rand() * 250), timeMs: Infinity, rand, reuse: 0, variety: 1}));
     const positions = [Game.clone(game)];
     for (let ply = 0; ply < 120 && game.winner === null && performance.now() < deadline; ply++) {
         // A few random opening steps so the games differ.
@@ -176,11 +193,19 @@ function smallGame(seed, deadline) {
     const state = Any.State.fromOriginal(game);
     if (!small) small = new MapSolution(state).solve();
     const sol = small.forStart(state);
-    const record = {id: `small-5x5-${seed}`, humanFirst, fences: {human: 2, bot: 2}, map: {map}, moves: []};
+    const record = {id: `small-5x5-${seed}`, humanFirst, fences: {human: 2, bot: 2}, map: {map}, moves: [], candidates: new Set()};
     const positions = [Game.clone(game)];
     for (let ply = 0; ply < 80 && game.winner === null && Date.now() < deadline; ply++) {
         const list = sol.moveValues(state);
         if (!list || !list.length) return null;
+        // The table already knows the one-move positions: exactly one winning move, and not a plain step forward.
+        const wins = list.filter(m => m.result === "win");
+        if (wins.length === 1 && list.length > 1) {
+            const m = wins[0].move, map = state.distanceMap(state.toMove), from = state.pos[state.toMove], cols = state.shape.cols;
+            const step = m < state.H0 && map[m] < map[from] &&
+                Math.abs(Math.floor(m / cols) - Math.floor(from / cols)) + Math.abs(m % cols - from % cols) === 1;
+            if (!step) record.candidates.add(ply);
+        }
         const move = (rand() < 0.75 ? sol.bestMove(state, n => Math.floor(rand() * n)) : list[Math.floor(rand() * list.length)]).move;
         const original = Any.toOriginalMove(move, game.size, game.width);
         if (!game.doMove(original, true)) throw new Error("illegal small-map move");
@@ -194,9 +219,10 @@ function smallGame(seed, deadline) {
 function work({files, gamesDir, seeds, smallSeeds, ms, deadline}, report) {
     const scan = (record, positions, kind) => {
         let kept = 0;
-        for (let back = 1; back <= SCAN_BACK && kept < PER_GAME; back++) {
+        for (let back = 1; back <= (record.candidates ? positions.length : SCAN_BACK) && kept < PER_GAME; back++) {
             const ply = positions.length - 1 - back;
             if (ply < 0 || Date.now() > deadline) break;
+            if (record.candidates && !record.candidates.has(ply)) continue;
             const game = positions[ply];
             if (game.winner !== null || game.board.pawns.length !== 2) continue;
             const puzzle = examine(game, record, ply, kind, ms);
@@ -213,6 +239,7 @@ function work({files, gamesDir, seeds, smallSeeds, ms, deadline}, report) {
         if (record.type && !["bot", "local-two"].includes(record.type)) continue;
         let positions;
         try { positions = Analysis.replay(record, Game); } catch { continue; }
+        record.played = Analysis.sideMoves(record, positions).map(m => JSON.stringify(m.move));
         scan(record, positions, "game");
     }
     // Self-play and small-map games take turns, so a time limit leaves some of each.
