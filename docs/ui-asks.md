@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Link previews: og and Twitter card tags, 1200x630 image of classic 9x9 in Walnut | shipped v0.17.104 | none |
 | Fine-tune rows: "the only thing that needs changing is the drag feature" | shipped v0.17.103 (same look; drag picks as it goes, skips crossed-out; about 6 ms a pick) | none |
 | Side nav: "pressing up/down should go up to theme/play, or down" | shipped v0.17.103 (stops at the ends, skips Zen) | none |
 | Map fix B1: empty My maps shows "Create a map", no Corner run; start buttons wait | shipped v0.17.102 | none |

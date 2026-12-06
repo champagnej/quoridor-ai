@@ -5,6 +5,11 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.104 (2026-12-05 6:46 PM)
+
+- **Link previews.** A texted or posted link now shows the game's name, one line about it, and a picture of the
+  classic board in Walnut, instead of a bare address.
+
 ## 0.17.103 (2026-12-05 6:44 PM)
 
 - **Theme's Fine-tune rows drag.** Press on Background, Board, Piece colors, Goal rows or Your fences and drag
