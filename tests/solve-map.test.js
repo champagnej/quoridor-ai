@@ -2,7 +2,9 @@
 const test = require("node:test"), assert = require("node:assert/strict"), path = require("node:path");
 const Any = require("../src/js/engine-any.js");
 const QMaps = require("../src/js/maps.js");
-const {MapSolution} = require("../src/js/solve-map.js");
+const fs = require("node:fs"), vm = require("node:vm");
+const solve = require("../src/js/solve-map.js");
+const {MapSolution} = solve;
 const {Solver, WIN} = require("../harness/advisor/exact.js");
 const {Game} = require("../harness/map-start.js").loadReferee(path.resolve(__dirname, "../src/js"));
 
@@ -100,4 +102,45 @@ test("a legal nonterminal deadlock is a draw, including with a head start", () =
     assert.deepEqual(solution.moveValues(root), []);
     assert.deepEqual(solution.probe(root), {result: "draw", plies: null});
     assert.deepEqual(solution.probe(start(map, true, 1)), {result: "draw", plies: null});
+});
+
+test("the solve worker reads and remembers a new starting position from an existing table", async t => {
+    const root = start(small), table = smallSolution ??= new MapSolution(root).solve();
+    const memory = new Map();
+    t.mock.method(solve.Store, "get", async (store, key) => structuredClone(memory.get(store + ":" + key)));
+    t.mock.method(solve.Store, "put", async (store, key, value) => memory.set(store + ":" + key, structuredClone(value)));
+    await solve.saveSolution(table);
+    await solve.noteStart(table, root);
+    const game = new Game(true, false, {human: 1, bot: 1}, QMaps.clean(small), 1);
+    const ahead = Any.State.fromOriginal(game), expected = table.probe(ahead);
+    assert.equal((await solve.solvedInfo(ahead)).result, null);
+
+    let reply;
+    const context = vm.createContext({QEngineAny: Any, QSolveMap: solve, onmessage: null,
+        importScripts() {}, postMessage: data => { reply = data; }});
+    vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../src/js/solve-worker.js"), "utf8"), context);
+    await context.onmessage({data: {game, check: true}});
+    assert.equal(reply.solved, true);
+    assert.deepEqual(reply.result, expected);
+    assert.deepEqual((await solve.solvedInfo(ahead)).result, expected);
+});
+
+test("a changed setup clears the selected Perfect level and the card labels plies", () => {
+    const src = fs.readFileSync(path.resolve(__dirname, "../src/js/solve-card.js"), "utf8");
+    const el = {textContent: ""};
+    const context = vm.createContext({document: {getElementById: () => el}});
+    const Card = vm.runInContext(src + "\nSolveCard", context);
+    const view = {mapEditor: {map: small}, fences: {human: 1, bot: 1}, headStart: 0,
+        levelId: "perfect_level", selectLevel(id) { this.levelId = id; }, renderLevel() {}};
+    const card = new Card(view);
+    card.startGame = () => ({});
+    card.ask = () => {};
+    card.sig = JSON.stringify([small, view.fences, view.headStart]);
+    card.solved = true;
+    view.fences = {human: 0, bot: 0};
+    card.refresh();
+    assert.equal(card.solved, false);
+    assert.equal(view.levelId, "expert_level");
+    assert.equal(Card.verdict({result: "loss", plies: 12}, 0), "Black wins in 12 plies with perfect play");
+    assert.equal(Card.verdict({result: "win", plies: 1}, 0), "White wins in 1 ply with perfect play");
 });

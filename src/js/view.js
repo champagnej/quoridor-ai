@@ -1245,6 +1245,7 @@ class View {
     }
 
     selectLevel(id) {
+        if (id === "perfect_level" && !this.solveCard?.solved) id = "expert_level";
         this.levelId = id;
         [this.aiLevel, this.numOfMCTSSimulations] = this.levelOptions[id];
         this.renderLevel();
