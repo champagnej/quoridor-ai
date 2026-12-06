@@ -1,10 +1,10 @@
 "use strict";
 
-// Puzzles, round 2: proven with src/js/prover.js and kept only when a quick look gets them wrong.
+// Puzzles, round 2: proven with src/js/prover.js, then sorted "should see it" or "hard to see" by a quick look.
 //   node harness/prove-puzzles.js [--games DIR] [--self-play 600] [--small 0] [--minutes 120] [--ms 3000] [--threads 3]
 //                                 [--out src/data/puzzles.json]
-// Sources: Jason's saved games (read only), bot self-play from standard 9x9 starts with 2-4 fences each, and games on
-// the solved 5x5 map with 2 fences each (--small, played from src/js/solve-map.js's table).
+// Sources: Jason's saved games (read only), bot self-play from standard 9x9 starts (half with 2-4 fences each, half
+// with the full 10), and games on the solved 5x5 map with 2 fences each (--small, played from src/js/solve-map.js's table).
 // A position is a puzzle when the side to move has exactly one winning move and every other legal move is proven to
 // lose (Prover.unique): proven endgames, "win in N" (his steer, 2026-12-06: "start with solved positions.. maybe
 // endgame type"). Each one is sorted by how visible the answer is, as in the chess tracker's mistake_scan.py: "hard
@@ -157,7 +157,9 @@ function examine(game, record, ply, kind, ms) {
 
 function selfPlayGame(seed, deadline) {
     const rand = seeded(seed * 0x9e3779b1);
-    const fences = {human: 2 + Math.floor(rand() * 3), bot: 2 + Math.floor(rand() * 3)};
+    // Half the games use the full 10 fences each, so late positions still have a fence fight in them.
+    const full = seed % 2 === 1;
+    const fences = full ? {human: 10, bot: 10} : {human: 2 + Math.floor(rand() * 3), bot: 2 + Math.floor(rand() * 3)};
     const record = {id: `selfplay-9x9-${seed}`, humanFirst: rand() < 0.5, fences, map: null, moves: []};
     const game = new Game(record.humanFirst, false, fences, null);
     const state = Any.State.fromOriginal(game);

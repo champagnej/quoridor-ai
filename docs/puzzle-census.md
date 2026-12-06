@@ -59,3 +59,29 @@ fences each, checked against `src/js/solve-map.js`, which solves that whole map 
 named the right winner in all 1,652. Its "within N plies" was never shorter than the exact length (37 were longer,
 which a "within" bound allows). It called 320 positions one-move puzzles, and the table agreed on all 320: exactly
 one winning move, and the same one.
+
+## Puzzles, round 2 (`node harness/prove-puzzles.js`, 2026-12-06)
+
+`src/data/puzzles.json` now holds 308 proven endgames. Each one has exactly one winning move, and the prover refuted
+every other legal move. Round 1's 220 puzzles are kept in `src/data/puzzles-round1.json`.
+
+| | Count |
+|---|---|
+| Standard 9x9 | 202 |
+| Solved 5x5 map, 2 fences each | 106 |
+| From Jason's real games | 1 |
+| Hard to see (a 200-visit look misses the key, or barely prefers it) | 20 |
+| Should see it (a 200-visit look plays the key by a clear margin) | 288 |
+| Difficulty 1 / 2 / 3+ (smallest search of 200, 800, 3200, 12800 that finds the key) | 299 / 9 / 0 |
+| Win in 3 / 4 / 5 / 6 / 7 / 8 moves | 20 / 106 / 50 / 53 / 23 / 17 |
+
+Trivia was dropped: a should-see puzzle whose key is a plain walk, or that the quick look's prior already favors.
+Hard-to-see puzzles come first in the list, so the daily puzzle and "Next puzzle" start with them.
+
+**Expert solves all 308** (`node harness/tactics.js`, 33 s on 3 threads), as it solved all 220 in round 1. So the
+brief's "Expert should not solve all of them" is not met. These endgames are hard for people, but the bot's search
+finds every key within 800 visits. The release gate in `harness/tactics.js` is now 308.
+
+**Real games fell short: 1 puzzle, against a target of 50.** In 180 of his games, 35 positions were proven one-move
+wins, and 34 of those were a plain walk to the goal that he found. Most of his games end before a fence-fight endgame
+the prover can close in 7 plies.
