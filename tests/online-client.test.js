@@ -163,6 +163,15 @@ test("a move the server refuses is taken back by the refresh", async () => {
     for (let i = 0; i < 20 && white.online.pending; i++) await new Promise(r => setImmediate(r));
     assert.equal(white.controller.game.winner?.index, white.online.s.seat, "White learns the game was over");
     assert.equal(white.online.s.status, "finished");
+
+    const id = white.online.s.id, recordId = white.controller.recorder.rec.id;
+    const records = () => Object.values(white.GameRecorder.savedGames()).filter(r => r.online?.id === id);
+    assert.equal(records().length, 2);
+    assert.equal(records().filter(r => r.aborted).length, 1);
+    await white.online.join(id);
+    await white.online.join(id);
+    assert.equal(white.controller.recorder.rec.id, recordId);
+    assert.equal(records().length, 2);
 });
 
 for (const change of ["move", "resign"]) {

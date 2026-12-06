@@ -95,14 +95,16 @@ class OnlineGames {
         const v = this.view, c = v.controller;
         this.s = state;
         this.receivedAt = Date.now();
-        const saved = Object.values(GameRecorder.savedGames()).find(r => r.online?.id === state.id);
+        const records = Object.values(GameRecorder.savedGames()).filter(r => r.online?.id === state.id && !r.aborted);
+        const compatible = records.filter(record => {
+            if (record.moves.every((m, i) => JSON.stringify(m.move) === JSON.stringify(state.moves[i]))) return true;
+            this.dropRecord(record);
+            return false;
+        });
+        compatible.sort((a, b) => b.moves.length - a.moves.length || b.started.localeCompare(a.started));
         const info = this.info();
-        if (saved && !saved.aborted && saved.moves.every((m, i) => JSON.stringify(m.move) === JSON.stringify(state.moves[i]))) {
-            v.showSavedGame(Object.assign({}, saved, {online: info}));
-        } else {
-            if (saved) this.dropRecord(saved);
-            v.startNewGame(true, null, null, {type: "local-two", online: info, board: state.settings});
-        }
+        if (compatible.length) v.showSavedGame({...compatible[0], online: info});
+        else v.startNewGame(true, null, null, {type: "local-two", online: info, board: state.settings});
         c.online = this;
         this.failures = 0;
         this.pending = null;
