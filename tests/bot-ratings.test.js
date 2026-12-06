@@ -103,9 +103,22 @@ test("cap trials estimate the ladder top down and keep one-sided bounds for swee
     assert.equal(trial.confirmed, false);
     assert.equal(recommend.get("Good"), next);
     assert.ok(Math.abs(next.rating - 1500) < 24);
-    const {trials: [sweep]} = scoreCaps(rows.map(row => ({...row, winner: "A"})));
+    const {trials: [sweep]} = scoreCaps(rows.slice(0, 12).map(row => ({...row, winner: "A"})));
     assert.equal(sweep.rating, Infinity);
+    assert.ok(Number.isFinite(sweep.ci[0]));
     assert.equal(sweep.ci[1], Infinity);
+});
+
+test("cap trial intervals reflect correlation within the paired openings", () => {
+    const rows = Array.from({length: 40}, (_, index) => ({
+        ...game("Strong", "Expert", index, "B"), a: levelSpec("Strong", 1400),
+    }));
+    const spread = rows.map(row => ({...row, winner: row.index < 20 ? "A" : "B"}));
+    const close = rows.map(row => ({...row, winner: row.index === 1 ||
+        (row.index % 2 === 0 && row.index !== 38) ? "A" : "B"}));
+    const [wide, narrow] = [spread, close].map(rows => scoreCaps(rows).trials[0]);
+    assert.equal(wide.rating, narrow.rating);
+    assert.ok(wide.ci[0] < narrow.ci[0] && wide.ci[1] > narrow.ci[1]);
 });
 
 test("schedule every pair with alternating seats and twice as many adjacent games", () => {

@@ -167,6 +167,24 @@ const predict = (model, a, b, aFirst) => winChance(model.ratings[a] - model.rati
 const meanScore = rows => rows.reduce((sum, row) => sum + score(row), 0);
 const adjacent = (a, b) => LEVELS.indexOf(b) === LEVELS.indexOf(a) + 1;
 
+function openingScoreInterval(pairs) {
+    const scores = pairs.map(pair => meanScore(pair) / 2);
+    const n = scores.length;
+    // Identical observed scores cannot give a useful percentile interval.
+    if (scores.every(value => value === scores[0])) {
+        const [lo, hi] = wilson(scores[0] * n, n);
+        return [scores[0] === 0 ? 0 : lo, scores[0] === 1 ? 1 : hi];
+    }
+    const rng = random(60553);
+    const samples = Array.from({length: 2000}, () => {
+        let total = 0;
+        for (let i = 0; i < n; i++) total += scores[Math.floor(rng() * n)];
+        return total / n;
+    }).sort((a, b) => a - b);
+    const tail = Math.floor(0.025 * samples.length);
+    return [samples[tail], samples[samples.length - 1 - tail]];
+}
+
 function pairStats(groups, adjacentModel) {
     return LEVELS.flatMap((a, i) => LEVELS.slice(i + 1).map(b => {
         const matches = groups.filter(group => group.a === a && group.b === b);
@@ -175,8 +193,7 @@ function pairStats(groups, adjacentModel) {
         const actual = n ? scored / n : null;
         const openings = n / 2;
         const distinct = new Set(matches.find(group => group.aFirst)?.games.map(openingLine)).size;
-        // Use the independent opening means as bounded observations.
-        const ci = openings ? wilson(scored / 2, openings) : null;
+        const ci = openings ? openingScoreInterval(openingPairs(matches.flatMap(group => group.games))) : null;
         const isAdjacent = adjacent(a, b);
         const expected = n && adjacentModel && !isAdjacent
             ? matches.reduce((sum, group) => sum + group.n * predict(adjacentModel, a, b, group.aFirst), 0) / n : null;
@@ -283,20 +300,21 @@ function scoreCaps(rows, advantage = 0) {
         if (cap === undefined || !above || levelName(row.b) !== above ||
             (above === ANCHOR && row.b !== levelSpec(ANCHOR))) throw new Error("Unexpected cap trial");
         const key = JSON.stringify([row.a, row.b]);
-        if (!samples.has(key)) samples.set(key, {level, cap, spec: row.a, opponent: row.b, games: []});
-        samples.get(key).games.push(...pair);
+        if (!samples.has(key)) samples.set(key, {level, cap, spec: row.a, opponent: row.b, pairs: []});
+        samples.get(key).pairs.push(pair);
     }
     const estimates = new Map([[levelSpec(ANCHOR), ANCHOR_RATING]]);
     const trials = [];
     const recommend = new Map();
     let reference = levelSpec(ANCHOR);
     for (const [level, target] of Object.entries(TARGETS)) {
-        const levelTrials = [...samples.values()].filter(trial => trial.level === level).map(({games, ...trial}) => {
+        const levelTrials = [...samples.values()].filter(trial => trial.level === level).map(({pairs, ...trial}) => {
+            const games = pairs.flat();
             const n = games.length, scored = meanScore(games), openings = n / 2;
             const gap = invertScore(scored / n, advantage);
             const opponentRating = estimates.get(trial.opponent);
             const rating = opponentRating === undefined ? null : opponentRating + gap;
-            const gapCI = wilson(scored / 2, openings).map(p => invertScore(p, advantage));
+            const gapCI = openingScoreInterval(pairs).map(p => invertScore(p, advantage));
             const ci = rating === null ? null : gapCI.map(gap => opponentRating + gap);
             const tested = openings >= 2 && rating !== null;
             const candidate = tested && Math.abs(rating - target) <= 50;
