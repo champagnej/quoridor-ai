@@ -11,7 +11,7 @@ onmessage = async ({data}) => {
         const known = await solvedInfo(state);
         if (known && (known.result || data.check)) { postMessage({solved: true, ...known}); return; }
         const sol = new MapSolution(state, {cap: BROWSER_CAP});
-        sol.maxLayouts = Math.floor(BROWSER_CAP / sol.N);     // every layout needs at least one table
+        sol.maxLayouts = Math.floor(4 * BROWSER_CAP / sol.N);     // full and mirrored layouts store nothing, so allow 4x
         if (known) {
             // Solved from another start: load the table once to read this start's result.
             const loaded = await QSolveMap.loadSolution(state);

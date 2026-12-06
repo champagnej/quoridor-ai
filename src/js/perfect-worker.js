@@ -18,7 +18,7 @@ async function perfectMove(event) {
         let sol = await loadSolution(first).catch(() => null);
         if (!sol) {
             sol = new MapSolution(first, {cap: BROWSER_CAP});
-            sol.maxLayouts = Math.floor(BROWSER_CAP / sol.N);
+            sol.maxLayouts = Math.floor(4 * BROWSER_CAP / sol.N);
             sol.solve();
             await saveSolution(sol).catch(() => null);
         }

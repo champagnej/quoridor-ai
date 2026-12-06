@@ -26,6 +26,7 @@ const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8;
 const DEFAULT_CAP = 256 * 1024 * 1024;     // bytes of value tables (node)
 const BROWSER_CAP = 192 * 1024 * 1024;     // in the app: a phone tab should stay well under ~0.5 GB
 const MAX_DIST = 253;
+const FORMAT = 2;     // saved tables from another format are solved again (2: race layouts and mirrors not stored)
 
 function decode(b) {
     if (b === 0) return {result: "draw", plies: null};
@@ -517,13 +518,13 @@ class MapSolution {
     // ---------- storage ----------
     // A plain record (typed arrays, no copies) for IndexedDB: the layout keys and the value bytes.
     toRecord() {
-        return {v: 1, key: this.key, layouts: Float64Array.from(this.layouts.keys), values: this.values, ms: this.ms, bytes: this.bytes};
+        return {v: FORMAT, key: this.key, layouts: Float64Array.from(this.layouts.keys), values: this.values, ms: this.ms, bytes: this.bytes};
     }
 
     // Rebuilds a solution from toRecord() for any position of the same map. Layout masks are recomputed (cheap).
     static fromRecord(state, record, opts = {}) {
         const sol = new MapSolution(state, opts);
-        if (record.v !== 1 || record.key !== sol.key) throw new Error("solution is for another map");
+        if (record.v !== FORMAT || record.key !== sol.key) throw new Error("solution is for another map");
         sol.enumerate();
         const keys = sol.layouts.keys;
         if (record.layouts.length !== keys.length || record.layouts.some((k, i) => k !== keys[i])) throw new Error("layout list differs");
@@ -575,14 +576,29 @@ const Store = {
 // Who wins from this start (pawn squares, head start, side to move), in the table's orientation.
 function startKey(s) { return `${s.pos[0]},${s.pos[1]},${s.extra[0]},${s.extra[1]},${s.toMove}`; }
 
+// Chrome refuses IndexedDB values over about 127 MB, so the value bytes go in chunks of 32 MB under "<key>#<i>".
+const CHUNK = 32 * 1024 * 1024;
+
 async function loadSolution(state, opts = {}) {
-    const record = await Store.get("tables", MapSolution.keyFor(state));
-    return record ? MapSolution.fromRecord(state, record, opts) : null;
+    const key = MapSolution.keyFor(state), head = await Store.get("tables", key);
+    if (!head || head.v !== FORMAT) return null;
+    const values = new Uint8Array(head.bytes);
+    for (let i = 0; i * CHUNK < head.bytes; i++) {
+        const part = await Store.get("tables", key + "#" + i);
+        if (!part) return null;
+        values.set(part, i * CHUNK);
+    }
+    return MapSolution.fromRecord(state, {...head, values}, opts);
 }
 
 async function saveSolution(sol) {
-    await Store.put("tables", sol.key, sol.toRecord());
-    const info = await Store.get("info", sol.key) || {key: sol.key, bytes: sol.bytes, ms: sol.ms, layouts: sol.layouts.keys.length, starts: {}};
+    const {values, ...head} = sol.toRecord();
+    for (let i = 0; i * CHUNK < values.length; i++) {
+        await Store.put("tables", sol.key + "#" + i, values.slice(i * CHUNK, (i + 1) * CHUNK));
+    }
+    await Store.put("tables", sol.key, head);
+    let info = await Store.get("info", sol.key);
+    if (!info || info.v !== FORMAT) info = {v: FORMAT, key: sol.key, bytes: sol.bytes, ms: sol.ms, layouts: sol.layouts.keys.length, starts: {}};
     await Store.put("info", sol.key, info);
     return info;
 }
@@ -600,7 +616,7 @@ async function noteStart(sol, state) {
 // The card's view of a start: {solved: info, result} or null. Never loads the table.
 async function solvedInfo(state) {
     const canon = MapSolution.canonical(state), info = await Store.get("info", canon.key);
-    if (!info) return null;
+    if (!info || info.v !== FORMAT) return null;
     const s = canon.flip ? MapSolution.rotate(state) : state;
     return {info, result: info.starts[startKey(s)] || null};
 }

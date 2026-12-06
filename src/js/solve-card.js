@@ -36,6 +36,7 @@ class SolveCard {
         this.worker = null;
         this.show("");
         if (game) this.ask(game, true);
+        else if (v.levelId === "perfect_level") v.selectLevel("expert_level");
     }
 
     ask(game, check) {
@@ -57,6 +58,8 @@ class SolveCard {
                     this.ask(game, false);
                 }, " for perfect play (" + SolveCard.megabytes(data.bytes) + ")");
             } else {
+                // Perfect can't play this map, so the picked level goes back to Expert rather than pretending (also above).
+                if (this.view.levelId === "perfect_level") this.view.selectLevel("expert_level");
                 this.show(data.bytes ? "Too big to solve here (" + SolveCard.megabytes(data.bytes) + ")" : "Too big to solve here");
             }
         };
