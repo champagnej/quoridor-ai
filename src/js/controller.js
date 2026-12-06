@@ -18,6 +18,7 @@ class Controller {
         this.resigned = false;    // you resigned this game
         this.botResigned = false; // the bot gave up and you accepted: your win
         this.giveUp = null;       // null, "offered" (the bot offers to give up) or "declined" (no more offers this game)
+        this.online = null;       // the OnlineGames session while a friend game is on the board (labs)
         this.numOfMCTSSimulations = null;
         this.uctConst = uctConst;
         if (!aiDevelopMode && typeof GameRecorder !== "undefined") GameRecorder.closeStale(this.view.labs);
@@ -80,6 +81,7 @@ class Controller {
 
     // An unfinished saved game, rebuilt move by move, so undo goes back through the whole game.
     resumeGame(record) {
+        this.online = null;
         const positions = QAnalysis.replay(record);
         this.numOfMCTSSimulations = record.level === "expert" ? "expert" : Number(record.level);
         this.resigned = false;
@@ -103,6 +105,7 @@ class Controller {
 
     // fences: {human, bot} starting fences for an odds game, or null for 10 each.
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, fences = null, map = null, side = 1, headStart = 0, options = {}) {
+        this.online = null;
         this.numOfMCTSSimulations = numOfMCTSSimulations;
         this.resigned = false;
         this.botResigned = false;
@@ -145,8 +148,10 @@ class Controller {
         else this.setNewWorker();
     }
 
-    doMove(move, stats) {
+    // remote: a move the online server sent (it is already checked and recorded there), not one played on this board.
+    doMove(move, stats, remote = false) {
         if (!this.game || this.game.winner !== null) return;
+        if (this.online && !remote && !this.online.canMove()) return;
         const local = this.isLocalGame(), pawn = this.game.pawnOfTurn;
         const by = local ? "player" + (pawn.index + 1) : pawn.isHumanPlayer ? "human" : "bot";
         if (this.game.doMove(move, true)) {
@@ -166,6 +171,7 @@ class Controller {
                 this.giveUp = "offered";
                 if (this.recorder) this.recorder.giveUp({offeredAt: this.gameHistory.length - 1});
             }
+            if (this.online && !remote) this.online.send(move);
             this.view.render();
             if (this.aiDevelopMode) {
                 this.renderDistancesForAIDevelopMode();
@@ -183,6 +189,7 @@ class Controller {
     // Undo goes back to the last earlier position where it was your turn. With a head start the bot can make the
     // first moves itself, so there may be none yet (review 12/5: Undo then emptied the history and threw).
     canUndo() {
+        if (this.online) return false;  // no takebacks online
         if (this.isLocalGame()) return this.gameHistory.length > 1;
         return this.gameHistory.length > 2 && this.gameHistory.slice(0, -1).some(game => game.pawnOfTurn.isHumanPlayer);
     }
@@ -213,7 +220,7 @@ class Controller {
     // Redo steps forward to your next turn (or the end), the mirror of undo,
     // so the board never waits on an AI turn that nobody asked it to play.
     redo() {
-        if (!this.gameHistoryTrashCan?.length) return;
+        if (this.online || !this.gameHistoryTrashCan?.length) return;
         do {
             this.game = this.gameHistoryTrashCan.pop();
             this.gameHistory.push(this.game.constructor.clone(this.game));
@@ -236,6 +243,7 @@ class Controller {
 
     // You give up: the bot wins, and the game ends where it stands (a new worker stops any thinking).
     resign() {
+        if (this.online) return this.online.resign();
         if (this.aiDevelopMode || this.isLocalGame() || this.resigned || this.game.winner !== null) return;
         this.setNewWorker();
         this.view.adjustProgressBar(0);
@@ -251,12 +259,18 @@ class Controller {
     // and only before your third move (canAbort). The game is dropped, not lost, and New game opens.
     canAbort() {
         if (this.aiDevelopMode || !this.recorder?.rec || this.game === null || this.game.winner !== null) return false;
+        if (this.online) return this.online.isWaiting();  // only a game nobody has joined yet
         if (this.isLocalGame()) return true;
         return this.recorder.rec.moves.filter(m => m.by === "human").length < Controller.ABORT_BEFORE;
     }
 
     abort() {
         if (!this.canAbort()) return;
+        if (this.online) {
+            const online = this.online;
+            this.online = null;
+            online.cancel();
+        }
         if (this.worker !== null) this.worker.terminate();
         this.worker = null;
         this.aiThinking = false;
