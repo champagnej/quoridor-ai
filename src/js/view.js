@@ -28,6 +28,7 @@ class RailPill {
     // Where you are: More, Theme or Maps when that page is open, else Play. Nothing in Analysis.
     place() {
         const open = id => document.getElementById(id)?.classList.contains("hidden") === false;
+        if (document.querySelector(".app")?.classList.contains("tactics")) return "tactics";
         if (open("about_box")) return "about";
         if (document.getElementById("map_editor")?.open) return "maps";
         if (document.querySelector(".app")?.classList.contains("analyzing")) return "";
@@ -424,6 +425,10 @@ class View {
         // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
         // New game when there is none. One game at a time: a new one starts after this one ends (Abort or Resign).
         const rail = document.querySelector(".rail");
+        if (rail && !aiDevelopMode && labsOn()) {
+            this.tactics = new TacticsPage(this);
+            rail.querySelector('[data-go="tactics"]').hidden = false;
+        }
         // With a rail place focused, Up and Down move to the place above or below and open it, stopping at the ends (his ask,
         // 2026-12-05: "pressing up/down should go up to theme/play, or down"). Zen is a mode, not a place, so it is skipped.
         if (rail) rail.addEventListener("keydown", e => {
@@ -442,6 +447,11 @@ class View {
             let go = e.target.closest("button[data-go]")?.dataset.go;
             if (!go) return;
             View.toTop();
+            if (this.tactics?.opened) {
+                if (go === "tactics") return;
+                this.tactics.close();
+                if (go === "play") return;
+            }
             // Zen goes back to the board with everything else hidden.
             if (go === "zen") {
                 this.pages.setZen(true);
@@ -464,7 +474,8 @@ class View {
                 return;
             }
             if (customizing) this.closeCustomize();
-            if (go === "about") this.showAbout();
+            if (go === "tactics") this.tactics?.open();
+            else if (go === "about") this.showAbout();
             else if (this.gameOn()) this.showGame();
             else if (this.htmlNewGameBox.classList.contains("hidden")) this.showNewGameBox();
             else this.mapEditor.closeList();  // Play from the Maps page
@@ -547,7 +558,7 @@ class View {
     // A mouse or pen moves at once. A finger tap, or any tap on a screen that can't hover, previews and waits for
     // Confirm.
     get instantMove() {
-        return this.isHoverPossible && this.pointerType !== "touch";
+        return this.tactics?.accepting || (this.isHoverPossible && this.pointerType !== "touch");
     }
 
     setUIForTouchDevice() {
@@ -1487,7 +1498,7 @@ class View {
         for (const i of [0, 1]) {
             const left = this.game ? this.game.board.pawns[i].numberOfLeftWalls : 10;
             // The game's first position (Analysis has its own) says whether this side started unlimited.
-            const first = (this.analysis?.positions ?? this.controller.gameHistory)?.[0];
+            const first = this.tactics?.opened ? null : (this.analysis?.positions ?? this.controller.gameHistory)?.[0];
             View.renderFenceCount(this.htmlWallNum["pawn" + i], left, first ? first.board.pawns[i].numberOfLeftWalls : left);
         }
     }
@@ -1504,7 +1515,8 @@ class View {
     // Your pawn while it's your move in a live game, else null.
     livePawn() {
         const game = this.game;
-        if (!game || game.winner !== null || this.analysis?.positions || !game.pawnOfTurn.isHumanPlayer) return null;
+        if (!game || game.winner !== null || this.analysis?.positions ||
+            (!this.tactics?.accepting && !game.pawnOfTurn.isHumanPlayer)) return null;
         const pawn = this.htmlPawns[game.pawnIndexOfTurn];
         return this.htmlBoardTable.contains(pawn) && this.htmlBoardTable.querySelector("td.pawn_move") ? pawn : null;
     }
@@ -1596,6 +1608,7 @@ class View {
     // spot, and if neither can, it says why instead of doing nothing.
     snapToGroove(e) {
         if (this.pointerType !== "touch" || !e.isTrusted || !this.game || this.game.winner !== null) return;
+        if (this.tactics?.opened && !this.tactics.accepting) return;
         const table = this.htmlBoardTable, cell = e.target.closest?.("td");
         if (!cell || !table.contains(cell)) return;
         const ri = cell.parentElement.rowIndex, ci = cell.cellIndex;
