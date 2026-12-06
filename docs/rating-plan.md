@@ -78,7 +78,7 @@ Every check prints numbers and a pass or fail.
 7. **Real people, once there's data.** Ratings must predict his held-out games against the levels better than
    "every level wins its usual share". Online games then become the real test, since people play people.
 
-Cost: Expert takes about 1 s a move, so its pairs dominate. About 400 games per pair, at 3 threads overnight.
+Cost: Expert takes about 1 s a move, so its pairs dominate. About 400 games per pair, at most 3 threads. It runs from the queue.
 
 ## The vision, in Quoridor (from his chess notes), in order
 
