@@ -491,7 +491,8 @@ class View {
             this.htmlWallNum["pawn" + pawnIndex] = strip.querySelector(".wall_num");
         });
         strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
-        strips[1].querySelector(".player_name").textContent = GameRecorder.player() || "You";
+        // A shared game in Analysis names the sender (or "Player"), not you (his catch, 2026-12-05: Kevin's game said "You").
+        strips[1].querySelector(".player_name").textContent = this.sharedName || GameRecorder.player() || "You";
 
         // Goal colors follow the pawns when you change which one moves first.
         const humanIsLight = game && game.board.pawns[0].isHumanSide;

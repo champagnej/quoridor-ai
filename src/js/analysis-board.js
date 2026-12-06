@@ -220,6 +220,7 @@ class AnalysisBoard {
         this.exportButton.hidden = !record.id;
         this.panel.hidden = false;
         view.gameLevel = this.levelName(record);
+        view.sharedName = record.shared ? GameRecorder.cleanName(record.player || "") || "Player" : null;
         document.getElementById("analysis_curve").removeAttribute("points");
         this.progress.textContent = this.canAnalyze ? "Quick pass · 0/" + this.positions.length + " positions" : "This game can be replayed but not scored.";
         this.progress.classList.remove("done");
@@ -268,6 +269,7 @@ class AnalysisBoard {
 
         const view = this.view;
         view.gameLevel = this.playLevel;
+        view.sharedName = null;
         view.game = view.controller.game;
         if (view.game) view.render();
         else view.renderBoard();
