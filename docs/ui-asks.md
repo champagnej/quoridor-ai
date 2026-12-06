@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Fences "Same" box, ticked by default; W group moves left when Square/Same is unticked | shipped v0.17.115 | none |
 | Pawn selection like lichess/chess.com: dots only after picking, click-click, drag with snap-back | shipped v0.17.114 (touch steps skip Confirm; fences keep the preview) | none |
 | Design-first Map Editor: 2 versions + Pick page; board biggest, tools/size/Undo/check/Play/Save always in reach, settings one tap away, my-maps switcher | shipped v0.17.113 (version 1 live, ?editor=2 for version 2; Pick page sent) | his picks on the Pick page |
 | Public maps: his 7 in his order, fit one screen, "In My maps" under the name with no dot | shipped v0.17.111 | an edited featured map shows twice (docs/known-limits.md) |

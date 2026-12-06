@@ -190,7 +190,10 @@
                             <button type="button" class="ng_set_label" aria-expanded="false" aria-controls="ng_fences" title="How many fences White and Black start with">Fences</button>
                             <div class="ng_set_inline" id="ng_fences" inert>
                                 <div class="stepper fence_slider" id="fences_human"><span class="stepper_label" title="White"><span class="swatch light"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for White"></div>
+                                <div class="stepper fence_slider" id="fences_both"><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for both"></div>
                                 <div class="stepper fence_slider" id="fences_bot"><span class="stepper_label" title="Black"><span class="swatch dark"></span></span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"></div>
+                                <!-- One slider for both by default (his ask, 2026-12-05: "have them the same checked by default"). -->
+                                <label class="map_mode_square"><input type="checkbox" id="fences_same" checked>Same</label>
                             </div>
                             <div class="ng_set_value ng_typed" id="ng_fences_typed"><input class="ng_num" id="ng_fences_w" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for White, 0 to 99, or ∞"><span>/</span><input class="ng_num" id="ng_fences_b" type="text" inputmode="numeric" maxlength="3" value="10" aria-label="Starting fences for Black, 0 to 99, or ∞"><button type="button" class="ng_more ng_set_toggle" aria-expanded="false" aria-controls="ng_fences" aria-label="Fence sliders"></button></div>
                         </div>

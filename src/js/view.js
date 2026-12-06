@@ -133,6 +133,15 @@ class View {
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
         }
+        // Same: one slider sets both sides. Unequal counts show the two sliders, with the box unticked.
+        this.fencesSame = true;  // map-editor.js select() sets it again from the counts it loads
+        View.wireFenceSlider(document.getElementById("fences_both"), n => this.setFences("both", n));
+        this.fencesSameBox = document.getElementById("fences_same");
+        this.fencesSameBox.onchange = () => {
+            this.fencesSame = this.fencesSameBox.checked;
+            if (this.fencesSame) this.setFences("both", this.fences.human);
+            else this.renderFencePicker();
+        };
         // Typed counts: a number up to 99, or ∞, "u" or anything bigger for unlimited.
         for (const [id, who] of [["ng_fences_w", "human"], ["ng_fences_b", "bot"]]) {
             View.wireTypedNumber(document.getElementById(id), text => {
@@ -140,7 +149,7 @@ class View {
                 if (!/^\d+$/.test(text)) return null;
                 const n = Number(text);
                 return n > View.MAX_TYPED_FENCES ? View.UNLIMITED_FENCES : n;
-            }, n => this.setFences(who, n), () => this.renderFencePicker());
+            }, n => this.setFences(this.fencesSame ? "both" : who, n), () => this.renderFencePicker());
         }
         this.headStartInput = document.getElementById("head_start_value");
         View.smoothRange(this.headStartInput, () => {
@@ -674,7 +683,8 @@ class View {
     }
 
     setFences(who, count, render = true) {
-        this.fences[who] = count;
+        if (who === "both") this.fences.human = this.fences.bot = count;
+        else this.fences[who] = count;
         if (!this.mapEditor.customMap) {
             const key = this.mapEditor.modeKey() === "escape" ? "quoridorEscapeFences" : "quoridorColorFences";
             try { localStorage.setItem(key, this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
@@ -685,6 +695,14 @@ class View {
     renderFencePicker() {
         const {human: white, bot: black} = this.fences;
         for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
+        if (white !== black) this.fencesSame = false;
+        View.renderFenceStepper(document.getElementById("fences_both"), white);
+        if (this.fencesSameBox) {
+            this.fencesSameBox.checked = this.fencesSame;
+            document.getElementById("fences_both").hidden = !this.fencesSame;
+            for (const who of ["human", "bot"]) document.getElementById("fences_" + who).hidden = this.fencesSame;
+            document.getElementById("set_fences").classList.toggle("split", !this.fencesSame);
+        }
         View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(white));
         View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(black));
         const label = View.colorHeadStartLabel(this.headStart);

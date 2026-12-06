@@ -1326,6 +1326,10 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .ng_size_slider input { flex: 1; min-width: 40px; margin: 0; accent-color: var(--accent); }
 .ng_size_dim { font-size: 12px; color: var(--muted); }
 .ng_set_inline .map_mode_square { flex: none; }
+.ng_set_inline [hidden] { display: none; }
+/* With two sliders (Square or Same unticked), they start further left so each is longer; the box and the values stay
+   put (his ask, 2026-12-05: "when you uncheck square, have the W move left a bit"). */
+.ng_setting.split .ng_set_inline { margin-left: -20px; }
 @media (prefers-reduced-motion: no-preference) {
     .ng_set_label { transition: color .15s; }
     .ng_set_inline { transition: opacity .15s, transform .15s ease-out; }

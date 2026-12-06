@@ -728,6 +728,7 @@ class MapEditor {
         } else {
             this.view.fences = picked === "escape" ? this.view.escapeFences : this.view.standardFences;
         }
+        this.view.fencesSame = this.view.fences.human === this.view.fences.bot;
         this.view.renderFencePicker();
         this.renderCustom();
         this.view.previewMap();
@@ -749,6 +750,7 @@ class MapEditor {
         }
         const mode = MapEditor.MODES.find(m => m.key === key), size = this.modes[key];
         this.sizeKey = key;
+        this.sizeRow.classList.toggle("split", !!size.split);
         this.showSize(size);
         this.sizeFold.replaceChildren(...this.sizeControls(mode));
     }

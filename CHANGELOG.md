@@ -5,6 +5,14 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.115 (2026-12-05 8:07 PM)
+
+- **Fences: one slider for both sides.** New game's Fences row now has a "Same" box, ticked by default, so one
+  slider sets White and Black together. Untick it for a slider each. A map or saved setting with different counts
+  opens with the box unticked.
+- **Longer sliders.** With Square or Same unticked, the two sliders start a little further left, so each one is
+  longer. The box and the numbers on the right stay where they were.
+
 ## 0.17.114 (2026-12-05 8:04 PM)
 
 - **Pick your pawn to move it, like lichess and chess.com.** The lit squares show only after you tap or click your
