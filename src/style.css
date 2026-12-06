@@ -1619,6 +1619,12 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .welcome_actions button { flex: 1; height: 38px; font-size: 14px; }
 .welcome_note { margin: 10px 0 0 !important; font-size: 12px; color: var(--muted); }
 .welcome_note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* On a phone the board preview can shrink to almost nothing (a short screen), so the card sits mid-screen at its own
+   width instead of taking the board's (his catch, 2026-12-05: it was one word wide). */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .welcome_card { position: fixed; z-index: 40; width: min(320px, calc(100vw - 32px));
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 0 100vmax rgba(0, 0, 0, 0.45); }
+}
 .first_hint[hidden] { display: none; }
 .first_hint { display: block; margin: 6px auto 0; max-width: 36em; padding: 0 16px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .map_tool_hint { min-height: 2.8em; margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
