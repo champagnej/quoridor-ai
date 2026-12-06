@@ -7,6 +7,18 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.10 (2026-12-06 4:49 PM)
+
+- **Tactics is open to everyone.** 308 puzzles where exactly one move wins, each proven by the solver. Pick Tactics in
+  the menu. The puzzle set downloads the first time you open it, so the app starts as fast as before.
+- **4 players, with bots in any seat.** Choose Player or Bot for each seat. Two bot seats play as a team, and in
+  testing the bot pair won 75% of games against two plain search bots.
+- **An update never swaps the app out from under a game.** Each version keeps its own saved files now.
+- **Fixes from a full review.** A deadlocked map no longer shows a proven win. The solved-map card counts plies
+  correctly and keeps its verdict when you change the head start. Online play and the Perfect level stay in Labs.
+- **The changelog page sums up each full update.** 1.0 now opens with 20 lines on what it added, and the patches
+  that led to it fold underneath.
+
 ## 1.0.9 (2026-12-06 8:48 AM)
 
 - **No more phantom mistakes in game review.** A move could get "?" or "??" when the search had barely looked at
