@@ -5,6 +5,14 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.114 (2026-12-05 8:04 PM)
+
+- **Pick your pawn to move it, like lichess and chess.com.** The lit squares show only after you tap or click your
+  pawn. Then tap a lit square, or drag the pawn there. A drop anywhere else snaps it back. Tap the pawn again, press
+  Esc, or tap an empty spot to put it down. On a touch screen a step no longer needs Confirm, since picking the pawn
+  is the safety step. Fences still preview and wait for Confirm or a second tap, and a fence never starts while the
+  pawn is picked.
+
 ## 0.17.113 (2026-12-05 7:59 PM)
 
 - **A new map editor, built for designing.** The board takes all the room that's left. The tools, the size, Undo

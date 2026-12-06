@@ -1056,10 +1056,11 @@ dialog.map_dialog[data-ed="2"][open] { grid-template-rows: auto minmax(0, 1fr) a
 .analysis_mark { margin-left: 4px; font-weight: 700; color: var(--danger); }
 #analysis_moves button[aria-current] .analysis_mark { color: inherit; }
 .analysis_mark.bot { color: var(--muted); font-weight: 400; }
-/* Analysis: the step dots show only while he has picked the pawn to move (his ask, 2026-12-04). */
-.analyzing #board_table:not(.pawn_picked) div.pawn.shadow { display: none; }
-.analyzing #board_table:not(.pawn_picked) td.pawn_move { cursor: default; }
-.analyzing #board_table td:has(> div.pawn:not(.shadow)) { cursor: pointer; touch-action: none; }
+/* The step dots show only while the pawn to move is picked, in games (2026-12-05) and in analysis (2026-12-04). */
+#board_table:not(.pawn_picked) div.pawn.shadow { display: none; }
+#board_table:not(.pawn_picked) td.pawn_move { cursor: default; }
+#board_table td:has(> div.pawn:not(.shadow)) { cursor: grab; touch-action: none; }
+#board_table div.pawn.dragging { cursor: grabbing; }
 #board_table div.pawn.dragging { z-index: 5; }
 
 /* ---------- About ---------- */
