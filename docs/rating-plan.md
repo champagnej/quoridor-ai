@@ -21,9 +21,9 @@ that the human-move model needs later.
 - Elo-style: a 400-point gap means the stronger side scores about 91%.
 - **One pool to start:** standard 9x9 with 10 fences each. Map games, odds and head starts stay unrated for now, as
   they already are for level tuning. Each map family can get its own pool later, as lichess does per variant.
-- **The anchor:** the Average bot level is pinned at 1200. Every other number is measured against it, so the scale
-  can't drift.
-- **Targets for the levels (his call 12/6: "aim to have the bot strengths ~300 elo apart"):** Novice 900, Average 1200, Good 1500, Strong 1800, Expert about 2100. A 300 gap means the stronger level scores about 85%. Expert is the strongest bot, so its rating is measured, not set: if it lands far from 2100, report the gap to Strong.
+- **The anchor:** Expert is pinned at 2100 (his call 12/6: "Everything based off Expert"). Every other number is
+  measured against it, so the scale can't drift.
+- **Targets (his calls 12/6: "aim to have the bot strengths ~300 elo apart", then "Everything based off Expert"):** Expert is the anchor, pinned at 2100. Strong 1800, Good 1500, Average 1200, Novice 900, so each level is 300 below the one above it (the stronger side scores about 85%). Tune top down: Strong against Expert, then Good against the tuned Strong, and so on. The full round robin then checks the whole ladder at once.
 - The model includes a first-move advantage, measured from the games, so a win as White counts a little less.
 
 ## Done means
