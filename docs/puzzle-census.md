@@ -53,3 +53,9 @@ N: 7,008 confirmed, **0 wrong**, 57 timed out. Rule A ended 4,722 of the proofs'
 **Rule C is off.** With it on, the first 600 positions gave 2 disagreements, both from `waiting.js` (`solveState`)
 calling a position lost for the side that brute force shows wins with a pawn step. In both, no fence was legal at
 that moment, but a pawn step makes an old slot legal again, so the locked waiting game it assumes comes apart.
+
+**Second ground truth** (`node harness/prover-gate.js --solved 2000`): 2,000 positions from random play on 5x5 with 2
+fences each, checked against `src/js/solve-map.js`, which solves that whole map exactly. The prover proved 1,652 and
+named the right winner in all 1,652. Its "within N plies" was never shorter than the exact length (37 were longer,
+which a "within" bound allows). It called 320 positions one-move puzzles, and the table agreed on all 320: exactly
+one winning move, and the same one.
