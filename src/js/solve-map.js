@@ -78,8 +78,30 @@ class MapSolution {
         this.goalMask = [0, 1].map(p => cells.reduce((m, c, i) => (rules.wins[c] >> p) & 1 ? m | (1 << i) : m, 0) | 0);
         this.slotOf = new Int16Array(state.fences.length).fill(-1);
         f.free.forEach((id, i) => { this.slotOf[id] = i; });
+        this.findMirror();
         this.layouts = null;
         this.solved = false;
+    }
+
+    // A map that looks the same in a mirror (left to right) needs only one of each mirrored pair of layouts.
+    // mirrorSpot[i] is the mirrored free spot, mirrorCell[i] the mirrored square (compact indexes).
+    findMirror() {
+        const {shape, rules, open, free} = this.frame, {cols, cells, slots, stride} = shape;
+        const mc = c => c - 2 * (c % cols) + cols - 1, ms = s => s - 2 * (s % stride) + stride - 1;
+        const mf = id => id < slots ? ms(id) : slots + ms(id - slots);
+        const flipBits = b => (b & 3) | ((b & 4) << 1) | ((b & 8) >> 1);
+        this.mirror = false;
+        for (let c = 0; c < cells; c++) if (flipBits(open[c]) !== open[mc(c)] || rules.wins[c] !== rules.wins[mc(c)]) return;
+        if (free.some(id => this.slotOf[mf(id)] < 0)) return;
+        this.mirrorSpot = Int8Array.from(free, id => this.slotOf[mf(id)]);
+        this.mirrorCell = Int8Array.from(this.cells, c => this.index[mc(c)]);
+        this.mirror = true;
+    }
+
+    mirrorKey(key) {
+        let m = 0;
+        for (let i = 0; i < this.frame.free.length; i++) if (MapSolution.has(key, i)) m += MapSolution.bit(this.mirrorSpot[i]);
+        return m;
     }
 
     static withoutHeadStart(state) {
@@ -150,15 +172,24 @@ class MapSolution {
             }
             start = end;
         }
-        // One table per (layout, fences side 0 has placed).
+        // One table per (layout, fences side 0 has placed). Layouts with every fence down are pure pawn races: they
+        // are the largest group (about half the bytes on 5x5) and solve in well under a millisecond, so they are not
+        // stored but solved when needed (raceTable). On a mirror-symmetric map, a layout whose mirror image has the
+        // smaller key reads its mirror's table (twin[k] is that layout, or k itself).
         const offset = new Float64Array(keys.length + 1), aMin = new Uint8Array(keys.length);
+        const twin = new Int32Array(keys.length);
         let bytes = 0;
         for (let k = 0; k < keys.length; k++) {
             const lo = Math.max(0, level[k] - walls[1]), hi = Math.min(level[k], walls[0]);
-            aMin[k] = lo; offset[k] = bytes; bytes += (hi - lo + 1) * this.N;
+            aMin[k] = lo; offset[k] = bytes; twin[k] = k;
+            if (this.mirror) {
+                const m = this.mirrorKey(keys[k]);
+                if (m < keys[k]) { twin[k] = byKey.get(m); continue; }
+            }
+            if (level[k] < total) bytes += (hi - lo + 1) * this.N;
         }
         offset[keys.length] = bytes;
-        this.layouts = {keys, level: Uint8Array.from(level), r0: Int32Array.from(r0), r1: Int32Array.from(r1), byKey, offset, aMin};
+        this.layouts = {keys, level: Uint8Array.from(level), r0: Int32Array.from(r0), r1: Int32Array.from(r1), byKey, offset, aMin, twin};
         this.bytes = bytes;
         return {layouts: keys.length, positions: bytes, bytes};
     }
@@ -170,107 +201,138 @@ class MapSolution {
     solve(onProgress = null) {
         if (!this.layouts) this.enumerate();
         if (this.bytes > this.cap) throw new Error(`needs ${(this.bytes / 1048576).toFixed(0)} MB, over the ${(this.cap / 1048576).toFixed(0)} MB cap`);
-        const L = this.layouts, {keys, level} = L, n = this.n, N = this.N, {walls, free, shape} = this.frame;
-        const val = this.values = new Uint8Array(this.bytes);
-        const open = new Uint8Array(shape.cells);
-        // Scratch for one layer.
-        const moveStart = new Int32Array(N + 1), moves = new Int32Array(N * 8);
-        const predStart = new Int32Array(N + 1), preds = new Int32Array(N * 8), predFill = new Int32Array(N);
-        const cnt = new Int16Array(N), maxWin = new Int16Array(N), flags = new Uint8Array(N);   // 1 valid, 2 draw option, 4 win option, 8 resolved
-        const bestWin = new Int16Array(N);
-        const buckets = Array.from({length: MAX_DIST + 3}, () => []);
-        const order = Array.from(keys.keys()).sort((a, b) => level[b] - level[a]);
+        const L = this.layouts, {keys, level} = L, total = this.frame.walls[0] + this.frame.walls[1];
+        this.values = new Uint8Array(this.bytes);
+        const order = Array.from(keys.keys()).filter(k => level[k] < total && L.twin[k] === k).sort((a, b) => level[b] - level[a]);
         const t0 = Date.now();
         let done = 0;
         for (const k of order) {
-            const key = keys[k], lv = level[k], m0 = L.r0[k], m1 = L.r1[k];
-            this.openFor(key, open);
-            const edges = this.pawnGraph(open, m0, m1, moveStart, moves);
-            // Predecessors.
-            predStart.fill(0);
-            for (let e = 0; e < edges; e++) predStart[moves[e] + 1]++;
-            for (let i = 0; i < N; i++) predStart[i + 1] += predStart[i];
-            predFill.set(predStart.subarray(0, N));
-            for (let x = 0; x < N; x++) for (let e = moveStart[x]; e < moveStart[x + 1]; e++) preds[predFill[moves[e]]++] = x;
-            // Child layouts (one more fence) for each free spot.
-            const children = [];
-            if (lv < walls[0] + walls[1]) {
-                for (let i = 0; i < free.length; i++) {
-                    if (MapSolution.has(key, i)) continue;
-                    const c = L.byKey.get(key + MapSolution.bit(i));
-                    if (c !== undefined && !this.conflictSpots[i].some(j => MapSolution.has(key, j))) children.push(c);
-                }
-            }
-            const lo = L.aMin[k], hi = Math.min(lv, walls[0]);
-            for (let a = lo; a <= hi; a++) {
-                const left0 = walls[0] - a, left1 = walls[1] - (lv - a);
-                const base = L.offset[k] + (a - lo) * N;
-                // Seed: validity, terminal losses and pawn-move counts.
-                for (let x = 0; x < N; x++) {
-                    flags[x] = moveStart[x + 1] > moveStart[x] ? 1 : this.isTerminal(x, m0, m1) ? 17 : (this.isValid(x, m0, m1) ? 1 : 0);
-                    cnt[x] = moveStart[x + 1] - moveStart[x]; maxWin[x] = -1; bestWin[x] = 32767;
-                }
-                // Fence options from the finished child layers.
-                for (const c of children) {
-                    const cm0 = L.r0[c], cm1 = L.r1[c];
-                    for (let t = 0; t < 2; t++) {
-                        if ((t === 0 ? left0 : left1) <= 0) continue;
-                        const ca = a + (t === 0 ? 1 : 0), clo = L.aMin[c];
-                        const cbase = L.offset[c] + (ca - clo) * N;
-                        for (let p0 = 0; p0 < n; p0++) {
-                            if (!((cm0 >>> p0) & 1)) continue;
-                            for (let p1 = 0; p1 < n; p1++) {
-                                if (p1 === p0 || !((cm1 >>> p1) & 1)) continue;
-                                const x = (p0 * n + p1) * 2 + t;
-                                if (!(flags[x] & 1) || (flags[x] & 16)) continue;
-                                const b = val[cbase + (x ^ 1)];
-                                if (b === 0) flags[x] |= 2;
-                                else if (b >= 128) { const d = 2 * (b - 128) + 1; if (d < bestWin[x]) bestWin[x] = d; flags[x] |= 4; }
-                                else { const d = 2 * b - 1; if (d > maxWin[x]) maxWin[x] = d; }
-                            }
-                        }
-                    }
-                }
-                // Retrograde inside the layer, by increasing distance.
-                for (let x = 0; x < N; x++) {
-                    const f = flags[x];
-                    if (!(f & 1)) continue;
-                    if (f & 16) buckets[0].push(x << 1);
-                    else if (f & 4) buckets[bestWin[x]].push((x << 1) | 1);
-                    else if (cnt[x] === 0 && !(f & 2)) buckets[maxWin[x] + 1].push(x << 1);
-                }
-                for (let d = 0; d < buckets.length; d++) {
-                    const list = buckets[d];
-                    for (let i = 0; i < list.length; i++) {
-                        const ev = list[i], x = ev >> 1;
-                        if (flags[x] & 8) continue;
-                        if (d > ((ev & 1) ? MAX_DIST : MAX_DIST + 1)) throw new Error("a game lasts over 253 plies with best play");
-                        flags[x] |= 8;
-                        if (ev & 1) {
-                            val[base + x] = (d + 1) >> 1;
-                            for (let e = predStart[x]; e < predStart[x + 1]; e++) {
-                                const y = preds[e];
-                                if (flags[y] & 8) continue;
-                                if (d > maxWin[y]) maxWin[y] = d;
-                                if (--cnt[y] === 0 && !(flags[y] & 6)) buckets[maxWin[y] + 1].push(y << 1);
-                            }
-                        } else {
-                            val[base + x] = 128 + (d >> 1);
-                            for (let e = predStart[x]; e < predStart[x + 1]; e++) {
-                                const y = preds[e];
-                                if (!(flags[y] & 8)) buckets[d + 1].push((y << 1) | 1);
-                            }
-                        }
-                    }
-                    list.length = 0;
-                }
-            }
-            done++;
-            if (onProgress && (done & 1023) === 0) onProgress(done / keys.length, Date.now() - t0);
+            this.solveLayout(k, this.values, L.offset[k], this.scratch || (this.scratch = this.newScratch()));
+            if (onProgress && (++done & 1023) === 0) onProgress(done / order.length, Date.now() - t0);
         }
         this.solved = true;
         this.ms = Date.now() - t0;
         return this;
+    }
+
+    newScratch() {
+        const N = this.N;
+        return {open: new Uint8Array(this.frame.shape.cells), moveStart: new Int32Array(N + 1), moves: new Int32Array(N * 8),
+            predStart: new Int32Array(N + 1), preds: new Int32Array(N * 8), predFill: new Int32Array(N),
+            cnt: new Int16Array(N), maxWin: new Int16Array(N), bestWin: new Int16Array(N), flags: new Uint8Array(N),
+            buckets: Array.from({length: MAX_DIST + 3}, () => [])};
+    }
+
+    // The values of a full layout (every fence down), solved on demand and kept in a small cache.
+    raceTable(k) {
+        const cache = this.races || (this.races = new Map());
+        let t = cache.get(k);
+        if (t) return t;
+        t = new Uint8Array(this.N);
+        this.solveLayout(k, t, 0, this.raceScratch || (this.raceScratch = this.newScratch()));
+        if (cache.size >= 256) cache.delete(cache.keys().next().value);
+        cache.set(k, t);
+        return t;
+    }
+
+    // Where the values of layout c with side 0 having placed a fences live: [array, start, mirrored]. When mirrored,
+    // node (p0, p1, t) of c is node (mirrorCell[p0], mirrorCell[p1], t) of the table.
+    tableOf(c, a) {
+        const L = this.layouts, m = L.twin[c];
+        if (L.level[c] === this.frame.walls[0] + this.frame.walls[1]) return [this.raceTable(m), 0, m !== c];
+        return [this.values, L.offset[m] + (a - L.aMin[m]) * this.N, m !== c];
+    }
+
+    // Node index of (p0, p1, t), mirrored or not.
+    node(p0, p1, t, mirrored) {
+        if (mirrored) { p0 = this.mirrorCell[p0]; p1 = this.mirrorCell[p1]; }
+        return (p0 * this.n + p1) * 2 + t;
+    }
+
+    // Solves every split of fences left for layout k into out (from outBase), given its child layouts are done.
+    solveLayout(k, out, outBase, sc) {
+        const L = this.layouts, {keys, level} = L, n = this.n, N = this.N, {walls, free} = this.frame;
+        const key = keys[k], lv = level[k], m0 = L.r0[k], m1 = L.r1[k];
+        const {moveStart, moves, predStart, preds, predFill, cnt, maxWin, bestWin, flags, buckets} = sc;
+        // Child layouts (one more fence) for each free spot. Full ones are solved on demand with their own scratch.
+        const children = [];
+        if (lv < walls[0] + walls[1]) {
+            for (let i = 0; i < free.length; i++) {
+                if (MapSolution.has(key, i)) continue;
+                const c = L.byKey.get(key + MapSolution.bit(i));
+                if (c !== undefined && !this.conflictSpots[i].some(j => MapSolution.has(key, j))) children.push(c);
+            }
+        }
+        this.openFor(key, sc.open);
+        const edges = this.pawnGraph(sc.open, m0, m1, moveStart, moves);
+        predStart.fill(0);
+        for (let e = 0; e < edges; e++) predStart[moves[e] + 1]++;
+        for (let i = 0; i < N; i++) predStart[i + 1] += predStart[i];
+        predFill.set(predStart.subarray(0, N));
+        for (let x = 0; x < N; x++) for (let e = moveStart[x]; e < moveStart[x + 1]; e++) preds[predFill[moves[e]]++] = x;
+        const lo = L.aMin[k], hi = Math.min(lv, walls[0]);
+        for (let a = lo; a <= hi; a++) {
+            const left0 = walls[0] - a, left1 = walls[1] - (lv - a);
+            const base = outBase + (a - lo) * N;
+            // Seed: validity, terminal losses and pawn-move counts.
+            for (let x = 0; x < N; x++) {
+                flags[x] = moveStart[x + 1] > moveStart[x] ? 1 : this.isTerminal(x, m0, m1) ? 17 : (this.isValid(x, m0, m1) ? 1 : 0);
+                cnt[x] = moveStart[x + 1] - moveStart[x]; maxWin[x] = -1; bestWin[x] = 32767;
+            }
+            // Fence options from the finished child layouts.
+            for (const c of children) {
+                const cm0 = L.r0[c], cm1 = L.r1[c];
+                for (let t = 0; t < 2; t++) {
+                    if ((t === 0 ? left0 : left1) <= 0) continue;
+                    const [cv, cbase, flip] = this.tableOf(c, a + (t === 0 ? 1 : 0));
+                    for (let p0 = 0; p0 < n; p0++) {
+                        if (!((cm0 >>> p0) & 1)) continue;
+                        for (let p1 = 0; p1 < n; p1++) {
+                            if (p1 === p0 || !((cm1 >>> p1) & 1)) continue;
+                            const x = (p0 * n + p1) * 2 + t;
+                            if (!(flags[x] & 1) || (flags[x] & 16)) continue;
+                            const b = cv[cbase + (flip ? this.node(p0, p1, t ^ 1, true) : x ^ 1)];
+                            if (b === 0) flags[x] |= 2;
+                            else if (b >= 128) { const d = 2 * (b - 128) + 1; if (d < bestWin[x]) bestWin[x] = d; flags[x] |= 4; }
+                            else { const d = 2 * b - 1; if (d > maxWin[x]) maxWin[x] = d; }
+                        }
+                    }
+                }
+            }
+            // Retrograde inside the layer, by increasing distance.
+            for (let x = 0; x < N; x++) {
+                const f = flags[x];
+                if (!(f & 1)) continue;
+                if (f & 16) buckets[0].push(x << 1);
+                else if (f & 4) buckets[bestWin[x]].push((x << 1) | 1);
+                else if (cnt[x] === 0 && !(f & 2)) buckets[maxWin[x] + 1].push(x << 1);
+            }
+            for (let d = 0; d < buckets.length; d++) {
+                const list = buckets[d];
+                for (let i = 0; i < list.length; i++) {
+                    const ev = list[i], x = ev >> 1;
+                    if (flags[x] & 8) continue;
+                    if (d > ((ev & 1) ? MAX_DIST : MAX_DIST + 1)) throw new Error("a game lasts over 253 plies with best play");
+                    flags[x] |= 8;
+                    if (ev & 1) {
+                        out[base + x] = (d + 1) >> 1;
+                        for (let e = predStart[x]; e < predStart[x + 1]; e++) {
+                            const y = preds[e];
+                            if (flags[y] & 8) continue;
+                            if (d > maxWin[y]) maxWin[y] = d;
+                            if (--cnt[y] === 0 && !(flags[y] & 6)) buckets[maxWin[y] + 1].push(y << 1);
+                        }
+                    } else {
+                        out[base + x] = 128 + (d >> 1);
+                        for (let e = predStart[x]; e < predStart[x + 1]; e++) {
+                            const y = preds[e];
+                            if (!(flags[y] & 8)) buckets[d + 1].push((y << 1) | 1);
+                        }
+                    }
+                }
+                list.length = 0;
+            }
+        }
     }
 
     // Node x = (p0 * n + p1) * 2 + turn. Valid when the pawns differ, each can reach its goal, and the side to move
@@ -367,7 +429,7 @@ class MapSolution {
         const i0 = this.index[state.pos[0]], i1 = this.index[state.pos[1]];
         if (i0 < 0 || i1 < 0) return null;
         const x = (i0 * this.n + i1) * 2 + state.toMove;
-        return {k, a, x, at: L.offset[k] + (a - L.aMin[k]) * this.N + x};
+        return {k, a, x, i0, i1};
     }
 
     // A head start (extra moves in a row) is searched on top of the table.
@@ -379,7 +441,9 @@ class MapSolution {
             return list.length ? {result: list[0].result, plies: list[0].plies} : {result: "loss", plies: 0};
         }
         const at = this.locate(state);
-        return at ? decode(this.values[at.at]) : null;
+        if (!at) return null;
+        const [table, base, flip] = this.tableOf(at.k, at.a);
+        return decode(table[base + (flip ? this.node(at.i0, at.i1, at.x & 1, true) : at.x)]);
     }
 
     _moveValues(state) {

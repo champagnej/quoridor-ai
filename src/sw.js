@@ -35,6 +35,7 @@ const urlsToCache = [
     './js/solve-map.js',
     './js/solve-card.js',
     './js/solve-worker.js',
+    './js/perfect-worker.js',
     './js/waiting.js',
     './js/endgame.js',
     './js/bot.js',

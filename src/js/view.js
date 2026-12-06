@@ -1115,10 +1115,10 @@ class View {
     // Draws the chosen map, or (hover = a map, or null for Standard) the one under the pointer in the map list.
     previewMap(hover) {
         if (!this.htmlNewGameBox || !this.mapEditor || this.analysis?.positions) return;
+        if (hover === undefined && this.labs) (this.solveCard ||= new SolveCard(this)).refresh();
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
         if (game && (game.winner === null && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;
-        if (hover === undefined && this.labs) (this.solveCard ||= new SolveCard(this)).refresh();
         const table = this.htmlBoardTable;
         table.classList.remove("flipped");
         this.htmlPawns.forEach(pawn => pawn.classList.add("hidden"));

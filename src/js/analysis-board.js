@@ -585,6 +585,8 @@ class AnalysisBoard {
         const results = Array.from(this.positions, (_, i) => this.deep[i] || this.quick[i]);
         this.chances = QAnalysis.settle(results, this.moves);
         this.losses = QAnalysis.losses(results, this.moves);
+        // A move that keeps the proven result (labs, solved map) lost nothing, whatever the search guessed.
+        if (this.provenMarks) this.losses = this.losses.map((loss, i) => this.provenMarks[i]?.mark ? loss : 0);
         this.marks = this.losses.map(QAnalysis.lossMark);
         // On a solved map (labs) the proven verdict replaces the search's guess for every move.
         if (this.provenMarks) this.marks = this.provenMarks.map(p => p.mark);

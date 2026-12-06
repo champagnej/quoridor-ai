@@ -16,7 +16,6 @@ importScripts('endgame.js');
 importScripts('bot.js');
 importScripts('neteval.js');
 importScripts('net-weights.js');
-importScripts('solve-map.js');
 
 // On boards the fast engine supports, every level uses the new bot. The page still sends the original levels'
 // simulation counts (2500 Novice, 7500 Average, 20000 Good, 60000 Strong) or "expert". Each level gets a search cap
@@ -94,49 +93,9 @@ function ponder(state, level, engine) {
     setTimeout(step, 0);
 }
 
-// Perfect (labs): on a solved small map the bot plays from the table (solve-map.js), never erring. Among equally
-// good moves it picks at random. The table comes from IndexedDB, or is solved here if it is missing and fits.
-// If the map can't be solved in the browser, it plays Expert instead.
-let perfect = null;   // {key, sol}
-async function perfectMove(event) {
-    const {MapSolution, BROWSER_CAP, loadSolution, saveSolution} = QSolveMap;
-    const {game: position, start} = event.data;
-    const state = QEngineAny.State.fromOriginal(position), first = QEngineAny.State.fromOriginal(start || position);
-    const key = MapSolution.keyFor(first);
-    if (!perfect || perfect.key !== key) {
-        perfect = null;
-        let sol = await loadSolution(first).catch(() => null);
-        if (!sol) {
-            sol = new MapSolution(first, {cap: BROWSER_CAP});
-            sol.maxLayouts = Math.floor(BROWSER_CAP / sol.N);
-            sol.solve();
-            await saveSolution(sol).catch(() => null);
-        }
-        perfect = {key, sol};
-    }
-    const best = perfect.sol.forStart(first).bestMove(state, n => Math.floor(Math.random() * n));
-    if (!best) return null;
-    return {move: QEngineAny.toOriginalMove(best.move, position.size, position.width), stats: {
-        winRate: best.result === "win" ? 1 : best.result === "loss" ? 0 : 0.5, iters: 0, ms: 0, reused: 0, pondered: 0,
-        solved: 1, perfect: best.result, plies: best.plies}};
-}
-
 onmessage = function(event) {
     ponderRun++;
     const {game: position, numOfMCTSSimulations: simulations} = event.data;
-    if (simulations === "perfect") {
-        if (event.data.ponder) return;
-        const t0 = performance.now();
-        postMessage(0);
-        perfectMove(event).catch(e => { console.warn("Perfect play is not available here", e); return null; }).then(reply => {
-            if (reply) {
-                setTimeout(() => { postMessage(1); postMessage(reply); }, Math.max(0, MIN_MOVE_MS - (performance.now() - t0)));
-                return;
-            }
-            onmessage({data: {...event.data, numOfMCTSSimulations: "expert"}});
-        });
-        return;
-    }
     const level = LEVELS[simulations] ?? LEVELS.expert;
     const engine = QEngineAny.usesGeneric(position) ? QEngineAny : QEngine;
     const t0 = performance.now();

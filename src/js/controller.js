@@ -29,7 +29,8 @@ class Controller {
         if (this.worker !== null) {
             this.worker.terminate();
         }
-        this.worker = new Worker('js/worker.js');
+        // Perfect (labs) runs in a worker that adds solved maps to the usual bot.
+        this.worker = new Worker(this.numOfMCTSSimulations === "perfect" ? 'js/perfect-worker.js' : 'js/worker.js');
         this.aiThinking = false;
         const worker = this.worker;
         const onMessageFunc = function(event) {
