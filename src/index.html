@@ -83,6 +83,8 @@
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
     <script src="js/engine-any.js"></script>
+    <script src="js/solve-map.js"></script>
+    <script src="js/solve-card.js"></script>
     <script src="js/analysis.js"></script>
     <script src="js/analysis-board.js"></script>
     <script src="js/controller.js"></script>
@@ -166,6 +168,7 @@
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
+                        <p class="ng_hint" id="map_solve" aria-live="polite" hidden></p>
                         <!-- Custom maps: one map at a time, swiped like photos, with dots that drag like the sliders; My
                              maps or Public; the editor one tap away (his asks, 2026-12-05: "sorta like a slideshow",
                              "should feel like the iphone photos app", "a small version of the map... between the name of the
@@ -461,6 +464,7 @@
             <div class="analysis_summary">
                 <span id="analysis_chance"></span>
                 <span id="analysis_best"></span>
+                <span id="analysis_proven" hidden></span>
             </div>
             <!-- Two tabs (his ask, 2026-12-04, after round 3's four): Analysis shows the graph, best lines and accuracy
                  together, Moves the move list. -->

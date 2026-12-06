@@ -1002,6 +1002,7 @@ dialog.map_dialog[data-ed="2"][open] { grid-template-rows: auto minmax(0, 1fr) a
 .analysis_summary > span { min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #analysis_chance { font-weight: 600; }
 #analysis_best { color: var(--muted); }
+#analysis_proven { color: var(--muted); white-space: normal; }
 #analysis_lines {
     grid-area: variations;
     justify-self: center;

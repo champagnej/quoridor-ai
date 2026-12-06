@@ -221,6 +221,8 @@ class View {
             // The new bot (bot.js) at full strength: searches for a fixed time instead of a rollout count.
             expert_level: ["Expert", "expert"]
         };
+        // Labs: Perfect plays a solved small map from its table and never errs (solve-card.js unlocks it).
+        if (this.labs) this.levelOptions.perfect_level = ["Perfect", "perfect"];
         let savedLevel = null;
         try { savedLevel = localStorage.getItem("quoridorLevel"); } catch (e) { /* storage blocked */ }
         // One slider from Novice to Expert (his ask, 2026-12-05: "can bot level be a clean looking slider?").
@@ -1152,6 +1154,7 @@ class View {
     // Draws the chosen map, or (hover = a map, or null for Standard) the one under the pointer in the map list.
     previewMap(hover) {
         if (!this.htmlNewGameBox || !this.mapEditor || this.analysis?.positions) return;
+        if (hover === undefined && this.labs) (this.solveCard ||= new SolveCard(this)).refresh();
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
         if (game && (game.winner === null && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;
@@ -1222,9 +1225,9 @@ class View {
     // The challenge slides the level to Expert and greys out the rest (his ask, 2026-12-05: "it should slide from
     // whatever difficulty you're at to expert, then grey the other levels out"); the picked level comes back when it's off.
     renderLevel() {
-        const expert = this.levelIds.length - 1;
-        if (this.challenge) this.levelTrack.set(expert, this.levelIds.slice(0, expert).map((_, i) => i));
-        else this.levelTrack.set(this.levelIds.indexOf(this.levelId));
+        const expert = this.levelIds.indexOf("expert_level"), perfect = this.levelIds.indexOf("perfect_level");
+        if (this.challenge) this.levelTrack.set(expert, this.levelIds.map((_, i) => i).filter(i => i !== expert));
+        else this.levelTrack.set(this.levelIds.indexOf(this.levelId), perfect >= 0 && !this.solveCard?.solved ? [perfect] : []);
         document.getElementById("level_lock").hidden = !this.challenge;
     }
 
