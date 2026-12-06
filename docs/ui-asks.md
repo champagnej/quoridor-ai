@@ -16,6 +16,11 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Maps page: one "Map Editor" button in Custom, a tap on the shown map, a Maps side-bar item, Create card opens it ready to draw | shipped v0.17.105 | none |
+| Public / Private switch near Save, with a line under it ("yes, but make it easy to toggle in the editor") | shipped v0.17.105 | none |
+| Update banner: Later brings back the hidden cards; wording fixed | shipped v0.17.105 | none |
+| First visit on Novice, plus the "games are saved" note ("novice for new players, and add the note") | shipped v0.17.105 | none |
+| Code review: #map= imports private and never over a game; blank screen on a bad save; public list retries; publish sends all maps flagged private, nothing with sharing off | shipped v0.17.105 | fence tap targets go with the phone fence fixes |
 | Link previews: og and Twitter card tags, 1200x630 image of classic 9x9 in Walnut | shipped v0.17.104 | none |
 | Fine-tune rows: "the only thing that needs changing is the drag feature" | shipped v0.17.103 (same look; drag picks as it goes, skips crossed-out; about 6 ms a pick) | none |
 | Side nav: "pressing up/down should go up to theme/play, or down" | shipped v0.17.103 (stops at the ends, skips Zen) | none |

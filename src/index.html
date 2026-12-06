@@ -94,6 +94,8 @@
         <nav class="rail" aria-label="Main">
             <div class="rail_brand" aria-hidden="true">Q</div>
             <button type="button" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Play</button>
+            <!-- Maps: the map editor page, second in the rail (his ask, 2026-12-05: "consider making map editor somewhere here"). -->
+            <button type="button" data-go="maps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.5"/><path d="M3 9h12M9 3v12M13.5 21l.7-3.2 5.6-5.6a1.6 1.6 0 0 1 2.3 2.3l-5.6 5.6z"/></svg>Maps</button>
             <button type="button" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>Theme</button>
             <button type="button" data-go="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3 2.2c-.6.3-.8.7-.8 1.4M12 16.2v.1"/></svg>About</button>
             <!-- Zen hides everything but the board and the scoreboards while you play (his ask, 2026-12-04). -->
@@ -110,7 +112,7 @@
             <div class="fade_box in overlay hidden" id="update_notification_message_box">
                 <div class="card">
                     <h2>A new version is ready</h2>
-                    <p>Updating now ends the game in progress. Otherwise it updates the next time you open the app.</p>
+                    <p>Updating reloads the app, and a game in progress picks up where you left it. Otherwise it updates the next time you open the app.</p>
                     <div class="card_actions">
                         <button type="button" class="secondary_button update" id="later">Later</button>
                         <button type="button" class="primary_button update" id="update_now">Update now</button>
@@ -122,6 +124,7 @@
             <div class="welcome_card" id="welcome_card" hidden>
                 <p><b>New to Quoridor?</b> Race your pawn to the far side before the bot. Each turn, move one square or place a fence to slow it down.</p>
                 <div class="welcome_actions"><button type="button" class="secondary_button" id="welcome_rules">How to play</button><button type="button" class="primary_button" id="welcome_close">Got it</button></div>
+                <p class="welcome_note">Your games are saved to help improve the bot. You can turn this off in <a href="#" id="welcome_settings">About</a>.</p>
             </div>
             <table id="board_table" aria-label="Game board"></table>
             <svg id="analysis_hints" aria-hidden="true" hidden></svg>
@@ -157,8 +160,9 @@
                             <div class="map_dots" id="map_dots" role="group" aria-label="Jump to a map"></div>
                             <div class="map_custom_foot">
                                 <div id="map_source" aria-label="Which maps"></div>
-                                <!-- New map is always here; Edit shows when the map is yours (his ask, 2026-12-05: "how do you make a new map in map editor???"). -->
-                                <div class="map_foot_actions"><button type="button" class="map_foot_button" id="map_edit" hidden>Edit</button><button type="button" class="map_foot_button" id="map_new">+ New map</button></div>
+                                <!-- One way to the Maps page, where new maps, edits, privacy and delete all live (his ask, 2026-12-05:
+                                     "a button saying something like "Map Editor" instead of New map/Edit"). -->
+                                <button type="button" class="map_foot_button" id="map_open">Map editor</button>
                             </div>
                         </div>
                         <p class="map_import_status" id="map_import_status" role="status"></p>
@@ -225,15 +229,12 @@
                     <!-- The map list is a page of this card, not a second window on top (his ask, 2026-12-03). -->
                     <div class="map_page" id="map_list" hidden>
                         <h2 id="map_list_title">Maps</h2>
-                        <div class="segmented" id="map_tabs" role="group" aria-label="Which maps">
-                            <button type="button" data-tab="mine">My maps</button>
-                            <button type="button" data-tab="public">Public</button>
-                        </div>
+                        <div id="map_tabs" aria-label="Which maps"></div>
                         <div id="map_rows"></div>
                         <p class="map_status" role="status"></p>
                         <div class="card_actions">
                             <button type="button" class="secondary_button" id="map_list_close">Back</button>
-                            <button type="button" class="primary_button" id="map_new">New map</button>
+                            <button type="button" class="primary_button" id="map_list_new">New map</button>
                         </div>
                     </div>
                 </div>
@@ -452,7 +453,6 @@
         </div>
         <p class="map_tool_hint" id="map_tool_hint" role="status"></p>
         <label class="map_switch"><input type="checkbox" id="map_barrier_fences" checked> Fences can run along barriers</label>
-        <label class="map_switch"><input type="checkbox" id="map_public" checked> Public: anyone can find and play it</label>
         <div class="map_board_box"><table id="map_editor_board" class="human_light" aria-label="Map board"></table></div>
         <div class="map_editor_status">
             <p id="map_check" role="status">Ready to play</p>
@@ -465,6 +465,12 @@
             <div class="stepper fence_slider" id="map_fences_top"><span class="stepper_label">Black</span><input type="range" min="0" max="21" step="1" value="10" aria-label="Starting fences for Black"><output>10</output></div>
         </div>
         <p class="map_status" role="status"></p>
+        <!-- Public or Private, right above Save so it's seen before saving (his answer, 2026-12-05: "yes, but make it easy
+             to toggle in the editor"; a fresh tester saved a public map without noticing the old checkbox). -->
+        <div class="map_privacy">
+            <div id="map_privacy" aria-label="Who can see this map"></div>
+            <p class="map_privacy_hint" id="map_privacy_hint"></p>
+        </div>
         <div class="card_actions">
             <button type="button" class="secondary_button" id="map_cancel">Cancel</button>
             <button type="button" class="secondary_button" id="map_share">Share</button>
@@ -508,12 +514,24 @@
         const notificationBox = document.getElementById('update_notification_message_box');
         const updateNowButton = document.getElementById('update_now');
         const laterButton = document.getElementById('later');
+        // The banner hides whatever card was showing (New game, a result, Theme, About), and Later brings it back, so
+        // the board isn't left bare (v1.0.0 code review, 2026-12-05).
+        let coveredBoxes = [];
+        const showUpdateBanner = worker => {
+            newWorker = worker;
+            if (!notificationBox.classList.contains("hidden")) return;
+            coveredBoxes = [...document.getElementsByClassName('fade_box')].filter(el => el !== notificationBox && !el.classList.contains("hidden"));
+            for (const element of coveredBoxes) element.classList.add("hidden");
+            notificationBox.classList.remove("hidden");
+        };
         updateNowButton.addEventListener('click', function() {
             notificationBox.classList.add("hidden");
             newWorker.postMessage({ action: 'skipWaiting' });
         });
         laterButton.addEventListener('click', function() {
             notificationBox.classList.add("hidden");
+            for (const element of coveredBoxes) if (element.isConnected) element.classList.remove("hidden");
+            coveredBoxes = [];
         });
     
         if ('serviceWorker' in navigator) {
@@ -526,13 +544,7 @@
                         newWorker.addEventListener('statechange', () => {
                             // Has service worker state changed?
                             // There is a new service worker available, show the notification
-                            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                const elementList = document.getElementsByClassName('fade_box');
-                                for (const element of elementList) {
-                                    element.classList.add("hidden");
-                                }
-                                notificationBox.classList.remove("hidden");
-                            }
+                            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(newWorker);
                         });
                     });
                     console.log('ServiceWorker registration successful with scope: ', registration.scope);
@@ -540,12 +552,7 @@
                     // finished installing on an earlier visit waits without a banner (updatefound fired back then), and an open
                     // tab only looks for one when it loads. So show the banner for a waiting version, and look again every
                     // 15 minutes and whenever the tab comes back.
-                    const showUpdate = worker => {
-                        newWorker = worker;
-                        for (const element of document.getElementsByClassName('fade_box')) element.classList.add("hidden");
-                        notificationBox.classList.remove("hidden");
-                    };
-                    if (registration.waiting && navigator.serviceWorker.controller) showUpdate(registration.waiting);
+                    if (registration.waiting && navigator.serviceWorker.controller) showUpdateBanner(registration.waiting);
                     const lookForUpdate = () => registration.update().catch(() => {});
                     setInterval(lookForUpdate, 15 * 60 * 1000);
                     document.addEventListener('visibilitychange', () => {

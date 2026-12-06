@@ -174,12 +174,10 @@ class MapEditor {
         try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
         this.source = new SlideTrack(document.getElementById("map_source"), ["My maps", "Public"], i => this.showSource(i ? "public" : "mine"));
-        document.getElementById("map_new").onclick = () => this.edit();
-        document.getElementById("map_create").onclick = () => this.edit();
-        document.getElementById("map_edit").onclick = () => {
-            const mine = this.shownMine();
-            if (mine) this.edit(mine.id, mine.map);
-        };
+        // Every way in lands on the Maps page: Map editor (with the shown map picked out), a tap on the shown map, and the
+        // empty My maps card, which opens it ready to draw a new map (his asks, 2026-12-05).
+        document.getElementById("map_open").onclick = () => this.openPage({map: this.customMap});
+        document.getElementById("map_create").onclick = () => this.openPage({create: true});
         this.wireCarousel();
         try { this.lastCustom = localStorage.getItem("quoridorLastMap"); } catch (e) { this.lastCustom = null; }
         this.sizeFold = document.getElementById("ng_size");
@@ -194,12 +192,11 @@ class MapEditor {
             }, n => this.setSize(dim, n), () => this.renderSize(this.sizeKey));
         }
         this.sizeRow = document.getElementById("set_size");
-        document.getElementById("map_new").onclick = () => this.edit();
-        // My maps and Default maps each get their own page (his ask, 2026-12-03).
-        this.tabs = Array.from(document.querySelectorAll("#map_tabs button"));
-        for (const button of this.tabs) button.onclick = () => this.showList(button.dataset.tab);
+        document.getElementById("map_list_new").onclick = () => this.edit();
+        // My maps and Public, on the same sliding control as the rest (his ask, 2026-12-05).
+        this.tabs = new SlideTrack(document.getElementById("map_tabs"), ["My maps", "Public"], i => this.showList(i ? "public" : "mine"));
         this.main = document.getElementById("new_game_main");
-        document.getElementById("map_list_close").onclick = () => this.closeList();
+        document.getElementById("map_list_close").onclick = () => this.closeList(true);
         const rows = document.getElementById("map_rows"), restore = () => { if (MapEditor.canHover()) this.view.previewMap(); };
         rows.addEventListener("mouseleave", restore);
         rows.addEventListener("focusout", event => { if (!rows.contains(event.relatedTarget)) restore(); });
@@ -221,8 +218,10 @@ class MapEditor {
         }, 8);
         // The editor is a page, not a popup, so the rail stays usable (his ask, 2026-12-04). Escape still backs out.
         this.editor.addEventListener("keydown", event => { if (event.key === "Escape") this.editor.close(); });
-        // The editor goes back to New game, where the Custom maps panel shows the map just saved.
+        // The editor goes back to the Maps page when it was opened from there, else to New game.
         this.editor.addEventListener("close", () => {
+            if (!this.list.hidden && !this.listFresh) this.showList(this.tab);
+            this.listFresh = false;
             if (this.returnToList) this.renderCustom();
         });
 
@@ -235,8 +234,8 @@ class MapEditor {
             smaller.onclick = () => this.stepSize(axis, -1);
             larger.onclick = () => this.stepSize(axis, 1);
         }
-        // His ask (2026-12-03): on by default, switchable per map "so i can test it both ways".
-        this.publicBox = document.getElementById("map_public");
+        // Public or Private (his asks: public by default, 2026-12-03; "make it easy to toggle in the editor", 2026-12-05).
+        this.privacy = new SlideTrack(document.getElementById("map_privacy"), ["Public", "Private"], i => this.setPublic(!i));
         this.barrierFences = document.getElementById("map_barrier_fences");
         this.barrierFences.onchange = () => {
             this.remember();
@@ -303,6 +302,7 @@ class MapEditor {
         if (this.loadingPublic) return;
         this.loadingPublic = true;
         const shown = QMaps.SAMPLES.map(map => QMaps.clean(map));
+        this.publicFailed = false;
         try {
             const r = await fetch(REMOTE_GAMES + "maps", {cache: "no-store"});
             for (const {map} of (await r.json()).maps || []) {
@@ -310,7 +310,8 @@ class MapEditor {
                 try { clean = QMaps.clean(map); if (QMaps.problem(clean)) continue; } catch (e) { continue; }
                 if (QMaps.findIdentical(shown, clean) < 0) shown.push(clean);
             }
-        } catch (e) { /* offline: the built-in maps still show */ }
+        } catch (e) { this.publicFailed = true; }  // offline: the built-in maps show, and opening Public tries again
+        this.loadingPublic = false;
         this.publicMaps = shown;
         this.renderCustom();
     }
@@ -352,6 +353,7 @@ class MapEditor {
 
     showSource(tab) {
         this.tab = tab;
+        if (tab === "public" && this.publicFailed) this.loadPublic();
         try { localStorage.setItem("quoridorMapTab", tab); } catch (e) { /* storage blocked */ }
         const list = this.customList();
         if (this.browseIndex(list) < 0 && list.length) this.pickAt(list, 0);
@@ -370,10 +372,9 @@ class MapEditor {
         panel.hidden = !map && !empty;
         if (panel.hidden) return;
         this.source.set(this.tab === "public" ? 1 : 0);
-        document.getElementById("map_edit").hidden = !this.shownMine();
-        // One way to make a map while there are none: the card, not also "+ New map".
+        // One way to make a map while there are none: the card, not also "Map editor".
         document.getElementById("map_create").hidden = !empty;
-        document.getElementById("map_new").hidden = empty;
+        document.getElementById("map_open").hidden = empty;
         for (const id of ["map_carousel", "map_dots"]) document.getElementById(id).hidden = empty;
         if (empty) {
             this.slideList = [];
@@ -539,8 +540,9 @@ class MapEditor {
         };
         box.onpointerdown = e => {
             if (e.button !== 0) return;
+            const held = !!anim;  // a press that stops a moving carousel is not a tap
             hold();
-            drag = {id: e.pointerId, x0: e.clientX, base: x, moved: false, samples: [[e.timeStamp, e.clientX]]};
+            drag = {id: e.pointerId, x0: e.clientX, base: x, moved: false, held, samples: [[e.timeStamp, e.clientX]]};
         };
         box.onpointermove = e => {
             if (!drag || e.pointerId !== drag.id) return;
@@ -556,8 +558,15 @@ class MapEditor {
         };
         const release = cancel => e => {
             if (!drag || e.pointerId !== drag.id) return;
-            const {samples} = drag, [t0, x0] = samples[0], [t1, x1] = samples.at(-1);
+            const {samples, moved, held} = drag, [t0, x0] = samples[0], [t1, x1] = samples.at(-1);
             drag = null;
+            // A press that never moved is a tap: it opens the Maps page with this map picked out (his ask, 2026-12-05: "if you
+            // click the map here.. it should take you to the map editor"). A drag still slides between maps.
+            if (!cancel && !moved && !held && e.target.closest?.(".map_slide:not(.side)")) {
+                place(0);
+                this.openPage({map: this.customMap});
+                return;
+            }
             const v = !cancel && t1 > t0 ? (x1 - x0) / (t1 - t0) : 0, {i, prev, next} = ends();
             let dir = Math.abs(v) > 0.3 ? Math.sign(v) : Math.abs(x) > span() / 2 ? Math.sign(x) : 0;
             if (cancel || dir > 0 && !prev || dir < 0 && !next) dir = 0;
@@ -565,6 +574,9 @@ class MapEditor {
         };
         box.onpointerup = release(false);
         box.onpointercancel = release(true);
+        box.addEventListener("keydown", e => {
+            if (e.key === "Enter" && this.customMap) this.openPage({map: this.customMap});
+        });
         // Left and Right go through the maps whenever the panel shows (his ask, 2026-12-05: "left right arrow keys should
         // go left and right on these maps"), except in a text field, on a slider that uses them, in the editor, or while
         // a game is being reviewed (its arrows step through moves). Quick presses add up.
@@ -620,16 +632,19 @@ class MapEditor {
     }
 
     // Maps are public unless switched to private in the editor (his ask, 2026-12-04: "make my maps public for now",
-    // "then have an option to make them private", "i wanna play the maps from my pc on my phone"). Every change
-    // sends this browser's whole public set to the game server (recorder.js REMOTE_GAMES), which replaces the last.
+    // "then have an option to make them private", "i wanna play the maps from my pc on my phone"). Every change sends
+    // this browser's maps to the game server (recorder.js REMOTE_GAMES). Private ones go too, flagged, so none is ever
+    // lost (his rule, 2026-12-05: "make sure any map created never gets deleted"); the server keeps them off the public
+    // list. Nothing is sent while "Send my games" is off.
     publish() {
         // Maps saved while testing on a dev server stay out of the public list.
         if (location.protocol === "file:" || typeof REMOTE_GAMES === "undefined" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
-        const maps = this.saved.filter(item => !item.private).map(({id, map}) => ({id, map}));
+        if (!GameRecorder.sharing()) return;
+        const maps = this.saved.map(({id, map, private: hidden}) => hidden ? {id, map, private: true} : {id, map});
         const body = JSON.stringify({guest: GameRecorder.guest(), maps});
         let sent = null;
         try { sent = localStorage.getItem("quoridorMapsPublished"); } catch (e) { /* storage blocked */ }
-        if (body === sent || body === this.publishing) return;
+        if (body === sent || body === this.publishing || sent === null && !maps.length) return;
         this.publishing = body;
         fetch(REMOTE_GAMES + "maps", {method: "POST", headers: {"Content-Type": "application/json"}, body})
             .then(r => { if (r.ok) localStorage.setItem("quoridorMapsPublished", body); })
@@ -672,8 +687,9 @@ class MapEditor {
                     this.select(id);
                 }
                 this.closeList();
-            // Your own maps can be edited from here too (2026-12-05), since his public map is where he looks for it.
-            }, mine ? () => this.edit(mine.id, mine.map) : null);
+            // Your own maps can be edited from here too (2026-12-05), since his public map is where he looks for it. Someone
+            // else's is edited as a copy, kept private until you switch it (coordinator's brief, 2026-12-05).
+            }, mine ? () => this.edit(mine.id, mine.map) : () => this.edit(null, map, true), map, mine ? "Edit" : "Edit a copy");
             if (mine) {
                 const note = document.createElement("small");
                 note.textContent = mine.private ? " · in My maps (private)" : " · in My maps";
@@ -752,11 +768,7 @@ class MapEditor {
     // Opens on the page last shown, or My maps once there are any.
     showList(tab = this.tab ?? (this.saved.length ? "mine" : "public")) {
         this.tab = tab;
-        for (const button of this.tabs) {
-            const selected = button.dataset.tab === tab;
-            button.classList.toggle("selected", selected);
-            button.setAttribute("aria-pressed", selected);
-        }
+        this.tabs.set(tab === "public" ? 1 : 0);
         const rows = document.getElementById("map_rows");
         rows.replaceChildren();
         this.list.querySelector(".map_status").textContent = "";
@@ -784,7 +796,7 @@ class MapEditor {
         }
     }
 
-    row(map, play, edit = null, picture = map) {
+    row(map, play, edit = null, picture = map, editLabel = "Edit") {
         const row = document.createElement("div"), name = document.createElement("div");
         row.className = "map_list_row";
         // Pointing at a row (or tabbing to it) shows that map on the big board; leaving the list puts the picked
@@ -809,13 +821,23 @@ class MapEditor {
             actions.appendChild(button);
             return button;
         };
-        add("Play", play);
+        // One game at a time: while one is on, the page edits maps but doesn't pick one to play.
+        if (!this.view.gameOn()) add("Play", play);
+        let editButton = null;
         if (edit) {
             // A word, not "⋯" (his ask, 2026-12-05: "there needs to be a way to edit your maps after you make one").
-            add("Edit", edit);
+            editButton = add(editLabel, edit);
             actions.classList.add("with_more");
         }
         row.appendChild(actions);
+        // The map the page was opened for is picked out, its Edit one tap away.
+        if (this.chosen && QMaps.findIdentical([this.chosen], map) === 0) {
+            row.classList.add("chosen");
+            requestAnimationFrame(() => {
+                row.scrollIntoView({block: "nearest"});
+                (editButton || actions.firstChild)?.focus({preventScroll: true});
+            });
+        }
         return row;
     }
 
@@ -874,10 +896,23 @@ class MapEditor {
         return parts;
     }
 
-    closeList() {
+    // The Maps page (his asks, 2026-12-05: the map editor page "i never meant for it to get removed", reached from the rail,
+    // Custom's Map editor button, a tap on the shown map, and the empty My maps card). It is a page of the New game card.
+    openPage({map = null, create = false} = {}) {
+        this.view.showMapsPage();
+        this.chosen = map;
+        const mine = map && QMaps.findIdentical(this.saved.map(item => item.map), map) >= 0;
+        this.showList(create || mine ? "mine" : map ? "public" : undefined);
+        if (create) this.edit();
+    }
+
+    // back: the page's own Back button, which returns to a game in progress if there is one.
+    closeList(back = false) {
+        this.chosen = null;
         this.list.hidden = true;
         this.main.hidden = false;
         this.renderSlider(this.modeIndex());  // Back without a pick
+        if (back && this.view.gameOn()) this.view.showGame();
     }
 
     // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
@@ -923,25 +958,34 @@ class MapEditor {
         return canvas;
     }
 
-    edit(id = null, map = {}) {
+    // copy: someone else's public map, saved as a new map of yours.
+    edit(id = null, map = {}, copy = false) {
         this.editing = id;
         this.draft = QMaps.clean(map);
         this.done = [];    // drafts before each change, for Undo (his ask, 2026-12-03)
         this.undone = [];  // drafts Undo stepped back from, for Redo
         this.name.value = map.name || "";
         const known = this.saved.some(m => m.id === id);
-        document.getElementById("map_editor_title").textContent = known ? "Edit " + (map.name || "map") : "New map";
+        document.getElementById("map_editor_title").textContent = known ? "Edit " + (map.name || "map")
+            : copy ? "Copy of " + (map.name || "a map") : "New map";
         this.editor.querySelector(".map_status").textContent = "";
         this.selectTool("fence");
         this.renderDraft();
         this.disarmDelete();
         this.deleteButton.hidden = !this.saved.some(m => m.id === id);
-        this.publicBox.checked = !this.saved.find(m => m.id === id)?.private;
+        this.setPublic(copy ? false : !this.saved.find(m => m.id === id)?.private);
+        this.playButton.hidden = this.view.gameOn();  // one game at a time
         this.returnToList = true;
         this.editor.show();
     }
 
     // A rail place leaves the editor without going back to the map list.
+    setPublic(on) {
+        this.isPublic = on;
+        this.privacy.set(on ? 0 : 1);
+        document.getElementById("map_privacy_hint").textContent = on ? "Anyone can find and play it" : "Only you see it";
+    }
+
     leave() {
         if (!this.editor.open) return;
         this.returnToList = false;
@@ -1100,15 +1144,21 @@ class MapEditor {
         const item = this.saved.find(entry => entry.id === this.editing);
         if (item) item.map = map;
         const id = item ? item.id : this.keep(map), kept = this.saved.find(entry => entry.id === id);
-        if (this.publicBox.checked) delete kept.private;
+        if (this.isPublic) delete kept.private;
         else kept.private = true;
+        const onPage = !this.list.hidden;
         this.select(id);
         this.tab = "mine";  // the list next opens where the new map is
         this.returnToList = false;
-        this.closeList();
+        // From the Maps page, saving goes back to it with the map picked out; otherwise to New game.
+        if (onPage) {
+            this.chosen = kept.map;
+            this.showList("mine");
+            this.listFresh = true;
+        } else this.closeList();
         this.editor.close();
-        this.slider.buttons[MapEditor.MODES.length].focus();
-        const status = document.getElementById("map_import_status");
+        if (!onPage) this.slider.buttons[MapEditor.MODES.length].focus();
+        const status = onPage ? this.list.querySelector(".map_status") : document.getElementById("map_import_status");
         status.textContent = "Saved: " + (map.name || "Untitled map");
         clearTimeout(this.importNotice);
         this.importNotice = setTimeout(() => { if (status.textContent.startsWith("Saved: ")) status.textContent = ""; }, 4000);
@@ -1131,9 +1181,12 @@ class MapEditor {
         try {
             const map = QMaps.fromHash(location.hash);
             if (!map) return;
-            this.select(this.keep(map));
-            status.textContent = "Map added: " + map.name;
-            this.view.showNewGameBox();
+            // A map from a link is someone else's: it joins My maps as private (v1.0.0 code review, 2026-12-05).
+            const known = QMaps.findIdentical(this.saved.map(item => item.map), map) >= 0, id = this.keep(map);
+            if (!known) this.saved.find(item => item.id === id).private = true;
+            this.select(id);
+            status.textContent = "Map added to My maps: " + map.name;
+            if (!this.view.gameOn()) this.view.showNewGameBox();
         } catch (e) {
             status.textContent = "Could not open map: " + e.message;
         }

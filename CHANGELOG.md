@@ -5,6 +5,22 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.105 (2026-12-05 6:59 PM)
+
+- **Maps page.** The map editor page is back, and it's in the side bar as Maps. It lists your maps and the public
+  ones, with New map, Edit, and "Edit a copy" for someone else's map. In Custom, one "Map editor" button takes its
+  place, and tapping the shown map opens the page with that map picked out. The empty My maps card opens it ready to
+  draw.
+- **Public or Private.** The editor has a Public | Private switch right above Save, with a line saying who can see
+  the map. New maps start Public. A copy of someone else's map starts Private.
+- **Update banner.** Later now brings back whatever was on screen, instead of leaving a bare board. The banner also
+  says a game in progress picks up where you left it.
+- **First visit.** New players start on Novice. The welcome card says games are saved to help the bot, with a link to
+  the setting.
+- **Fixes.** A map opened from a link joins My maps as private and doesn't interrupt a game. A saved game that can't be
+  replayed opens New game instead of a blank screen. Public maps load again after being offline. Undo works when the
+  bot had a head start, a crashed bot restarts, and the app icon loads.
+
 ## 0.17.104 (2026-12-05 6:46 PM)
 
 - **Link previews.** A texted or posted link now shows the game's name, one line about it, and a picture of the

@@ -637,7 +637,6 @@ button.button.hidden, input.hidden { display: none; }
 .card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
 .map_page h2 { margin-bottom: 12px; }
-#map_tabs { grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
 #map_rows { max-height: min(56svh, 520px); overflow: auto; }
 .map_list_row {
     display: grid;
@@ -659,6 +658,11 @@ button.button.hidden, input.hidden { display: none; }
 .map_list_row .map_list_actions button:first-child { padding: 0 16px; background: var(--accent); color: var(--accent-text); }
 .map_list_row .map_list_actions button:not(:first-child) { background: none; }
 .map_list_empty { margin: 16px 0; font-size: 13px; color: var(--muted); }
+/* The map the page was opened for. */
+.map_list_row.chosen { border-radius: 12px; border-bottom-color: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
+#map_tabs { margin-bottom: 8px; }
+.map_privacy { display: grid; gap: 2px; margin: 12px 0 0; }
+.map_privacy_hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
 
 /* ---------- map editor: a full page, like New game ---------- */
 dialog.map_dialog {
@@ -1028,6 +1032,11 @@ button.armed, button.armed:hover { background: var(--danger) !important; color: 
 /* Where you are: Play unless a page is open. */
 .app:not(.analyzing):not(:has(> :is(#customize_box, #about_box):not(.hidden))) .rail [data-go="play"],
 .app:has(> #customize_box:not(.hidden)) .rail [data-go="look"] { color: var(--text); background: var(--surface-2); }
+/* The Maps page and the map editor light up Maps instead of Play. */
+.app:has(> #new_game_box:not(.hidden) #map_list:not([hidden])) .rail [data-go="play"],
+body:has(#map_editor[open]):has(#new_game_box) .rail [data-go="play"] { color: var(--muted); background: none; }
+.app:has(> #new_game_box:not(.hidden) #map_list:not([hidden])) .rail [data-go="maps"],
+body:has(#map_editor[open]):has(#new_game_box) .rail [data-go="maps"] { color: var(--text); background: var(--surface-2); }
 body:has(#about_box:not(.hidden)) .rail button { color: var(--muted); background: none; }
 body:has(#about_box:not(.hidden)) .rail [data-go="about"] { color: var(--text); background: var(--surface-2); }
 /* No game yet: nothing to go back to. */
@@ -1162,6 +1171,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .map_slide.side { position: absolute; inset: 0 0 auto; }
 .map_slide b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .map_slide small { font-size: 12px; color: var(--muted); }
+@media (hover: hover) { .map_slide:not(.side) { cursor: pointer; } }
 .map_slide_thumb { height: 84px; display: grid; place-items: center; margin-top: 4px; pointer-events: none; }
 .map_dots { position: relative; width: calc(var(--slots, 7) * 18px - 2px); height: 20px; margin: 0 auto; overflow: hidden; touch-action: none; cursor: pointer; }
 .map_dots[hidden] { display: none; }
@@ -1485,6 +1495,8 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .welcome_card p { margin: 0 0 12px; }
 .welcome_actions { display: flex; gap: 8px; }
 .welcome_actions button { flex: 1; height: 38px; font-size: 14px; }
+.welcome_note { margin: 10px 0 0 !important; font-size: 12px; color: var(--muted); }
+.welcome_note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .first_hint[hidden] { display: none; }
 .first_hint { display: block; margin: 6px auto 0; max-width: 36em; padding: 0 16px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .map_tool_hint { min-height: 2.8em; margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }

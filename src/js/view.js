@@ -101,7 +101,8 @@ class View {
         this.levelIds = Object.keys(this.levelOptions);
         this.levelTrack = new SlideTrack(document.getElementById("level_track"), this.levelIds.map(id => this.levelOptions[id][0]),
             i => this.selectLevel(this.levelIds[i]));
-        this.selectLevel(this.levelOptions[savedLevel] ? savedLevel : "good_level");
+        // A first visit starts on Novice (his call, 2026-12-05: "novice for new players"); a saved level still wins.
+        this.selectLevel(this.levelOptions[savedLevel] ? savedLevel : "novice_level");
         // Starting fences and head start belong to a color, White or Black, like a map's (his ask, 2026-12-05: "can you
         // make it White/Black to match?"). this.fences is {human: White's count, bot: Black's}, the shape a map's
         // counts already had; startNewGame turns it into yours and the bot's. 0-20 each, or unlimited (stored as 100,
@@ -232,6 +233,13 @@ class View {
         } catch (e) { welcome.hidden = true; }
         document.getElementById("welcome_close").onclick = welcomed;
         document.getElementById("welcome_rules").onclick = () => { welcomed(); this.pages.openHowTo(); };
+        // "Your games are saved... turn this off in About" (his ask, 2026-12-05): the link opens the Settings tab.
+        document.getElementById("welcome_settings").onclick = e => {
+            e.preventDefault();
+            welcomed();
+            this.showAbout();
+            this.pages.showAboutTab("settings");
+        };
         this.welcomed = welcomed;
         // The rail: Play, Theme, About, and Zen while a game is on (his calls, 2026-12-05: "you either are playing a game or
         // starting a new one", "remove play/zen as options when it never applies"). Play shows the game in progress, or
@@ -269,14 +277,15 @@ class View {
                 if (!customizing) this.showCustomize();
                 return;
             }
+            if (go === "maps") {
+                this.mapEditor.openPage();
+                return;
+            }
             if (customizing) this.closeCustomize();
             if (go === "about") this.showAbout();
-            else if (this.gameOn()) {
-                this.htmlNewGameBox.classList.add("hidden");
-                this.htmlResultBox.classList.add("hidden");
-                this.game = this.controller.game;
-                this.render();
-            } else if (this.htmlNewGameBox.classList.contains("hidden")) this.showNewGameBox();
+            else if (this.gameOn()) this.showGame();
+            else if (this.htmlNewGameBox.classList.contains("hidden")) this.showNewGameBox();
+            else this.mapEditor.closeList();  // Play from the Maps page
         };
         if (this.aiDevelopMode) {
             const onclickAiDoButton = function(e) {
@@ -520,7 +529,13 @@ class View {
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
         this.humanFirst = record.humanFirst;
         this.setCompetitive(!!record.competitive);
-        this.controller.resumeGame(record);
+        // A saved game this version can't replay opens New game instead of a blank screen (v1.0.0 code review).
+        try {
+            this.controller.resumeGame(record);
+        } catch (e) {
+            console.warn("Could not resume the saved game", e);
+            this.showNewGameBox();
+        }
     }
 
     // A saved game's head start, which is yours (> 0) or the bot's.
@@ -888,6 +903,27 @@ class View {
     }
 
     // Zen shows only while a game is on (his ask, 2026-12-05: "remove play/zen as options when it never applies").
+    // The game in progress, with every card closed.
+    showGame() {
+        this.mapEditor.closeList();
+        this.htmlNewGameBox.classList.add("hidden");
+        this.htmlResultBox.classList.add("hidden");
+        this.game = this.controller.game;
+        this.render();
+    }
+
+    // The Maps page, a page of the New game card, over whatever was showing (a game keeps going under it).
+    showMapsPage() {
+        if (this.analysis?.positions) document.getElementById("analysis_exit").click();
+        this.htmlAboutBox.classList.add("hidden");
+        this.customize.box.classList.add("hidden");
+        this.htmlResultBox.classList.add("hidden");
+        View.removePreviousFadeInoutBox();
+        this.renderRail();
+        this.htmlNewGameBox.classList.remove("hidden");
+        this.previewMap();
+    }
+
     renderRail() {
         document.querySelector(".app")?.classList.toggle("game_on", this.gameOn());
     }

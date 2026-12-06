@@ -1,7 +1,7 @@
 "use strict";
 // A brand-new visitor gets the classic game (his call, 2026-12-05: "this should be the classic setting when a new
 // player first loads the page"): Standard 9x9, 10/10 fences, Even head start, Casual rules, White moving first.
-// Theme and bot level are left as they are. A returning player keeps their own choices.
+// Bot level starts on Novice (his call, 2026-12-05); theme on Walnut. A returning player keeps their own choices.
 // Loads the real page in headless Chrome with an empty profile; the live game server is blocked. Skips without Chrome.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -77,7 +77,7 @@ const STATE = `(() => {
     const v = controller.view, m = v.mapEditor, $ = id => document.getElementById(id);
     return {
         map: m.map, choice: m.choice, standard: m.modes.standard, fences: v.fences, headStart: v.headStart,
-        competitive: v.competitive, rulesAt: v.rulesTrack.at, mapAt: m.slider.at,
+        competitive: v.competitive, rulesAt: v.rulesTrack.at, mapAt: m.slider.at, level: v.levelIds[v.levelTrack.at],
         shown: [$("ng_size_w").value, $("ng_size_h").value, $("ng_fences_w").value, $("ng_fences_b").value, $("ng_head_value").textContent],
         whiteFirst: getComputedStyle($("play_first")).backgroundColor === getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()
             || getComputedStyle($("play_first")).backgroundColor !== getComputedStyle($("play_second")).backgroundColor,
@@ -114,6 +114,7 @@ test("a first visit starts on the classic game, and a returning player keeps the
         assert.deepEqual(first.shown, ["9", "9", "10", "10", "Even"]);
         assert.equal(first.competitive, false, "Casual");
         assert.equal(first.rulesAt, 0);
+        assert.equal(first.level, "novice_level", "a new player starts on Novice (his call, 2026-12-05)");
         assert.ok(first.undoShown);
         assert.ok(first.whiteFirst, "White, moving first, is the main button");
         assert.equal(first.theme, "black");
@@ -126,7 +127,7 @@ test("a first visit starts on the classic game, and a returning player keeps the
 
         // A returning player's own choices stay.
         await b.evaluate(`localStorage.setItem("quoridorRules", "competitive"); localStorage.setItem("quoridorColorFences", "6,8");
-            localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorTheme", "light");
+            localStorage.setItem("quoridorColorHeadStart", "-2"); localStorage.setItem("quoridorLevel", "good_level"); localStorage.setItem("quoridorTheme", "light");
             localStorage.setItem("quoridorLook", JSON.stringify(${JSON.stringify({pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"})})); localStorage.setItem("quoridorMaps", JSON.stringify({saved: [], choice: "mode-center", modes: {center: {w: 11, h: 11}}})); true`);
         await load(base + "?again");
         const back = await b.evaluate(STATE);
@@ -134,6 +135,7 @@ test("a first visit starts on the classic game, and a returning player keeps the
         assert.deepEqual(back.fences, {human: 6, bot: 8});
         assert.equal(back.headStart, -2);
         assert.equal(back.competitive, true);
+        assert.equal(back.level, "good_level", "a saved level still wins");
         assert.deepEqual(back.shown, ["11", "11", "6", "8", "Black +2"]);
         assert.equal(back.look, "Paper", "a returning player keeps their theme");
     } finally {
