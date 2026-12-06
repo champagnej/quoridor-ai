@@ -5,6 +5,12 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 1.0.9 (2026-12-06 8:48 AM)
+
+- **No more phantom mistakes in game review.** A move could get "?" or "??" when the search had barely looked at
+  it. Now a flagged move is checked with a full search of the position after it. In a review of a real game, 7 of
+  45 flags were phantoms, and all 7 are gone. The real blunder and mistakes in that game are still marked.
+
 ## 1.0.8 (2026-12-06 7:25 AM)
 
 - **"Proven" now means proven in waiting games.** The waiting-game solver could call a won position lost. A check
