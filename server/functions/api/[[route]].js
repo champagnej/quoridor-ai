@@ -27,6 +27,15 @@ export async function onRequest(ctx) {
     if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: cors(req)});
     if (path === "/api/ping") return reply(req, 200, {collectsGames: true});
     if (path === "/api/maps") return maps(req, env);
+    // A save link (his ask, 2026-12-05: "People will want their games to be saved like on a server But they may not
+    // want to deal with the hassle of making an account"): GET /api/games?guest=<id> gives back that guest's newest
+    // 200 records, the maps backup included. The long random guest id is the only key, so the app keeps it private.
+    if (path === "/api/games" && req.method === "GET") {
+        const guest = new URL(req.url).searchParams.get("guest") || "";
+        if (!/^[a-z0-9]{16,40}$/.test(guest)) return reply(req, 400, {error: "not a guest id"});
+        const rows = await env.DB.prepare("SELECT body FROM games WHERE guest = ? ORDER BY id DESC LIMIT 200").bind(guest).all();
+        return reply(req, 200, {games: rows.results.map(r => JSON.parse(r.body))});
+    }
     if (path !== "/api/games" || req.method !== "POST") return reply(req, 404, {error: "not found"});
 
     const text = await req.text();

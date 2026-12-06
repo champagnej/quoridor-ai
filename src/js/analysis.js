@@ -317,8 +317,14 @@ function leadWords(lead, chance, long) {
     return (long ? "You're " : "") + n + (n === 1 ? " move " : " moves ") + word;
 }
 
-// Position links, #game=9qmm&ply=8 (2026-12-05): the code is the last part of a saved record's id.
+// Position links, #game=9qmm&ply=8 (2026-12-05): the code is the last part of a saved record's id. Shared game links,
+// #g=<packed>&ply=8, carry the whole game instead (see packGame).
 function parseLink(hash) {
+    if (hash.startsWith("#g=")) {
+        const params = new URLSearchParams(hash.slice(1)), packed = (params.get("g") || "").trim();
+        const ply = Number.parseInt(params.get("ply"), 10);
+        return packed ? {packed, ply: ply >= 0 ? ply : 0} : null;
+    }
     if (!hash.startsWith("#game=")) return null;
     const params = new URLSearchParams(hash.slice(1)), code = (params.get("game") || "").trim().toLowerCase();
     const ply = Number.parseInt(params.get("ply"), 10);
@@ -334,6 +340,56 @@ function findGame(games, code) {
     return Object.values(games).find(g => g.id === code || linkCode(g) === code) || null;
 }
 
+// Game links that carry the whole game (his ask, 2026-12-05: "if my brother sends me his game he plays, is there an
+// easy way to do that so i can analyze it?"). The link holds the board, the fences, the head start and every move, so
+// it opens on any device with no server. Undone lines and the bot's estimates stay out. Each move is 3 characters:
+// p, h or v (pawn, horizontal fence, vertical fence; upper case for the bot's moves), then row and column in base 36.
+// The JSON is deflated where the browser can (code starts "1"), else sent as is ("0"), then base64url.
+const MOVE_KINDS = "phv";
+function packMoves(moves) {
+    return moves.map(({by, move}) => {
+        const k = move.findIndex(x => x), [r, c] = move[k];
+        const kind = by === "bot" ? MOVE_KINDS[k].toUpperCase() : MOVE_KINDS[k];
+        return kind + r.toString(36) + c.toString(36);
+    }).join("");
+}
+function unpackMoves(text) {
+    const moves = [];
+    for (let i = 0; i + 3 <= text.length; i += 3) {
+        const kind = text[i], k = MOVE_KINDS.indexOf(kind.toLowerCase());
+        if (k < 0) throw new Error("bad move " + text.slice(i, i + 3));
+        const move = [null, null, null];
+        move[k] = [parseInt(text[i + 1], 36), parseInt(text[i + 2], 36)];
+        moves.push({by: kind === kind.toLowerCase() ? "human" : "bot", move});
+    }
+    return moves;
+}
+const toBase64url = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromBase64url = text => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
+async function squeeze(bytes, stream) {
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+async function packGame(record, player = null) {
+    const data = {v: 1, t: record.started, l: record.level, n: record.levelName || null, f: record.fences || null,
+        h: record.headStart || 0, hf: !!record.humanFirst, r: record.result || null, rs: record.resigned ? 1 : 0,
+        m: record.map || null, p: player || record.player || null, mv: packMoves(record.moves)};
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    if (typeof CompressionStream === "undefined") return "0" + toBase64url(bytes);
+    return "1" + toBase64url(await squeeze(bytes, new CompressionStream("deflate-raw")));
+}
+
+async function unpackGame(packed) {
+    let bytes = fromBase64url(packed.slice(1));
+    if (packed[0] === "1") bytes = await squeeze(bytes, new DecompressionStream("deflate-raw"));
+    else if (packed[0] !== "0") throw new Error("unknown game link");
+    const d = JSON.parse(new TextDecoder().decode(bytes));
+    return {id: "shared-" + String(d.t || "game").replace(/[:.]/g, "-"), started: d.t, level: d.l, levelName: d.n,
+        fences: d.f, headStart: d.h, humanFirst: d.hf, result: d.r, resigned: !!d.rs, map: d.m, player: d.p,
+        moves: unpackMoves(d.mv || ""), shared: true};
+}
+
 // A saved game's board and fences for the Games list (his ask, 2026-12-05: "how do i see which one is called"):
 // "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
 function boardLabel(record) {
@@ -346,7 +402,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

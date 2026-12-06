@@ -5,6 +5,13 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.112 (2026-12-05 7:50 PM)
+
+- **Send a game to anyone.** Copy link in Analyze now makes a link that carries the whole game, so it opens on
+  any phone or computer, at the move you were on. The person who opens it sees who it came from.
+- **Your save link.** About > Settings has a private link that opens your games and maps on another device, as the
+  same player. There is no account to make. Keep it private, since anyone with it plays as you.
+
 ## 0.17.111 (2026-12-05 7:46 PM)
 
 - **Featured maps are Jason's 7.** The Public list now shows Circle, Barriers, Diagonal, Corner run, Soccer,

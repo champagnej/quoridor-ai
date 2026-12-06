@@ -79,32 +79,51 @@ class AnalysisBoard {
     // opens that saved game here at ply 8. The code is the last part of the record's id; the whole id works too. Games
     // live in this browser only (the server takes games in but has no way to read them back), so a game played on
     // another device is not found. Like the map links, the hash is cleared once read. QAnalysis reads the link.
-    openLink() {
+    // Copy link now makes a shared link, #g=..., that carries the whole game, so it opens on any device (his ask,
+    // 2026-12-05: "if my brother sends me his game he plays, is there an easy way to do that so i can analyze it?").
+    // A shared game opens for study only: it isn't added to this device's games or sent anywhere.
+    async openLink() {
         const link = QAnalysis.parseLink(location.hash);
         if (!link) return;
         history.replaceState(history.state, "", location.pathname + location.search);
-        const record = QAnalysis.findGame(GameRecorder.savedGames(), link.code);
-        if (!record || !record.moves.length) {
-            View.printNote("Game " + link.code + " is not saved on this device.", "link_message_box");
-            return;
+        let record;
+        if (link.packed) {
+            try { record = await QAnalysis.unpackGame(link.packed); } catch (e) { record = null; }
+            if (!record || !record.moves.length) {
+                View.printNote("This game link is broken. Ask for it again.", "link_message_box");
+                return;
+            }
+        } else {
+            record = QAnalysis.findGame(GameRecorder.savedGames(), link.code);
+            if (!record || !record.moves.length) {
+                View.printNote("Game " + link.code + " is not saved on this device.", "link_message_box");
+                return;
+            }
         }
         if (this.positions) this.close();
         this.open(record, this.aboutButton);
         if (this.positions) this.jump(link.ply);
+        if (record.shared) View.printNote(record.player ? "A game from " + record.player : "A shared game", "link_message_box");
     }
 
     // The link names the game's own position; a side line he is exploring isn't saved, so it links to where it left
-    // the game.
+    // the game. Packing is async, so the clipboard gets a promise (ClipboardItem) to keep Safari's tap permission.
     async copyPositionLink() {
-        const link = location.origin + location.pathname + "#game=" + QAnalysis.linkCode(this.record) + "&ply=" + this.ply;
+        const ply = this.ply, record = this.record;
+        const make = async () => location.origin + location.pathname + "#g="
+            + await QAnalysis.packGame(record, GameRecorder.player()) + "&ply=" + ply;
         try {
-            await navigator.clipboard.writeText(link);
+            if (typeof ClipboardItem !== "undefined" && navigator.clipboard && navigator.clipboard.write) {
+                await navigator.clipboard.write([new ClipboardItem({"text/plain": make().then(t => new Blob([t], {type: "text/plain"}))})]);
+            } else {
+                await navigator.clipboard.writeText(await make());
+            }
             this.copyLink.textContent = "Link copied";
             clearTimeout(this.copyTimer);
             this.copyTimer = setTimeout(() => { this.copyLink.textContent = "Copy link"; }, 2000);
         } catch (e) {
             // Clipboard access can be blocked, for example on a phone using a local HTTP server.
-            prompt("Copy this link", link);
+            prompt("Copy this link", await make());
         }
     }
 

@@ -321,6 +321,7 @@
                         <label class="setting_name"><span>Your name</span><input type="text" id="player_name_input" maxlength="30" autocomplete="nickname" spellcheck="false"></label>
                         <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
                         <p class="setting_note">No account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
+                        <p class="setting_note" id="save_link_note">Your save link opens your games and maps on another device, as the same player. Keep it private: anyone with it plays as you. <button type="button" class="text_button" id="save_link_copy">Copy save link</button></p>
                         <p><button type="button" class="secondary_button" id="customize_button">Change the theme</button></p>
                         <p class="small">Dark or light mode, the board, the pieces, the goal rows and the fences.</p>
                         <div id="versions_section" hidden>
@@ -632,6 +633,8 @@
 
         const aiDevelopMode = false;
         GameRecorder.readTesterLink();
+        // A save link from another device (?save=...) makes this device that player, then reloads to show it.
+        GameRecorder.readSaveLink().then(changed => { if (changed) location.reload(); });
         const controller = new Controller(0.2, aiDevelopMode);
         // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
         // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
