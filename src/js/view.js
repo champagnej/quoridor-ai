@@ -22,6 +22,15 @@ class View {
             pawn.className = "pawn pawn" + i + " hidden";
             return pawn;
         });
+        // Your pawn shows where it can go only once you pick it, by a click or a drag, like lichess and chess.com
+        // (his ask, 2026-12-05: "the player has to click their pawn to see these moves... make click/drag work like
+        // how it does in lichess/chess.com"). Analysis has its own copy of this in analysis-board.js.
+        this.pawnDrag = null;
+        this.htmlBoardTable.addEventListener("pointerdown", e => this.livePawnDown(e));
+        window.addEventListener("pointermove", e => this.livePawnMove(e));
+        window.addEventListener("pointerup", e => this.livePawnUp(e));
+        window.addEventListener("pointercancel", () => this.livePawnUp(null));
+        document.addEventListener("keydown", e => { if (e.key === "Escape" && this.pawnPicked()) this.pickPawn(false); });
         this.htmlMessageBox = document.getElementById("message_box");
         
         this.htmlAboutBox = document.getElementById("about_box");
@@ -124,6 +133,15 @@ class View {
         for (const who of ["human", "bot"]) {
             View.wireFenceSlider(document.getElementById("fences_" + who), n => this.setFences(who, n));
         }
+        // Same: one slider sets both sides. Unequal counts show the two sliders, with the box unticked.
+        this.fencesSame = true;  // map-editor.js select() sets it again from the counts it loads
+        View.wireFenceSlider(document.getElementById("fences_both"), n => this.setFences("both", n));
+        this.fencesSameBox = document.getElementById("fences_same");
+        this.fencesSameBox.onchange = () => {
+            this.fencesSame = this.fencesSameBox.checked;
+            if (this.fencesSame) this.setFences("both", this.fences.human);
+            else this.renderFencePicker();
+        };
         // Typed counts: a number up to 99, or ∞, "u" or anything bigger for unlimited.
         for (const [id, who] of [["ng_fences_w", "human"], ["ng_fences_b", "bot"]]) {
             View.wireTypedNumber(document.getElementById(id), text => {
@@ -131,7 +149,7 @@ class View {
                 if (!/^\d+$/.test(text)) return null;
                 const n = Number(text);
                 return n > View.MAX_TYPED_FENCES ? View.UNLIMITED_FENCES : n;
-            }, n => this.setFences(who, n), () => this.renderFencePicker());
+            }, n => this.setFences(this.fencesSame ? "both" : who, n), () => this.renderFencePicker());
         }
         this.headStartInput = document.getElementById("head_start_value");
         View.smoothRange(this.headStartInput, () => {
@@ -665,7 +683,8 @@ class View {
     }
 
     setFences(who, count, render = true) {
-        this.fences[who] = count;
+        if (who === "both") this.fences.human = this.fences.bot = count;
+        else this.fences[who] = count;
         if (!this.mapEditor.customMap) {
             const key = this.mapEditor.modeKey() === "escape" ? "quoridorEscapeFences" : "quoridorColorFences";
             try { localStorage.setItem(key, this.fences.human + "," + this.fences.bot); } catch (e) { /* storage blocked */ }
@@ -676,6 +695,14 @@ class View {
     renderFencePicker() {
         const {human: white, bot: black} = this.fences;
         for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
+        if (white !== black) this.fencesSame = false;
+        View.renderFenceStepper(document.getElementById("fences_both"), white);
+        if (this.fencesSameBox) {
+            this.fencesSameBox.checked = this.fencesSame;
+            document.getElementById("fences_both").hidden = !this.fencesSame;
+            for (const who of ["human", "bot"]) document.getElementById("fences_" + who).hidden = this.fencesSame;
+            document.getElementById("set_fences").classList.toggle("split", !this.fencesSame);
+        }
         View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(white));
         View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(black));
         const label = View.colorHeadStartLabel(this.headStart);
@@ -1086,8 +1113,8 @@ class View {
         const hint = document.getElementById("first_hint");
         const show = canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
         hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
-            + " a lit square to move" + (canFence ? ", or the line between two squares to place a fence." : ".")
-            + (this.instantMove ? "" : " Then press Confirm, or tap it again.")
+            + " your pawn to see where it can go" + (canFence ? ", or the line between two squares to place a fence." : ".")
+            + (this.instantMove || !canFence ? "" : " A fence waits for Confirm, or a second tap.")
             // What the bubble by your name means (fresh-visitor test, 2026-12-05: nothing said what the % was).
             + (this.gameCompetitive || this.evalHidden ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
         hint.hidden = !show;
@@ -1160,6 +1187,7 @@ class View {
             this.htmlResultBox.classList.add("hidden");
             if (this.game.pawnOfTurn.isHumanPlayer) {
                 this.resetProgressBar();  // a bot that stopped early left a stray stub of it (fresh-visitor test, 2026-12-05)
+                this.pickPawn(false);
                 const canStep = this._renderValidNextPawnPositions();
                 const canFence = this._renderValidNextWalls();
                 const extra = this.game.extraMoves?.[this.game.pawnIndexOfTurn];
@@ -1297,27 +1325,72 @@ class View {
         this.htmlBoardTable.rows[this.game.board.pawns[1].position.row * 2].cells[this.game.board.pawns[1].position.col * 2].appendChild(this.htmlPawns[1]);
     }
 
-    _renderValidNextPawnPositions() {
-        const click = e => {
-            const cell = e.currentTarget;
-            if (this.instantMove) {
-                this.submitMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
-                return;
-            }
-            const selected = cell.querySelector(".pawn.shadow");
-            // Tapping the previewed square again confirms it, so the thumb never has to travel (tester, 2026-12-05).
-            if (selected.classList.contains("clicked")) {
-                this.button.confirm.click();
-                return;
-            }
-            View.cancelPawnClick();
+    pawnPicked() { return this.htmlBoardTable.classList.contains("pawn_picked"); }
+
+    pickPawn(on) { this.htmlBoardTable.classList.toggle("pawn_picked", on); }
+
+    // Your pawn while it's your move in a live game, else null.
+    livePawn() {
+        const game = this.game;
+        if (!game || game.winner !== null || this.analysis?.positions || !game.pawnOfTurn.isHumanPlayer) return null;
+        const pawn = this.htmlPawns[game.pawnIndexOfTurn];
+        return this.htmlBoardTable.contains(pawn) && this.htmlBoardTable.querySelector("td.pawn_move") ? pawn : null;
+    }
+
+    // Pressing your pawn picks it, and a drag carries it. A press anywhere but a lit square puts a picked pawn down,
+    // and that press does nothing else, so a fence never starts while the pawn is picked.
+    livePawnDown(e) {
+        this.skipClick = false;
+        const pawn = this.livePawn();
+        if (!pawn || e.button > 0) return;
+        const cell = e.target.closest("td");
+        if (cell?.contains(pawn)) {
+            e.preventDefault();
+            this.pawnDrag = {pawn, x: e.clientX, y: e.clientY, moved: false, wasPicked: this.pawnPicked()};
             View.cancelWallShadows();
-            for (const shadow of this.htmlBoardTable.querySelectorAll(".pawn.shadow")) {
-                shadow.classList.toggle("hidden", shadow !== selected);
-            }
-            selected.classList.add("clicked");
-            this.button.confirm.disabled = false;
-            this.button.cancel.disabled = false;
+            this.button.confirm.disabled = true;
+            this.button.cancel.disabled = true;
+            this.pickPawn(true);
+        } else if (this.pawnPicked() && !cell?.classList.contains("pawn_move")) {
+            this.pickPawn(false);
+            this.skipClick = true;
+        }
+    }
+
+    livePawnMove(e) {
+        const drag = this.pawnDrag;
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 8) return;  // the carousel's threshold: a shaky tap is still a tap
+        drag.moved = true;
+        drag.pawn.classList.add("dragging");
+        drag.pawn.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+
+    // A drop on a lit square moves there. A drop anywhere else snaps back and leaves the pawn picked. A plain click on
+    // a picked pawn puts it down.
+    livePawnUp(e) {
+        const drag = this.pawnDrag;
+        if (!drag) return;
+        this.pawnDrag = null;
+        drag.pawn.classList.remove("dragging");
+        drag.pawn.style.transform = "";
+        if (!e) return;
+        const cell = drag.moved ? document.elementFromPoint(e.clientX, e.clientY)?.closest("td.pawn_move") : null;
+        if (cell && this.htmlBoardTable.contains(cell)) {
+            this.pickPawn(false);
+            this.submitMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
+        } else if (!drag.moved && drag.wasPicked) this.pickPawn(false);
+    }
+
+    _renderValidNextPawnPositions() {
+        // A lit square moves the picked pawn there at once, with a mouse or a finger: picking the pawn first is the
+        // safety step, so a step needs no Confirm (his ask, 2026-12-05). Unpicked, the squares do nothing.
+        const click = e => {
+            if (!this.pawnPicked()) return;
+            const cell = e.currentTarget;
+            this.pickPawn(false);
+            this.submitMove([[cell.parentElement.rowIndex / 2, cell.cellIndex / 2], null, null]);
         };
         const game = this.game, valid = game.validNextPositions;
         let canStep = false;
@@ -1354,7 +1427,9 @@ class View {
         const table = this.htmlBoardTable, cell = e.target.closest?.("td");
         if (!cell || !table.contains(cell)) return;
         const ri = cell.parentElement.rowIndex, ci = cell.cellIndex;
-        if (ri % 2 === 0 && ci % 2 === 0 && cell.onclick) return;  // a move: the square's own tap
+        if (ri % 2 === 0 && ci % 2 === 0 && cell.onclick && this.pawnPicked()) return;  // a move: the square's own tap
+        if (this.skipClick) { e.stopPropagation(); return; }  // the press put the picked pawn down
+        if (cell.querySelector("div.pawn:not(.shadow)")) return;  // a tap on a pawn picks it; it never snaps to a fence
         if (!this.moveHandler && !this.game.pawnOfTurn.isHumanPlayer) return;
         const {size, width} = this.game;
         if (size < 2 || width < 2) return;
@@ -1392,6 +1467,7 @@ class View {
         }
         // Decided at each click: a mouse places the fence at once, a finger tap previews it for Confirm.
         const onclickNextHorizontalWall = function(e) {
+            if (this.skipClick) return;  // the press put the picked pawn down; no fence this time
             const x = e.currentTarget;
             if (this.instantMove) {
                 View.horizontalWallShadow(x, false);
@@ -1409,6 +1485,7 @@ class View {
             this.button.cancel.disabled = false;
         };
         const onclickNextVerticalWall = function(e) {
+            if (this.skipClick) return;
             const x = e.currentTarget;
             if (this.instantMove) {
                 View.verticalWallShadow(x, false);

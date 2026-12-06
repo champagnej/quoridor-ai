@@ -64,7 +64,7 @@ class HowTo {
     }
 
     static controls() {
-        return "Tap a square to move, or tap the line between two squares to place a fence. With a mouse it happens at once. On a touch screen, press Confirm or tap it again.";
+        return "Tap your pawn to see where it can go, then tap a lit square, or drag the pawn there. To place a fence, tap the line between two squares. With a mouse it goes down at once. On a touch screen, press Confirm or tap it again.";
     }
 
     constructor(section) {
