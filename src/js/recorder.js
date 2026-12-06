@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "0.17.110";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "0.17.111";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "0.17.90";
@@ -56,11 +56,25 @@ class GameRecorder {
         try {
             const url = new URL(location.href), name = url.searchParams.get("from");
             if (name === null) return;
-            const clean = name.replace(/[^\w .-]/g, "").trim().slice(0, 30);
+            const clean = GameRecorder.cleanName(name);
             if (clean) localStorage.setItem("quoridorName", clean);
             url.searchParams.delete("from");
             history.replaceState(history.state, "", url.pathname + url.search + url.hash);
         } catch (e) { /* storage or history blocked */ }
+    }
+
+    static cleanName(name) {
+        return String(name).replace(/[^\w .-]/g, "").trim().slice(0, 30);
+    }
+
+    // The name typed in About > Settings; an empty one goes back to no name.
+    static setPlayer(name) {
+        const clean = GameRecorder.cleanName(name);
+        try {
+            if (clean) localStorage.setItem("quoridorName", clean);
+            else localStorage.removeItem("quoridorName");
+        } catch (e) { /* storage blocked */ }
+        return clean;
     }
 
     static player() {

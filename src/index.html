@@ -44,15 +44,19 @@
             if (fresh) {
                 theme = "black";
                 document.documentElement.dataset.board = "walnut";
+                document.documentElement.dataset.accent = "honey";
             }
             document.documentElement.dataset.theme = theme;
             document.querySelector('meta[name="theme-color"]').content = bars[theme];
             // Customize's board, pieces, goal rows and fences, on top of the theme (js/customize.js).
             try {
                 const look = JSON.parse(localStorage.getItem("quoridorLook") || "{}");
-                for (const key of ["board", "pieces", "pieceStyle", "goals", "fences"]) {
+                for (const key of ["board", "pieces", "pieceStyle", "goals", "fences", "accent"]) {
                     if (/^[a-z]+$/.test(look[key] || "")) document.documentElement.dataset[key] = look[key];
                 }
+                // Looks saved before the Accent row (12/5) get their preset's accent, so Walnut stays Walnut.
+                const byBoard = {walnut: "honey", maple: "amber", felt: "cream", slate: "sky"};
+                if (!look.accent && byBoard[look.board]) document.documentElement.dataset.accent = byBoard[look.board];
             } catch (e) { /* storage blocked or bad JSON: the theme's own look */ }
         })();
     </script>
@@ -284,6 +288,8 @@
                 <div class="swatches" id="look_goals" role="group" aria-label="Goal rows"></div></div>
                 <div class="look_part" data-part="fences"><div class="field_label">Your fences <span class="look_name" data-look-name="fences"></span></div>
                 <div class="swatches" id="look_fences" role="group" aria-label="Fence color"></div></div>
+                <div class="look_part" data-part="accent"><div class="field_label">Accent <span class="look_name" data-look-name="accent"></span></div>
+                <div class="swatches" id="look_accent" role="group" aria-label="Accent color"></div></div>
                 <p class="look_note" id="look_note" hidden>Crossed out: it would hide a pawn, a goal row or the fences.</p>
                 </div>
                 <div class="card_actions">
@@ -311,6 +317,8 @@
                     </section>
                     <section class="about_section" data-tab="settings">
                         <h3>Settings</h3>
+                        <!-- His ask, 2026-12-05: "an option for the player to set their name". The same key a tester link sets. -->
+                        <label class="setting_name"><span>Your name</span><input type="text" id="player_name_input" maxlength="30" autocomplete="nickname" spellcheck="false"></label>
                         <label class="setting"><input type="checkbox" id="share_games"> Send my games to the game's maker, to help make the bot better</label>
                         <p class="setting_note">No account is sent, only a random guest id made in this browser (<span id="guest_id"></span>).</p>
                         <p><button type="button" class="secondary_button" id="customize_button">Change the theme</button></p>

@@ -155,7 +155,7 @@ class Customize {
             else root.dataset[k] = state[k];
         }
         const css = getComputedStyle(root), colors = {};
-        for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined"]) {
+        for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined", "accent", "accent-text"]) {
             colors[name] = css.getPropertyValue("--" + name).trim();
         }
         if (own) {
@@ -228,6 +228,11 @@ class Customize {
         return lightOk && darkOk && pawnsDiffer && goalsOk && fencesOk;
     }
 
+    // An accent reads as a button (its text on it) and as a link or ring on the page.
+    static accentOk(c) {
+        return Customize.contrast(c.accent, c["accent-text"]) >= 4.5 && Customize.contrast(c.accent, c.bg) >= 3;
+    }
+
     renderParts() {
         const now = this.current();
         let blocked = false;
@@ -251,7 +256,7 @@ class Customize {
             box.replaceChildren();
             for (const [value, name] of field.options) {
                 const colors = this.probe({...now, [field.key]: value});
-                const ok = Customize.readable(colors), selected = now[field.key] === value;
+                const ok = field.key === "accent" ? Customize.accentOk(colors) : Customize.readable(colors), selected = now[field.key] === value;
                 const b = document.createElement("button");
                 b.type = "button";
                 b.classList.toggle("selected", selected);
@@ -316,6 +321,7 @@ class Customize {
         }
         if (key === "theme") return `<i style="background:${c.bg}"></i>`;
         if (key === "goals") return `<i style="background:${c["goal-light"]}"></i><i style="background:${c["goal-dark"]}"></i>`;
+        if (key === "accent") return `<i style="background:${c.accent}"></i>`;
         return `<i style="background:${c.wall};box-shadow:0 0 0 4px ${c.groove}"></i>`;
     }
 
@@ -324,6 +330,11 @@ class Customize {
             this.root.dataset.theme = value;
             document.querySelector('meta[name="theme-color"]').content = Customize.BACKGROUNDS[value];
             try { localStorage.setItem("quoridorTheme", value); } catch (e) { /* storage blocked */ }
+            // An accent that can't be read on the new background goes back to the theme's own.
+            if (this.root.dataset.accent && !Customize.accentOk(this.probe(this.current()))) {
+                delete this.root.dataset.accent;
+                this.save();
+            }
         } else {
             this.root.dataset[key] = value;
             this.save();
@@ -349,27 +360,27 @@ class Customize {
 
 // The theme's own look, as presets (a choice nobody saved shows as one of these).
 Customize.IMPLIED = {
-    dark: {board: "maple", pieces: "ivory", pieceStyle: "raised", goals: "honey", fences: "amber"},
-    light: {board: "paper", pieces: "ink", pieceStyle: "outlined", goals: "cream", fences: "terracotta"},
+    dark: {board: "maple", pieces: "ivory", pieceStyle: "raised", goals: "honey", fences: "amber", accent: "amber"},
+    light: {board: "paper", pieces: "ink", pieceStyle: "outlined", goals: "cream", fences: "terracotta", accent: "ink"},
 };
 // Presets: whole looks made of the parts below, each passing readable() (his ask, 2026-12-05). Maple and Paper are
 // the old Dark and Light defaults. He kept four of the first five (12/5: "Gallery i think we can drop") and asked for
 // Walnut in its place.
-Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences"];
+Customize.LOOK_KEYS = ["theme", "pieceStyle", "board", "pieces", "goals", "fences", "accent"];
 Customize.PRESETS = [
     // Walnut first: the look a new player starts on (his order and pick, 2026-12-05: "Walnut, Maple, Card table, Night,
     // Paper", "I'd like Walnut to be default for a new player"). Maple's look on the darker wood.
     {key: "walnut", name: "Walnut", note: "Walnut squares, amber fences",
-        look: {theme: "black", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber"}},
+        look: {theme: "black", pieceStyle: "raised", board: "walnut", pieces: "ivory", goals: "honey", fences: "amber", accent: "honey"}},
     {key: "maple", name: "Maple", note: "Maple squares, amber fences",
-        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber"}},
+        look: {theme: "dark", pieceStyle: "raised", board: "maple", pieces: "ivory", goals: "honey", fences: "amber", accent: "amber"}},
     {key: "cardtable", name: "Card table", note: "Green felt, ruby pieces",
-        look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "moss", fences: "amber"}},
+        look: {theme: "navy", pieceStyle: "raised", board: "felt", pieces: "ruby", goals: "moss", fences: "amber", accent: "cream"}},
     {key: "night", name: "Night", note: "Slate and navy, crimson fences",
-        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson"}},
+        look: {theme: "navy", pieceStyle: "raised", board: "slate", pieces: "navy", goals: "sky", fences: "crimson", accent: "sky"}},
     // The one light page goes last, its tile in light colors (his ask, 2026-12-05: "make it obvious that one is light mode").
     {key: "paper", name: "Paper", note: "Ink on warm paper",
-        look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta"}},
+        look: {theme: "light", pieceStyle: "outlined", board: "paper", pieces: "ink", goals: "cream", fences: "terracotta", accent: "ink"}},
 ];
 // The page's background, which also picks dark or light text (his ask, 2026-12-05: "can you make an option to customize
 // the background? Like maybe the light one, dark blue, black"). "dark" is the charcoal the app always had. The colors
@@ -382,4 +393,5 @@ Customize.FIELDS = [
     {key: "pieces", swatch: true, options: [["ivory", "Ivory and ebony"], ["ink", "White and ink"], ["ruby", "Cream and ruby"], ["navy", "Mist and navy"], ["jade", "Mist and jade"]]},
     {key: "goals", swatch: true, options: [["honey", "Honey"], ["cream", "Cream"], ["rose", "Rose"], ["sky", "Sky"], ["mint", "Mint"], ["moss", "Moss"]]},
     {key: "fences", swatch: true, options: [["amber", "Amber"], ["terracotta", "Terracotta"], ["ink", "Ink"], ["cobalt", "Cobalt"], ["crimson", "Crimson"], ["ivory", "Ivory"]]},
+    {key: "accent", swatch: true, options: [["honey", "Honey"], ["amber", "Amber"], ["cream", "Cream"], ["sage", "Sage"], ["sky", "Sky"], ["ink", "Ink"]]},
 ];

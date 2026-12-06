@@ -35,6 +35,12 @@ A reload fixed it, and it didn't come back.
 **A tap once landed on the wrong About tab after the page resized mid-session.** One report, no steps.
 - Source: the fresh-visitor test of 0.17.101, 12/5, finding 7. Not reproduced.
 
+**An edited featured map shows twice on the Public tab.** His 7 public maps are built into the app (maps.js
+FEATURED), and identical server copies are merged away. If he edits one, his edited copy is a different map, so it
+shows as its own public entry next to the built-in one until the built-in copy is updated in the code.
+- Source: the coordinator's brief, 2026-12-05.
+- Fix idea: give featured maps fixed ids and let the server copy replace the built-in one.
+
 **There are no accounts.** A player is a random guest id kept in one browser. Clearing site data or switching
 devices makes a new player, and games don't follow. Guest profiles part 1 is open in docs/ui-asks.md.
 

@@ -5,6 +5,16 @@ The version shows in the app's About box. Every version stays in git history, an
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
 
+## 0.17.111 (2026-12-05 7:46 PM)
+
+- **Featured maps are Jason's 7.** The Public list now shows Circle, Barriers, Diagonal, Corner run, Soccer,
+  Crossroads and Chaos, in that order, and they all fit on one phone screen.
+- **Cleaner map rows.** Thumbnails sit in a fixed column so the names line up. In My maps, each map says Public or
+  Private in small text under its name, and a tap flips it. In Public, maps you already have say "In My maps".
+- **Accent color.** Fine-tune has a new Accent row for the main buttons and highlights. Each look has its own:
+  Walnut uses a softer honey, Maple keeps amber. Accents that would make button text hard to read are crossed out.
+- **Your name.** About > Settings has a "Your name" field. Games show it in place of "You".
+
 ## 0.17.110 (2026-12-05 7:21 PM)
 
 - **Goal squares stand out from the board.** On the default Walnut look, the near goal row was almost the same

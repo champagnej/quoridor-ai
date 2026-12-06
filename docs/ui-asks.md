@@ -16,6 +16,11 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Public maps: his 7 in his order, fit one screen, "In My maps" under the name with no dot | shipped v0.17.111 | an edited featured map shows twice (docs/known-limits.md) |
+| Maps list: say Public somewhere small, names aligned | shipped v0.17.111 (Public/Private under the name, tap flips it) | none |
+| Accent color customizable ("it just feels a bit off") | shipped v0.17.111 (Walnut now honey; before/after shots sent) | his call on honey vs amber |
+| Let the player set their name | shipped v0.17.111 (About > Settings, shown in games) | none |
+| Goal colors stand out (coordinator's fix) | shipped v0.17.110 | check Night sky vs the ivory pawn (1.14) |
 | How to play: drop the losing version after his pick | shipped v0.17.109 | none |
 | Unexplained controls: Casual/Competitive, Head start, Fences, Zen, Abort→Resign (fresh-visitor test 6) | shipped v0.17.108 (How to play lines plus hover notes; nothing added to the screens; Challenge stays a surprise) | none |
 | Games list shows a bare code like "r5f1" (fresh-visitor test 7) | shipped v0.17.108 ("Game r5f1") | the mid-session resize tap is in docs/known-limits.md |

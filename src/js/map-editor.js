@@ -689,12 +689,8 @@ class MapEditor {
                 this.closeList();
             // Your own maps can be edited from here too (2026-12-05), since his public map is where he looks for it. Someone
             // else's is edited as a copy, kept private until you switch it (coordinator's brief, 2026-12-05).
-            }, mine ? () => this.edit(mine.id, mine.map) : () => this.edit(null, map, true), map, mine ? "Edit" : "Edit a copy");
-            if (mine) {
-                const note = document.createElement("small");
-                note.textContent = mine.private ? " · in My maps (private)" : " · in My maps";
-                row.querySelector(".map_list_name").appendChild(note);
-            }
+            }, mine ? () => this.edit(mine.id, mine.map) : () => this.edit(null, map, true), map, mine ? "Edit" : "Edit a copy",
+            mine ? "In My maps" : null);
             rows.appendChild(row);
         }
     }
@@ -787,7 +783,7 @@ class MapEditor {
             // Play is the usual tap. Edit opens the editor, which holds Share and Delete too (his ask, 2026-12-03), and
             // Save writes over the map, keeping its id, so its public copy updates in place too.
             const edit = this.saved.some(item => item.id === id) ? () => this.edit(id, map) : null;
-            rows.appendChild(this.row(map, play, edit, id === null ? {} : map));
+            rows.appendChild(this.row(map, play, edit, id === null ? {} : map, "Edit", this.privacyFlip(id)));
         }
         if (this.list.hidden) {
             this.main.hidden = true;
@@ -796,7 +792,28 @@ class MapEditor {
         }
     }
 
-    row(map, play, edit = null, picture = map, editLabel = "Edit") {
+    // "Public" or "Private" under a map's name in My maps; a tap flips it and publishes (his asks, 2026-12-05: "these should
+    // also say public somewhere small", so he can sort his maps without opening each one).
+    privacyFlip(id) {
+        const button = document.createElement("button"), item = this.saved.find(entry => entry.id === id);
+        button.type = "button";
+        button.className = "map_privacy_flip";
+        const show = () => {
+            button.textContent = item.private ? "Private" : "Public";
+            button.setAttribute("aria-label", (item.private ? "Private" : "Public") + ": tap to make it " + (item.private ? "public" : "private"));
+        };
+        show();
+        button.onclick = e => {
+            e.stopPropagation();
+            if (item.private) delete item.private;
+            else item.private = true;
+            show();
+            this.persist();
+        };
+        return button;
+    }
+
+    row(map, play, edit = null, picture = map, editLabel = "Edit", note = null) {
         const row = document.createElement("div"), name = document.createElement("div");
         row.className = "map_list_row";
         // Pointing at a row (or tabbing to it) shows that map on the big board; leaving the list puts the picked
@@ -805,9 +822,23 @@ class MapEditor {
         const preview = () => { if (MapEditor.canHover()) this.view.previewMap(Object.keys(row.picture).length ? row.picture : null); };
         row.addEventListener("mouseenter", preview);
         row.addEventListener("focusin", preview);
-        row.appendChild(MapEditor.thumbnail(picture));
+        // A fixed box, so every name starts in the same column however narrow the map (his screenshot, 2026-12-05).
+        const thumb = document.createElement("div");
+        thumb.className = "map_thumb_box";
+        thumb.appendChild(MapEditor.thumbnail(picture, 56));
+        row.appendChild(thumb);
+        // The name on line 1; Public / Private or "In My maps" on a small line under it (his ask: "on the line below").
         name.className = "map_list_name";
-        name.textContent = map.name;
+        const title = document.createElement("span");
+        title.className = "map_list_title";
+        title.textContent = map.name;
+        name.appendChild(title);
+        if (note) {
+            const sub = typeof note === "string" ? document.createElement("small") : note;
+            if (typeof note === "string") sub.textContent = note;
+            sub.classList.add("map_list_sub");
+            name.appendChild(sub);
+        }
         row.appendChild(name);
         const actions = document.createElement("div");
         actions.className = "map_list_actions";

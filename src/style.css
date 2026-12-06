@@ -193,6 +193,14 @@
 :root[data-fences="cobalt"]     { --wall: #3d6fd0; }
 :root[data-fences="crimson"]    { --wall: #d1342c; }
 :root[data-fences="ivory"]      { --wall: #f5efe2; }
+/* Accent: the slider pills, the main buttons, focus rings and dots (his ask, 2026-12-05: "the theme is black and
+   yellow/orangish kinda... can you make that customizable?"). After the themes, so it wins over a theme's own. */
+:root[data-accent="amber"] { --accent: #e9a23b; --accent-text: #1c1306; }
+:root[data-accent="honey"] { --accent: #d8b878; --accent-text: #1c1609; }
+:root[data-accent="cream"] { --accent: #e9dfc8; --accent-text: #1c1a14; }
+:root[data-accent="sage"]  { --accent: #a9c79b; --accent-text: #102010; }
+:root[data-accent="sky"]   { --accent: #9fc3e6; --accent-text: #0b1724; }
+:root[data-accent="ink"]   { --accent: #1c1b19; --accent-text: #fdfcf9; }
 
 html { box-sizing: border-box; }
 *, *:before, *:after { box-sizing: inherit; }
@@ -320,7 +328,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 
 /* ---------- player strips ---------- */
 .player_panel { display: flex; align-items: center; gap: 8px; height: 36px; color: var(--muted); }
-.player_name { font-weight: 600; transition: color 0.2s; }
+.player_name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; transition: color 0.2s; }
 .player_panel.active .player_name { color: var(--text); }
 .player_panel.active div.pawn.symbol { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The bot's win chance is always shown while playing: it is how he spots a bot that misjudges a position. */
@@ -595,6 +603,7 @@ button.button.hidden, input.hidden { display: none; }
 .look_goals { grid-auto-flow: row; gap: 2px; }
 .look_goals i { width: 22px; height: 8px; border-radius: 2px; }
 .look_fences i { width: 22px; height: 5px; border-radius: 1px; }
+.look_accent i { width: 20px; height: 12px; border-radius: 6px; }
 /* Background: four small round swatches beside Pieces. */
 .look_backgrounds { gap: 6px; flex-wrap: nowrap; }
 .look_swatch.look_theme { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
@@ -642,25 +651,30 @@ button.button.hidden, input.hidden { display: none; }
 .card .map_import_status, .map_dialog .map_status, .map_page .map_status { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .map_import_status:empty, .map_status:empty { display: none; }
 .map_page h2 { margin-bottom: 12px; }
-#map_rows { max-height: min(56svh, 520px); overflow: auto; }
+/* Seven maps fit on one screen (his ask, 2026-12-05: "try to make them fit on one page if possible"). */
+#map_rows { max-height: min(66svh, 580px); overflow: auto; }
 .map_list_row {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
     column-gap: 12px;
     align-items: center;
-    padding: 10px 8px;
+    padding: 6px 8px;
     border-bottom: 1px solid var(--line);
 }
+.map_thumb_box { width: 56px; height: 56px; display: grid; place-items: center; }
 /* On a computer, the row under the pointer is the map shown on the big board. */
 @media (hover: hover) and (pointer: fine) {
     .map_list_row:is(:hover, :focus-within) { border-radius: 12px; border-bottom-color: transparent; background: var(--surface-2); }
 }
 .map_thumb { border-radius: 4px; }
-.map_list_name { font-weight: 600; overflow-wrap: anywhere; }
-.map_list_name small { font-weight: 400; color: var(--muted); }
+.map_list_name { display: grid; justify-items: start; min-width: 0; font-weight: 600; }
+.map_list_title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map_list_sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+.map_privacy_flip { margin: -6px -6px -6px; padding: 6px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 400; color: var(--muted);
+    text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
 .map_list_actions { display: flex; gap: 4px; }
-.map_list_row .map_list_actions button { height: 36px; min-width: 44px; }
-.map_list_row .map_list_actions button:first-child { padding: 0 16px; background: var(--accent); color: var(--accent-text); }
+.map_list_row .map_list_actions button { height: 40px; min-width: 44px; padding: 0 8px; }
+.map_list_row .map_list_actions button:first-child { padding: 0 14px; background: var(--accent); color: var(--accent-text); }
 .map_list_row .map_list_actions button:not(:first-child) { background: none; }
 .map_list_empty { margin: 16px 0; font-size: 13px; color: var(--muted); }
 /* The map the page was opened for. */
@@ -995,6 +1009,9 @@ dialog.map_dialog {
 #versions_more[open] summary { margin-bottom: 4px; }
 p.setting_note { font-size: 13px; color: var(--muted); margin: 4px 0 12px 26px; }
 label.setting { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.setting_name { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.setting_name input { flex: 1; min-width: 0; max-width: 240px; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font: inherit; }
 .sheet .small, .small { font-size: 13px; color: var(--muted); }
 button.close { position: absolute; top: 16px; right: 16px; width: 36px; height: 36px; border: none; border-radius: 50%; background: var(--surface-2); font-size: 20px; line-height: 1; color: var(--muted); }
 span.no_wrap { white-space: nowrap; }

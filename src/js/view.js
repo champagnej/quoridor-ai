@@ -214,6 +214,13 @@ class View {
         this.htmlAboutBox.onclick = (e) => { if (e.target === this.htmlAboutBox) closeAbout(); };
         document.getElementById("export_games_button").onclick = () => GameRecorder.exportAll();
         // Sending games (his ask, 2026-12-01): on by default, like the local server always was.
+        // Your name (About > Settings): saved as you type, cleaned like a tester link's, shown in place of "You".
+        const nameInput = document.getElementById("player_name_input");
+        nameInput.placeholder = "Guest " + GameRecorder.guest().slice(0, 4);
+        nameInput.value = GameRecorder.player() || "";
+        const showName = () => { document.querySelector(".player_panel.bottom .player_name").textContent = GameRecorder.player() || "You"; };
+        nameInput.addEventListener("input", () => { GameRecorder.setPlayer(nameInput.value); showName(); });
+        nameInput.addEventListener("change", () => { nameInput.value = GameRecorder.setPlayer(nameInput.value); showName(); });
         const share = document.getElementById("share_games");
         share.checked = GameRecorder.sharing();
         share.onchange = () => GameRecorder.setSharing(share.checked);
@@ -335,7 +342,7 @@ class View {
             this.htmlWallNum["pawn" + pawnIndex] = strip.querySelector(".wall_num");
         });
         strips[0].querySelector(".player_name").textContent = game ? this.gameLevel + " AI" : "AI";
-        strips[1].querySelector(".player_name").textContent = "You";
+        strips[1].querySelector(".player_name").textContent = GameRecorder.player() || "You";
 
         // Goal colors follow the pawns when you change which one moves first.
         const humanIsLight = game && game.board.pawns[0].isHumanSide;

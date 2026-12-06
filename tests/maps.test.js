@@ -16,9 +16,14 @@ const { Game } = ctx;
 global.Game = Game;
 const M = require("../src/js/maps.js");
 // The four original starters in their old order (three are retired from the app but kept for tests and harness).
-const STARTERS = [...M.RETIRED, ...M.SAMPLES];
+// SAMPLES also holds his featured public maps (12/5), checked on their own below.
+const STARTERS = [...M.RETIRED, M.SAMPLES.find(m => m.name === "Corner run")];
 
 function rng(seed) { return () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296); }
+
+test("his featured maps come in his order", () => {
+    assert.deepEqual(M.SAMPLES.map(m => m.name), ["Circle", "Barriers", "Diagonal", "Corner run", "Soccer", "Crossroads", "Chaos"]);
+});
 
 test("starter maps and their turned-around versions are playable", () => {
     for (const m of M.SAMPLES) {
