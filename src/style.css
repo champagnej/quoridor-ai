@@ -1595,6 +1595,16 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .ht_rule .ht_board { width: 76px; height: 76px; }
 .ht_rule > div { min-width: 0; font-size: 14px; }
 #about_box[data-tab="howto"] .ht_section > h3:first-child { display: none; }
+/* A computer: How to play fits the window with no page scrollbar (his ask, 2026-12-05: "remove this scroll bar"). The
+   rows are tighter, and on a very short window the panel scrolls, not the page, with no bar showing. */
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .ht_list { gap: 8px 16px; }
+    .ht_rule .ht_board { width: 64px; height: 64px; }
+    .ht_section .ht_rule p { line-height: 1.35; }
+    .ht_pager { margin-top: 10px; }
+    .app:not(.analyzing) > #about_box { max-height: calc(100svh - 48px); overflow-y: auto; scrollbar-width: none; }
+    .app:not(.analyzing) > #about_box::-webkit-scrollbar { display: none; }
+}
 #about_box[data-tab="howto"] .about_section[data-tab="howto"] { display: block; }
 /* New game's link to the rules, and the first-visit welcome over the board preview. */
 .ng_head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
