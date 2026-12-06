@@ -23,7 +23,8 @@
 
 const Any = root.QEngineAny || (typeof require === "function" ? require("./engine-any.js") : null);
 const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8;
-const DEFAULT_CAP = 256 * 1024 * 1024;     // bytes of value tables
+const DEFAULT_CAP = 256 * 1024 * 1024;     // bytes of value tables (node)
+const BROWSER_CAP = 192 * 1024 * 1024;     // in the app: a phone tab should stay well under ~0.5 GB
 const MAX_DIST = 253;
 
 function decode(b) {
@@ -318,7 +319,13 @@ class MapSolution {
 
     // ---------- lookups ----------
     // The table is kept for one orientation of the map (see canonical()). These take a position as played, turn
-    // it to that orientation, and turn moves back.
+    // it to that orientation, and turn moves back. A solution answers in the orientation of the position it was made
+    // from; forStart(start) gives a view for a game that started from the other side.
+    forStart(start) {
+        const v = Object.create(this);
+        v.flip = MapSolution.canonical(start).flip;
+        return v;
+    }
     view(state) { return this.flip ? MapSolution.rotate(state) : state; }
     unview(move) { return this.flip ? MapSolution.rotateMove(this.frame.shape, move) : move; }
 
@@ -444,31 +451,21 @@ class MapSolution {
     }
 
     // ---------- storage ----------
-    // One ArrayBuffer: a small JSON header, then the layout keys, then the value bytes.
-    toBuffer() {
-        const L = this.layouts, header = JSON.stringify({v: 1, key: this.key, layouts: L.keys.length, bytes: this.bytes, ms: this.ms});
-        const head = new TextEncoder().encode(header);
-        const pad = (8 - ((4 + head.length) % 8)) % 8;
-        const out = new Uint8Array(4 + head.length + pad + 8 * L.keys.length + this.bytes);
-        new DataView(out.buffer).setUint32(0, head.length + pad, true);
-        out.set(head, 4);
-        out.fill(32, 4 + head.length, 4 + head.length + pad);
-        new Float64Array(out.buffer, 4 + head.length + pad, L.keys.length).set(L.keys);
-        out.set(this.values, 4 + head.length + pad + 8 * L.keys.length);
-        return out.buffer;
+    // A plain record (typed arrays, no copies) for IndexedDB: the layout keys and the value bytes.
+    toRecord() {
+        return {v: 1, key: this.key, layouts: Float64Array.from(this.layouts.keys), values: this.values, ms: this.ms, bytes: this.bytes};
     }
 
-    // Rebuilds a solution from toBuffer() output for the same root position. Layout masks are recomputed (cheap).
-    static fromBuffer(state, buffer, opts = {}) {
+    // Rebuilds a solution from toRecord() for any position of the same map. Layout masks are recomputed (cheap).
+    static fromRecord(state, record, opts = {}) {
         const sol = new MapSolution(state, opts);
-        const bytes = new Uint8Array(buffer), len = new DataView(buffer).getUint32(0, true);
-        const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + len)));
-        if (header.key !== sol.key) throw new Error("solution is for another map");
+        if (record.v !== 1 || record.key !== sol.key) throw new Error("solution is for another map");
         sol.enumerate();
-        const keys = new Float64Array(buffer, 4 + len, header.layouts);
-        if (keys.length !== sol.layouts.keys.length || keys.some((k, i) => k !== sol.layouts.keys[i])) throw new Error("layout list differs");
-        sol.values = bytes.subarray(4 + len + 8 * header.layouts);
-        sol.ms = header.ms;
+        const keys = sol.layouts.keys;
+        if (record.layouts.length !== keys.length || record.layouts.some((k, i) => k !== keys[i])) throw new Error("layout list differs");
+        if (record.values.length !== sol.bytes) throw new Error("table size differs");
+        sol.values = record.values;
+        sol.ms = record.ms;
         sol.solved = true;
         return sol;
     }
@@ -483,6 +480,65 @@ class MapSolution {
     }
     // The cache key for a position's map (the same for both orientations and any head start).
     static keyFor(state) { return MapSolution.canonical(state).key; }
+}
+
+// ---------- browser cache (IndexedDB) ----------
+// "tables" holds each solved map's record, "info" a small summary per map (size, time, and who wins from the
+// starts seen so far), so the new-game card can say a map is solved without loading its table.
+const Store = {
+    db: null,
+    open() {
+        if (!this.db) this.db = new Promise((resolve, reject) => {
+            const req = indexedDB.open("quoridorSolved", 1);
+            req.onupgradeneeded = () => { req.result.createObjectStore("tables"); req.result.createObjectStore("info"); };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+        return this.db;
+    },
+    async run(name, mode, fn) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(name, mode), req = fn(tx.objectStore(name));
+            tx.oncomplete = () => resolve(req.result);
+            tx.onerror = tx.onabort = () => reject(tx.error);
+        });
+    },
+    get(name, key) { return this.run(name, "readonly", store => store.get(key)); },
+    put(name, key, value) { return this.run(name, "readwrite", store => store.put(value, key)); },
+};
+
+// Who wins from this start (pawn squares, head start, side to move), in the table's orientation.
+function startKey(s) { return `${s.pos[0]},${s.pos[1]},${s.extra[0]},${s.extra[1]},${s.toMove}`; }
+
+async function loadSolution(state, opts = {}) {
+    const record = await Store.get("tables", MapSolution.keyFor(state));
+    return record ? MapSolution.fromRecord(state, record, opts) : null;
+}
+
+async function saveSolution(sol) {
+    await Store.put("tables", sol.key, sol.toRecord());
+    const info = await Store.get("info", sol.key) || {key: sol.key, bytes: sol.bytes, ms: sol.ms, layouts: sol.layouts.keys.length, starts: {}};
+    await Store.put("info", sol.key, info);
+    return info;
+}
+
+// Records who wins from a start, for the card. Returns the result.
+async function noteStart(sol, state) {
+    const r = sol.probe(state), info = await Store.get("info", sol.key);
+    if (info && r) {
+        info.starts[startKey(sol.view(state))] = r;
+        await Store.put("info", sol.key, info);
+    }
+    return r;
+}
+
+// The card's view of a start: {solved: info, result} or null. Never loads the table.
+async function solvedInfo(state) {
+    const canon = MapSolution.canonical(state), info = await Store.get("info", canon.key);
+    if (!info) return null;
+    const s = canon.flip ? MapSolution.rotate(state) : state;
+    return {info, result: info.starts[startKey(s)] || null};
 }
 
 function compareResults(a, b) {
@@ -502,7 +558,7 @@ function closeInto(open, shape, id) {
     open[a] &= ~forward; open[b] &= ~forward; open[c] &= ~back; open[d] &= ~back;
 }
 
-const api = {MapSolution, decode, compareResults, DEFAULT_CAP};
+const api = {MapSolution, decode, compareResults, DEFAULT_CAP, BROWSER_CAP, Store, loadSolution, saveSolution, noteStart, solvedInfo};
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 else root.QSolveMap = api;
 })(typeof self !== "undefined" ? self : globalThis);
