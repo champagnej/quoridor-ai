@@ -203,20 +203,28 @@ class GameRecorder {
         this.save();
     }
 
-    // Only the game a reload picks up can still be going (his ask, 2026-12-05: "make sure it ends all these games...
-    // no game should be in progress currently"). Every other unfinished game, left by a closed tab or an old reload,
-    // is closed as aborted. The newest game is kept only if it has moves, since that is the one index.html resumes.
     static isLocal(record) { return !!record.type?.startsWith("local-"); }
+
+    static requiresLabs(record) {
+        return !!record.online || record.level === "perfect" || GameRecorder.isLocal(record);
+    }
+
+    static canOpen(record, labs) { return labs || !GameRecorder.requiresLabs(record); }
+
+    // Keep the newest unfinished game with moves in each set, since switching Labs can change which games are shown.
+    // Older unfinished games are closed as aborted.
 
     static closeStale(labs = true) {
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
-            const eligible = Object.values(all).filter(r => labs || !GameRecorder.isLocal(r));
-            const newest = eligible.sort((a, b) => String(b.started).localeCompare(String(a.started)))[0];
+            const eligible = Object.values(all).filter(r => GameRecorder.canOpen(r, labs))
+                .sort((a, b) => String(b.started).localeCompare(String(a.started)));
+            const newestPublic = eligible.find(r => !GameRecorder.requiresLabs(r));
+            const newestLabs = eligible.find(r => GameRecorder.requiresLabs(r));
             let n = 0;
             for (const r of eligible) {
                 if (r.result || r.resigned || r.aborted || r.online) continue;  // an online game goes on until the server ends it
-                if (r === newest && r.moves?.length) continue;
+                if ((r === newestPublic || r === newestLabs) && r.moves?.length) continue;
                 Object.assign(r, {aborted: true, autoClosed: true, sent: false, updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
                 n++;
             }

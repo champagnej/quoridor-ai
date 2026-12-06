@@ -723,7 +723,7 @@
         // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
         // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
         try {
-            const latest = Object.values(GameRecorder.savedGames()).filter(r => controller.view.labs || !GameRecorder.isLocal(r))
+            const latest = Object.values(GameRecorder.savedGames()).filter(r => GameRecorder.canOpen(r, controller.view.labs))
                 .sort((a, b) => b.started.localeCompare(a.started))[0];
             if (onlineLink) controller.view.online.join(onlineLink);
             else if (latest && !latest.result && !latest.resigned && !latest.aborted && (latest.moves.length || latest.online)) controller.view.resumeGame(latest);

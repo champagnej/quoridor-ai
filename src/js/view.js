@@ -884,11 +884,13 @@ class View {
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
     resumeGame(record) {
+        if (!GameRecorder.canOpen(record, this.labs)) return;
         if (record.online && this.online) { this.online.resume(record.online.id); return; }
         this.showSavedGame(record);
     }
 
     showSavedGame(record) {
+        if (!GameRecorder.canOpen(record, this.labs)) return;
         for (const box of [this.htmlAboutBox, this.htmlNewGameBox, this.htmlResultBox]) box.classList.add("hidden");
         View.removePreviousFadeInoutBox();
         this.resultShownAt = null;

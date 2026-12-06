@@ -280,3 +280,35 @@ test("Labs local modes work on a phone and two-player Analysis shows win chances
         server.close();
     }
 });
+
+test("disabling Labs leaves a Perfect game available for a later Labs visit", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await load(b, base + "?labs=1");
+        const id = await b.evaluate(`(() => {
+            GameRecorder.setSharing(false);
+            const recorder = new GameRecorder();
+            recorder.start("perfect", true, "Perfect", {human: 0, bot: 0}, QMaps.clean({size: 5}));
+            recorder.move("human", [[3, 2], null, null]);
+            recorder.move("bot", [[1, 2], null, null]);
+            return recorder.rec.id;
+        })()`);
+        const record = `GameRecorder.savedGames()[${JSON.stringify(id)}]`;
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate("controller.worker === null && controller.game === null"), true);
+        assert.equal(await b.evaluate(`${record}.aborted`), undefined);
+        assert.equal(await b.evaluate(`controller.view.resumeGame(${record}); controller.game === null`), true);
+        await load(b, base + "?labs=1");
+        assert.equal(await b.evaluate("controller.recorder.rec?.id"), id);
+        assert.equal(await b.evaluate("controller.numOfMCTSSimulations"), "perfect");
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});

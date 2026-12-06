@@ -101,7 +101,7 @@ class AnalysisBoard {
             }
         }
         if (this.positions) this.close();
-        if (GameRecorder.isLocal(record) && !this.view.labs) return;
+        if (!GameRecorder.canOpen(record, this.view.labs)) return;
         this.open(record, this.aboutButton);
         if (this.positions) this.jump(link.ply);
         if (record.shared) View.printNote(record.player ? "A game from " + record.player : "A shared game", "link_message_box");
@@ -111,7 +111,7 @@ class AnalysisBoard {
     // the game. Packing is async, so the clipboard gets a promise (ClipboardItem) to keep Safari's tap permission.
     async copyPositionLink() {
         const ply = this.ply, record = this.record;
-        const make = async () => location.origin + location.pathname + (GameRecorder.isLocal(record) ? "?labs=1" : "") + "#g="
+        const make = async () => location.origin + location.pathname + (GameRecorder.requiresLabs(record) ? "?labs=1" : "") + "#g="
             + await QAnalysis.packGame(record, GameRecorder.player()) + "&ply=" + ply;
         try {
             if (typeof ClipboardItem !== "undefined" && navigator.clipboard && navigator.clipboard.write) {
@@ -140,7 +140,7 @@ class AnalysisBoard {
     showSavedGames() {
         const list = document.getElementById("saved_games_list");
         list.replaceChildren();
-        const games = Object.values(GameRecorder.savedGames()).filter(record => this.view.labs || !GameRecorder.isLocal(record))
+        const games = Object.values(GameRecorder.savedGames()).filter(record => GameRecorder.canOpen(record, this.view.labs))
             .sort((a, b) => b.started.localeCompare(a.started));
         for (const record of games) {
             const button = document.createElement("button");
@@ -191,7 +191,7 @@ class AnalysisBoard {
     }
 
     open(record, returnFocus) {
-        if (GameRecorder.isLocal(record) && !this.view.labs) return;
+        if (!GameRecorder.canOpen(record, this.view.labs)) return;
         // No help during an online game: analysis opens once it is over.
         if (record.online && !record.result && !record.aborted) {
             View.printNote("Analysis opens when the online game is over.");
