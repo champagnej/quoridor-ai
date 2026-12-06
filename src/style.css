@@ -1257,7 +1257,7 @@ body.competitive :is(#undo_button, #redo_button) { display: none; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }
 .about_page .about_section > h3:first-child { margin-top: 0; }
 .about_page p { margin: 0 0 10px; }
-.about_tabs { grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; }
+.about_tabs { margin-bottom: 16px; }
 .about_section { display: none; }
 #saved_games_list { max-height: min(calc(100svh - 420px), 360px); }
 #about_box:is([data-tab="games"], [data-tab="settings"]) .about_section > h3:first-child { display: none; }

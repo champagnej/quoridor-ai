@@ -270,12 +270,9 @@
                 <div class="card">
                     <button type="button" id="about_close_button" class="close" aria-label="Close">&times;</button>
                     <h2 id="about_title">About</h2>
-                    <!-- Three short tabs instead of one long page (his round 3 pick, 2026-12-04). -->
-                    <div class="segmented about_tabs" role="group" aria-label="Section">
-                        <button type="button" data-tab="games">Games</button>
-                        <button type="button" data-tab="settings">Settings</button>
-                        <button type="button" data-tab="info">About</button>
-                    </div>
+                    <!-- Three short tabs instead of one long page (his round 3 pick, 2026-12-04), on the same sliding control as
+                         New game's (his ask, 2026-12-05: "this slider should be like the others"). -->
+                    <div class="about_tabs" id="about_tabs" aria-label="Section"></div>
                     <section class="about_section" data-tab="games">
                         <h3>Your games</h3>
                         <p>

@@ -3,6 +3,11 @@
 The version shows in the app's About box. Every version stays in git history, and each published one has a tag
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 
+## 0.17.99 (2026-12-05)
+
+- **About's Games / Settings / About switch slides like the others.** It uses the same sliding amber pill as Bot
+  level, Map and Rules, with the same drag, arrow keys and quick slide on a tap.
+
 ## 0.17.98 (2026-12-05)
 
 - **Challenge the bot: the card becomes Accept.** The first tap turns the same card, in the same spot and size, into
