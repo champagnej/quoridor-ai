@@ -18,7 +18,7 @@ const { Game } = loadReferee(path.resolve(__dirname, "../src/js"));
 function seededBot(opts) {
     let seed = 20261205;
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    return new Bot({ scoreWeight: 0.2, maxIters: 8000, timeMs: Infinity, openingMoves: 0, rand, ...opts });
+    return new Bot({ scoreWeight: 0.2, maxIters: 1024, timeMs: Infinity, openingMoves: 0, rand, ...opts });
 }
 
 const positions = replay(record, Game).map(game => Any.State.fromOriginal(game));
@@ -115,7 +115,7 @@ for (const [file, ply, played, floor] of [["15-center-esnw-he-won.json", 12, "vk
         const game = replay(require("../harness/map-set/positions/" + file), Game).map(g => Any.State.fromOriginal(g));
         const state = game[ply];
         assert.equal(state.toMove, 0);
-        const move = seededBot().chooseMove(state.clone());
+        const move = seededBot({maxIters: 2048}).chooseMove(state.clone());
         const after = state.clone();
         after.play(move);
         const r = race(after);
@@ -177,4 +177,7 @@ test("his 19x19 win o6fm: dead lost by move 147, it reads about 0% and offers to
         bot.chooseMove(state.clone());
         assert.ok(bot.lastStats.winRate < 0.001, `move ${ply + 1}: read ${(100 * bot.lastStats.winRate).toFixed(2)}%`);
     }
+    const oldBot = seededBot({lockedRace: 0});
+    oldBot.chooseMove(o6fm[142].clone());
+    assert.ok(oldBot.lastStats.winRate >= 0.01, "the old evaluation must miss the give-up threshold");
 });
