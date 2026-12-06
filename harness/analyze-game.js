@@ -18,12 +18,17 @@ const Game = vm.runInNewContext(source("game.js") + "\n" + source("ai.js") + "\n
 vm.runInNewContext(source("net-weights.js"), {self});
 const record = JSON.parse(fs.readFileSync(file, "utf8"));
 const positions = analysis.replay(record, Game);
+if (!positions[0].engineCompatible) {
+    console.error("This game can be replayed without bot scoring in the app.");
+    process.exit(1);
+}
+const moves = analysis.sideMoves(record, positions);
 let before;
 analysis.analyze(positions, searches, self.QNetWeights, ({ply, humanChance}) => {
     const played = record.moves[ply - 1];
     const by = played ? played.by : "-";
     const move = played ? analysis.notation(played.move, positions[0].size) : "-";
-    const mark = played ? analysis.mistakeMark(before, humanChance, by) : "";
+    const mark = played ? analysis.mistakeMark(before, humanChance, moves[ply - 1].by) : "";
     console.log(`${String(ply).padStart(2)}  ${by.padEnd(5)}  ${move.padEnd(3)}  ${(humanChance * 100).toFixed(1).padStart(5)}%  ${mark}`.trimEnd());
     before = humanChance;
 });

@@ -70,6 +70,7 @@
     <link rel="icon" href="meta/icons_512.png">
 
     <script src="js/game.js"></script>
+    <script src="js/game-four.js"></script>
     <script src="js/ai.js"></script>
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
@@ -109,10 +110,18 @@
             <button type="button" data-go="zen" title="Zen: just the board (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Zen</button>
         </nav>
 
+        <div class="player_row top">
         <div class="player_panel top">
             <div class="pawn pawn1 symbol"></div>
             <span class="player_name">AI</span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn1">10</span></span>
+        </div>
+
+        <div class="player_panel extra" id="player_blue" hidden>
+            <div class="pawn pawn3 symbol"></div>
+            <span class="player_name">Blue</span>
+            <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn3">5 fences</span></span>
+        </div>
         </div>
 
         <div id="board_table_container">
@@ -143,6 +152,7 @@
                         <h2>New game</h2>
                         <button type="button" class="ng_howto" id="ng_howto">How to play</button>
                     </div>
+                    <div id="ng_game_type" aria-label="Opponents" hidden></div>
                     <!-- One active game at a time (his call, 2026-12-05: "you either are playing a game or starting a new one"). -->
                     <div class="ng_group ng_level">
                         <div class="field_label" id="level_label">Bot level <span class="ng_lock" id="level_lock" hidden>· locked, the bot plays its best</span></div>
@@ -219,6 +229,12 @@
                     <div class="side_picker" id="side_picker" role="group" aria-label="Your pawn">
                         <button type="button" class="side_button" id="play_first"><span class="swatch light"></span><span>Play as White<small>moves first</small></span></button>
                         <button type="button" class="side_button" id="play_second"><span class="swatch dark"></span><span>Play as Black<small>moves second</small></span></button>
+                    </div>
+                    <div id="ng_local_actions" hidden>
+                        <label class="setting" id="ng_flip_setting"><input type="checkbox" id="ng_flip"> Flip board each turn</label>
+                        <label class="setting" id="ng_hill_setting"><input type="checkbox" id="ng_hill"> King of the Hill</label>
+                        <p class="ng_hint" id="ng_four_rules" hidden></p>
+                        <button type="button" class="primary_button" id="play_local">Start game</button>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->
@@ -358,11 +374,19 @@
                 </div>
             </div>
 
+        <div class="player_row bottom">
         <div class="player_panel bottom">
             <div class="pawn pawn0 symbol"></div>
             <span class="player_name">You</span>
             <button type="button" class="win_chance hidden" id="win_chance" title="The bot's estimate of your chance to win"></button>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn0">10</span></span>
+        </div>
+
+        <div class="player_panel extra" id="player_green" hidden>
+            <div class="pawn pawn2 symbol"></div>
+            <span class="player_name">Green</span>
+            <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn2">5 fences</span></span>
+        </div>
         </div>
 
         <button type="button" class="zen_exit" id="zen_exit" title="Leave Zen (Z or Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Leave Zen</button>
@@ -663,7 +687,8 @@
         // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
         // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
         try {
-            const latest = Object.values(GameRecorder.savedGames()).sort((a, b) => b.started.localeCompare(a.started))[0];
+            const latest = Object.values(GameRecorder.savedGames()).filter(r => controller.view.labs || !GameRecorder.isLocal(r))
+                .sort((a, b) => b.started.localeCompare(a.started))[0];
             if (latest && !latest.result && !latest.resigned && !latest.aborted && latest.moves.length) controller.view.resumeGame(latest);
         } catch (e) { /* start as usual */ }
         // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.

@@ -14,6 +14,7 @@ const urlsToCache = [
     './',
     './style.css',
     './js/game.js',
+    './js/game-four.js',
     './js/maps.js',
     './js/map-editor.js',
     './js/ai.js',

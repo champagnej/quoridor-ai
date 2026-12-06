@@ -203,7 +203,7 @@ class MapEditor {
         for (const button of this.tools) button.onclick = () => this.selectTool(button.dataset.tool);
         this.saveButton.onclick = () => this.save();
         this.playButton.onclick = () => {
-            if (this.save()) view.startNewGame(view.humanFirst ?? true, view.numOfMCTSSimulations);
+            if (this.save()) view.playSelectedMap();
         };
         this.shareButton.onclick = () => this.share(this.editedMap(), this.editor);
         document.getElementById("map_cancel").onclick = () => this.editor.close();
@@ -686,6 +686,7 @@ class MapEditor {
         for (const map of shown) {
             const mine = this.saved[QMaps.findIdentical(this.saved.map(item => item.map), map)];
             const row = this.row(map, () => {
+                if (this.view.setupType === "local-four") this.view.selectGameType("local-two");
                 if (mine) this.select(mine.id);
                 else {
                     const id = this.keep(map);
@@ -786,6 +787,7 @@ class MapEditor {
         if (tab === "public") this.showPublic(rows);
         else for (const {id, map} of this.saved) {
             const play = () => {
+                if (this.view.setupType === "local-four") this.view.selectGameType("local-two");
                 this.select(id);
                 this.closeList();
             };
