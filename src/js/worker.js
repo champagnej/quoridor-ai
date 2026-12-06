@@ -56,11 +56,11 @@ importScripts('net-weights.js');
 // (5.6 vs 7.2 steps), and it placed fewer walls that did nothing (264 vs 332). Weight 0.1 won 227/399. The lower
 // levels keep plain win chances so their calibration holds.
 const LEVELS = {
-    2500: {maxIters: 120, timeMs: 100, openingMoves: 3},
-    7500: {maxIters: 320, timeMs: 100, openingMoves: 3},
-    20000: {maxIters: 7000, timeMs: 250, openingMoves: 3},
-    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, waitingPlay: 1, openingMoves: 3},
-    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, bigMaxTimeMs: 10000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4},
+    2500: {maxIters: 120, timeMs: 100, openingMoves: 3, variety: 1},
+    7500: {maxIters: 320, timeMs: 100, openingMoves: 3, variety: 1},
+    20000: {maxIters: 7000, timeMs: 250, openingMoves: 3, variety: 1},
+    60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, variety: 1},
+    expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, bigMaxTimeMs: 10000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4, variety: 1},
 };
 const PONDER_SLICE_MS = 40; // pondering yields this often, so your move is picked up within ~40 ms
 const MIN_MOVE_MS = 100; // a reply that lands instantly feels like a glitch
