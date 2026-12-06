@@ -68,8 +68,11 @@ function present(row, guest, now) {
     };
     if (row.kind === "live") {
         out.clocks = [row.clock_w, row.clock_b];
-        // The mover's time as of now. Before each side's first move the clocks stand still.
-        if (row.status === "playing" && out.moves.length >= freePlies(row)) out.clocks[row.turn] = Math.max(0, out.clocks[row.turn] - (now - row.turn_started));
+        out.openingDeadline = null;
+        if (row.status === "playing") {
+            if (out.moves.length < freePlies(row)) out.openingDeadline = row.turn_started + FIRST_MOVE_MS;
+            else out.clocks[row.turn] = Math.max(0, out.clocks[row.turn] - (now - row.turn_started));
+        }
     }
     return out;
 }

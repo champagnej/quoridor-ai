@@ -216,17 +216,26 @@ class OnlineGames {
     clockText(seat) {
         const s = this.s;
         if (!s || s.status !== "playing") return s?.kind === "live" ? this.fmt(s.clocks[seat]) : "";
-        if (s.kind === "live") return this.fmt(this.remaining(seat));
+        if (s.kind === "live") {
+            if (s.turn === seat && s.openingDeadline != null) return this.fmt(this.timeToMove(seat)) + " to move";
+            return this.fmt(this.remaining(seat));
+        }
         return s.turn === seat ? this.fmtDays(s.deadline - this.serverNow()) : "";
     }
 
     serverNow() { return this.s.now + (Date.now() - this.receivedAt); }
 
-    // Milliseconds left on a live clock: the side to move is counting down once both sides have moved.
+    // The main clock stays at its base time during the opening moves.
     remaining(seat) {
         const s = this.s, base = s.clocks[seat];
-        if (s.status !== "playing" || s.moves.length < 2 || s.turn !== seat) return base;
+        if (s.status !== "playing" || s.openingDeadline != null || s.turn !== seat) return base;
         return Math.max(0, base - (Date.now() - this.receivedAt));
+    }
+
+    timeToMove(seat) {
+        const s = this.s;
+        if (s.turn === seat && s.openingDeadline != null) return Math.max(0, s.openingDeadline - this.serverNow());
+        return this.remaining(seat);
     }
 
     fmt(ms) {
@@ -258,7 +267,7 @@ class OnlineGames {
             const text = this.clockText(Number(seat));
             if (el.textContent !== text) el.textContent = text;
             el.classList.toggle("running", this.playing && this.s.turn === Number(seat));
-            el.classList.toggle("low", this.s.kind === "live" && this.playing && this.remaining(Number(seat)) < 20000);
+            el.classList.toggle("low", this.s.kind === "live" && this.playing && this.s.turn === Number(seat) && this.timeToMove(Number(seat)) < 20000);
         }
     }
 
@@ -274,7 +283,7 @@ class OnlineGames {
     tick() {
         if (!this.s) return;
         this.paint();
-        if (this.s.kind === "live" && this.playing && this.s.moves.length >= 2 && this.remaining(this.s.turn) <= 0 && !this.busy) {
+        if (this.s.kind === "live" && this.playing && this.timeToMove(this.s.turn) <= 0 && !this.busy) {
             this.schedule(0);
         }
     }
