@@ -21,6 +21,7 @@
 const fs = require("fs"), path = require("path"), os = require("os");
 const { loadMap, loadReferee, startingGame } = require("./map-start.js");
 const {isLegal} = require("./match.js");
+const {opening} = require("./match-opening.js");
 const [repo, first, count, out] = process.argv.slice(2);
 const dir = path.resolve(repo, "src", "js");
 try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* ignore */ }
@@ -64,38 +65,10 @@ for (const t of [0, 1]) {
     openingStart.wallsLeft[t] = Math.min(NEW_FENCES ?? start.wallsLeft[t], OLD_FENCES ?? start.wallsLeft[t]);
 }
 const scale = (o, K) => { const r = Object.assign({}, o); for (const k of ["timeMs", "coldTimeMs", "ponderMs", "maxTimeMs", "marginMaxMs"]) if (r[k]) r[k] = r[k] / K; if (!r.marginMaxMs) r.marginMaxMs = 300 / K; return r; };
-function rng(seed) { return () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296); }
-function randomFence(s, r) {
-    if (s.wallsLeft[s.turn & 1] <= 0) return null;
-    // Keep the seeded openings and fall back to a scan on maps with few or no legal slots.
-    for (let n = 0; n < wallCount; n++) {
-        const m = H0 + ((r() * wallCount) | 0);
-        if (s.canPlay(m)) return m;
-    }
-    const legal = [];
-    for (let m = H0; m < H0 + wallCount; m++) if (s.canPlay(m)) legal.push(m);
-    return legal.length ? legal[(r() * legal.length) | 0] : null;
-}
-function opening(i) {
-    const r = rng(1000 + i), s = openingStart.clone(), buf = new Int32Array(8);
-    const moves = [];
-    for (let k = 0; k < 6; k++) {
-        let m = r() < 0.6 ? null : randomFence(s, r);
-        if (m === null) {
-            const n = s.pawnMoves(buf);
-            let choices = 0;
-            for (let j = 0; j < n; j++) if (!s.isGoal(s.toMove, buf[j])) buf[choices++] = buf[j];
-            if (choices === 0) break;
-            m = buf[(r() * choices) | 0];
-        }
-        moves.push(m); s.play(m);
-    }
-    return {state: s, moves};
-}
 const noMove = new Int16Array(8);
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 for (let i = +first; i < +first + +count; i++) {
-    const opened = opening(i);
+    const opened = opening(openingStart, Q, i);
     for (const newFirst of [0, 1]) {
         const s = opened.state.clone(), game = Game.clone(base);
         for (const t of [0, 1]) game.board.pawns[t].numberOfLeftWalls = openingStart.wallsLeft[t];
