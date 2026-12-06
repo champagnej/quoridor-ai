@@ -44,21 +44,26 @@ function mistakeMark(before, after, by) {
     return "";
 }
 
-// How much each move gave away (his words, 2026-12-04: "a blunder means another move played is significantly better").
-// It compares the played move with the best move from the same search of the same position, so a lost position
-// doesn't pin its loss on whichever move came last. The played move's chance is its own line when the search kept
-// one, else the search of the position after it. results[i] is the search of position i; moves[i] is played from it.
+const sameMove = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const lostPoints = (best, played, by) => Math.max(0, (by === "human" ? best - played : played - best) * 100);
+
+// Each chance is already measured for the human, even after the turn changes.
+function moveLoss(before, after, {by, move}) {
+    if (sameMove(before.bestMove, move)) return 0;
+    if (before.solved) {
+        const exact = before.lines?.find(line => sameMove(line.moves[0], move));
+        if (exact) return lostPoints(before.humanChance, exact.humanChance, by);
+    }
+    if (!after || !!before.solved !== !!after.solved) return undefined;
+    return lostPoints(before.humanChance, after.humanChance, by);
+}
+
+// A whole-game pass supplies the grade from its own depth, even while the graph mixes quick and deep scores.
 function losses(results, moves) {
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    return moves.map(({by, move}, i) => {
-        const result = results[i];
-        if (!result) return undefined;
-        const line = result.lines?.find(l => same(l.moves[0], move));
-        const played = same(result.bestMove, move) ? result.humanChance : line ? line.humanChance : results[i + 1]?.humanChance;
-        // An exact verdict after the move against a search guess before it compares two different depths, so skip it.
-        if (!line && !same(result.bestMove, move) && results[i + 1]?.solved && !result.solved) return undefined;
-        if (played === undefined) return undefined;
-        return Math.max(0, (by === "human" ? result.humanChance - played : played - result.humanChance) * 100);
+    return moves.map((move, i) => {
+        const before = results[i];
+        if (!before) return undefined;
+        return "moveLoss" in before ? before.moveLoss : moveLoss(before, results[i + 1], move);
     });
 }
 
@@ -219,17 +224,41 @@ function misses(results, moves) {
     });
 }
 
-// backward goes from the last position to the first, like analysis usually does (his words, 2026-12-04: "analysis
-// typically works backwards starting from the end"), so each settled chance is final when it arrives.
-function analyze(positions, searches, weights, report, backward = false) {
+const MIN_REPLY_SHARE = 0.1;
+
+function reviewedLoss(before, after, afterReply, played, reply, searchBest) {
+    const loss = moveLoss(before, after, played);
+    if (!lossMark(loss) || before.solved || !before.bestMove) return loss;
+
+    // Hold the grade if a sparsely searched reply was played and its own search refutes the claimed drop.
+    const replyLine = after.lines.find(line => sameMove(line.moves[0], after.bestMove));
+    if (replyLine?.share < MIN_REPLY_SHARE && reply && afterReply && sameMove(after.bestMove, reply.move)
+        && lostPoints(after.humanChance, afterReply.humanChance, reply.by) > JUMP * 100) return undefined;
+
+    // Verify a potential error by giving the played move and the suggested move the same search budget.
+    const best = searchBest(before.bestMove);
+    return best ? lostPoints(best.humanChance, after.humanChance, played.by) : undefined;
+}
+
+// Reviewing moves runs backward so the searches after the move and reply are ready with the current result.
+function analyze(positions, searches, weights, report, backward = false, moves = null) {
     if (!positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
     const order = positions.map((game, ply) => ply);
-    if (backward) order.reverse();
+    if (backward || moves) order.reverse();
+    let after, afterReply;
     // Seed each ply so the quick pass and the headless replay start from the same search, in either order.
     for (const ply of order) {
-        const {bestMove, winRate, humanChance, lines, solved} = score(bot, positions[ply], ply + 1);
-        report({ply, bestMove, winRate, humanChance, lines, solved});
+        const game = positions[ply], result = score(bot, game, ply + 1);
+        if (moves?.[ply]) {
+            result.moveLoss = reviewedLoss(result, after, afterReply, moves[ply], moves[ply + 1], move => {
+                const alternative = game.constructor.clone(game);
+                return alternative.doMove(move, true) ? score(bot, alternative, ply + 2) : undefined;
+            });
+        }
+        report({ply, ...result});
+        afterReply = after;
+        after = result;
     }
 }
 
