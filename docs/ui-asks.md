@@ -16,6 +16,7 @@ it's easy to pick back up from a phone. Status is one of: open, building, waitin
 
 | Ask (his words, short) | Status | Next step |
 |---|---|---|
+| Changelog: "can you put a time associated with each update?" | shipped v0.17.100 | none |
 | About tabs: "this slider should be like the others" | shipped v0.17.99 | none |
 | Challenge card turns into "Accept the challenge" in place; "I decline" under it; double click plays | shipped v0.17.98 | none |
 | Hover glitch: Size/Fences/Head start values "move left quickly, but then shift back" | shipped v0.17.98 | none |
