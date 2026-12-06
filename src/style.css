@@ -1002,6 +1002,7 @@ dialog.map_dialog[data-ed="2"][open] { grid-template-rows: auto minmax(0, 1fr) a
 .analysis_summary > span { min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #analysis_chance { font-weight: 600; }
 #analysis_best { color: var(--muted); }
+#analysis_proven { color: var(--muted); white-space: normal; }
 #analysis_lines {
     grid-area: variations;
     justify-self: center;
@@ -1336,6 +1337,18 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #ng_local_actions .setting { margin: 0; }
 #ng_local_actions .ng_hint { margin: 0; }
 :is(#ng_game_type, #ng_local_actions, #ng_local_actions *)[hidden] { display: none; }
+#ng_online { display: grid; gap: 8px; margin-top: 12px; }
+#ng_online .ng_hint, #ng_online .field_label { margin: 0; }
+#ng_online[hidden], #ng_online [hidden] { display: none; }
+#ng_online_list { display: grid; gap: 6px; margin-top: 6px; }
+#ng_online_list button { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+#ng_online_list button.your_turn { border-color: var(--accent); }
+#online_bar[hidden] { display: none; }
+#online_bar .text_button { margin: 0 0 0 8px; padding: 0 4px; }
+.player_clock { margin-left: 4px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.player_clock.running { color: var(--text); font-weight: 600; }
+.player_clock.low { color: var(--accent); }
+#new_game_box[data-game-type="online"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
 #new_game_box[data-game-type^="local-"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
 #new_game_box[data-game-type="local-four"] :is(.ng_map, #ng_settings) { display: none; }
 /* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My

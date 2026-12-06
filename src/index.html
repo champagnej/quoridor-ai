@@ -75,6 +75,7 @@
     <script src="js/maps.js"></script>
     <script src="js/map-editor.js"></script>
     <script src="js/customize.js"></script>
+    <script src="js/online.js"></script>
     <script src="js/howto.js"></script>
     <script src="js/pages.js"></script>
     <script src="js/tactics.js"></script>
@@ -82,6 +83,8 @@
     <script src="js/view.js"></script>
     <script src="js/recorder.js"></script>
     <script src="js/engine-any.js"></script>
+    <script src="js/solve-map.js"></script>
+    <script src="js/solve-card.js"></script>
     <script src="js/analysis.js"></script>
     <script src="js/analysis-board.js"></script>
     <script src="js/controller.js"></script>
@@ -165,6 +168,7 @@
                              bar", "map should be the slider as well, with the gamemodes"). -->
                         <div id="map_slider" aria-labelledby="map_label"></div>
                         <p class="ng_hint" id="map_rule"></p>
+                        <p class="ng_hint" id="map_solve" aria-live="polite" hidden></p>
                         <!-- Custom maps: one map at a time, swiped like photos, with dots that drag like the sliders; My
                              maps or Public; the editor one tap away (his asks, 2026-12-05: "sorta like a slideshow",
                              "should feel like the iphone photos app", "a small version of the map... between the name of the
@@ -235,6 +239,17 @@
                         <label class="setting" id="ng_hill_setting"><input type="checkbox" id="ng_hill"> King of the Hill</label>
                         <p class="ng_hint" id="ng_four_rules" hidden></p>
                         <button type="button" class="primary_button" id="play_local">Start game</button>
+                    </div>
+                    <!-- Online (labs): the board settings above are the game; this is the time and the link. -->
+                    <div id="ng_online" hidden>
+                        <div class="field_label" id="ng_online_label">Time</div>
+                        <div id="ng_online_time" aria-labelledby="ng_online_label"></div>
+                        <p class="ng_hint" id="ng_online_hint"></p>
+                        <button type="button" class="primary_button" id="online_create">Get a link for a friend</button>
+                        <div id="ng_online_games" hidden>
+                            <div class="field_label">Your online games</div>
+                            <div id="ng_online_list"></div>
+                        </div>
                     </div>
                     <!-- His words, in the bot's voice (2026-12-05). Every claim holds: any map, undo all game, and the win
                          chance and lead show all game. -->
@@ -390,7 +405,7 @@
         </div>
 
         <button type="button" class="zen_exit" id="zen_exit" title="Leave Zen (Z or Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Leave Zen</button>
-        <div id="message_box">Choose a level to start<span class="first_hint" id="first_hint" hidden></span><div id="progress_bar" style="width:0%;"></div></div>
+        <div id="message_box">Choose a level to start<span class="first_hint" id="first_hint" hidden></span><span id="online_bar" hidden><button type="button" class="text_button" id="online_send">Send link</button></span><div id="progress_bar" style="width:0%;"></div></div>
 
         <div class="controls">
             <!-- The bot offers to give up when it is fully lost (his ask, 2026-12-04). Not a popup: the board stays free. -->
@@ -449,6 +464,7 @@
             <div class="analysis_summary">
                 <span id="analysis_chance"></span>
                 <span id="analysis_best"></span>
+                <span id="analysis_proven" hidden></span>
             </div>
             <!-- Two tabs (his ask, 2026-12-04, after round 3's four): Analysis shows the graph, best lines and accuracy
                  together, Moves the move list. -->
@@ -684,12 +700,15 @@
         // A save link from another device (?save=...) makes this device that player, then reloads to show it.
         GameRecorder.readSaveLink().then(changed => { if (changed) location.reload(); });
         const controller = new Controller(0.2, aiDevelopMode);
+        // A friend link (#online=...) joins that game (labs).
+        const onlineLink = controller.view.online ? OnlineGames.readLink() : null;
         // A reload picks up the game in progress (his ask, 2026-12-04: "if i refresh, can it stay on the same page,
         // like if i'm in the middle of a game"). New game closes the old game, so the newest unfinished record is it.
         try {
             const latest = Object.values(GameRecorder.savedGames()).filter(r => controller.view.labs || !GameRecorder.isLocal(r))
                 .sort((a, b) => b.started.localeCompare(a.started))[0];
-            if (latest && !latest.result && !latest.resigned && !latest.aborted && latest.moves.length) controller.view.resumeGame(latest);
+            if (onlineLink) controller.view.online.join(onlineLink);
+            else if (latest && !latest.result && !latest.resigned && !latest.aborted && (latest.moves.length || latest.online)) controller.view.resumeGame(latest);
         } catch (e) { /* start as usual */ }
         // A position link (#game=9qmm&ply=8) opens that saved game in Analysis, over the resumed game.
         if (controller.view.analysis) controller.view.analysis.openLink();

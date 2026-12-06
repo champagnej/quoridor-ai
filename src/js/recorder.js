@@ -161,6 +161,7 @@ class GameRecorder {
             type, level: local ? null : String(level), levelName: local ? null : levelName || null,
             app: APP_VERSION, bot: local ? null : BOT_VERSION, humanFirst: !!humanFirst,
             flipEachTurn: !!options.flipEachTurn,
+            online: options.online || null,  // a friend game (labs): {id, kind, time, seat, names, reason}
             // Odds game: starting fences when not 10 each (100 = unlimited). Left out of level ratings and margins.
             // Map games always keep them, since a map can start with other counts.
             fences: fences && (map || fences.human !== 10 || fences.bot !== 10) ? {human: fences.human, bot: fences.bot} : null,
@@ -213,7 +214,7 @@ class GameRecorder {
             const newest = eligible.sort((a, b) => String(b.started).localeCompare(String(a.started)))[0];
             let n = 0;
             for (const r of eligible) {
-                if (r.result || r.resigned || r.aborted) continue;
+                if (r.result || r.resigned || r.aborted || r.online) continue;  // an online game goes on until the server ends it
                 if (r === newest && r.moves?.length) continue;
                 Object.assign(r, {aborted: true, autoClosed: true, sent: false, updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
                 n++;
@@ -229,6 +230,14 @@ class GameRecorder {
         if (!this.rec) return;
         this.rec.result = null;
         this.rec.aborted = true;
+        this.save();
+    }
+
+    // An online game ended without a winning move: someone ran out of time or resigned. winnerIndex is 0 or 1.
+    finishOnline(winnerIndex, online) {
+        if (!this.rec) return;
+        this.rec.result = "player" + (winnerIndex + 1);
+        this.rec.online = online;
         this.save();
     }
 
