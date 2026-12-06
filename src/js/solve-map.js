@@ -49,15 +49,18 @@ function frameOf(state) {
 class MapSolution {
     // Builds the frame from a root position (normally the map's start). Nothing is solved until solve().
     constructor(state, opts = {}) {
-        if (state.extra && (state.extra[0] || state.extra[1])) state = MapSolution.withoutHeadStart(state);
+        const canon = MapSolution.canonical(state);
+        state = canon.state;
+        this.flip = canon.flip;
+        this.key = canon.key;
         const f = this.frame = frameOf(state);
         const {shape, rules} = f;
         this.cap = opts.cap ?? DEFAULT_CAP;
         this.maxLayouts = opts.maxLayouts ?? 4e6;
         if (f.free.length > 52) throw new Error(`too many fence spots (${f.free.length}, at most 52)`);
-        // Squares a pawn can ever stand on: those connected to either start at the root.
+        // Squares a pawn can ever stand on: those connected to a goal square at the root (so the frame alone fixes them).
         const reach = new Uint8Array(shape.cells), queue = [];
-        for (const p of [0, 1]) if (!reach[state.pos[p]]) { reach[state.pos[p]] = 1; queue.push(state.pos[p]); }
+        for (const g of rules.goals) for (const c of g) if (!reach[c]) { reach[c] = 1; queue.push(c); }
         for (let i = 0; i < queue.length; i++) {
             const c = queue[i], b = f.open[c];
             for (let d = 0; d < 4; d++) if (b & (1 << d)) {
@@ -314,6 +317,31 @@ class MapSolution {
     }
 
     // ---------- lookups ----------
+    // The table is kept for one orientation of the map (see canonical()). These take a position as played, turn
+    // it to that orientation, and turn moves back.
+    view(state) { return this.flip ? MapSolution.rotate(state) : state; }
+    unview(move) { return this.flip ? MapSolution.rotateMove(this.frame.shape, move) : move; }
+
+    // Result for the side to move: {result: "win" | "loss" | "draw", plies}, or null if the position is not covered.
+    probe(state) { return this._probe(this.view(state)); }
+
+    // Every legal move with its proven result for the player making it, best first: the fastest win, then draws,
+    // then the slowest loss. Moves are engine-any codes for the position as given. Null if not covered.
+    moveValues(state) {
+        const list = this._moveValues(this.view(state));
+        if (list) for (const m of list) m.move = this.unview(m.move);
+        return list;
+    }
+
+    // The best move; among equally good moves, pick(count) chooses which (default the first).
+    bestMove(state, pick = null) {
+        const list = this.moveValues(state);
+        if (!list || !list.length) return null;
+        let ties = 1;
+        while (ties < list.length && compareResults(list[0], list[ties]) === 0) ties++;
+        return list[pick ? pick(ties) : 0];
+    }
+
     // Where a position sits in the table, or null if it is not from this map (other fences, more fences left...).
     locate(state) {
         const {walls} = this.frame, L = this.layouts;
@@ -335,29 +363,30 @@ class MapSolution {
         return {k, a, x, at: L.offset[k] + (a - L.aMin[k]) * this.N + x};
     }
 
-    // Result for the side to move: {result: "win" | "loss" | "draw", plies}, or null if the position is not covered.
     // A head start (extra moves in a row) is searched on top of the table.
-    probe(state) {
+    _probe(state) {
         if (state.winner !== -1) return {result: state.winner === state.toMove ? "win" : "loss", plies: 0};
-        if (state.extra[0] || state.extra[1]) return this.searchExtra(state);
+        if (state.extra[0] || state.extra[1]) {
+            const list = this._moveValues(state);
+            if (!list) return null;
+            return list.length ? {result: list[0].result, plies: list[0].plies} : {result: "loss", plies: 0};
+        }
         const at = this.locate(state);
         return at ? decode(this.values[at.at]) : null;
     }
 
-    // Every legal move with its proven result for the player making it. Sorted best first.
-    moveValues(state) {
+    _moveValues(state) {
         const out = [], me = state.toMove, buf = new Int16Array(8);
         const n = state.pawnMoves(buf);
         const consider = move => {
             const s = state.clone();
             s.play(move);
-            const r = this.probe(s);
+            const r = this._probe(s);
             if (!r) return false;
-            const same = s.winner === -1 && s.toMove === me;
-            const mine = s.winner !== -1 ? {result: s.winner === me ? "win" : "loss", plies: 1}
-                : same ? {result: r.result, plies: r.plies === null ? null : r.plies + 1}
-                    : {result: r.result === "win" ? "loss" : r.result === "loss" ? "win" : "draw", plies: r.plies === null ? null : r.plies + 1};
-            out.push({move, ...mine});
+            const plies = r.plies === null ? null : r.plies + 1;
+            const result = s.winner !== -1 || s.toMove === me ? r.result
+                : r.result === "win" ? "loss" : r.result === "loss" ? "win" : "draw";
+            out.push({move, result: s.winner !== -1 ? (s.winner === me ? "win" : "loss") : result, plies});
             return true;
         };
         for (let i = 0; i < n; i++) if (!consider(buf[i])) return null;
@@ -381,23 +410,43 @@ class MapSolution {
         return out;
     }
 
-    bestMove(state) {
-        const list = this.moveValues(state);
-        return list && list.length ? list[0] : null;
+    // ---------- orientation ----------
+    // The same map turned half a circle (how it looks from the other side) gets the same table: the solver keeps
+    // whichever orientation has the smaller key.
+    static rotate(s) {
+        const r = new Any.State(), {cells, slots} = s.shape;
+        r.setShape(s.shape);
+        const wins = new Uint8Array(cells);
+        for (let c = 0; c < cells; c++) wins[cells - 1 - c] = s.rules.wins[c];
+        const goals = s.rules.goals.map(g => g.map(c => cells - 1 - c).sort((x, y) => x - y));
+        r.rules = {...s.rules, goals, wins, key: s.rules.key + ":turned"};
+        for (let c = 0; c < cells; c++) {
+            const b = s.open[c];
+            r.open[cells - 1 - c] = ((b & 1) << 1) | ((b & 2) >> 1) | ((b & 4) << 1) | ((b & 8) >> 1);
+        }
+        for (let id = 0; id < 2 * slots; id++) r.fences[MapSolution.rotateFence(slots, id)] = s.fences[id];
+        r.pos[0] = cells - 1 - s.pos[0]; r.pos[1] = cells - 1 - s.pos[1];
+        r.wallsLeft.set(s.wallsLeft); r.extra.set(s.extra);
+        r.turn = s.turn; r.winner = s.winner; r.hash = s.hash;
+        return r;
+    }
+    static rotateFence(slots, id) { return id < slots ? slots - 1 - id : 3 * slots - 1 - id; }
+    static rotateMove(shape, move) {
+        return move < shape.cells ? shape.cells - 1 - move : shape.cells + MapSolution.rotateFence(shape.slots, move - shape.cells);
     }
 
-    searchExtra(state) {
-        const list = this.moveValues(state);
-        if (!list) return null;
-        if (!list.length) return {result: "loss", plies: 0};
-        const best = list[0];
-        return {result: best.result, plies: best.plies};
+    // The orientation the table is kept in, and whether that is the turned one.
+    static canonical(state) {
+        if (state.extra && (state.extra[0] || state.extra[1])) state = MapSolution.withoutHeadStart(state);
+        const turned = MapSolution.rotate(state);
+        const a = MapSolution.frameKey(frameOf(state)), b = MapSolution.frameKey(frameOf(turned));
+        return b < a ? {state: turned, key: b, flip: true} : {state, key: a, flip: false};
     }
 
     // ---------- storage ----------
     // One ArrayBuffer: a small JSON header, then the layout keys, then the value bytes.
     toBuffer() {
-        const L = this.layouts, header = JSON.stringify({v: 1, key: MapSolution.frameKey(this.frame), layouts: L.keys.length, bytes: this.bytes, ms: this.ms});
+        const L = this.layouts, header = JSON.stringify({v: 1, key: this.key, layouts: L.keys.length, bytes: this.bytes, ms: this.ms});
         const head = new TextEncoder().encode(header);
         const pad = (8 - ((4 + head.length) % 8)) % 8;
         const out = new Uint8Array(4 + head.length + pad + 8 * L.keys.length + this.bytes);
@@ -414,7 +463,7 @@ class MapSolution {
         const sol = new MapSolution(state, opts);
         const bytes = new Uint8Array(buffer), len = new DataView(buffer).getUint32(0, true);
         const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + len)));
-        if (header.key !== MapSolution.frameKey(sol.frame)) throw new Error("solution is for another map");
+        if (header.key !== sol.key) throw new Error("solution is for another map");
         sol.enumerate();
         const keys = new Float64Array(buffer, 4 + len, header.layouts);
         if (keys.length !== sol.layouts.keys.length || keys.some((k, i) => k !== sol.layouts.keys[i])) throw new Error("layout list differs");
@@ -432,13 +481,8 @@ class MapSolution {
         for (const id of free) h = Math.imul(h ^ (id + 7), 16777619);
         return `${shape.rows}x${shape.cols}:${rules.goals[0]}:${rules.goals[1]}:${walls[0]}+${walls[1]}:${(h >>> 0).toString(36)}`;
     }
-    static keyFor(state) {
-        const s = state.extra && (state.extra[0] || state.extra[1]) ? MapSolution.withoutHeadStart(state) : state;
-        return MapSolution.frameKey(frameOf(s));
-    }
-
-    // Who wins the root position with perfect play.
-    rootResult(state) { return this.probe(state); }
+    // The cache key for a position's map (the same for both orientations and any head start).
+    static keyFor(state) { return MapSolution.canonical(state).key; }
 }
 
 function compareResults(a, b) {
