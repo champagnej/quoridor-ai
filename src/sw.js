@@ -19,6 +19,7 @@ const urlsToCache = [
     './js/map-editor.js',
     './js/ai.js',
     './js/customize.js',
+    './js/online.js',
     './js/howto.js',
     './js/pages.js',
     './js/tactics.js',

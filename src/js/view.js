@@ -119,6 +119,7 @@ class View {
 
         this._game = null;
         this.labs = labsOn();
+        this.online = this.labs && typeof OnlineGames !== "undefined" ? new OnlineGames(this) : null;  // friend games (labs)
         this.setupType = "bot";
         this.playerStrips = ["top", "bottom"].map(side => document.querySelector(".player_panel." + side));
         this.localStart = document.getElementById("play_local");
@@ -323,8 +324,8 @@ class View {
         if (this.labs) {
             const picker = document.getElementById("ng_game_type");
             picker.hidden = false;
-            this.modeTrack = new SlideTrack(picker, ["Vs bot", "2 players", "4 players"], i =>
-                this.selectGameType(["bot", "local-two", "local-four"][i]));
+            this.modeTrack = new SlideTrack(picker, ["Vs bot", "2 players", "4 players", "Online"], i =>
+                this.selectGameType(["bot", "local-two", "local-four", "online"][i]));
             this.modeTrack.set(0);
             this.flipSetting = document.getElementById("ng_flip");
             this.hillSetting = document.getElementById("ng_hill");
@@ -334,6 +335,26 @@ class View {
             };
             this.hillSetting.onchange = () => this.selectGameType("local-four");
             this.localStart.onclick = () => this.startLocalGame();
+            // Online: the time setting, then a link for a friend. The board settings above are the game's.
+            const times = OnlineGames.presets();
+            let pick = 1;
+            try { const saved = times.findIndex(t => t[0] === localStorage.getItem("quoridorOnlineTime")); if (saved >= 0) pick = saved; } catch (e) { /* storage blocked */ }
+            const hint = document.getElementById("ng_online_hint");
+            const showTime = () => { hint.textContent = OnlineGames.timeWords(times[pick][0]) + ". No takebacks or win % while you play."; };
+            this.onlineTrack = new SlideTrack(document.getElementById("ng_online_time"), times.map(t => t[1]), i => {
+                pick = i;
+                try { localStorage.setItem("quoridorOnlineTime", times[i][0]); } catch (e) { /* storage blocked */ }
+                showTime();
+            });
+            this.onlineTrack.set(pick);
+            showTime();
+            const create = document.getElementById("online_create");
+            create.onclick = async () => {
+                create.disabled = true;
+                try { await this.online.create(times[pick][0]); } catch (e) { View.printNote("Couldn't reach the game server. Check your connection."); }
+                create.disabled = !this.mapStartable;
+            };
+            document.getElementById("online_send").onclick = () => this.online.sendLink();
         }
 
         this.analysis = aiDevelopMode ? null : new AnalysisBoard(this);
@@ -576,7 +597,10 @@ class View {
     renderPlayers() {
         const game = this.game, four = game?.board.pawns.length === 4, local = this.isLocalGame();
         const table = this.htmlBoardTable;
-        const flipped = !!game?.flipEachTurn && !this.analysis?.positions && !(game.winner ?? game.pawnOfTurn).isHumanSide;
+        const online = this.controller.online?.s ? this.controller.online : null;
+        // Black online sees the board turned around, so your pawn is at the bottom.
+        const flipped = (!!game?.flipEachTurn && !this.analysis?.positions && !(game.winner ?? game.pawnOfTurn).isHumanSide)
+            || (!!online && online.s.seat === 1 && !this.analysis?.positions);
         table.classList.toggle("flipped", flipped);
         table.closest(".app").classList.toggle("four_players", four);
         const strips = [...this.playerStrips, document.getElementById("player_green"), document.getElementById("player_blue")];
@@ -590,7 +614,9 @@ class View {
                 el.classList.remove("pawn0", "pawn1", "pawn2", "pawn3");
                 el.classList.add("pawn" + View.pawnColor(game, index));
             }
-            name.textContent = local ? View.pawnName(game.type, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
+            if (online) strip.dataset.seat = index;
+            else delete strip.dataset.seat;
+            name.textContent = online ? online.label(index) : local ? View.pawnName(game.type, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
                 : this.sharedName || GameRecorder.player() || "You";
             name.classList.toggle("shared", local || !!this.sharedName);
             name.title = i === 1 && !local && !this.sharedName ? "Change your name" : "";
@@ -600,6 +626,7 @@ class View {
             else strip.removeAttribute("aria-current");
             this.htmlWallNum[index] = strip.querySelector(".wall_num");
         });
+        this.controller.online?.paint();
     }
 
     get game() {
@@ -690,6 +717,8 @@ class View {
         const local = !!options.type;
         const four = local && options.type !== "local-two";
         const side = isHumanPlayerFirst ? 1 : 2;
+        // An online game keeps going on the server: leaving it is not resigning it.
+        if (this.controller.online) this.controller.online.detach();
         if (this.gameInProgress()) {
             if (this.controller.isLocalGame()) this.controller.abort();
             else this.controller.resign();
@@ -712,8 +741,11 @@ class View {
         // Counts and head start are White's and Black's; the controller turns the counts into yours and the bot's.
         // Challenge the bot always plays Casual, since the taunt promises takebacks and its thought process.
         this.setCompetitive(!local && !botPick && this.competitive);
-        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, four ? null : {...this.fences},
-            four ? null : this.mapEditor.map, side, four ? 0 : View.humanHeadStart(this.headStart, side), options);
+        // An online game brings its own board (options.board: the server's fences, map and head start).
+        const board = options.board;
+        this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, four ? null : board ? board.fences : {...this.fences},
+            four ? null : board ? board.map : this.mapEditor.map, side,
+            four ? 0 : board ? board.headStart : View.humanHeadStart(this.headStart, side), options);
         if (this.gameCompetitive && this.controller.recorder?.rec) {
             this.controller.recorder.rec.competitive = true;
             this.controller.recorder.save();
@@ -730,11 +762,13 @@ class View {
     selectGameType(type) {
         if (type !== "bot") this.cancelBotPick?.();
         this.setupType = type;
-        const local = type !== "bot", four = type === "local-four";
-        this.modeTrack.set(four ? 2 : local ? 1 : 0);
+        const online = type === "online", local = type !== "bot" && !online, four = type === "local-four";
+        this.modeTrack.set(four ? 2 : online ? 3 : local ? 1 : 0);
         this.setChallenge(false);
         this.htmlNewGameBox.dataset.gameType = type;
         document.getElementById("ng_local_actions").hidden = !local;
+        document.getElementById("ng_online").hidden = !online;
+        if (online) this.online.refreshList();
         document.getElementById("ng_flip_setting").hidden = type !== "local-two";
         document.getElementById("ng_hill_setting").hidden = !four;
         const rules = document.getElementById("ng_four_rules");
@@ -825,6 +859,11 @@ class View {
 
     // Pick up an unfinished saved game where it stopped (About > saved games > Continue).
     resumeGame(record) {
+        if (record.online && this.online) { this.online.resume(record.online.id); return; }
+        this.showSavedGame(record);
+    }
+
+    showSavedGame(record) {
         for (const box of [this.htmlAboutBox, this.htmlNewGameBox, this.htmlResultBox]) box.classList.add("hidden");
         View.removePreviousFadeInoutBox();
         this.resultShownAt = null;
@@ -1193,7 +1232,8 @@ class View {
     setStartable(on) {
         this.mapStartable = on;
         this.localStart.disabled = !on && this.setupType !== "local-four";
-        for (const id of ["play_first", "play_second", "play_bot_picks"]) {
+        for (const id of ["play_first", "play_second", "play_bot_picks", "online_create"]) {
+            if (!document.getElementById(id)) continue;
             const b = document.getElementById(id);
             b.disabled = !on;
             b.title = on ? "" : "Make a map first, or pick another map";
@@ -1372,6 +1412,7 @@ class View {
         document.getElementById("rate_level").textContent = level;
         const local = this.isLocalGame(), four = this.game.board.pawns.length === 4;
         if (local) document.getElementById("result_title").textContent = View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
+        if (this.controller.online?.s) document.getElementById("result_title").textContent = this.controller.online.resultMessage();
         const review = document.getElementById("result_analyze");
         review.hidden = !rec;
         review.textContent = four ? "Review game" : "Analyze game";
@@ -1494,7 +1535,10 @@ class View {
         } else {
             this.resultShownAt = null;
             this.htmlResultBox.classList.add("hidden");
-            if (this.game.pawnOfTurn.isHumanPlayer) {
+            const online = this.controller.online?.s ? this.controller.online : null;
+            if (online && !online.canMove()) {
+                this.showFirstHint(null);
+            } else if (this.game.pawnOfTurn.isHumanPlayer) {
                 this.resetProgressBar();  // a bot that stopped early left a stray stub of it (fresh-visitor test, 2026-12-05)
                 this.pickPawn(false);
                 const canStep = this._renderValidNextPawnPositions();
@@ -1516,6 +1560,8 @@ class View {
             }
         }
         
+        if (this.controller.online?.s) this.printMessage(this.controller.online.message());
+
         // The bot's offer to give up sits above the game buttons until you answer it (undo or redo clear it).
         const offer = this.controller.giveUp === "offered" && this.game.winner === null;
         this.giveUpOffer.hidden = !offer;

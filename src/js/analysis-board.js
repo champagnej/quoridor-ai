@@ -129,6 +129,7 @@ class AnalysisBoard {
     }
 
     levelName(record) {
+        if (record.online) return "Online: " + record.online.names.map(n => n || "Friend").join(" vs ");
         if (record.type === "local-two") return "2 players";
         if (record.type === "local-four") return "4 players";
         if (record.type === "local-hill") return "King of the Hill";
@@ -191,6 +192,11 @@ class AnalysisBoard {
 
     open(record, returnFocus) {
         if (GameRecorder.isLocal(record) && !this.view.labs) return;
+        // No help during an online game: analysis opens once it is over.
+        if (record.online && !record.result && !record.aborted) {
+            View.printNote("Analysis opens when the online game is over.");
+            return;
+        }
         try {
             this.positions = QAnalysis.replay(record);
         } catch (e) {
