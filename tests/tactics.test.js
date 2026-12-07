@@ -410,6 +410,23 @@ test("tactics picker: untried puzzles closest to the player's rating, then misse
     assert.equal(T.pickPuzzle([{id: "new", forcedMoves: 3}], progress({attempts: all})).id, "new");
 });
 
+test("tactics picker: a used-up Labs set from 1.0.19 still leaves untried puzzles, and a full set gives a revisit", () => {
+    const T = require("../src/js/tactics.js");
+    // His state on 2026-12-07: all ten 1.0.19 Labs puzzles tried, seven of them still in the 44-puzzle set.
+    const old = Array.from({length: 10}, (_, i) => "old" + i);
+    const set = [...old.slice(0, 7), ...Array.from({length: 37}, (_, i) => "new" + i)].map(id => ({id, forcedMoves: 3}));
+    const attempts = old.map((id, i) => ({puzzle: id, solved: true, firstTry: true, wrongMoves: [], time: String(i)}));
+    const results = Object.fromEntries(old.map(id => [id, "solved"]));
+    for (let i = 0; i < 20; i++) {
+        const next = T.pickPuzzle(set, {results, attempts}, "old6", Math.random);
+        assert.ok(!T.isTried({results, attempts}, next.id), next.id + " was tried");
+    }
+    // With every puzzle tried, including one solved before the tries log, the picker still returns a puzzle.
+    const full = set.slice(0, 3);
+    const all = {results: {old0: "solved", old1: "solved", old2: "solved"}, attempts: attempts.slice(1, 3)};
+    assert.ok(full.some(p => p.id === T.pickPuzzle(full, all, "old2").id));
+});
+
 test("tactics: only a solve or a viewed answer lets the player move on", () => {
     const T = require("../src/js/tactics.js");
     const done = result => T.isDone({results: {a: result}}, "a");

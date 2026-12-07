@@ -318,8 +318,10 @@ class TacticsPage {
         this.abandonAttempt();
         const current = this.puzzle?.id ?? this.progress.current;
         const next = QTactics.pickPuzzle(this.puzzles, this.progress, current);
-        // A revisit starts unsolved.
-        if (this.progress.attempts.some(a => a.puzzle === next.id)) delete this.progress.results[next.id];
+        // A revisit starts unsolved, even one solved before the tries log (1.0.17) and so missing from it. A kept
+        // result would open the puzzle on its answer with no move to make (1.0.19-1.0.21 did this to every puzzle
+        // once the 10-puzzle Labs set was used up).
+        delete this.progress.results[next.id];
         this.pick(next);
     }
 
