@@ -440,10 +440,10 @@ function build() {
 // His bar (2026-12-07): "Maybe 20 second median time". Reads a tries export or a backup, first tries only.
 function judge(file) {
     const attempts = JSON.parse(fs.readFileSync(file, "utf8")).attempts ?? [], seen = new Set();
-    const mine = attempts.filter(a => a.puzzle.startsWith("mid-") && !seen.has(a.puzzle) && seen.add(a.puzzle));
+    const mine = attempts.filter(a => /^(mid|calc)-/.test(a.puzzle) && !seen.has(a.puzzle) && seen.add(a.puzzle));
     const times = mine.filter(a => a.solved).map(a => a.ms / 1000).sort((a, b) => a - b);
     const median = times.length ? (times[(times.length - 1) >> 1] + times[times.length >> 1]) / 2 : 0;
-    console.log(`${mine.length} middlegame puzzles tried, ${mine.filter(a => a.firstTry).length} solved first try, ` +
+    console.log(`${mine.length} new-set puzzles tried, ${mine.filter(a => a.firstTry).length} solved first try, ` +
         `median solve time ${median.toFixed(1)} s (bar 20 s: ${median >= 20 ? "met" : "too easy"})`);
 }
 
