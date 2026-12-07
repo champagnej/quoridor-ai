@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.17 (2026-12-07 11:49 AM)
+
+- **Tactics keeps your results.** Each puzzle try is saved with its solve time, with a summary line and a button to
+  copy them. If you send your games, puzzle results are sent too, and a save link brings them to another device.
+
 ## 1.0.16 (2026-12-07 11:18 AM)
 
 - **Playing an old version no longer deletes your saved games.** Old versions share this device's saved games, and
