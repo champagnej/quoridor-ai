@@ -7,6 +7,12 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.19 (2026-12-07)
+
+- **Labs: multi-move tactics.** With `?labs=1`, Tactics serves 9 × 9 puzzles that ask for 3 to 5 moves with two
+  fences among them. An exact solver checked that each of your moves is the only one that wins, and the replies are
+  the longest defence. The normal puzzles are unchanged.
+
 ## 1.0.18 (2026-12-07 12:08 PM)
 
 - **Tactics has a rating.** You start at 1200. It goes up when you solve a puzzle on the first try and down when you

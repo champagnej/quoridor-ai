@@ -762,7 +762,7 @@
 
         if (labsOn()) {
             const serviceWorker = navigator.serviceWorker;
-            if (serviceWorker && !serviceWorker.controller) {
+            if (serviceWorker) {
                 serviceWorker.ready.then(({active}) => active.postMessage({action: "cacheLabsScripts"}));
             }
             const scripts = ["online", "engine-any", "solve-map", "solve-card"];

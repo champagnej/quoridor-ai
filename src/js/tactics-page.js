@@ -35,6 +35,7 @@ class TacticsPage {
         this.copy.onclick = () => this.copyResults();
         this.attempt = null;
         this.copyTimer = null;
+        this.replyTimer = null;
         this.lastCopyMessage = "";
         this.progress = QTactics.loadProgress(null);
         try {
@@ -189,7 +190,7 @@ class TacticsPage {
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
-                const url = "data/puzzles.json";
+                const url = view.labs ? "data/puzzles-multi.json" : "data/puzzles.json";
                 // The player can open Tactics before the worker has taken control of the first page.
                 const firstLoad = !navigator.serviceWorker?.controller && typeof caches !== "undefined";
                 const response = await fetch(url);
@@ -211,6 +212,7 @@ class TacticsPage {
     }
 
     leaveView() {
+        clearTimeout(this.replyTimer);
         this.opened = null;
         this.accepting = false;
         this.panel.hidden = true;
@@ -241,7 +243,10 @@ class TacticsPage {
             this.attempt.usedAnalyze = true;
             this.attempt.clock.pause();
         }
-        const puzzle = this.puzzle, ply = this.ply, result = this.result, wrongMove = this.wrongMove, attempt = this.attempt;
+        // Leaving while the reply is on its way comes back with the reply played.
+        const replying = this.result === "replying";
+        const puzzle = this.puzzle, ply = this.ply + (replying ? 1 : 0), result = replying ? "ready" : this.result,
+            wrongMove = this.wrongMove, attempt = this.attempt;
         const newGameWasOpen = this.newGameWasOpen, resultWasOpen = this.resultWasOpen;
         const record = QTactics.analysisRecord(this.oriented, ply);
         this.leaveView();
@@ -292,12 +297,13 @@ class TacticsPage {
         if (this.result === "revealed" || !this.attempt) {
             this.startAttempt(this.puzzle.id, this.result === "revealed");
         }
-        this.showPosition(0, "ready");
+        // After a wrong move, try that move again rather than the whole line.
+        this.showPosition(this.result === "wrong" ? this.ply : 0, "ready");
     }
 
     revealAnswer() {
         if (this.attempt) this.finishAttempt(false, true);
-        this.showAnswer("revealed");
+        this.showAnswer("revealed", this.ply + 1);
     }
 
     pickNext() {
@@ -308,26 +314,33 @@ class TacticsPage {
 
     play(move) {
         if (!this.accepting) return;
-        const result = QTactics.checkMove(this.view.game, move, this.oriented.move);
+        const result = QTactics.checkMove(this.view.game, move, this.oriented.line[this.ply]);
         if (result === "correct") {
             if (!this.attempt) this.startAttempt(this.puzzle.id, false);
-            this.finishAttempt(true, false);
-            this.showAnswer("solved");
+            const next = this.ply + 1;
+            if (QTactics.isSolvedAt(this.oriented, next)) {
+                this.finishAttempt(true, false);
+                this.showAnswer("solved", next);
+            } else {
+                this.showPosition(next, "replying");
+                this.replyTimer = setTimeout(() => this.showPosition(next + 1, "ready"), 450);
+            }
         } else if (result === "wrong") {
             if (!this.attempt) this.startAttempt(this.puzzle.id, false);
             this.attempt.wrongMoves.push(QAnalysis.notation(move, this.view.game.size));
             this.wrongMove = move;
-            this.showPosition(0, "wrong");
+            this.showPosition(this.ply, "wrong");
         }
     }
 
-    showAnswer(result) {
+    showAnswer(result, ply = 1) {
         this.progress.results[this.puzzle.id] = result;
         this.save();
-        this.showPosition(1, result);
+        this.showPosition(ply, result);
     }
 
     showPosition(ply, result) {
+        clearTimeout(this.replyTimer);
         this.ply = ply;
         this.result = result;
         this.accepting = result === "ready";
@@ -359,19 +372,23 @@ class TacticsPage {
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
         this.goal.textContent = puzzle.side + " to move, reach the top";
         this.goal.hidden = false;
+        const moves = QTactics.forcedCount(puzzle);
         this.status.textContent = {
-            ready: "Find the only winning move.",
-            wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "." : "That move loses.",
+            ready: moves === 1 ? "Find the only winning move."
+                : ply ? `Good. Find move ${ply / 2 + 1} of ${moves}.` : `Find all ${moves} winning moves.`,
+            replying: "Good.",
+            wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "."
+                : moves === 1 ? "That move loses." : "That lets the win slip.",
             solved: "Correct. Follow the winning line.",
             revealed: "Follow the winning line."
         }[result];
-        this.detail.textContent = [puzzle.winIn ? "Win in " + puzzle.winIn : null,
+        this.detail.textContent = [moves > 1 ? puzzle.tier : puzzle.winIn ? "Win in " + puzzle.winIn : null,
             "Puzzle ~" + QTactics.puzzleRating(puzzle) + " est.",
             puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");
         this.daily.hidden = isDaily;
         this.next.hidden = false;
         this.retry.hidden = result !== "wrong" && result !== "revealed";
-        this.answer.hidden = showLine;
+        this.answer.hidden = showLine || result === "replying";
         this.analyze.hidden = false;
         this.line.hidden = !showLine;
         this.back.disabled = ply === 0;

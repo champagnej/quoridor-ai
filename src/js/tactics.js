@@ -8,6 +8,15 @@
             answer[i] !== null && cell[0] === answer[i][0] && cell[1] === answer[i][1]) ? "correct" : "wrong";
     }
 
+    // A multi-move puzzle asks for forcedMoves solver moves; line holds them with the replies in between.
+    function forcedCount(puzzle) {
+        return puzzle.forcedMoves || 1;
+    }
+
+    function isSolvedAt(puzzle, ply) {
+        return ply >= 2 * forcedCount(puzzle) - 1;
+    }
+
     // UTC makes the daily rollover independent of the player's time zone.
     function dailyPuzzle(puzzles, date = new Date()) {
         const day = Math.floor(date.getTime() / 86400000);
@@ -208,7 +217,8 @@
 
     // A starting estimate from the win length and how hidden the key move is. It is not measured from players.
     function puzzleRating(puzzle) {
-        const winIn = puzzle.winIn || Math.ceil((puzzle.line?.length || 5) / 2);
+        // A multi-move puzzle is as long as the moves it asks for, not the walk to the goal after them.
+        const winIn = puzzle.forcedMoves || puzzle.winIn || Math.ceil((puzzle.line?.length || 5) / 2);
         return Math.min(2400, 700 + 100 * winIn + 200 * ((puzzle.difficulty || 1) - 1));
     }
 
@@ -269,6 +279,7 @@
     }
 
     const api = {
+        forcedCount, isSolvedAt,
         STORAGE_KEY,
         analysisRecord,
         backupRecords,
