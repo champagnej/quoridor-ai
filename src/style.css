@@ -1298,11 +1298,11 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .rail [data-go="tactics"][hidden], .tactics .rail [data-go="zen"],
 .tactics > :is(.controls, #message_box, .zen_exit), .tactics #win_chance { display: none; }
 #tactics_panel { grid-area: controls; min-width: 0; align-self: start; }
-/* The solver's pawn wears a ring, so the board alone says which side you are (his ask, 2026-12-07: "sometimes i get
-   them switched up and miss the puzzle that way"). Ink in every theme: it shows on every board's squares. */
+/* The solver's pawn wears a thick blue ring, so the board alone says which side you are (his ask, 2026-12-07:
+   "sometimes i get them switched up and miss the puzzle that way"). One blue in every theme: a thin ink ring vanished
+   around a dark pawn, and no board, pawn or preset fence uses this color. It stays inside the square. */
 .app.tactics #board_table.human_light #pawn0, .app.tactics #board_table.human_dark #pawn1 {
-    outline: calc(var(--long-length) * 0.075) solid var(--pawn-ring);
-    outline-offset: calc(var(--long-length) * 0.065);
+    outline: calc(var(--long-length) * 0.15) solid #1f6dff;
 }
 #tactics_panel [hidden], #tactics_panel .confirm_row:has(#confirm_button:disabled) { display: none; }
 #tactics_panel .confirm_row { margin-bottom: 8px; }
