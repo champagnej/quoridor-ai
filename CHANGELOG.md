@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.27 (2026-12-07 2:31 PM)
+
+- **Tactics: your pawn shines instead of wearing a blue ring.** It has a soft glow in its own color and a spot of
+  gloss, and the other pawn stays flat.
+
 ## 1.0.26 (2026-12-07 2:11 PM)
 
 - **Tactics: keep trying.** After a wrong move the board stays open, so just play your next idea.

@@ -1298,11 +1298,27 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .rail [data-go="tactics"][hidden], .tactics .rail [data-go="zen"],
 .tactics > :is(.controls, #message_box, .zen_exit), .tactics #win_chance { display: none; }
 #tactics_panel { grid-area: controls; min-width: 0; align-self: start; }
-/* The solver's pawn wears a thick blue ring, so the board alone says which side you are (his ask, 2026-12-07:
-   "sometimes i get them switched up and miss the puzzle that way"). One blue in every theme: a thin ink ring vanished
-   around a dark pawn, and no board, pawn or preset fence uses this color. It stays inside the square. */
+/* The solver's pawn shines in its own color, so the board alone says which side you are (his ask, 2026-12-07:
+   "sometimes i get them switched up and miss the puzzle that way"). No ring (his follow-up the same day: "the harsh
+   blue circle is a bit ugly"): a soft halo plus a gloss spot, while the other pawn stays flat. */
 .app.tactics #board_table.human_light #pawn0, .app.tactics #board_table.human_dark #pawn1 {
-    outline: calc(var(--long-length) * 0.15) solid #1f6dff;
+    --halo: calc(var(--long-length) * 0.01);
+}
+.app.tactics #board_table.human_light #pawn0 {
+    background-image: radial-gradient(circle at 36% 32%, #fff 12%, transparent 55%);
+    box-shadow: var(--pawn-light-shadow), 0 0 calc(var(--long-length) * 0.1) calc(var(--halo) * 5) var(--pawn-light),
+        0 0 calc(var(--long-length) * 0.3) calc(var(--halo) * 14) var(--pawn-light);
+}
+.app.tactics #board_table.human_dark #pawn1 {
+    background-image: radial-gradient(circle at 36% 32%, rgba(255, 240, 215, 0.5), transparent 52%);
+    box-shadow: var(--pawn-dark-shadow), 0 0 calc(var(--long-length) * 0.1) calc(var(--halo) * 6) var(--pawn-dark),
+        0 0 calc(var(--long-length) * 0.3) calc(var(--halo) * 14) var(--pawn-dark);
+}
+/* White cannot glow on paper's near-white squares, so there the halo's outer edge warms to candlelight. */
+:is(:root[data-theme="light"]:not([data-board]), :root[data-board="paper"], :root[data-board="stone"])
+.app.tactics #board_table.human_light #pawn0 {
+    box-shadow: var(--pawn-light-shadow), 0 0 calc(var(--long-length) * 0.1) calc(var(--halo) * 5) #fff,
+        0 0 calc(var(--long-length) * 0.24) calc(var(--halo) * 19) #eeb23f;
 }
 #tactics_panel [hidden], #tactics_panel .confirm_row:has(#confirm_button:disabled) { display: none; }
 #tactics_panel .confirm_row { margin-bottom: 8px; }
