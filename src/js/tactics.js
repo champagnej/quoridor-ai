@@ -250,6 +250,12 @@
         return {player, last, puzzle: p => puzzleRating(p) + (puzzleChanges.get(p.id) || 0)};
     }
 
+    // Puzzle links, #puzzle=<id>. The id names the source game and move (src/data/puzzles*.json), not a place in a list.
+    function linkedId(hash) {
+        const match = /^#puzzle=([^&]+)$/.exec(hash || "");
+        try { return match ? decodeURIComponent(match[1]) : null; } catch (error) { return null; }
+    }
+
     function isTried(progress, id) {
         return !!progress.results[id] || progress.attempts.some(a => a.puzzle === id);
     }
@@ -339,6 +345,7 @@
         formatDuration,
         isDone,
         isTried,
+        linkedId,
         loadProgress,
         makeAttempt,
         mergeAttempts,

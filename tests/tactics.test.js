@@ -445,3 +445,12 @@ test("tactics page: Next and Daily open a puzzle unsolved and keep the tries log
     new Function("puzzle", body).call(page, {id: "a"});
     assert.deepEqual(page.progress, {results: {b: "solved"}, attempts: [{puzzle: "a"}]});
 });
+
+test("tactics puzzle links: the id is read back, and ids are unique across both sets", () => {
+    const T = require("../src/js/tactics.js");
+    const ids = [...require("../src/data/puzzles.json"), ...require("../src/data/puzzles-multi.json")].map(p => p.id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const id of ids) assert.equal(T.linkedId("#puzzle=" + id), id);
+    assert.equal(T.linkedId("#puzzle=" + encodeURIComponent(ids[0])), ids[0]);
+    assert.deepEqual(["", "#game=9qmm", "#puzzle=", "#puzzle=%"].map(T.linkedId), [null, null, null, null]);
+});

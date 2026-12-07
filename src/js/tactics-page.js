@@ -47,6 +47,9 @@ class TacticsPage {
             else if (this.opened) this.attempt.clock.resume();
         });
         window.addEventListener("pagehide", () => this.abandonAttempt());
+        window.addEventListener("hashchange", () => this.openLink());
+        // The rest of the view is built after this page.
+        setTimeout(() => this.openLink());
     }
 
     save() {
@@ -171,6 +174,58 @@ class TacticsPage {
         }, 2000);
     }
 
+    openLink() {
+        const id = QTactics.linkedId(location.hash);
+        if (!id) return;
+        this.linked = id;
+        if (this.opened) {
+            // Still loading: open() reads this.linked itself.
+            if (this.puzzles) this.showLinked(this.opened);
+        } else document.querySelector('.rail [data-go="tactics"]').click();
+    }
+
+    async load(url) {
+        // The player can open Tactics before the worker has taken control of the first page.
+        const firstLoad = !navigator.serviceWorker?.controller && typeof caches !== "undefined";
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Puzzle data unavailable");
+        const copy = firstLoad ? response.clone() : null;
+        const puzzles = await response.json();
+        if (!puzzles.length) throw new Error("Puzzle set is empty");
+        if (copy) caches.open("quoridor-ai-cache-v" + APP_VERSION).then(cache => cache.put(url, copy)).catch(() => {});
+        return puzzles;
+    }
+
+    // A link may name a puzzle from the other set (with or without labs).
+    async showLinked(visit) {
+        const id = this.linked;
+        this.linked = null;
+        let puzzle = this.puzzles.find(p => p.id === id);
+        if (!puzzle) {
+            const other = this.view.labs ? "data/puzzles.json" : "data/puzzles-multi.json";
+            puzzle = (await this.load(other).catch(() => [])).find(p => p.id === id);
+            if (this.opened !== visit) return;
+        }
+        if (puzzle) return this.pick(puzzle);
+        View.printNote("That puzzle is not in this version.", "link_message_box");
+        if (this.puzzle) this.setLink();
+        else this.resumeSaved();
+    }
+
+    // The address bar always names the puzzle on screen, so copying it shares that puzzle.
+    setLink() {
+        const url = new URL(location.href);
+        if (this.view.labs) url.searchParams.set("labs", "1");
+        history.replaceState(history.state, "", url.pathname + url.search + "#puzzle=" + this.puzzle.id);
+    }
+
+    // Leaving or reloading must not skip a puzzle whose answer is still unseen.
+    resumeSaved() {
+        const saved = this.puzzles.find(puzzle => puzzle.id === this.progress.current);
+        if (saved && !QTactics.isDone(this.progress, saved.id)) this.pick(saved);
+        else this.pickNext();
+    }
+
     async open() {
         if (this.opened) return;
         const view = this.view;
@@ -193,24 +248,10 @@ class TacticsPage {
         for (const el of [this.rating, this.daily, this.next, this.retry, this.answer, this.analyze, this.line, this.resultsBar]) el.hidden = true;
         const visit = this.opened = {};
         try {
-            if (!this.puzzles) {
-                const url = view.labs ? "data/puzzles-multi.json" : "data/puzzles.json";
-                // The player can open Tactics before the worker has taken control of the first page.
-                const firstLoad = !navigator.serviceWorker?.controller && typeof caches !== "undefined";
-                const response = await fetch(url);
-                if (!response.ok) throw new Error("Puzzle data unavailable");
-                const copy = firstLoad ? response.clone() : null;
-                const puzzles = await response.json();
-                if (!puzzles.length) throw new Error("Puzzle set is empty");
-                this.puzzles = puzzles;
-                if (copy) caches.open("quoridor-ai-cache-v" + APP_VERSION)
-                    .then(cache => cache.put(url, copy)).catch(() => {});
-            }
+            if (!this.puzzles) this.puzzles = await this.load(view.labs ? "data/puzzles-multi.json" : "data/puzzles.json");
             if (this.opened !== visit) return;
-            // Leaving or reloading must not skip a puzzle whose answer is still unseen.
-            const saved = this.puzzles.find(puzzle => puzzle.id === this.progress.current);
-            if (saved && !QTactics.isDone(this.progress, saved.id)) this.pick(saved);
-            else this.pickNext();
+            if (this.linked) await this.showLinked(visit);
+            else this.resumeSaved();
         } catch (error) {
             if (this.opened === visit) this.status.textContent = "Puzzles could not load. Open Tactics again to retry.";
         }
@@ -218,6 +259,7 @@ class TacticsPage {
 
     leaveView() {
         clearTimeout(this.replyTimer);
+        if (QTactics.linkedId(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
         this.opened = null;
         this.accepting = false;
         this.panel.hidden = true;
@@ -281,6 +323,7 @@ class TacticsPage {
         this.panel.hidden = false;
         this.line.before(this.confirmRow);
         view.moveHandler = move => this.play(move);
+        this.setLink();
         this.showPosition(ply, result);
     }
 
@@ -290,9 +333,15 @@ class TacticsPage {
         this.oriented = QTactics.orient(puzzle);
         this.wrongMove = null;
         this.revealedFrom = 0;
+        // Only a link leaves an unfinished puzzle, and Next comes back to it.
+        const left = this.progress.current;
+        if (left && left !== puzzle.id && !this.progress.owed && !QTactics.isDone(this.progress, left))
+            this.progress.owed = left;
+        if (this.progress.owed === puzzle.id) delete this.progress.owed;
         this.progress.current = puzzle.id;
         this.progress.daily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         this.save();
+        this.setLink();
         const saved = this.progress.results[puzzle.id] ?? "ready";
         const state = saved === "seen" ? "revealed" : saved;
         if (state === "ready") this.startAttempt(puzzle.id, false);
@@ -317,7 +366,9 @@ class TacticsPage {
     pickNext() {
         this.abandonAttempt();
         const current = this.puzzle?.id ?? this.progress.current;
-        const next = QTactics.pickPuzzle(this.puzzles, this.progress, current);
+        const owed = this.puzzles.find(p => p.id === this.progress.owed && p.id !== current &&
+            !QTactics.isDone(this.progress, p.id));
+        const next = owed ?? QTactics.pickPuzzle(this.puzzles, this.progress, current);
         this.pickFresh(next);
     }
 
