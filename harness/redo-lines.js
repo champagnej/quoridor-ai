@@ -14,7 +14,8 @@ const {BestLine, cost} = require(path.join(dir, "best-line.js"));
 const Tactics = require(path.join(dir, "tactics.js"));
 const {Game} = require("./map-start.js").loadReferee(dir);
 
-for (const name of ["puzzles.json", "puzzles-multi.json"]) {
+// puzzles-middle.json is left out: its lines come from deep search, not from this solver.
+for (const name of ["puzzles.json", "puzzles-multi.json", "puzzles-calc.json"]) {
     const file = path.resolve(__dirname, "../src/data", name);
     let text = fs.readFileSync(file, "utf8"), changed = 0, skipped = 0;
     for (const p of JSON.parse(text)) {

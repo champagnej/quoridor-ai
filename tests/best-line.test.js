@@ -98,7 +98,7 @@ test("proofs give an exact count when solvable and mark the prover's count as an
 
 // His report, 2026-12-07: "red guy ran backwards when i was clearly winning like it just gave up".
 test("after the asked moves, no shown line walks the losing side away from its goal", () => {
-    for (const p of [...puzzles, ...require("../src/data/puzzles-multi.json")]) {
+    for (const p of [...puzzles, ...require("../src/data/puzzles-multi.json"), ...require("../src/data/puzzles-calc.json")]) {
         const game = T.restore(p, Game), asked = 2 * T.forcedCount(p) - 1;
         p.line.forEach((move, ply) => {
             const side = game.turn % 2, before = Any.State.fromOriginal(game).dist(side);
