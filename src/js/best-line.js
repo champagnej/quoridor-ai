@@ -5,7 +5,9 @@
 // only ever added, so the solve goes layer by layer (one layer = one set of fences and fences left): the pawn moves
 // inside a layer are solved backward ply by ply, and each fence move reads a finished layer with one more fence.
 //
-// The winner takes the fastest win. The loser holds out longest; among equally long replies it takes the best path
+// The winner takes the fastest win. The loser never steps away from its goal while another move exists: stalling that
+// way looks like giving up (his report, 2026-12-07: "red guy ran backwards when i was clearly winning"). Among the
+// rest it holds out longest; among equally long replies it takes the best path
 // count (winner's route minus its own, so no step away or wasted fence), then the one with the fewest fastest
 // answers, then the fewest winning answers, then a step over a fence. A draw has no line.
 //
@@ -172,14 +174,21 @@ class BestLine {
         const {result, plies} = this.value(state);
         if (result === "draw") return null;
         const me = state.toMove, other = me ^ 1;
-        const tied = (list ?? this.moveValues(state)).filter(m => m.result === result && m.plies === plies);
+        const all = list ?? this.moveValues(state);
+        let pool = all.filter(m => m.result === result), longest = plies;
+        if (result === "loss") {
+            const here = state.dist(me), onward = pool.filter(m => m.state.winner !== -1 || m.state.dist(me) <= here);
+            if (onward.length) pool = onward;
+            longest = Math.max(...pool.map(m => m.plies));
+        }
+        const tied = pool.filter(m => m.plies === longest);
         const margin = m => m.state.dist(other) - m.state.dist(me);
         const step = m => Number(m.move < state.H0);
         let rank;
         if (result === "win") rank = m => [-margin(m), step(m)];
         else rank = m => {
             const wins = m.state.winner === -1 ? this.moveValues(m.state).filter(r => r.result === "win") : [];
-            const fastest = wins.filter(r => r.plies === plies - 1).length;
+            const fastest = wins.filter(r => r.plies === longest - 1).length;
             return [margin(m), -fastest, -wins.length, step(m)];
         };
         let best = null, score = null;

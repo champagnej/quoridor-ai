@@ -121,7 +121,7 @@ function exactState(game) {
 }
 
 // The shown lines when the position is solved: both sides play their strongest move (the winner the fastest win, the
-// loser the longest defence). The strongest first move leads; the search's other first moves keep their place with
+// loser the longest defence that does not walk away from its goal). The strongest first move leads; the search's other first moves keep their place with
 // the same best play after them.
 function strongestLines(game, searched, depth) {
     const exact = exactState(game);

@@ -43,8 +43,8 @@ test("shipped lines are the strongest play on both sides, with the true win leng
         const p = byId(id), state = stateOf(p), solver = new BestLine();
         assert.ok(cost(state) <= 8e6, id);
         assert.deepEqual(p.line.map(m => code(p, m)), solver.line(state), id);
-        assert.equal(p.plies, p.line.length, id);
-        assert.equal(p.winIn, Math.ceil(p.line.length / 2), id);
+        assert.equal(p.plies, solver.value(state).plies, id);
+        assert.equal(p.winIn, Math.ceil(p.plies / 2), id);
         const wins = solver.moveValues(state).filter(m => m.result === "win");
         assert.deepEqual(wins.map(m => m.move), [code(p, p.move)], id);
         for (const [wrong, reply] of p.refutes) {
@@ -58,8 +58,9 @@ test("shipped lines are the strongest play on both sides, with the true win leng
 
 test("every shipped puzzle's win length matches its line", () => {
     for (const p of puzzles) {
-        assert.equal(p.plies, p.line.length, p.id);
-        assert.equal(p.winIn, Math.ceil(p.line.length / 2), p.id);
+        // The shown line is shorter than the forced length when the loser could only stall by walking backwards.
+        assert.ok(p.line.length <= p.plies, p.id);
+        assert.equal(p.winIn, Math.ceil(p.plies / 2), p.id);
         for (const c of p.candidates) {
             if (c.proven === "loss") assert.ok(p.refutes.some(r => JSON.stringify(r) === JSON.stringify([c.move, c.reply])), p.id);
         }
@@ -67,7 +68,7 @@ test("every shipped puzzle's win length matches its line", () => {
 });
 
 // After the key move the old Analysis showed a defence that lost sooner than it had to (h6, d4 and g4 here).
-test("Analysis shows the longest defence in a lost position and plays the whole line best", () => {
+test("Analysis shows the strongest onward defence in a lost position and plays the whole line best", () => {
     globalThis.self ??= globalThis;
     require("../src/js/net-weights.js");
     for (const id of ["selfplay-9x9-6409:44", "selfplay-9x9-6604:22", "selfplay-9x9-6739:58"]) {
@@ -83,7 +84,7 @@ test("Analysis shows the longest defence in a lost position and plays the whole 
         assert.deepEqual(result.lines[0].moves.map(m => code(p, m)), solver.line(state, 6), id);
         assert.deepEqual(result.bestMove, result.lines[0].moves[0], id);
         const first = solver.moveValues(state).find(m => m.move === code(p, result.bestMove));
-        assert.equal(first.plies, solver.value(state).plies, id);
+        assert.ok(first.state.dist(state.toMove) <= state.dist(state.toMove), id);
     }
 });
 
@@ -93,4 +94,16 @@ test("proofs give an exact count when solvable and mark the prover's count as an
     A.proveLate([T.restore(p, Game)], r => reports.push(r));
     assert.equal(reports[0].moves, p.winIn);
     assert.equal(reports[0].atMost, false);
+});
+
+// His report, 2026-12-07: "red guy ran backwards when i was clearly winning like it just gave up".
+test("after the asked moves, no shown line walks the losing side away from its goal", () => {
+    for (const p of [...puzzles, ...require("../src/data/puzzles-multi.json")]) {
+        const game = T.restore(p, Game), asked = 2 * T.forcedCount(p) - 1;
+        p.line.forEach((move, ply) => {
+            const side = game.turn % 2, before = Any.State.fromOriginal(game).dist(side);
+            game.doMove(move, true);
+            if (ply >= asked && ply % 2) assert.ok(Any.State.fromOriginal(game).dist(side) <= before, `${p.id} ply ${ply + 1}`);
+        });
+    }
 });

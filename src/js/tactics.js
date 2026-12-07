@@ -57,7 +57,8 @@
 
     // Count the solver's moves so the step-through matches "Win in N".
     function stepText(puzzle, ply, notation) {
-        const total = puzzle.winIn || Math.ceil(puzzle.line.length / 2);
+        // The shown line, which can be shorter than winIn: a lost side no longer stalls by walking backwards.
+        const total = Math.ceil(puzzle.line.length / 2);
         if (!ply) return `Move 0 of ${total}`;
         const other = puzzle.side === "White" ? "Black" : "White";
         const mover = ply % 2 ? puzzle.side : other;
