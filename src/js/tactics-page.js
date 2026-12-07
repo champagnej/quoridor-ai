@@ -8,12 +8,14 @@ class TacticsPage {
         this.confirmRow = document.querySelector(".confirm_row");
         this.playControls = this.confirmRow.parentElement;
         this.title = document.getElementById("tactics_title");
+        this.goal = document.getElementById("tactics_goal");
         this.status = document.getElementById("tactics_status");
         this.detail = document.getElementById("tactics_detail");
         this.daily = document.getElementById("tactics_daily");
         this.next = document.getElementById("tactics_next");
         this.retry = document.getElementById("tactics_retry");
         this.answer = document.getElementById("tactics_answer");
+        this.analyze = document.getElementById("tactics_analyze");
         this.line = document.getElementById("tactics_line");
         this.back = document.getElementById("tactics_back");
         this.forward = document.getElementById("tactics_forward");
@@ -22,6 +24,7 @@ class TacticsPage {
         this.next.onclick = () => this.pickNext();
         this.retry.onclick = () => this.showPosition(0, "ready");
         this.answer.onclick = () => this.showAnswer("revealed");
+        this.analyze.onclick = () => this.openAnalysis();
         this.back.onclick = () => this.showPosition(this.ply - 1, this.result);
         this.forward.onclick = () => this.showPosition(this.ply + 1, this.result);
         this.progress = {current: null, results: {}};
@@ -51,9 +54,11 @@ class TacticsPage {
         view.game = null;
         view.renderBoard();
         this.title.textContent = "Tactics";
+        this.goal.textContent = "";
+        this.goal.hidden = true;
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
-        for (const el of [this.daily, this.next, this.retry, this.answer, this.line]) el.hidden = true;
+        for (const el of [this.daily, this.next, this.retry, this.answer, this.analyze, this.line]) el.hidden = true;
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
@@ -78,7 +83,7 @@ class TacticsPage {
         }
     }
 
-    close() {
+    leaveView() {
         this.opened = null;
         this.accepting = false;
         this.panel.hidden = true;
@@ -89,6 +94,11 @@ class TacticsPage {
         view.livePawnUp(null);
         view.pickPawn(false);
         view.skipClick = false;
+    }
+
+    close() {
+        this.leaveView();
+        const view = this.view;
         view.game = view.controller.game;
         if (view.game) view.render();
         else view.renderBoard();
@@ -97,8 +107,42 @@ class TacticsPage {
         view.controller.resumeAfterAnalysis();
     }
 
+    openAnalysis() {
+        if (!this.oriented || !this.view.analysis) return;
+        const puzzle = this.puzzle, ply = this.ply, result = this.result, wrongMove = this.wrongMove;
+        const newGameWasOpen = this.newGameWasOpen, resultWasOpen = this.resultWasOpen;
+        const record = QTactics.analysisRecord(this.oriented, ply);
+        this.leaveView();
+        this.view.analysis.open(record, this.analyze, {
+            ply,
+            backLabel: "Back to tactics",
+            newGameWasOpen,
+            resultWasOpen,
+            onReturn: () => this.resume(puzzle, ply, result, wrongMove, newGameWasOpen, resultWasOpen)
+        });
+    }
+
+    resume(puzzle, ply, result, wrongMove, newGameWasOpen, resultWasOpen) {
+        this.opened = {};
+        this.newGameWasOpen = newGameWasOpen;
+        this.resultWasOpen = resultWasOpen;
+        this.puzzle = puzzle;
+        this.oriented = QTactics.orient(puzzle);
+        this.wrongMove = wrongMove;
+        const view = this.view;
+        view.controller.pauseForAnalysis();
+        View.removePreviousFadeInoutBox();
+        for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
+        this.app.classList.add("tactics");
+        this.panel.hidden = false;
+        view.moveHandler = move => this.play(move);
+        this.showPosition(ply, result);
+    }
+
     pick(puzzle) {
         this.puzzle = puzzle;
+        this.oriented = QTactics.orient(puzzle);
+        this.wrongMove = null;
         this.progress.current = puzzle.id;
         this.progress.daily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         this.save();
@@ -114,7 +158,7 @@ class TacticsPage {
 
     play(move) {
         if (!this.accepting) return;
-        const result = QTactics.checkMove(this.view.game, move, this.puzzle.move);
+        const result = QTactics.checkMove(this.view.game, move, this.oriented.move);
         if (result === "correct") this.showAnswer("solved");
         else if (result === "wrong") {
             this.wrongMove = move;
@@ -132,7 +176,7 @@ class TacticsPage {
         this.ply = ply;
         this.result = result;
         this.accepting = result === "ready";
-        const puzzle = this.puzzle;
+        const puzzle = this.oriented;
         const game = QTactics.restore(puzzle);
         for (const move of puzzle.line.slice(0, ply)) game.doMove(move);
         const view = this.view;
@@ -151,15 +195,17 @@ class TacticsPage {
             view._renderValidNextPawnPositions();
             view._renderValidNextWalls();
         }
-        const isDaily = puzzle === QTactics.dailyPuzzle(this.puzzles);
+        const isDaily = this.puzzle === QTactics.dailyPuzzle(this.puzzles);
         const showLine = result === "solved" || result === "revealed";
         const name = move => QAnalysis.notation(move, game.size);
         // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js).
         const refuted = result === "wrong" && this.wrongMove &&
             puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
+        this.goal.textContent = puzzle.side + " to move, reach the top";
+        this.goal.hidden = false;
         this.status.textContent = {
-            ready: puzzle.side + " to move. Find the only winning move.",
+            ready: "Find the only winning move.",
             wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "." : "That move loses.",
             solved: "Correct. Follow the winning line.",
             revealed: "Follow the winning line."
@@ -171,10 +217,10 @@ class TacticsPage {
         this.next.hidden = false;
         this.retry.hidden = result !== "wrong" && result !== "revealed";
         this.answer.hidden = showLine;
+        this.analyze.hidden = false;
         this.line.hidden = !showLine;
         this.back.disabled = ply === 0;
         this.forward.disabled = ply === puzzle.line.length;
-        this.step.textContent = ply ? `${ply}/${puzzle.line.length} · ${QAnalysis.notation(puzzle.line[ply - 1], game.size)}` :
-            `Start · ${puzzle.line.length} ${puzzle.line.length === 1 ? "move" : "moves"}`;
+        this.step.textContent = QTactics.stepText(puzzle, ply, QAnalysis.notation);
     }
 }

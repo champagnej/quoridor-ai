@@ -437,3 +437,133 @@ test("a waiting release installs into its own cache while the existing page stil
         server.close();
     }
 });
+
+test("Tactics flips the solver to head up, aligns the step counter, and opens in Analysis",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, base);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close").click();
+            document.querySelector('[data-go="tactics"]').click()`);
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.tactics.puzzles"); i++) await sleep(100);
+
+        // Pick Jason's "Win in 8" puzzle where Black originally headed down (humanFirst=true).
+        await b.evaluate(`controller.view.tactics.pick(controller.view.tactics.puzzles.find(p => p.id === "selfplay-9x9-20155:43"))`);
+        const setup = await b.evaluate(`(() => {
+            const t = controller.view.tactics, board = document.getElementById("board_table");
+            const r0 = board.rows[0].cells[0].getBoundingClientRect().top;
+            const p0 = document.getElementById("pawn0").getBoundingClientRect().top;
+            const p1 = document.getElementById("pawn1").getBoundingClientRect().top;
+            const strips = [...document.querySelectorAll(".player_panel:not([hidden]) .player_name")].map(el => el.textContent);
+            const bounds = [...document.querySelectorAll(".player_panel:not([hidden]), #board_table, #tactics_panel")]
+                .map(el => el.getBoundingClientRect().toJSON());
+            return {
+                flipped: t.oriented.flipped,
+                goal: document.getElementById("tactics_goal").textContent,
+                goalHidden: document.getElementById("tactics_goal").hidden,
+                detail: document.getElementById("tactics_detail").textContent,
+                analyzeHidden: document.getElementById("tactics_analyze").hidden,
+                strips, r0, p0, p1, bounds,
+                goalRow0IsBlack: board.classList.contains("human_dark") && board.rows[0].cells[0].classList.contains("goal_bottom"),
+            };
+        })()`);
+        assert.equal(setup.flipped, true);
+        assert.equal(setup.goalHidden, false);
+        assert.equal(setup.goal, "Black to move, reach the top");
+        assert.match(setup.detail, /Win in 8/);
+        assert.equal(setup.analyzeHidden, false);
+        assert.deepEqual(setup.strips, ["White", "Black"]);
+        assert.equal(setup.goalRow0IsBlack, true);
+        assert.ok(setup.r0 < setup.p0 && setup.p0 < setup.p1, "Black starts below White and heads up to row 0");
+        assert.ok(setup.bounds.every(r => r.width > 0 && r.left >= 0 && r.right <= 393 && r.bottom <= 700),
+            "Tactics fits on a 393x700 phone: " + JSON.stringify(setup.bounds));
+
+        // Open Analysis before solving, try a move, check eval, and return to Tactics.
+        await b.evaluate('document.getElementById("tactics_analyze").click()');
+        assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("analyzing")'), true);
+        assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("tactics")'), false);
+        assert.equal(await b.evaluate('document.getElementById("analysis_exit").textContent'), "Back to tactics");
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 0 / 0");
+        assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".player_panel:not([hidden]) .player_name")].map(el => el.textContent)'),
+            ["White", "Black"]);
+        await b.evaluate(`controller.view.analysis.play(controller.view.tactics.oriented.move)`);
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Side line · ply 1");
+        for (let i = 0; i < 100 && !await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")'); i++) await sleep(100);
+        assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /Black win chance \d+%/);
+        await b.evaluate('document.getElementById("analysis_exit").click()');
+        assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("tactics")'), true);
+        assert.equal(await b.evaluate('controller.view.tactics.accepting'), true);
+
+        // Solve by clicking Black's pawn and the winning jump square above White.
+        const clickCell = async (r, c) => {
+            const {x, y} = await b.evaluate(`(() => {
+                const rect = document.getElementById("board_table").rows[${r * 2}].cells[${c * 2}].getBoundingClientRect();
+                return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
+            })()`);
+            await b.send("Input.dispatchMouseEvent", {type: "mousePressed", x, y, button: "left", clickCount: 1});
+            await b.send("Input.dispatchMouseEvent", {type: "mouseReleased", x, y, button: "left", clickCount: 1});
+        };
+        await clickCell(5, 4);
+        await clickCell(3, 4);
+        assert.equal(await b.evaluate('controller.view.tactics.result'), "solved");
+        assert.equal(await b.evaluate('document.getElementById("tactics_step").textContent'), "Move 1 of 8 · Black e6");
+        await b.evaluate('document.getElementById("tactics_back").click()');
+        assert.equal(await b.evaluate('document.getElementById("tactics_step").textContent'), "Move 0 of 8");
+        await b.evaluate('document.getElementById("tactics_forward").click(); document.getElementById("tactics_forward").click();');
+        assert.equal(await b.evaluate('document.getElementById("tactics_step").textContent'), "Move 1 of 8 · White e4");
+        await b.evaluate('document.getElementById("tactics_forward").click()');
+        assert.equal(await b.evaluate('document.getElementById("tactics_step").textContent'), "Move 2 of 8 · Black f6");
+
+        // Open Analysis after solving at ply 3: moves played so far carry over and rail Tactics returns.
+        await b.evaluate('document.getElementById("tactics_analyze").click()');
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 3 / 3");
+        assert.equal(await b.evaluate('document.querySelectorAll("#analysis_moves button").length'), 3);
+        for (let i = 0; i < 100 && !await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")'); i++) await sleep(100);
+        assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /Black win chance \d+%/);
+        await b.evaluate('document.querySelector(\'[data-go="tactics"]\').click()');
+        assert.equal(await b.evaluate('controller.view.tactics.ply'), 3);
+
+        // On desktop, test drag-to-solve and fence hover preview + placement on flipped Black puzzles.
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 1280, height: 800, deviceScaleFactor: 1, mobile: false});
+        await b.evaluate(`controller.view.tactics.pick(controller.view.tactics.puzzles.find(p => p.id === "small-5x5-6752:5"))`);
+        const drag = await b.evaluate(`(() => {
+            const t = controller.view.tactics, board = document.getElementById("board_table");
+            const from = t.oriented.position.bottom, to = t.oriented.move[0];
+            const a = board.rows[from[0] * 2].cells[from[1] * 2].getBoundingClientRect();
+            const c = board.rows[to[0] * 2].cells[to[1] * 2].getBoundingClientRect();
+            return {x1: a.left + a.width / 2, y1: a.top + a.height / 2, x2: c.left + c.width / 2, y2: c.top + c.height / 2};
+        })()`);
+        await b.send("Input.dispatchMouseEvent", {type: "mousePressed", x: drag.x1, y: drag.y1, button: "left", clickCount: 1});
+        await b.send("Input.dispatchMouseEvent", {type: "mouseMoved", x: drag.x2, y: drag.y2, buttons: 1});
+        await b.send("Input.dispatchMouseEvent", {type: "mouseReleased", x: drag.x2, y: drag.y2, button: "left", clickCount: 1});
+        assert.equal(await b.evaluate('controller.view.tactics.result'), "solved");
+
+        await b.evaluate(`controller.view.tactics.pick(controller.view.tactics.puzzles.find(p => p.id === "small-5x5-5194:5"))`);
+        const fenceSolved = await b.evaluate(`(() => {
+            const t = controller.view.tactics, [, h] = t.oriented.move;
+            const slot = View.wallCell(document.getElementById("board_table"), "h", h[0], h[1]);
+            slot.onmouseenter();
+            const preview = !!slot.querySelector(".horizontal_wall.shadow");
+            slot.click();
+            return {flipped: t.oriented.flipped, preview, result: t.result};
+        })()`);
+        assert.deepEqual(fenceSolved, {flipped: true, preview: true, result: "solved"});
+
+        // Returning to Play keeps normal games unflipped.
+        await b.evaluate('document.querySelector(\'[data-go="play"]\').click()');
+        await b.evaluate('document.getElementById("play_first").click()');
+        assert.equal(await b.evaluate('document.getElementById("board_table").classList.contains("flipped")'), false);
+        assert.equal(await b.evaluate('controller.game.board.pawns[0].isHumanSide'), true);
+        assert.equal(await b.evaluate("window.pageError"), undefined);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});

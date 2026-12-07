@@ -29,7 +29,9 @@ function replay(record, Referee) {
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
     const four = record.type === "local-four" || record.type === "local-hill";
     Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
-    const game = four ? new Referee(record.type, record)
+    const Tactics = record.puzzle ? (node ? require("./tactics.js") : root.QTactics) : null;
+    const game = record.puzzle ? Tactics.restore(record.puzzle, Referee)
+        : four ? new Referee(record.type, record)
         : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
@@ -43,7 +45,7 @@ function replay(record, Referee) {
 
 // Scores use the bottom side's perspective, independent of who controls either pawn.
 function sideMoves(record, positions) {
-    if (record.type !== "local-two") return record.moves;
+    if (record.type !== "local-two" && record.type !== "tactics") return record.moves;
     return record.moves.map((move, ply) => ({...move, by: positions[ply].pawnOfTurn.isHumanSide ? "human" : "bot"}));
 }
 

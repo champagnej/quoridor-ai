@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("game.js", "maps.js", "ai.js", "engine.js", "engine-any.js", "waiting.js", "exact.js", "endgame.js", "bot.js", "neteval.js", "net-weights.js", "analysis.js");
+importScripts("game.js", "maps.js", "tactics.js", "ai.js", "engine.js", "engine-any.js", "waiting.js", "exact.js", "endgame.js", "bot.js", "neteval.js", "net-weights.js", "analysis.js");
 
 onmessage = function(event) {
     const positions = QAnalysis.replay(event.data);

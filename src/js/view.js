@@ -401,7 +401,7 @@ class View {
         // field saves, Esc cancels, and an empty name goes back to "You". A shared game's sender isn't editable.
         const nameSpan = document.querySelector(".player_panel.bottom .player_name");
         nameSpan.addEventListener("click", () => {
-            if (this.isLocalGame() || this.sharedName || nameSpan.hidden) return;
+            if (this.isLocalGame() || this.sharedName || nameSpan.hidden || nameSpan.classList.contains("shared")) return;
             const field = document.createElement("input");
             Object.assign(field, {type: "text", className: "player_name_edit", value: GameRecorder.player() || "",
                 placeholder: "Your name", maxLength: 30, autocomplete: "nickname", enterKeyHint: "done"});
@@ -505,7 +505,11 @@ class View {
             this.mapEditor.leave();
             // The rail stays in Analysis too, and any place in it leaves Analysis first.
             if (this.analysis?.positions) {
-                document.getElementById("analysis_exit").click();
+                if (go === "tactics" && this.analysis.onReturn) {
+                    this.analysis.close(true);
+                    return;
+                }
+                this.analysis.close(false);
                 if (go === "play") return;
             }
             this.htmlAboutBox.classList.add("hidden");
@@ -606,6 +610,7 @@ class View {
 
     renderPlayers() {
         const game = this.game, four = game?.board.pawns.length === 4, local = this.isLocalGame();
+        const tactics = this.analysis?.record?.type === "tactics";
         const table = this.htmlBoardTable;
         const online = this.controller.online?.s ? this.controller.online : null;
         // Black online sees the board turned around, so your pawn is at the bottom.
@@ -626,10 +631,10 @@ class View {
             }
             if (online) strip.dataset.seat = index;
             else delete strip.dataset.seat;
-            name.textContent = online ? online.label(index) : local ? View.seatName(game, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
-                : this.sharedName || GameRecorder.player() || "You";
-            name.classList.toggle("shared", local || !!this.sharedName);
-            name.title = i === 1 && !local && !this.sharedName ? "Change your name" : "";
+            name.textContent = online ? online.label(index) : local ? View.seatName(game, index) : tactics ? View.pawnName("local-two", index)
+                : i === 0 ? (game ? this.gameLevel + " AI" : "AI") : this.sharedName || GameRecorder.player() || "You";
+            name.classList.toggle("shared", local || tactics || !!this.sharedName);
+            name.title = i === 1 && !local && !tactics && !this.sharedName ? "Change your name" : "";
             const active = !!game && game.winner === null && game.pawnIndexOfTurn === index;
             strip.classList.toggle("active", active);
             if (local && active) strip.setAttribute("aria-current", "true");
@@ -1347,7 +1352,7 @@ class View {
 
     // The Maps page, a page of the New game card, over whatever was showing (a game keeps going under it).
     showMapsPage() {
-        if (this.analysis?.positions) document.getElementById("analysis_exit").click();
+        if (this.analysis?.positions) this.analysis.close(false);
         this.htmlAboutBox.classList.add("hidden");
         this.customize.box.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
