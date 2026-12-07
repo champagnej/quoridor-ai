@@ -209,7 +209,8 @@ class TacticsPage {
             puzzle = (await this.load(other).catch(() => [])).find(p => p.id === id);
             if (this.opened !== visit) return;
         }
-        if (puzzle) return this.pick(puzzle);
+        // A link opens its puzzle unsolved. A reload names the puzzle already on, which stays as it was.
+        if (puzzle) return id === this.progress.current ? this.pick(puzzle) : this.pickFresh(puzzle);
         View.printNote("That puzzle is not in this version.", "link_message_box");
         if (this.puzzle) this.setLink();
         else this.resumeSaved();
@@ -218,7 +219,8 @@ class TacticsPage {
     // The address bar always names the puzzle on screen, so copying it shares that puzzle.
     setLink() {
         const url = new URL(location.href);
-        if (this.view.labs) url.searchParams.set("labs", "1");
+        // A shared link must not turn Labs on for whoever opens it. Either set's puzzle opens without it.
+        url.searchParams.delete("labs");
         history.replaceState(history.state, "", url.pathname + url.search + "#puzzle=" + this.puzzle.id);
     }
 
@@ -328,6 +330,8 @@ class TacticsPage {
         view.moveHandler = move => this.play(move);
         this.setLink();
         this.showPosition(ply, result);
+        // A link followed from Analysis opens once the puzzle is back.
+        if (this.linked) this.showLinked(this.opened);
     }
 
     pick(puzzle) {
@@ -339,7 +343,8 @@ class TacticsPage {
         this.pickedAt = Date.now();
         // Only a link leaves an unfinished puzzle, and Next comes back to it.
         const left = this.progress.current;
-        if (left && left !== puzzle.id && !this.progress.owed && !QTactics.isDone(this.progress, left))
+        const unfinished = id => this.puzzles.some(p => p.id === id) && !QTactics.isDone(this.progress, id);
+        if (left && left !== puzzle.id && unfinished(left) && !unfinished(this.progress.owed))
             this.progress.owed = left;
         if (this.progress.owed === puzzle.id) delete this.progress.owed;
         this.progress.current = puzzle.id;

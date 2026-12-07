@@ -722,3 +722,76 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
         server.close();
     }
 });
+
+test("Tactics puzzle links open unsolved, log nothing, keep Labs off, and never strand the player",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await load(b, base);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close").click()`);
+        const until = async expr => {
+            for (let i = 0; i < 50; i++) {
+                if (await b.evaluate(expr).catch(() => false)) return;
+                await sleep(100);
+            }
+            assert.fail("Timed out: " + expr);
+        };
+        const on = id => until(`controller.view.tactics.puzzle?.id === "${id}"`);
+        const follow = async id => {
+            await b.evaluate(`location.hash = "puzzle=${id}"`);
+            await on(id);
+        };
+        const STATE = `(() => {
+            const t = controller.view.tactics, next = document.getElementById("tactics_next");
+            return {result: t.result, button: next.textContent, enabled: !next.disabled,
+                log: t.progress.attempts.length, rating: QTactics.replayRatings(t.progress.attempts, t.puzzles).player};
+        })()`;
+        const [a, c] = ["small-5x5-6752:5", "small-5x5-5194:5"];
+
+        await follow(a);
+        await b.evaluate(`controller.view.tactics.play(controller.view.tactics.oriented.move)`);
+        const solved = await b.evaluate(STATE);
+        assert.equal(solved.button, "Next puzzle");
+        assert.equal(await b.evaluate("location.search"), "");
+
+        // A reload keeps the puzzle as it was, with the way on.
+        await load(b, base + "#puzzle=" + a);
+        await on(a);
+        assert.deepEqual(await b.evaluate(STATE), solved);
+
+        // The link to a solved puzzle, followed from another one, opens it unsolved and logs nothing.
+        await follow(c);
+        await follow(a);
+        assert.deepEqual(await b.evaluate(STATE), {...solved, result: "ready", button: "Give up"});
+
+        // A link followed from Analysis opens when the page comes back to Tactics.
+        await b.evaluate(`document.getElementById("tactics_analyze").click(); location.hash = "puzzle=${c}"`);
+        await on(c);
+
+        // A puzzle from the Labs set opens without turning Labs on, and does not block remembering later ones.
+        const multi = require("../src/data/puzzles-multi.json")[0].id;
+        await follow(multi);
+        assert.equal(await b.evaluate('localStorage.getItem("quoridorLabs")'), null);
+        assert.equal(await b.evaluate("location.search"), "");
+        await b.evaluate("delete controller.view.tactics.progress.owed");
+        await follow(a);
+        assert.equal(await b.evaluate("controller.view.tactics.progress.owed"), undefined);
+        await follow(c);
+        assert.equal(await b.evaluate("controller.view.tactics.progress.owed"), a);
+
+        // Labs on in this browser: the copied link still carries no labs flag.
+        await load(b, base + "?labs=1#puzzle=" + a);
+        await on(a);
+        assert.equal(await b.evaluate("location.search"), "");
+        assert.equal(await b.evaluate("window.pageError"), undefined);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
