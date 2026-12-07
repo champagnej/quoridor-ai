@@ -81,6 +81,11 @@ const DEFAULTS = {
     sealRaceBox: [35, 75], // sealRace 3: a side's seal cost is the lesser of its tube and its box (State.boxCut at this rate and price, x100), 0 once nothing is worth walling off
     sealRaceRate: 2,      // sealRace 4: steps the side that seals first adds to the other per turn it is ahead (o6fm: he added 32 steps with 16 fences)
     sealRaceAttacks: 3,   // ...and the search also keeps fences beside each side's tube after the other side's this many biggest route attacks (his hr11, 4sz9)
+    pocketRace: 1,        // multi-goal boards with plentiful fences: score the pocket/tube seal race (1 = on, 0 = off)
+    pocketMinFences: 15,  // ...ramp weight from 0 at this many fences in the smaller stock to 1 at 10 more (keeps standard 11x11 at 13 fences off)
+    pocketRate: 1.5,      // ...steps the first side to seal a pocket adds per turn of seal lead
+    pocketK: 1,           // ...weight of the pocket race balance in steps
+    pocketPrior: 1.5,     // ...prior credit for fences that close own tube sides or cut the opponent's tube (and penalty for closing theirs)
     lockedRace: 1,        // 18x18 and 19x19: when no single fence or setup can lengthen either route, the fences in hand change
                           // nothing, so the leaf scores it as a pure race (raceScale, as with no fences left). o6fm 143-239:
                           // 8 behind with nothing to change read 1.6% a leaf, 2.6% at the root (0 = off)
@@ -1301,6 +1306,14 @@ class Bot {
         tmp.copyFrom(s);
         tmp.play(move);
         if (tmp.dist(0) !== s.dist(0) || tmp.dist(1) !== s.dist(1)) return false;
+        if (s.shape.cells > 81 || (s.wallsLeft[0] > 20 && s.wallsLeft[1] > 20)) {
+            if (tmp.regionSize(0) !== s.regionSize(0) || tmp.regionSize(1) !== s.regionSize(1)) return false;
+            if (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1) {
+                const lam = this.o.sealRaceLambda;
+                if (tmp.tubeCost(0, lam)?.edges !== s.tubeCost(0, lam)?.edges ||
+                    tmp.tubeCost(1, lam)?.edges !== s.tubeCost(1, lam)?.edges) return false;
+            }
+        }
         const before = s.attackability(true), after = tmp.attackability(true);
         return [0, 1].every(p => before[p].count === after[p].count && before[p].steps === after[p].steps &&
             Math.abs(before[p].setups - after[p].setups) < 1e-9);
@@ -1327,7 +1340,7 @@ class Bot {
             tmp.play(ch.move);
             return tmp.dist(op) - opDist;
         };
-        if (gain(best) > 0 || this.closesOwnBox(rootState, best.move)) return best;
+        if (gain(best) > 0 || this.closesOwnBox(rootState, best.move) || this.closesOwnPocket(rootState, best.move)) return best;
         let wall = null, wallGain = 0, step = null, stepGain = -Infinity;
         for (const ch of root.children) {
             if (ch.n === 0) continue;
@@ -1530,15 +1543,23 @@ class Bot {
         const pb = this.pawnBuf;
         const np = s.pawnMoves(pb);
 
-        // A pawn move that wins now is the only move worth considering.
+        // A pawn move that wins now is the only move worth considering, except below the root when
+        // scoring finish margin on multi-goal boards with plentiful fences (the winner may fence first to win by more).
         const wins = s.rules.wins, pawnBit = 1 << t;
         for (let i = 0; i < np; i++) {
             const c = pb[i];
             if (wins[c] & pawnBit) {
-                const first = this._allocChildren(pool, nodeId, 1);
-                pool.nMove[first] = c;
-                pool.nPrior[first] = 1;
-                return;
+                const pocketMargin = s.generic && s.shape.cells < this.o.bigMinCells && this.o.scoreWeight > 0 &&
+                    s.wallsLeft[t] > 0 && s.turn > this.searchRootTurn &&
+                    (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1) &&
+                    Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences;
+                if (!pocketMargin) {
+                    const first = this._allocChildren(pool, nodeId, 1);
+                    pool.nMove[first] = c;
+                    pool.nPrior[first] = 1;
+                    return;
+                }
+                break;
             }
         }
 
@@ -1694,6 +1715,19 @@ class Bot {
                     s.markBackupPaths(op, block, backup);
                 }
             }
+            let ownSide = null, opSide = null, opPath = null;
+            const pocketP = this.o.pocketPrior > 0 && s.shape.cells < this.o.bigMinCells &&
+                (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1) &&
+                Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences ? this.o.pocketPrior : 0;
+            if (pocketP > 0) {
+                const nf = s.fences.length;
+                ownSide = this.ownSideBuf && this.ownSideBuf.length === nf ? this.ownSideBuf : (this.ownSideBuf = new Uint8Array(nf));
+                opSide = this.opSideBuf && this.opSideBuf.length === nf ? this.opSideBuf : (this.opSideBuf = new Uint8Array(nf));
+                opPath = this.opPathBuf && this.opPathBuf.length === nf ? this.opPathBuf : (this.opPathBuf = new Uint8Array(nf));
+                ownSide.fill(0); opSide.fill(0); opPath.fill(0);
+                s.tubeCost(t, this.o.sealRaceLambda, null, ownSide, null);
+                s.tubeCost(op, this.o.sealRaceLambda, null, opSide, opPath);
+            }
             for (const id of candidates) {
                 if (!s.fenceDistances(id, distances)) continue;
                 let delta = distances[op] - there - (distances[t] - here);
@@ -1702,6 +1736,7 @@ class Bot {
                 // 11 to 25. A fence on the other side's route that leaves its length the same still cuts a path.
                 if (allCuts && distances[op] === there && (allCuts[id] & (1 << op))) delta += this.o.pathCut;
                 if (backup && id !== block && distances[op] === there && (backup[id] & (1 << op))) delta += this.o.backupCut;
+                if (pocketP > 0) delta += pocketP * (0.5 * (ownSide[id] - opSide[id]) + 0.5 * opPath[id]);
                 moves[count] = s.H0 + id;
                 priors[count] = this.movePrior(delta, cost, priorSlope);
                 sum += priors[count++];
@@ -1822,6 +1857,24 @@ class Bot {
             }
         }
         this.boxKeep = keep;
+    }
+
+    // A fence that seals or narrows the mover's own pocket (shrinking its region or tube) is not empty even when
+    // losing: it caps how many extra steps the winner can force before finishing.
+    closesOwnPocket(s, move) {
+        if (!s.generic || move < s.H0) return false;
+        const t = s.turn & 1;
+        if (!(s.shape.cells > 81 || (s.wallsLeft[0] > 20 && s.wallsLeft[1] > 20))) return false;
+        const tmp = (this.pocketTmp = this.pocketTmp || new s.constructor());
+        tmp.copyFrom(s);
+        tmp.play(move);
+        if (tmp.regionSize(t) < s.regionSize(t)) return true;
+        if (s.rules.goals[t].length > 1) {
+            const lam = this.o.sealRaceLambda;
+            const before = s.tubeCost(t, lam), after = tmp.tubeCost(t, lam);
+            if (before && after && after.edges < before.edges) return true;
+        }
+        return false;
     }
 
     // A fence that closes an open edge of the mover's own box is not empty, even when it changes no route
@@ -2201,6 +2254,31 @@ class Bot {
         if (!(o.regionK > 0 || o.sealK > 0) || !(s.shape.cells > 81 || (w0 > 20 && w1 > 20))) return 0;
         const big = s.shape.cells >= o.bigMinCells;
         const r0 = s.regionSize(0), r1 = s.regionSize(1);
+        const multi = !big && (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1);
+        const g = multi && o.pocketRace > 0 ? Math.max(0, Math.min(1, (Math.min(w0, w1) - o.pocketMinFences) / 10)) : 0;
+        if (g > 0) {
+            const d0 = s.dist(0), d1 = s.dist(1);
+            const e0 = Math.min(o.regionRate * Math.max(0, r0 - d0), w1);
+            const e1 = Math.min(o.regionRate * Math.max(0, r1 - d1), w0);
+            const t0 = s.tubeCost(0, o.sealRaceLambda), t1 = s.tubeCost(1, o.sealRaceLambda);
+            const s0 = t0 ? Math.min(t0.fences, e0) : e0;
+            const s1 = t1 ? Math.min(t1.fences, e1) : e1;
+            let v = 0;
+            if (g < 1) {
+                const base = (o.regionK > 0 ? this.regionWeight(s) * (e1 - e0) : 0) +
+                    (o.sealK > 0 ? o.sealK * (Math.min(this.seal(s, 1, r1), w0) - Math.min(this.seal(s, 0, r0), w1)) : 0);
+                v += (1 - g) * base;
+            }
+            const det0 = t0 ? Math.max(0, t0.steps - d0) : 0;
+            const det1 = t1 ? Math.max(0, t1.steps - d1) : 0;
+            const lead0 = s1 - s0 + ((s.turn & 1) === 0 ? 0.5 : -0.5);
+            const c0 = s0 > w0 ? e0 : s0 + det0 + o.pocketRate * Math.max(0, -lead0);
+            const c1 = s1 > w1 ? e1 : s1 + det1 + o.pocketRate * Math.max(0, lead0);
+            const p0 = Math.min(e0, c0), p1 = Math.min(e1, c1);
+            v += g * o.pocketK * (p1 - p0);
+            this.leafSwing = (1 - g) * (e0 + e1) + g * (p0 + p1);
+            return v;
+        }
         let v = 0;
         if (o.regionK > 0) {
             const weight = this.regionWeight(s);
