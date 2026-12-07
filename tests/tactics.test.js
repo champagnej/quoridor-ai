@@ -454,3 +454,8 @@ test("tactics puzzle links: the id is read back, and ids are unique across both 
     assert.equal(T.linkedId("#puzzle=" + encodeURIComponent(ids[0])), ids[0]);
     assert.deepEqual(["", "#game=9qmm", "#puzzle=", "#puzzle=%"].map(T.linkedId), [null, null, null, null]);
 });
+
+test("tactics page: a reload of a done puzzle starts it unsolved", () => {
+    const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/js/tactics-page.js"), "utf8");
+    assert.match(source, /id === this\.progress\.current && !QTactics\.isDone\(this\.progress, id\)/);
+});

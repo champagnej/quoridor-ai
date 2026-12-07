@@ -209,8 +209,10 @@ class TacticsPage {
             puzzle = (await this.load(other).catch(() => [])).find(p => p.id === id);
             if (this.opened !== visit) return;
         }
-        // A link opens its puzzle unsolved. A reload names the puzzle already on, which stays as it was.
-        if (puzzle) return id === this.progress.current ? this.pick(puzzle) : this.pickFresh(puzzle);
+        // A link opens its puzzle unsolved. A reload names the puzzle already on, which stays as it was
+        // unless it is done: a done puzzle would open on its answer with no move to make.
+        if (puzzle) return id === this.progress.current && !QTactics.isDone(this.progress, id)
+            ? this.pick(puzzle) : this.pickFresh(puzzle);
         View.printNote("That puzzle is not in this version.", "link_message_box");
         if (this.puzzle) this.setLink();
         else this.resumeSaved();
