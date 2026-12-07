@@ -505,3 +505,13 @@ test("puzzle votes: kept on a try, changeable, newest wins, ratings untouched, a
     const ids = new Set([...require("../src/data/puzzles.json"), ...require("../src/data/puzzles-multi.json")].map(p => p.id));
     for (const id of PRAISED) assert.ok(ids.has(id), id);
 });
+
+test("hardest puzzles count wrong moves until a solve or a give up", () => {
+    const {fails} = require("../harness/puzzle-votes.js");
+    const t = (puzzle, minute, more) => ({puzzle, time: `2026-12-07T10:0${minute}:00.000Z`, ms: 1, solved: false, wrongMoves: [], ...more});
+    const rows = fails([{guest: "a", attempts: [
+        t("easy", 1, {wrongMoves: ["e2"]}), t("easy", 2, {solved: true}), t("easy", 3, {wrongMoves: ["e3", "e4"]}),
+        t("hard", 4, {wrongMoves: ["a1", "a2", "a3"], usedHint: true})]}]);
+    assert.deepEqual(rows, [{puzzle: "hard", players: 1, wrong: 3, solved: 0, gaveUp: 1},
+        {puzzle: "easy", players: 1, wrong: 1, solved: 1, gaveUp: 0}]);
+});

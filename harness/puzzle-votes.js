@@ -1,6 +1,7 @@
 "use strict";
 /*
-* Good/bad votes on tactics puzzles next to how that player did, from the tries backups. Read-only.
+* Good/bad votes on tactics puzzles next to how that player did, then which puzzles took the most wrong moves, from the
+* tries backups. Read-only.
 *
 *   node harness/pull-games.js            first, to bring the backups down
 *   node harness/puzzle-votes.js [folder] every showing, then good/bad split by solved vs missed (default: games/tactics)
@@ -25,8 +26,8 @@ function outcome(tries) {
     return solve ? {outcome: "solved later", ms: solve.ms} : {outcome: "missed", ms: tries.at(-1).ms};
 }
 
-// records are the backup files' contents.
-function votes(records, praised = PRAISED, puzzles = PUZZLES) {
+// One row of tries per player, merged across their devices.
+function byPlayer(records) {
     const players = new Map();
     for (const r of records) {
         const id = String(r.guest || "unknown").slice(0, 8);
@@ -34,6 +35,36 @@ function votes(records, praised = PRAISED, puzzles = PUZZLES) {
         player.name = r.player || player.name;
         player.attempts = Tactics.mergeAttempts(player.attempts, r.attempts || []);
     }
+    return players;
+}
+
+// How hard each puzzle proved (his idea, 2026-12-07: "a tactic players fail many times may be harder than a tactic a
+// player fails once then gets right later"). A player's wrong moves count until they first solve it or give up, since
+// later tries come after seeing the answer. Hardest first.
+function fails(records) {
+    const out = new Map();
+    for (const {attempts} of byPlayer(records).values()) {
+        for (const puzzle of new Set(attempts.map(a => a.puzzle))) {
+            let wrong = 0, end = null;
+            for (const a of attempts.filter(a => a.puzzle === puzzle)) {
+                wrong += a.wrongMoves?.length || 0;
+                end = a.usedHint ? "gaveUp" : a.solved ? "solved" : null;
+                if (end) break;
+            }
+            if (!end && !wrong) continue;
+            const row = out.get(puzzle) || out.set(puzzle, {puzzle, players: 0, wrong: 0, solved: 0, gaveUp: 0}).get(puzzle);
+            row.players++;
+            row.wrong += wrong;
+            if (end) row[end]++;
+        }
+    }
+    const score = r => (r.wrong / r.players) + 3 * (r.gaveUp / r.players);  // giving up outweighs a few wrong tries
+    return [...out.values()].sort((a, b) => score(b) - score(a) || b.players - a.players);
+}
+
+// records are the backup files' contents.
+function votes(records, praised = PRAISED, puzzles = PUZZLES) {
+    const players = byPlayer(records);
     const data = new Map(puzzles.map(p => [p.id, p]));
     const rows = [], tapped = new Set();
     for (const [id, {name, attempts}] of players) {
@@ -76,13 +107,14 @@ function summary(rows) {
         (good + bad ? ` (${Math.round(100 * good / (good + bad))}% good)` : "")).join(" | ");
 }
 
-module.exports = {votes, split, PRAISED};
+module.exports = {votes, split, fails, PRAISED};
 
 if (require.main === module) {
     const folder = process.argv[2] || path.join(__dirname, "..", "games", "tactics");
     const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter(f => f.endsWith(".json")) : [];
     if (!files.length) console.log(`No backups in ${folder}. Run node harness/pull-games.js --all first.`);
-    const rows = votes(files.map(f => JSON.parse(fs.readFileSync(path.join(folder, f), "utf8"))));
+    const records = files.map(f => JSON.parse(fs.readFileSync(path.join(folder, f), "utf8")));
+    const rows = votes(records);
     const dash = x => x ?? "-";
     console.log("when | player | puzzle | vote | outcome | seconds | player rating | puzzle rating");
     for (const r of rows) {
@@ -95,4 +127,6 @@ if (require.main === module) {
             console.log(`${value}  ${summary(rows.filter(r => r[key] === value))}`);
         }
     }
+    console.log("\nHardest puzzles\npuzzle | players | wrong moves | solved | gave up");
+    for (const r of fails(records).slice(0, 30)) console.log([r.puzzle, r.players, r.wrong, r.solved, r.gaveUp].join(" | "));
 }
