@@ -1122,13 +1122,21 @@ class MapEditor {
                 if (i >= 0 && !stroke.adding) list.splice(i, 1);
                 else if (i < 0 && stroke.adding) list.push(square);
             };
-            if (tool === "bottom" || tool === "top") this.draft[tool] = square;
-            else if (tool === "barriers") toggle(this.draft.barriers);
-            else if (tool === "bottom-goals") toggle(this.draft.goals.bottom);
-            else if (tool === "top-goals") toggle(this.draft.goals.top);
-            else if (tool === "erase") {
-                this.draft.barriers = this.draft.barriers.filter(pos => !atSquare(pos));
+            const clearBarrier = () => { this.draft.barriers = this.draft.barriers.filter(pos => !atSquare(pos)); };
+            const clearGoals = () => {
                 for (const side of ["bottom", "top"]) this.draft.goals[side] = this.draft.goals[side].filter(pos => !atSquare(pos));
+            };
+            if (tool === "bottom" || tool === "top") this.draft[tool] = square;
+            // A square is blocked or a goal, never both: whichever is placed last wins (his ask, 2026-12-07).
+            else if (tool === "barriers") {
+                toggle(this.draft.barriers);
+                if (stroke.adding) clearGoals();
+            } else if (tool === "bottom-goals" || tool === "top-goals") {
+                toggle(this.draft.goals[tool === "top-goals" ? "top" : "bottom"]);
+                if (stroke.adding) clearBarrier();
+            } else if (tool === "erase") {
+                clearBarrier();
+                clearGoals();
             } else return;
         } else {
             if (!cell.classList.contains("wall_slot") || (tool !== "fence" && tool !== "erase")) return;
