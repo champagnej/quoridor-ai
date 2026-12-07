@@ -7,7 +7,13 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
-## 1.0.19 (2026-12-07)
+## 1.0.20 (2026-12-07 12:31 PM)
+
+- **Tactics shows which side is yours.** Your pawn wears a thick blue ring, so one look at the board is enough.
+- **Puzzle ratings move.** When you solve a puzzle on the first try, its rating drops by what yours gains, and a
+  miss raises it. Misses from before the ring don't move the puzzle, and your own rating is unchanged.
+
+## 1.0.19 (2026-12-07 12:18 PM)
 
 - **Labs: multi-move tactics.** With `?labs=1`, Tactics serves 9 × 9 puzzles that ask for 3 to 5 moves with two
   fences among them. An exact solver checked that each of your moves is the only one that wins, and the replies are
