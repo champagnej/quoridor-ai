@@ -183,7 +183,8 @@
 /* Goal squares must read as goals at a glance (his ask, 2026-12-05: "the square color looks too similar to the goal
    color", "i can't even tell the difference in this theme"). On these boards a shade sat 17-42 away from the plain
    squares (RGB distance). Every preset's pairing is now 45 or more, and Customize.readable() needs 40. */
-:root[data-board="walnut"][data-goals="honey"] { --goal-dark: #d4ad78; }
+:root[data-board="walnut"]:not([data-goals]),  /* the default look sets no data-goals, so the fix never applied */
+:root[data-board="walnut"][data-goals="honey"] { --goal-dark: #876140; }  /* his call 12/6: Black's goal a tad darker than the squares (was 20 away) */
 :root[data-board="slate"][data-goals="sky"]    { --goal-light: #c3d9ee; --goal-dark: #5f7fa3; }  /* light: an ivory pawn still reads on it (1.22, was 1.14) */
 :root[data-board="paper"][data-goals="cream"]  { --goal-light: #ecd9ad; --goal-dark: #cfc6b4; }
 :root[data-board="felt"][data-goals="moss"]    { --goal-dark: #4f8a5c; }

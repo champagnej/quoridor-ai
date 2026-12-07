@@ -378,6 +378,7 @@ test("a waiting release installs into its own cache while the existing page stil
     {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
     const sw = fs.readFileSync(path.join(SRC, "sw.js"), "utf8");
     const style = fs.readFileSync(path.join(SRC, "style.css"), "utf8");
+    const current = sw.match(/quoridor-ai-cache-v([0-9.]+)/)[1];  // read, not hardcoded, so each release passes
     const previous = sw.replace(/quoridor-ai-cache-v[0-9.]+/, "quoridor-ai-cache-v1.0.9") + "\n// Previous release";
     let updated = false;
     const server = await serve("/quoridor-ai/", url => {
@@ -398,14 +399,14 @@ test("a waiting release installs into its own cache while the existing page stil
         const cacheStyle = version => b.evaluate(`caches.open("quoridor-ai-cache-v${version}").then(cache =>
             cache.match("style.css")).then(response => response?.text())`);
         assert.match(await cacheStyle("1.0.9"), /existing release/);
-        assert.equal(await b.evaluate("APP_VERSION"), "1.0.10");
+        assert.equal(await b.evaluate("APP_VERSION"), current);
         updated = true;
         await b.evaluate("navigator.serviceWorker.ready.then(registration => registration.update()).then(() => true)");
         const waits = () => b.evaluate("navigator.serviceWorker.ready.then(registration => !!registration.waiting)");
         for (let i = 0; i < 50 && !(await waits()); i++) await sleep(100);
         assert.equal(await waits(), true);
         assert.match(await cacheStyle("1.0.9"), /existing release/);
-        assert.match(await cacheStyle("1.0.10"), /new release/);
+        assert.match(await cacheStyle(current), /new release/);
         assert.match(await b.evaluate('fetch("style.css").then(response => response.text())'), /existing release/);
     } finally {
         if (b) await b.close();

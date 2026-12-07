@@ -7,6 +7,12 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.11 (2026-12-06 7:56 PM)
+
+- **Black's goal row stands out on the default board.** It was a shade away from the plain squares, so in a puzzle
+  it was hard to tell which way Black was heading. It's now a darker brown, like the black pawn. A fix for this on
+  12/5 only worked after you picked a goal color in Customize, so most people never saw it.
+
 ## 1.0.10 (2026-12-06 4:49 PM)
 
 - **Tactics is open to everyone.** 308 puzzles where exactly one move wins, each proven by the solver. Pick Tactics in
