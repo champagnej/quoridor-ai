@@ -190,16 +190,21 @@ class TacticsPage {
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
-                const url = view.labs ? "data/puzzles-multi.json" : "data/puzzles.json";
+                // Labs: calculation puzzles first, then middlegame, then the earlier multi-move set.
+                const urls = view.labs ? ["data/puzzles-calc.json", "data/puzzles-middle.json", "data/puzzles-multi.json"]
+                    : ["data/puzzles.json"];
                 // The player can open Tactics before the worker has taken control of the first page.
                 const firstLoad = !navigator.serviceWorker?.controller && typeof caches !== "undefined";
-                const response = await fetch(url);
-                if (!response.ok) throw new Error("Puzzle data unavailable");
-                const copy = firstLoad ? response.clone() : null;
-                const puzzles = await response.json();
+                const copies = [];
+                const puzzles = (await Promise.all(urls.map(async url => {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error("Puzzle data unavailable");
+                    if (firstLoad) copies.push([url, response.clone()]);
+                    return response.json();
+                }))).flat();
                 if (!puzzles.length) throw new Error("Puzzle set is empty");
                 this.puzzles = puzzles;
-                if (copy) caches.open("quoridor-ai-cache-v" + APP_VERSION)
+                for (const [url, copy] of copies) caches.open("quoridor-ai-cache-v" + APP_VERSION)
                     .then(cache => cache.put(url, copy)).catch(() => {});
             }
             if (this.opened !== visit) return;
@@ -367,13 +372,21 @@ class TacticsPage {
         const showLine = result === "solved" || result === "revealed";
         const name = move => QAnalysis.notation(move, game.size);
         // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js).
-        const refuted = result === "wrong" && this.wrongMove &&
+        const refuted = result === "wrong" && !ply && this.wrongMove &&
             puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
         this.goal.textContent = puzzle.side + " to move, reach the top";
         this.goal.hidden = false;
         const moves = QTactics.forcedCount(puzzle);
-        this.status.textContent = {
+        // Middlegame answers come from deep search, not proof, so the words say so.
+        const engine = puzzle.engine && {
+            ready: ply ? `Good. Find move ${ply / 2 + 1} of ${moves}.` : `Find the engine's best ${moves} moves.`,
+            replying: "Good.",
+            wrong: "The engine rates that lower.",
+            solved: "Correct. That's the engine's best line.",
+            revealed: "The engine's best line."
+        };
+        this.status.textContent = (engine || {
             ready: moves === 1 ? "Find the only winning move."
                 : ply ? `Good. Find move ${ply / 2 + 1} of ${moves}.` : `Find all ${moves} winning moves.`,
             replying: "Good.",
@@ -381,7 +394,7 @@ class TacticsPage {
                 : moves === 1 ? "That move loses." : "That lets the win slip.",
             solved: "Correct. Follow the winning line.",
             revealed: "Follow the winning line."
-        }[result];
+        })[result];
         this.detail.textContent = [moves > 1 ? puzzle.tier : puzzle.winIn ? "Win in " + puzzle.winIn : null,
             "Puzzle ~" + QTactics.puzzleRating(puzzle) + " est.",
             puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");

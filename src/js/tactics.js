@@ -217,6 +217,8 @@
 
     // A starting estimate from the win length and how hidden the key move is. It is not measured from players.
     function puzzleRating(puzzle) {
+        // Middlegame puzzles carry their own start: how big a search it took to find the move.
+        if (puzzle.rating) return puzzle.rating;
         // A multi-move puzzle is as long as the moves it asks for, not the walk to the goal after them.
         const winIn = puzzle.forcedMoves || puzzle.winIn || Math.ceil((puzzle.line?.length || 5) / 2);
         return Math.min(2400, 700 + 100 * winIn + 200 * ((puzzle.difficulty || 1) - 1));

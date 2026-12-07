@@ -372,7 +372,8 @@ test("the public app caches puzzles on first use and the scoped Labs URL works o
         const cached = () => b.evaluate(`caches.open("quoridor-ai-cache-v" + APP_VERSION).then(cache =>
             cache.keys()).then(requests => requests.map(request => new URL(request.url).pathname.slice(${scope.length})))`);
         const deferred = ["js/online.js", "js/solve-map.js", "js/solve-card.js", "js/solve-worker.js",
-            "js/perfect-worker.js", "js/prover.js", "data/puzzles.json", "data/puzzles-multi.json"];
+            "js/perfect-worker.js", "js/prover.js", "data/puzzles.json", "data/puzzles-multi.json",
+            "data/puzzles-middle.json", "data/puzzles-calc.json"];
         const entries = await b.evaluate(`performance.getEntriesByType("resource").map(entry =>
             new URL(entry.name).pathname.slice(${scope.length}))`);
         assert.ok([...await cached(), ...entries].every(asset => !deferred.includes(asset)));
@@ -390,9 +391,9 @@ test("the public app caches puzzles on first use and the scoped Labs URL works o
         assert.equal(await b.evaluate("location.search"), "?labs=1");
         assert.equal(await b.evaluate("controller.view.labs && !!controller.view.online"), true);
         await b.evaluate("controller.view.tactics.open()");
-        // Labs serves the multi-move set, kept offline from the first Labs visit.
+        // Labs serves the calculation, middlegame and multi-move sets, kept offline from the first Labs visit.
         assert.equal(await b.evaluate("controller.view.tactics.puzzles.length"),
-            require("../src/data/puzzles-multi.json").length);
+            ["calc", "middle", "multi"].reduce((n, set) => n + require(`../src/data/puzzles-${set}.json`).length, 0));
         assert.equal(await b.evaluate("window.pageError"), undefined);
     } finally {
         if (b) await b.close();
