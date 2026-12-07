@@ -773,7 +773,7 @@ class AnalysisBoard {
         if (!p) return "";
         const who = by => this.usesColorNames() ? this.sideName(by) : by === "human" ? "you" : "the bot";
         const winner = who(p.human ? "human" : "bot");
-        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? " in " + p.moves + (p.moves === 1 ? " move" : " moves") : "");
+        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? (p.atMost && p.moves > 1 ? " within " : " in ") + p.moves + (p.moves === 1 ? " move" : " moves") : "");
         // The move into this position threw away a proven win: it lost the game.
         const before = this.proofs[node.ply - 1], move = this.moves[node.ply - 1];
         if (before && move && before.human === (move.by === "human") && p.human !== before.human) {

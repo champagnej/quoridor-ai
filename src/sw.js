@@ -37,6 +37,7 @@ const urlsToCache = [
     './js/exact.js',
     './js/endgame.js',
     './js/bot.js',
+    './js/best-line.js',
     './js/recorder.js',
     './js/neteval.js',
     './js/net-weights.js',
