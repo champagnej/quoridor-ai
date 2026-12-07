@@ -2,9 +2,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {INITIAL, update, ratedGame, playerRating, reviewRating} = require("../src/js/ratings.js");
-const {fitStrength} = require("../harness/player-rating-check.js");
-const {fitReview} = require("../harness/review-rating-check.js");
+const {INITIAL, LEVELS, update, ratedGame, playerRating, reviewRating} = require("../src/js/ratings.js");
+const {fitStrength, matchSetup} = require("../harness/player-rating-check.js");
+const {fitReview, sampleOpenings} = require("../harness/review-rating-check.js");
+const measured = require("../src/data/rating-calibration.json");
 
 const calibration = {levels: {Average: 1200, Good: 1500}, firstMoveAdvantage: 40};
 const record = {id: "a", type: "bot", levelName: "Average", humanFirst: true, result: "human"};
@@ -38,6 +39,21 @@ test("rated games include resignations and old numeric level IDs", () => {
     assert.equal(ratedGame({...record, resigned: true, result: null}, calibration).score, 0);
     assert.equal(ratedGame({...record, botResigned: true, result: null}, calibration).score, 1);
     assert.equal(ratedGame({...record, humanFirst: undefined}, calibration).rating, 1200);
+});
+
+test("saved games at all five live levels use the measured baseline and first-move term", () => {
+    const legacyIds = ["2500", "7500", "20000", "60000", "expert"];
+    const baseline = [1577.1, 1704.0, 1931.9, 1960.1, 2100.0];
+    const history = {};
+    for (const [i, levelName] of LEVELS.entries()) {
+        const white = {...record, id: `white-${i}`, levelName};
+        const black = {...record, id: `black-${i}`, levelName: undefined, level: legacyIds[i], humanFirst: false};
+        assert.equal(ratedGame(white, measured).rating, baseline[i] - 17.9);
+        assert.equal(ratedGame(black, measured).rating, baseline[i] + 17.9);
+        history[white.id] = white;
+        history[black.id] = black;
+    }
+    assert.equal(playerRating(history, measured).games, 10);
 });
 
 test("unfinished, aborted, undone, nonstandard, imported, online and unknown-level games are excluded", () => {
@@ -83,8 +99,30 @@ test("the mystery strength fit uses the independently measured opponents", () =>
     assert.throws(() => fitStrength([{rating: 1100, score: 1}]), /unbounded/);
 });
 
+test("mystery fits swap seats on the same opening and trials use independent openings", () => {
+    const first = matchSetup("fit", "mystery", "Average", 0);
+    const second = matchSetup("fit", "mystery", "Average", 1);
+    assert.deepEqual(first.opening, second.opening);
+    assert.notEqual(first.seed, second.seed);
+    assert.deepEqual([first.seat, second.seat], [0, 1]);
+    const trial = matchSetup("trial", "mystery", "Average", 0);
+    assert.notEqual(first.opening.id, trial.opening.id);
+    assert.deepEqual(trial, matchSetup("trial", "mystery", "Good", 0));
+    assert.equal(matchSetup("trial", "mystery", "Average", 20).seat, 1);
+});
+
 test("review calibration averages conflicting neighboring accuracy scores", () => {
     const review = fitReview([{accuracy: 60, rating: 1200}, {accuracy: 70, rating: 800}, {accuracy: 90, rating: 1600}]);
     assert.deepEqual(review.points, [[60, 1000], [70, 1000], [90, 1600]]);
     assert.equal(reviewRating({moves: 10, accuracy: 80}, review), 1300);
+});
+
+test("review opening sampling keeps both seats and is independent of row order", () => {
+    const pair = (a, b, openingId) => [true, false].map(aFirst => ({a, b, openingId, aFirst}));
+    const rows = [...pair("A", "B", "one"), ...pair("A", "B", "two"), ...pair("B", "C", "three")];
+    const sample = sampleOpenings(rows, 1);
+    assert.equal(sample.length, 4);
+    assert.equal(sample[0].openingId, sample[1].openingId);
+    assert.equal(sample[2].openingId, "three");
+    assert.deepEqual(new Set(sampleOpenings(rows.toReversed(), 1)), new Set(sample));
 });

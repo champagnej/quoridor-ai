@@ -1,5 +1,11 @@
 {
-    "levels": {"Average": 1200},
-    "firstMoveAdvantage": null,
+    "levels": {
+        "Novice": 1577.1,
+        "Average": 1704.0,
+        "Good": 1931.9,
+        "Strong": 1960.1,
+        "Expert": 2100.0
+    },
+    "firstMoveAdvantage": 17.9,
     "review": null
 }

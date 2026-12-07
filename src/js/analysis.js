@@ -207,10 +207,10 @@ function misses(results, moves) {
 
 // backward goes from the last position to the first, like analysis usually does (his words, 2026-12-04: "analysis
 // typically works backwards starting from the end"), so each settled chance is final when it arrives.
-function analyze(positions, searches, weights, report, backward = false) {
-    if (!positions.length) return;
+function analyze(positions, searches, weights, report, backward = false, firstPly = 0) {
+    if (firstPly >= positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
-    const order = positions.map((game, ply) => ply);
+    const order = Array.from({length: positions.length - firstPly}, (_, i) => i + firstPly);
     if (backward) order.reverse();
     // Seed each ply so the quick pass and the headless replay start from the same search, in either order.
     for (const ply of order) {

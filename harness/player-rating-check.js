@@ -3,11 +3,21 @@
 // Check 4. See docs/rating-r3.md for the manifest and how to resume a run.
 const fs = require("node:fs");
 const os = require("node:os");
+const {createHash} = require("node:crypto");
 const {INITIAL, LEVELS, update} = require("../src/js/ratings.js");
 const {playGame, wilson} = require("./match.js");
 
 const chance = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 const opponent = (calibration, level, first) => calibration.levels[level] + (first ? -1 : 1) * calibration.firstMoveAdvantage;
+
+function matchSetup(phase, spec, level, index) {
+    const fitting = phase === "fit";
+    const id = JSON.stringify(["r3", phase, spec, fitting ? level : null, fitting ? Math.floor(index / 2) : index]);
+    const hash = createHash("sha256").update(id).digest();
+    // Fit each opening from both seats. In trials alternate seats within and across runs.
+    const seat = (index + (fitting ? 0 : Math.floor(index / 20))) % 2;
+    return {seat, seed: hash.readInt32LE(4 + 4 * seat), opening: {id, seed: hash.readInt32LE(0)}};
+}
 
 function fitStrength(games) {
     if (!games.some(game => game.score > 0) || !games.some(game => game.score < 1)) {
@@ -33,8 +43,7 @@ function run(calibration, manifest, play) {
         !Number.isSafeInteger(fitGames) || fitGames < 2 || fitGames % 2 || !Number.isSafeInteger(runs) || runs < 1) {
         throw new Error("Supply at least two distinct mystery specs with adjacent brackets, even fitGames, and positive runs.");
     }
-    let close = 0, covered = 0, total = 0;
-    for (const {spec, between} of mysteries) {
+    const fitted = mysteries.map(({spec, between}) => {
         const data = between.flatMap(level => Array.from({length: fitGames}, (_, index) => play("fit", spec, level, index)));
         const truth = fitStrength(data);
         if (truth <= calibration.levels[between[0]] || truth >= calibration.levels[between[1]]) {
@@ -45,6 +54,11 @@ function run(calibration, manifest, play) {
             return sum + p * (1 - p);
         }, 0);
         const fitHalfWidth = 1.96 * (400 / Math.log(10)) / Math.sqrt(error);
+        console.log(`${spec}: independently measured ${truth.toFixed(1)} ±${fitHalfWidth.toFixed(1)} from ${data.length} games.`);
+        return {spec, truth};
+    });
+    let close = 0, covered = 0, total = 0;
+    for (const {spec, truth} of fitted) {
         let near = 0, contains = 0;
         for (let i = 0; i < runs; i++) {
             let player = INITIAL, rung = LEVELS.indexOf("Average");
@@ -56,9 +70,9 @@ function run(calibration, manifest, play) {
             }
             near += Math.abs(player.rating - truth) <= 100;
             contains += Math.abs(player.rating - truth) <= 1.96 * player.rd;
+            if ((i + 1) % 5 === 0) console.log(`${spec}: ${i + 1}/${runs} trials finished.`);
         }
-        console.log(`${spec}: independently measured ${truth.toFixed(1)} ±${fitHalfWidth.toFixed(1)} from ${data.length} games. ` +
-            `Within 100 after 20 games: ${near}/${runs}. Covered: ${contains}/${runs}.`);
+        console.log(`${spec}: within 100 after 20 games: ${near}/${runs}. Covered: ${contains}/${runs}.`);
         close += near;
         covered += contains;
         total += runs;
@@ -90,12 +104,11 @@ function main() {
         }
     }
     const play = (phase, spec, level, index) => {
-        const other = manifest.levels[level], key = JSON.stringify([phase, spec, level, other, index]);
+        const other = manifest.levels[level], key = JSON.stringify(["paired-openings", phase, spec, level, other, index]);
         let score = saved.get(key);
-        // Alternate colors within each run and swap the opening color between runs.
-        const seat = phase === "fit" ? index % 2 : (index + Math.floor(index / 20)) % 2;
+        const {seat, seed, opening} = matchSetup(phase, spec, level, index);
         if (score === undefined) {
-            const result = playGame(seat, spec, other);
+            const result = playGame(seat, spec, other, seed, opening);
             if (result.illegal) throw new Error(`${key}: ${JSON.stringify(result.illegal)}`);
             score = {A: 1, B: 0, draw: 0.5}[result.winner];
             fs.appendFileSync(resultsFile, JSON.stringify({key, score}) + "\n");
@@ -110,4 +123,4 @@ if (require.main === module) {
     catch (error) { console.error("Check 4: FAIL — " + error.message); process.exitCode = 1; }
 }
 
-module.exports = {fitStrength};
+module.exports = {fitStrength, matchSetup};
