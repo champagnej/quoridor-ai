@@ -207,9 +207,9 @@ class TacticsPage {
                     .then(cache => cache.put(url, copy)).catch(() => {});
             }
             if (this.opened !== visit) return;
-            // Come back to an unfinished puzzle; after a tried one, move on.
+            // Leaving or reloading must not skip a puzzle whose answer is still unseen.
             const saved = this.puzzles.find(puzzle => puzzle.id === this.progress.current);
-            if (saved && !QTactics.isTried(this.progress, saved.id)) this.pick(saved);
+            if (saved && !QTactics.isDone(this.progress, saved.id)) this.pick(saved);
             else this.pickNext();
         } catch (error) {
             if (this.opened === visit) this.status.textContent = "Puzzles could not load. Open Tactics again to retry.";
@@ -292,7 +292,8 @@ class TacticsPage {
         this.progress.current = puzzle.id;
         this.progress.daily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         this.save();
-        const state = this.progress.results[puzzle.id] ?? "ready";
+        const saved = this.progress.results[puzzle.id] ?? "ready";
+        const state = saved === "seen" ? "revealed" : saved;
         if (state === "ready") this.startAttempt(puzzle.id, false);
         else this.attempt = null;
         this.showPosition(0, state);
@@ -314,9 +315,6 @@ class TacticsPage {
     pickNext() {
         this.abandonAttempt();
         const current = this.puzzle?.id ?? this.progress.current;
-        // Left without finishing, so offer the others first.
-        if (this.puzzle && !this.progress.results[current])
-            this.progress.passed = {...this.progress.passed, [current]: new Date().toISOString()};
         const next = QTactics.pickPuzzle(this.puzzles, this.progress, current);
         // A revisit starts unsolved.
         if (this.progress.attempts.some(a => a.puzzle === next.id)) delete this.progress.results[next.id];
@@ -374,6 +372,11 @@ class TacticsPage {
             view._renderValidNextPawnPositions();
             view._renderValidNextWalls();
         }
+        if (result === "revealed" && ply === puzzle.line.length && !QTactics.isDone(this.progress, this.puzzle.id)) {
+            this.progress.results[this.puzzle.id] = "seen";
+            this.save();
+        }
+        const done = QTactics.isDone(this.progress, this.puzzle.id);
         const isDaily = this.puzzle === QTactics.dailyPuzzle(this.puzzles);
         const showLine = result === "solved" || result === "revealed";
         const name = move => QAnalysis.notation(move, game.size);
@@ -391,10 +394,10 @@ class TacticsPage {
             wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "."
                 : moves === 1 ? "That move loses." : "That lets the win slip.",
             solved: "Correct. Follow the winning line.",
-            revealed: "Follow the winning line."
+            revealed: done ? "Follow the winning line." : "Step to the end of the line to move on."
         }[result];
-        this.daily.hidden = isDaily;
-        this.next.hidden = false;
+        this.daily.hidden = isDaily || !done;
+        this.next.hidden = !done;
         this.retry.hidden = result !== "wrong" && result !== "revealed";
         this.answer.hidden = showLine || result === "replying";
         this.analyze.hidden = false;

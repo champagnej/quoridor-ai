@@ -254,30 +254,29 @@
         return !!progress.results[id] || progress.attempts.some(a => a.puzzle === id);
     }
 
-    // The next puzzle at the player's level: untried and closest to their rating, at random among near ties. A puzzle
-    // left with Next (`progress.passed`) waits until the other untried ones are used up, then the longest-left comes
-    // first. With all tried, it takes the ten closest, misses first, then the longest unseen.
+    // The player may move on once they solved the puzzle or stepped to the end of the shown answer ("seen").
+    function isDone(progress, id) {
+        return progress.results[id] === "solved" || progress.results[id] === "seen";
+    }
+
+    // The next puzzle at the player's level: untried and closest to their rating, at random among near ties. With all
+    // tried, it takes the ten closest, misses first, then the longest unseen.
     function pickPuzzle(puzzles, progress, current = null, random = Math.random) {
         const ratings = replayRatings(progress.attempts, puzzles);
         const gap = p => Math.abs(ratings.puzzle(p) - ratings.player);
-        const passed = p => progress.passed?.[p.id] || "";
         const others = puzzles.filter(p => p.id !== current);
         const untried = others.filter(p => !isTried(progress, p.id));
         if (untried.length) {
-            const fresh = untried.filter(p => !passed(p));
-            if (!fresh.length) return untried.sort((a, b) => passed(a).localeCompare(passed(b)))[0];
-            const best = Math.min(...fresh.map(gap));
-            const near = fresh.filter(p => gap(p) <= best + 25);
+            const best = Math.min(...untried.map(gap));
+            const near = untried.filter(p => gap(p) <= best + 25);
             return near[Math.floor(random() * near.length)];
         }
         const seen = p => {
             const last = progress.attempts.filter(a => a.puzzle === p.id)
                 .reduce((x, a) => !x || String(a.time) > String(x.time) ? a : x, null);
-            const time = String(last?.time || ""), left = passed(p);
             // A retry is never a "first try", so a miss is judged on the latest try itself.
-            const missed = !!last && left <= time &&
-                (!last.solved || !!last.wrongMoves?.length || !!last.usedHint || !!last.usedAnalyze);
-            return {missed, time: left > time ? left : time};
+            const missed = !!last && (!last.solved || !!last.wrongMoves?.length || !!last.usedHint || !!last.usedAnalyze);
+            return {missed, time: String(last?.time || "")};
         };
         return others.sort((a, b) => gap(a) - gap(b)).slice(0, 10).map(p => ({p, ...seen(p)}))
             .sort((a, b) => b.missed - a.missed || a.time.localeCompare(b.time))[0]?.p ?? puzzles[0];
@@ -333,6 +332,7 @@
         dailyPuzzle,
         exportResults,
         formatDuration,
+        isDone,
         isTried,
         loadProgress,
         makeAttempt,
