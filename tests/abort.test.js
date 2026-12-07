@@ -10,11 +10,11 @@ const ctx = vm.createContext({
     localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)}
 });
 const src = path.join(__dirname, "..", "src", "js");
-for (const file of ["game.js", "ai.js", "maps.js", "recorder.js", "analysis.js", "controller.js"]) {
+for (const file of ["game.js", "ai.js", "maps.js", "recorder.js", "analysis.js", "controller.js", "view.js"]) {
     vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), ctx);
 }
 ctx.self = ctx;
-const {GameRecorder, Controller} = vm.runInContext("({GameRecorder, Controller})", ctx);
+const {GameRecorder, Controller, View} = vm.runInContext("({GameRecorder, Controller, View})", ctx);
 
 function controllerWithGame() {
     storage.clear();
@@ -75,4 +75,61 @@ test("only the newest game can stay unfinished, and only with moves", () => {
     storage.set("quoridorGames", JSON.stringify(after));
     assert.equal(GameRecorder.closeStale(), 1);
     assert.equal(GameRecorder.savedGames().e.aborted, true);
+});
+
+test("starting a new game during the abort window aborts instead of resigning", () => {
+    storage.clear();
+    const box = () => ({classList: {add() {}, remove() {}}});
+    const view = Object.assign(Object.create(View.prototype), {
+        _game: null, aiLevel: "Average", gameLevel: "Average",
+        levelOptions: {expert_level: ["Expert", "expert"]},
+        fences: {human: 10, bot: 10}, headStart: 0, competitive: false, gameCompetitive: false,
+        mapEditor: {map: null}, htmlNewGameBox: box(), htmlResultBox: box(),
+        setChallenge() {}, setCompetitive(v) { this.gameCompetitive = v; },
+        render() {}, adjustProgressBar() {}, gameAborted() { this._game = null; },
+    });
+    Object.defineProperty(view, "game", {get() { return this._game; }, set(g) { this._game = g; }});
+    const controller = Object.assign(Object.create(Controller.prototype), {
+        recorder: new GameRecorder(), worker: null, view,
+        setNewWorker() {}, aiDo() {}, ponder() {}
+    });
+    view.controller = controller;
+
+    // 0 human moves as Black after the bot's opening move: still abortable.
+    view.startNewGame(false, 7500);
+    controller.doMove([[1, 4], null, null]);
+    const zeroHumanId = controller.recorder.rec.id;
+    assert.equal(controller.canAbort(), true);
+    view.startNewGame(true, 7500);
+    const zeroHuman = GameRecorder.savedGames()[zeroHumanId];
+    assert.equal(zeroHuman.aborted, true);
+    assert.equal(zeroHuman.result, null);
+    assert.ok(!zeroHuman.resigned);
+
+    // 2 human moves as White: still inside the abort window (ABORT_BEFORE = 3).
+    controller.doMove([[7, 4], null, null]);
+    controller.doMove([[1, 4], null, null]);
+    controller.doMove([[6, 4], null, null]);
+    controller.doMove([[2, 4], null, null]);
+    const twoHumanId = controller.recorder.rec.id;
+    assert.equal(controller.canAbort(), true);
+    view.startNewGame(true, 7500);
+    const twoHuman = GameRecorder.savedGames()[twoHumanId];
+    assert.equal(twoHuman.aborted, true);
+    assert.equal(twoHuman.result, null);
+    assert.ok(!twoHuman.resigned);
+
+    // 3 human moves: past the abort window, so starting a new game resigns.
+    controller.doMove([[7, 4], null, null]);
+    controller.doMove([[1, 4], null, null]);
+    controller.doMove([[6, 4], null, null]);
+    controller.doMove([[2, 4], null, null]);
+    controller.doMove([[5, 4], null, null]);
+    const threeHumanId = controller.recorder.rec.id;
+    assert.equal(controller.canAbort(), false);
+    view.startNewGame(true, 7500);
+    const threeHuman = GameRecorder.savedGames()[threeHumanId];
+    assert.equal(threeHuman.resigned, true);
+    assert.equal(threeHuman.result, "bot");
+    assert.ok(!threeHuman.aborted);
 });
