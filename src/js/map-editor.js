@@ -667,9 +667,8 @@ class MapEditor {
                 modes: this.modes, publicPick: this.choice === "public" ? this.publicPick : undefined}));
         } catch (e) { /* storage blocked */ }
         this.publish();
-        if (!this.saved.length) return;
-        navigator.storage?.persist?.().catch(() => {});
         this.view.controller?.recorder?.backupMaps();
+        if (this.saved.length) navigator.storage?.persist?.().catch(() => {});
     }
 
     // Maps are public unless switched to private in the editor (his ask, 2026-12-04: "make my maps public for now",
@@ -871,6 +870,7 @@ class MapEditor {
             e.stopPropagation();
             if (item.private) delete item.private;
             else item.private = true;
+            item.at = Date.now();  // so a linked device takes the change, and a private map stays private there
             show();
             this.persist();
         };
@@ -1388,13 +1388,11 @@ class MapEditor {
         if (QMaps.problem(this.draft)) return false;
         const map = this.editedMap();
         const item = this.saved.find(entry => entry.id === this.editing);
-        if (item) {
-            item.map = map;
-            item.at = Date.now();  // the newer edit wins between linked devices
-        }
+        if (item) item.map = map;
         const id = item ? item.id : this.keep(map), kept = this.saved.find(entry => entry.id === id);
         if (this.isPublic) delete kept.private;
         else kept.private = true;
+        kept.at = Date.now();  // the newer edit wins between linked devices
         const onPage = !this.list.hidden;
         this.select(id);
         this.tab = "mine";  // the list next opens where the new map is

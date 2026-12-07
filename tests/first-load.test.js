@@ -845,7 +845,9 @@ test("a linked device pulls the other one's tactics tries and maps, and a delete
                 {id: "tactics-backup-phone", kind: "tactics", attempts: [{puzzle: "small-5x5-5680:4", solved: true, firstTry: true,
                     wrongMoves: [], ms: 5000, time: "2026-12-07T10:00:00.000Z"}]},
                 {id: "maps-backup-phone", kind: "maps", maps: [{id: "m1", map}]},
-                {id: "2026-12-07T10-00-00-000Z-abcd", seq: 3, moves: [{by: "human", move: [[7, 4], null, null]}]}];
+                {id: "2026-12-07T10-00-00-000Z-abcd", seq: 3, result: "human", moves: [{by: "human", move: [[7, 4], null, null]}]},
+                // Still being played on the phone: it stays there.
+                {id: "2026-12-07T11-00-00-000Z-open", seq: 9, moves: [{by: "human", move: [[7, 4], null, null]}]}];
             const real = window.fetch, asked = [];
             // The server is faked here, so nothing in this test leaves the machine.
             window.fetch = async (url, options) => {

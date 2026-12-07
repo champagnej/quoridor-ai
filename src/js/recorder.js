@@ -68,7 +68,10 @@ class GameRecorder {
         this.syncing = false;
     }
 
-    // Records from the server join this device's. Nothing here is dropped, and the game on the board is left alone.
+    static finished(g) { return !!(g.result || g.resigned || g.aborted); }
+
+    // Records from the server join this device's. Only finished games cross: a game still being played belongs to its
+    // device, or one device's stale copy would replace the other's moves and result.
     static mergeRecords(records, playing = null) {
         const all = GameRecorder.savedGames(), maps = [], gone = [], attempts = [];
         let changed = false;
@@ -76,9 +79,12 @@ class GameRecorder {
             if (!g) continue;
             if (g.kind === "maps") { maps.push(...g.maps || []); gone.push(...g.gone || []); continue; }
             if (g.kind === "tactics") { attempts.push(...g.attempts || []); continue; }
-            if (typeof g.id !== "string" || !Array.isArray(g.moves) || g.id === playing) continue;
-            if (all[g.id] && (all[g.id].seq || 0) >= (g.seq || 0)) continue;
-            all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true});
+            if (typeof g.id !== "string" || !Array.isArray(g.moves) || g.id === playing || !GameRecorder.finished(g)) continue;
+            const mine = all[g.id];
+            if (mine && GameRecorder.finished(mine) && (mine.seq || 0) >= (g.seq || 0)) continue;
+            // synced marks another device's game, so a reload still resumes this device's own.
+            all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true,
+                synced: mine ? mine.synced : true});
             changed = true;
         }
         if (changed && !GameRecorder.writeGames(all)) throw new Error("storage full");
@@ -157,6 +163,10 @@ class GameRecorder {
         url.searchParams.delete("save");
         history.replaceState(history.state, "", url.pathname + url.search + url.hash);
         if (!/^[a-z0-9]{16,40}$/.test(id) || id === GameRecorder.guest()) return false;
+        if (!GameRecorder.sharing()) {
+            alert("To sync, turn on \"Send my games\" in More > Settings, then open the link again.");
+            return false;
+        }
         if (!confirm("Sync this device? Your tactics, games and maps from both will show here and stay in step.")) return false;
         let data;
         try {
