@@ -76,7 +76,7 @@
         if (current?.id) saved[current.id] = current;
         const games = Object.entries(saved).flatMap(([id, record]) => {
             const game = ratedGame(record, calibration);
-            return game ? [{id, time: record.started || id, game}] : [];
+            return game ? [{id, time: String(record.started || id), game}] : [];
         }).sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
         let state = {...INITIAL}, previous = state, changed = false;
         for (const {id, game} of games) {

@@ -650,7 +650,7 @@ class View {
         if (!this.ratingCalibration) return;
         const label = document.getElementById("player_rating"), change = document.getElementById("player_rating_change");
         const current = this.controller.recorder?.rec;
-        const visible = !this.isLocalGame() && !this.analysis?.positions;
+        const visible = !this.isLocalGame() && !this.analysis?.positions && !this.tactics?.opened;
         const wasHidden = label.hidden;
         label.hidden = !visible;
         if (!visible) { change.hidden = true; return; }

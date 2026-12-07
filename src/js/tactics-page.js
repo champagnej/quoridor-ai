@@ -44,6 +44,7 @@ class TacticsPage {
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("tactics");
         this.panel.hidden = false;
+        const visit = this.opened = {};
         view.moveHandler = move => this.play(move);
         view.game = null;
         view.renderBoard();
@@ -51,7 +52,6 @@ class TacticsPage {
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
         for (const el of [this.daily, this.next, this.retry, this.answer, this.line]) el.hidden = true;
-        const visit = this.opened = {};
         try {
             if (!this.puzzles) {
                 const response = await fetch("data/puzzles.json");

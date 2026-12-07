@@ -619,7 +619,7 @@ class AnalysisBoard {
         const el = document.getElementById("analysis_report");
         const sides = QAnalysis.report(this.chances, this.moves, this.losses);
         const review = this.view.ratingCalibration?.review;
-        if (review && !this.reviewSides && this.quick[0] && this.record.result && !this.record.aborted &&
+        if (review && !this.reviewSides && this.quick[0] && (this.record.result || this.record.resigned || this.record.botResigned) && !this.record.aborted &&
             QRatings.standard(this.record) && this.positions[0].board.pawns.length === 2) {
             const losses = QAnalysis.losses(this.quick, this.moves);
             this.reviewSides = QAnalysis.report([], this.moves, losses);

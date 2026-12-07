@@ -85,6 +85,16 @@ test("history replays in start order and finishing the live record replaces its 
     assert.equal(playerRating(many, calibration).provisional, false);
 });
 
+test("playerRating handles non-string started timestamps when sorting saved games", () => {
+    const a = {...record, id: "a", started: 1700000000000};
+    const b = {...record, id: "b", started: "2026-12-06T00:00:00.000Z", result: "bot"};
+    for (const records of [{a, b}, {b, a}, {a, c: {...b, id: "c", started: 1700000000500}}]) {
+        const rated = playerRating(records, calibration);
+        assert.equal(rated.games, 2);
+        assert.ok(Number.isFinite(rated.rating));
+    }
+});
+
 test("review rating interpolates measured points and needs enough moves", () => {
     const review = {points: [[50, 800], [75, 1300], [95, 1800]]};
     assert.equal(reviewRating({moves: 10, accuracy: 85}, review), 1550);
