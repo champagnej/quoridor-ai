@@ -4,7 +4,9 @@
 // check and race table, with a plain backward pass for the positions that still hold fences.
 //   node harness/exact9/verify.js puzzles.json [index step]
 // For every counted solver turn: exactly one legal move keeps a forced win, and it is the stored move.
-// For the whole line: every reply holds out longest (among equals, leaves the fewest winning answers), every solver
+// At least two counted turns need thought (a fence, or a pawn move that does not shorten the solver's road), the
+// counted part ends on such a turn, and placed plus held fences never exceed the 20 in a real game.
+// For the whole line: every reply holds out longest (ties as src/js/best-line.js breaks them), every solver
 // move wins fastest, and the line is exactly as long as best play from the start position.
 const fs = require("node:fs");
 const os = require("node:os");
@@ -134,6 +136,9 @@ function winners(state) {
         value(after(state, move)) === -1);
 }
 
+// A move needs thought when it is a fence, or a pawn move that does not shorten the solver's road.
+const needsThought = (state, move) => move >= state.H0 || after(state, move).dist(state.toMove) >= state.dist(state.toMove);
+
 // Returns null when the puzzle holds, else what is wrong with it.
 function check(puzzle) {
     memo = new Map();
@@ -142,7 +147,12 @@ function check(puzzle) {
     if (value(start) !== 1) return "start position is not won";
     const length = plies(start);
     if (puzzle.line.length !== length) return `line has ${puzzle.line.length} plies, best play takes ${length}`;
-    let last = 0, fences = 0, used = 0;
+    const counted = puzzle.forcedMoves;
+    if (counted < 2 || counted > 5) return `forced moves: ${counted}`;
+    const p = puzzle.position;
+    if (p.fences.length + p.left[0] + p.left[1] > 20) return "more than 20 fences in the game";
+    let used = 0;
+    const thought = [];
     for (let ply = 0; ply < puzzle.line.length; ply++) {
         const state = Any.State.fromOriginal(game), turn = ply / 2 + 1 | 0;
         const stored = puzzle.line[ply];
@@ -154,6 +164,7 @@ function check(puzzle) {
                 if (wins.length !== 1) return `move ${turn}: ${wins.length} winning moves`;
                 if (wins[0] !== move) return `move ${turn}: stored move is not it`;
                 if (move >= state.H0) used++;
+                thought.push(needsThought(state, move));
             } else if (!(move < state.H0 && state.isGoal(side, move))) {
                 const next = after(state, move);
                 if (value(next) !== -1 || plies(next) !== plies(state) - 1) return `move ${turn}: not the quickest win`;
@@ -163,15 +174,27 @@ function check(puzzle) {
             const most = Math.max(...replies.map(r => r.plies));
             const longest = replies.filter(r => r.plies === most);
             if (!longest.some(r => r.m === move)) return `reply ${turn}: does not hold out longest`;
-            const answers = longest.map(r => winners(after(state, r.m)).length);
-            if (answers[longest.findIndex(r => r.m === move)] !== Math.min(...answers)) {
-                return `reply ${turn}: an equally long reply is harder to answer`;
+            // src/js/best-line.js's tie-breaks: path count, fewest fastest answers, fewest winning answers, a step.
+            const me = state.toMove;
+            const rank = ({m}) => {
+                const next = after(state, m), wins = winners(next);
+                const fastest = wins.filter(w => w < next.H0 && next.isGoal(next.toMove, w) ?
+                    most === 1 : plies(after(next, w)) + 1 === most).length;
+                return [next.dist(me ^ 1) - next.dist(me), -fastest, -wins.length, Number(m < state.H0)];
+            };
+            const beats = (x, y) => { const i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
+            const chosen = rank(longest.find(r => r.m === move));
+            if (longest.length > 1 && longest.some(r => beats(rank(r), chosen))) {
+                return `reply ${turn}: best-line prefers an equally long reply`;
             }
         }
         if (!game.doMove(stored, true)) return `ply ${ply + 1}: referee refuses`;
     }
     if (game.winner?.index !== side) return "line does not reach the goal";
-    if (used < 2 || used !== puzzle.fencesInSolution) return `fences in solution: ${used}`;
+    if (used < 1 || used !== puzzle.fencesInSolution) return `fences in solution: ${used}`;
+    const needed = thought.filter(Boolean).length;
+    if (needed < 2 || needed !== puzzle.thoughtMoves) return `moves that need thought: ${needed}`;
+    if (!thought[counted - 1]) return "the counted line ends on a plain step";
     return null;
 }
 

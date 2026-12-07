@@ -10,15 +10,21 @@ const Tactics = require("../src/js/tactics.js");
 const puzzles = require("../src/data/puzzles-multi.json");
 const {Game} = loadReferee(path.resolve(__dirname, "../src/js"));
 
-test("every multi-move puzzle asks 3 to 5 moves with two fences and its line wins", () => {
+test("every multi-move puzzle asks 3 to 5 moves, three needing thought, with two fences, and its line wins", () => {
     assert.ok(puzzles.length >= 5);
     assert.equal(new Set(puzzles.map(p => p.id)).size, puzzles.length);
+    assert.equal(new Set(puzzles.map(p => JSON.stringify(p.position.fences))).size, puzzles.length);
     for (const puzzle of puzzles) {
         const moves = Tactics.forcedCount(puzzle);
         assert.ok(moves >= 3 && moves <= 5, puzzle.id);
         const asked = puzzle.line.slice(0, 2 * moves - 1).filter((_, ply) => ply % 2 === 0);
         assert.ok(asked.filter(move => !move[0]).length >= 2, puzzle.id);
         assert.deepEqual(puzzle.move, puzzle.line[0]);
+        assert.ok(puzzle.thoughtMoves >= 3 && puzzle.thoughtMoves <= moves, puzzle.id);
+        assert.ok(puzzle.idea && puzzle.ideaKind, puzzle.id);
+        assert.ok(puzzle.rating >= 1000 && puzzle.rating <= 2000, puzzle.id);
+        const {position} = puzzle;
+        assert.ok(position.fences.length + position.left[0] + position.left[1] <= 20, puzzle.id);
         for (const shown of [puzzle, Tactics.orient(puzzle)]) {
             const game = Tactics.restore(shown, Game);
             const solver = game.turn % 2;

@@ -3,7 +3,7 @@
 // Candidate positions for the exact solver, taken from stored 9x9 games.
 //   node harness/exact9/candidates.js <gamesDir> <solverWalls> <otherWalls> <limit> > candidates.txt
 // The board and pawns are from the game. Fences in hand are set to the given counts (the exact solver needs few),
-// and only positions where the side to move is behind in a plain race are kept, so walking alone loses.
+// never more than 20 in the whole game, and only positions where the side to move is behind in a plain race are kept, so walking alone loses.
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
@@ -46,7 +46,8 @@ for (const {id, moves} of games) {
             for (let f = 0; f < s.fences.length; f++) if (s.fences[f] === 2) fences.push(f);
             // Fences must be able to make up the gap: twice the best single detour covers it.
             let gain = 0;
-            if (behind >= 1 && behind <= 6 && s.dist(side) >= 3 && fences.length >= 8) {
+            if (behind >= 1 && behind <= 6 && s.dist(side) >= 3 && fences.length >= 8 &&
+                fences.length + +mine + +theirs <= 20) {
                 s.markPaths();
                 const d = [0, 0], now = s.dist(side ^ 1);
                 for (let f = 0; f < s.fences.length; f++) {
