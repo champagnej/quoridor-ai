@@ -1953,3 +1953,10 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     .ng_howto { margin: -5px 0; padding: 9px 2px; }
     label.setting:not([hidden]) { min-height: 32px; }
 }
+/* The first two games' hint pushed Confirm under the tab bar. While it shows, the greyed-out Confirm row waits; once a
+   fence is waiting, Confirm takes the hint's place. */
+@media (max-aspect-ratio: 1/1) and (max-height: 800px) {
+    .first_hint { margin-top: 2px; padding: 0; font-size: 12px; line-height: 1.35; }
+    .app:has(#first_hint:not([hidden])) .confirm_row:has(#confirm_button:disabled) { display: none; }
+    .app:has(#confirm_button:not(:disabled)) .first_hint { display: none; }
+}
