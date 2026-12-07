@@ -116,9 +116,7 @@ class GameRecorder {
                 if (all[g.id] && (all[g.id].seq || 0) >= (g.seq || 0)) continue;
                 all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true});
             }
-            const ids = Object.keys(all).sort();
-            while (ids.length > 200) delete all[ids.shift()];
-            localStorage.setItem("quoridorGames", JSON.stringify(all));
+            if (!GameRecorder.writeGames(all)) throw new Error("storage full");
             localStorage.setItem("quoridorGuest", id);
             localStorage.removeItem("quoridorMapsPublished");  // publish the merged maps under the shared id
         } catch (e) {
@@ -307,26 +305,52 @@ class GameRecorder {
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
             all[r.id] = Object.assign({}, r, {sent: false});
-            const ids = Object.keys(all).sort();
-            while (ids.length > 200) delete all[ids.shift()];
-            localStorage.setItem("quoridorGames", JSON.stringify(all));
+            GameRecorder.writeGames(all);
         } catch (e) { /* storage full or blocked: keep going */ }
         if (this.upload && (this.base === "api/" || GameRecorder.sharing())) this.send(r);
     }
 
     send(r) {
-        const body = JSON.stringify(Object.assign({}, r, {trash: undefined, sent: undefined, guest: GameRecorder.guest(),
+        const {id, seq, updated} = r;
+        const guest = GameRecorder.guest();
+        const body = JSON.stringify(Object.assign({}, r, {trash: undefined, sent: undefined, guest,
             player: GameRecorder.player() || undefined}));
         fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body})
-            .then(res => { if (res.ok) this.markSent(r.id, r.updated); })
+            .then(res => { if (res.ok && GameRecorder.guest() === guest) this.markSent(id, seq, updated); })
             .catch(() => {});
     }
 
-    markSent(id, updated) {
+    markSent(id, seq, updated) {
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
-            if (all[id] && all[id].updated === updated) { all[id].sent = true; localStorage.setItem("quoridorGames", JSON.stringify(all)); }
+            const saved = all[id];
+            if (saved && saved.seq === seq && saved.updated === updated) {
+                saved.sent = true;
+                localStorage.setItem("quoridorGames", JSON.stringify(all));
+            }
         } catch (e) { /* ignore */ }
+    }
+
+    static writeGames(all) {
+        const write = () => {
+            try {
+                localStorage.setItem("quoridorGames", JSON.stringify(all));
+                return true;
+            } catch (e) {
+                if (e.name !== "QuotaExceededError") throw e;
+                return false;
+            }
+        };
+        if (write()) return true;
+        const uploaded = Object.keys(all).sort()
+            .filter(id => all[id].sent === true)
+            .sort((a, b) => (all[a].started || "").localeCompare(all[b].started || ""));
+        // A failed setItem leaves the stored collection intact. Only commit evictions with a successful save.
+        for (const id of uploaded) {
+            delete all[id];
+            if (write()) return true;
+        }
+        return false;
     }
 
     // A backup copy of the saved maps, stored like a game under the fixed id "maps-backup" so the newest copy wins
