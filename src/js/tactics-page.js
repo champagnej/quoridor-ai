@@ -106,13 +106,16 @@ class TacticsPage {
         const open = this.attempt;
         const attempts = this.progress.attempts.slice();
         if (open && (open.wrongMoves.length || open.usedAnalyze)) attempts.push({puzzle: open.puzzle, firstTry: false});
-        const rating = list => Math.round(QTactics.playerRating(list, this.puzzles));
-        const now = rating(attempts);
+        const ratings = QTactics.replayRatings(attempts, this.puzzles);
         // Show the change only while this puzzle is the newest one to count.
-        const counted = [...new Set(attempts.map(a => a.puzzle))];
-        const change = counted.at(-1) === this.puzzle.id ? now - rating(attempts.filter(a => a.puzzle !== this.puzzle.id)) : 0;
-        this.rating.textContent = "Rating " + now + (change ? ` (${change > 0 ? "+" : ""}${change})` : "");
+        const change = ratings.last?.puzzle === this.puzzle.id ? ratings.last.change : 0;
+        this.rating.textContent = "Rating " + ratings.player + (change ? ` (${change > 0 ? "+" : ""}${change})` : "");
         this.rating.hidden = false;
+        const puzzle = this.puzzle;
+        this.detail.textContent = [
+            QTactics.forcedCount(puzzle) > 1 ? puzzle.tier : puzzle.winIn ? "Win in " + puzzle.winIn : null,
+            "Puzzle ~" + ratings.puzzle(puzzle) + " est.",
+            puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");
     }
 
     renderResults() {
@@ -382,9 +385,6 @@ class TacticsPage {
             solved: "Correct. Follow the winning line.",
             revealed: "Follow the winning line."
         }[result];
-        this.detail.textContent = [moves > 1 ? puzzle.tier : puzzle.winIn ? "Win in " + puzzle.winIn : null,
-            "Puzzle ~" + QTactics.puzzleRating(puzzle) + " est.",
-            puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");
         this.daily.hidden = isDaily;
         this.next.hidden = false;
         this.retry.hidden = result !== "wrong" && result !== "revealed";

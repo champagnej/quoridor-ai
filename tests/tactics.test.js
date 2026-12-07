@@ -343,11 +343,34 @@ test("tactics rating: first tries only, estimates labelled by win length, stored
     assert.equal(T.puzzleRating(puzzles[0]), 1200);
     assert.ok(T.puzzleRating({winIn: 8}) > T.puzzleRating({winIn: 4}));
     assert.ok(T.puzzleRating({line: new Array(21)}) > 1200);
-    const win = {puzzle: "a", firstTry: true}, miss = {puzzle: "a", firstTry: false};
-    assert.equal(T.playerRating([], puzzles), 1200);
-    assert.equal(T.playerRating([win], puzzles), 1216);
-    assert.equal(T.playerRating([miss], puzzles), 1184);
-    assert.equal(T.playerRating([miss, win], puzzles), 1184);
-    assert.equal(T.playerRating([{puzzle: "gone", firstTry: true}], puzzles), 1200);
-    assert.equal(T.playerRating([{puzzle: "gone", firstTry: true, pr: 1200}], puzzles), 1216);
+    assert.equal(T.puzzleRating({winIn: 5, rating: 1550}), 1550);
+    const player = list => T.replayRatings(list, puzzles).player;
+    const win = {puzzle: "a", firstTry: true, time: "2026-01-01"}, miss = {puzzle: "a", firstTry: false, time: "2026-01-02"};
+    assert.equal(player([]), 1200);
+    assert.equal(player([win]), 1216);
+    assert.equal(player([miss]), 1184);
+    // The earliest try counts, whatever order two devices' logs were stored in.
+    assert.equal(player([miss, win]), 1216);
+    // A removed puzzle still counts: against its stored rating, else 1200.
+    assert.equal(player([{puzzle: "gone", firstTry: true}]), 1216);
+    assert.ok(player([{puzzle: "gone", firstTry: true, pr: 1600}]) > 1216);
+});
+
+test("tactics rating: the puzzle moves opposite to the player, more for an upset, and retries move neither", () => {
+    const T = require("../src/js/tactics.js");
+    const hard = {id: "hard", rating: 1600}, easy = {id: "easy", rating: 800};
+    const tried = (puzzle, firstTry, time = "2026-01-01") => ({puzzle, firstTry, time});
+    for (const [puzzle, solved] of [[hard, true], [hard, false], [easy, true], [easy, false]]) {
+        const r = T.replayRatings([tried(puzzle.id, solved)], [hard, easy]);
+        assert.equal(r.player - 1200, puzzle.rating - r.puzzle(puzzle));
+        assert.equal(r.player > 1200, solved);
+    }
+    const gain = puzzle => T.replayRatings([tried(puzzle.id, true)], [hard, easy]).player - 1200;
+    assert.ok(gain(hard) > gain(easy));
+    const once = T.replayRatings([tried("hard", true)], [hard]);
+    const retried = T.replayRatings([tried("hard", true), tried("hard", false, "2026-01-02")], [hard]);
+    assert.equal(retried.player, once.player);
+    assert.equal(retried.puzzle(hard), once.puzzle(hard));
+    // An open attempt (no time yet) is the newest one.
+    assert.equal(T.replayRatings([tried("hard", true), {puzzle: "easy", firstTry: false}], [hard, easy]).last.puzzle, "easy");
 });
