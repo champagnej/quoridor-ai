@@ -832,3 +832,48 @@ test("the pawn's move dots and a fence preview never show together", {skip: !CHR
         server.close();
     }
 });
+
+test("a linked device pulls the other one's tactics tries and maps, and a deleted map stays deleted", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve(), b = await browser();
+    try {
+        await load(b, "http://127.0.0.1:" + server.address().port + "/");
+        const got = await b.evaluate(`(async () => {
+            localStorage.setItem("quoridorShareGames", "1");
+            const map = {name: "From the phone", size: 5, width: 5, bottom: [4, 2], top: [0, 2], walls: {bottom: 2, top: 2},
+                fences: [], barriers: [], goals: {bottom: [[0, 0]], top: [[4, 4]]}};
+            const records = [
+                {id: "tactics-backup-phone", kind: "tactics", attempts: [{puzzle: "small-5x5-5680:4", solved: true, firstTry: true,
+                    wrongMoves: [], ms: 5000, time: "2026-12-07T10:00:00.000Z"}]},
+                {id: "maps-backup-phone", kind: "maps", maps: [{id: "m1", map}]},
+                {id: "2026-12-07T10-00-00-000Z-abcd", seq: 3, moves: [{by: "human", move: [[7, 4], null, null]}]}];
+            const real = window.fetch, asked = [];
+            // The server is faked here, so nothing in this test leaves the machine.
+            window.fetch = async (url, options) => {
+                if (!String(url).includes("games")) return real(url, options);
+                asked.push(options?.method || "GET");
+                return new Response(JSON.stringify({games: records}));
+            };
+            const rec = controller.recorder, editor = controller.view.mapEditor;
+            rec.upload = true;
+            rec.base = "api/";
+            await rec.sync();
+            const unlinked = asked.length;
+            GameRecorder.setLinked();
+            rec.syncedAt = 0;
+            await rec.sync();
+            const tries = () => JSON.parse(localStorage.getItem(QTactics.STORAGE_KEY)).attempts.length;
+            const first = {tries: tries(), maps: editor.saved.map(m => m.id), games: Object.keys(GameRecorder.savedGames()).length};
+            records[1] = {id: "maps-backup-phone", kind: "maps", maps: [{id: "m1", map}], gone: ["m1"]};
+            rec.syncedAt = 0;
+            await rec.sync();
+            return {unlinked, first, tries: tries(), maps: editor.saved.map(m => m.id)};
+        })()`);
+        assert.equal(got.unlinked, 0, "a device that was never linked asks for nothing");
+        assert.deepEqual(got.first, {tries: 1, maps: ["m1"], games: 1});
+        assert.equal(got.tries, 1, "the same try is not counted twice");
+        assert.deepEqual(got.maps, []);
+    } finally {
+        await b.close();
+        server.close();
+    }
+});

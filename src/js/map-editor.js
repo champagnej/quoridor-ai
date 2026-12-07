@@ -116,8 +116,7 @@ class MapEditor {
                 for (const item of stored.saved) {
                     let ok = false;
                     try { ok = !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
-                    if (ok) this.saved.push(item.private ? {id: item.id, map: QMaps.clean(item.map), private: true}
-                        : {id: item.id, map: QMaps.clean(item.map)});
+                    if (ok) this.saved.push(MapEditor.entry(item));
                     else this.unreadable.push(item);
                 }
             }
@@ -216,6 +215,7 @@ class MapEditor {
             const id = this.editing, item = this.saved.find(m => m.id === id);
             if (!item) return;
             this.saved = this.saved.filter(m => m.id !== id);
+            MapEditor.setGone([...MapEditor.gone(), id]);  // so a linked device drops it too
             if (this.choice === id) this.select(null);
             else this.persist();
             this.editor.close();
@@ -626,6 +626,37 @@ class MapEditor {
         this.select(this.choice);
         this.importLink();
         window.addEventListener("hashchange", () => this.importLink());
+    }
+
+    static entry({id, map, private: hidden, at}) {
+        return {id, map: QMaps.clean(map), ...(hidden && {private: true}), ...(at && {at})};
+    }
+
+    static gone() {
+        try { return JSON.parse(localStorage.getItem("quoridorMapsGone") || "[]"); } catch (e) { return []; }
+    }
+
+    static setGone(ids) {
+        try { localStorage.setItem("quoridorMapsGone", JSON.stringify([...new Set(ids)])); } catch (e) { /* storage blocked */ }
+    }
+
+    // Maps from a linked device. The newer copy of a map wins, and a delete on either device holds.
+    merge(items, gone) {
+        const deleted = new Set([...MapEditor.gone(), ...gone]), before = JSON.stringify(this.saved);
+        for (const item of items) {
+            let ok = false;
+            try { ok = !!item.id && !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
+            if (!ok) continue;
+            const i = this.saved.findIndex(m => m.id === item.id);
+            if (i < 0) this.saved.push(MapEditor.entry(item));
+            else if ((item.at || 0) > (this.saved[i].at || 0)) this.saved[i] = MapEditor.entry(item);
+        }
+        this.saved = this.saved.filter(m => !deleted.has(m.id));
+        MapEditor.setGone(deleted);
+        if (JSON.stringify(this.saved) === before) return;
+        if (deleted.has(this.choice)) this.select(null);
+        else this.persist();
+        if (!this.list.hidden && !this.editor.open) this.showList(this.tab);
     }
 
     // His maps must not get lost (2026-12-03). They live in this browser, so ask it to keep this site's storage
@@ -1357,7 +1388,10 @@ class MapEditor {
         if (QMaps.problem(this.draft)) return false;
         const map = this.editedMap();
         const item = this.saved.find(entry => entry.id === this.editing);
-        if (item) item.map = map;
+        if (item) {
+            item.map = map;
+            item.at = Date.now();  // the newer edit wins between linked devices
+        }
         const id = item ? item.id : this.keep(map), kept = this.saved.find(entry => entry.id === id);
         if (this.isPublic) delete kept.private;
         else kept.private = true;

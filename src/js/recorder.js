@@ -32,8 +32,58 @@ class GameRecorder {
                 if (!GameRecorder.sharing() || location.protocol === "file:") return false;
                 this.base = REMOTE_GAMES;
                 return ping(REMOTE_GAMES);
-            }).then(ok => { this.upload = ok; if (ok) this.flushAll(); });
+            }).then(async ok => {
+                this.upload = ok;
+                if (!ok) return;
+                await this.sync();  // the other device's data first, so what goes up includes it
+                this.flushAll();
+            });
         } catch (e) { /* no fetch: local only */ }
+        // Coming back to the tab picks up what the other device did meanwhile.
+        if (typeof document !== "undefined") document.addEventListener?.("visibilitychange", () => {
+            if (!document.hidden) this.sync();
+        });
+    }
+
+    // Linked devices share one guest id (the sync link) and pull each other's tries, games and maps.
+    static linked() {
+        try { return localStorage.getItem("quoridorSync") === "1"; } catch (e) { return false; }
+    }
+
+    static setLinked() {
+        try { localStorage.setItem("quoridorSync", "1"); } catch (e) { /* storage blocked */ }
+    }
+
+    async sync() {
+        if (!this.upload || !GameRecorder.linked() || !GameRecorder.sharing() || this.syncing) return;
+        if (Date.now() - (this.syncedAt || 0) < 20000) return;
+        this.syncing = true;
+        try {
+            const r = await fetch(this.base + "games?guest=" + GameRecorder.guest(), {cache: "no-store"});
+            if (r.ok) {
+                GameRecorder.mergeRecords((await r.json()).games, this.rec?.id);
+                this.syncedAt = Date.now();
+            }
+        } catch (e) { /* offline: the next visit tries again */ }
+        this.syncing = false;
+    }
+
+    // Records from the server join this device's. Nothing here is dropped, and the game on the board is left alone.
+    static mergeRecords(records, playing = null) {
+        const all = GameRecorder.savedGames(), maps = [], gone = [], attempts = [];
+        let changed = false;
+        for (const g of records || []) {
+            if (!g) continue;
+            if (g.kind === "maps") { maps.push(...g.maps || []); gone.push(...g.gone || []); continue; }
+            if (g.kind === "tactics") { attempts.push(...g.attempts || []); continue; }
+            if (typeof g.id !== "string" || !Array.isArray(g.moves) || g.id === playing) continue;
+            if (all[g.id] && (all[g.id].seq || 0) >= (g.seq || 0)) continue;
+            all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true});
+            changed = true;
+        }
+        if (changed && !GameRecorder.writeGames(all)) throw new Error("storage full");
+        GameRecorder.mergeMaps(maps, gone);
+        GameRecorder.mergeTactics(attempts);
     }
 
     // A random id for this browser, made on first use, so one player's games stay together without a sign-in.
@@ -103,10 +153,11 @@ class GameRecorder {
         let url, id;
         try { url = new URL(location.href); id = url.searchParams.get("save"); } catch (e) { return false; }
         if (id === null) return false;
+        if (id === GameRecorder.guest()) GameRecorder.setLinked();
         url.searchParams.delete("save");
         history.replaceState(history.state, "", url.pathname + url.search + url.hash);
         if (!/^[a-z0-9]{16,40}$/.test(id) || id === GameRecorder.guest()) return false;
-        if (!confirm("Use this save on this device? Its games and maps will show here, and this device's games join it.")) return false;
+        if (!confirm("Sync this device? Your tactics, games and maps from both will show here and stay in step.")) return false;
         let data;
         try {
             const r = await fetch(REMOTE_GAMES + "games?guest=" + id, {cache: "no-store"});
@@ -119,16 +170,18 @@ class GameRecorder {
         try {
             const all = GameRecorder.savedGames();
             for (const key of Object.keys(all)) all[key].sent = false;  // sent again under the shared id
-            for (const g of data.games || []) {
-                if (g && g.kind === "maps") { GameRecorder.mergeMaps(g.maps); continue; }
-                if (g && g.kind === "tactics") { GameRecorder.mergeTactics(g.attempts); continue; }
-                if (!g || typeof g.id !== "string" || !Array.isArray(g.moves)) continue;
-                if (all[g.id] && (all[g.id].seq || 0) >= (g.seq || 0)) continue;
-                all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true});
-            }
             if (!GameRecorder.writeGames(all)) throw new Error("storage full");
-            localStorage.setItem("quoridorGuest", id);
-            localStorage.removeItem("quoridorMapsPublished");  // publish the merged maps under the shared id
+            const was = GameRecorder.guest();
+            localStorage.setItem("quoridorGuest", id);  // first, so the merged maps publish under the shared id
+            localStorage.removeItem("quoridorMapsPublished");
+            GameRecorder.setLinked();
+            // This device's own public maps come down, or each would be listed twice.
+            if (GameRecorder.sharing() && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+                await fetch(REMOTE_GAMES + "maps", {method: "POST", headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({guest: was, maps: []})}).catch(() => {});
+            }
+            GameRecorder.mergeRecords(data.games);
+            GameRecorder.view()?.mapEditor?.persist();
         } catch (e) {
             alert("The save couldn't be stored on this device.");
             return false;
@@ -136,23 +189,23 @@ class GameRecorder {
         return true;
     }
 
-    // Maps from a save join this device's maps. A map with the same id keeps this device's copy.
-    static mergeMaps(maps) {
-        if (!Array.isArray(maps)) return;
-        const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
-        const saved = Array.isArray(stored.saved) ? stored.saved : [];
-        const have = new Set(saved.map(item => item && item.id));
-        for (const item of maps) if (item && item.id && item.map && !have.has(item.id)) saved.push(item);
-        stored.saved = saved;
-        localStorage.setItem("quoridorMaps", JSON.stringify(stored));
+    // The page's view; `controller` is a page-level let, so it is not on window.
+    static view() {
+        return typeof controller !== "undefined" ? controller?.view : null;
     }
 
-    // Tactics attempts from a save join this device's attempts without deleting any.
+    // Maps from the other device join this one's. The map editor holds the list in memory, so it does the merge.
+    static mergeMaps(maps, gone = []) {
+        if (maps.length || gone.length) GameRecorder.view()?.mapEditor?.merge(maps, gone);
+    }
+
+    // Tactics attempts from the other device join this device's attempts without deleting any.
     static mergeTactics(attempts) {
         if (!Array.isArray(attempts) || !attempts.length || typeof QTactics === "undefined") return;
         const stored = QTactics.loadProgress(localStorage.getItem(QTactics.STORAGE_KEY));
         stored.attempts = QTactics.mergeAttempts(stored.attempts, attempts);
         localStorage.setItem(QTactics.STORAGE_KEY, JSON.stringify(stored));
+        GameRecorder.view()?.tactics?.refresh();
     }
 
     // "Send my games" in About: on unless the player turned it off.
@@ -371,15 +424,19 @@ class GameRecorder {
         return false;
     }
 
-    // A backup copy of the saved maps, stored like a game under the fixed id "maps-backup" so the newest copy wins
+    // A backup copy of the saved maps, stored like a game under a fixed id so the newest copy wins
     // (his ask, 2026-12-03: "make sure my maps don't get deleted"). harness/pull-games.js writes it to games/maps/.
     backupMaps() {
         if (!this.upload || (this.base !== "api/" && !GameRecorder.sharing())) return;
-        let maps;
-        try { maps = JSON.parse(localStorage.getItem("quoridorMaps") || "{}").saved; } catch (e) { return; }
-        if (!Array.isArray(maps) || !maps.length) return;
-        const body = JSON.stringify({id: "maps-backup", kind: "maps", seq: Date.now(), app: APP_VERSION, moves: [],
-            guest: GameRecorder.guest(), player: GameRecorder.player() || undefined, maps});
+        let maps, gone;
+        try {
+            maps = JSON.parse(localStorage.getItem("quoridorMaps") || "{}").saved || [];
+            gone = JSON.parse(localStorage.getItem("quoridorMapsGone") || "[]");
+        } catch (e) { return; }
+        if (!maps.length && !gone.length) return;
+        // One record per device, so linked devices don't overwrite each other's.
+        const body = JSON.stringify({id: "maps-backup-" + GameRecorder.device(), kind: "maps", seq: Date.now(), app: APP_VERSION,
+            moves: [], guest: GameRecorder.guest(), player: GameRecorder.player() || undefined, maps, gone});
         fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body}).catch(() => {});
     }
 

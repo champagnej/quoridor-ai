@@ -68,6 +68,13 @@ class TacticsPage {
         catch (error) { /* storage unavailable */ }
     }
 
+    // The other device's tries arrived (recorder.js sync): the rating and totals follow.
+    refresh() {
+        const stored = QTactics.loadProgress(localStorage.getItem(QTactics.STORAGE_KEY));
+        this.progress.attempts = QTactics.mergeAttempts(stored.attempts, this.progress.attempts);
+        if (this.opened && this.puzzle && this.puzzles) this.renderResults();
+    }
+
     startAttempt(puzzleId, usedHint = false) {
         this.attempt = {
             puzzle: puzzleId,

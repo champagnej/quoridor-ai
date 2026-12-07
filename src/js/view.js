@@ -436,11 +436,14 @@ class View {
         const saveCopy = document.getElementById("save_link_copy");
         saveCopy.onclick = async () => {
             const link = GameRecorder.saveLink();
+            // This device now syncs, and sends what it has so the other one finds it.
+            GameRecorder.setLinked();
+            this.controller.recorder?.flushAll();
             try {
                 await navigator.clipboard.writeText(link);
-                saveCopy.textContent = "Save link copied";
-                setTimeout(() => { saveCopy.textContent = "Copy save link"; }, 2000);
-            } catch (e) { prompt("Copy your save link", link); }
+                saveCopy.textContent = "Sync link copied";
+                setTimeout(() => { saveCopy.textContent = "Copy sync link"; }, 2000);
+            } catch (e) { prompt("Copy your sync link", link); }
         };
         // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
         this.customize = new Customize(this);
