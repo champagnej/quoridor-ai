@@ -567,3 +567,132 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
         server.close();
     }
 });
+
+test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, summary line, and JSON copy",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, base);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close").click();
+            document.querySelector('[data-go="tactics"]').click()`);
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.tactics.puzzles"); i++) await sleep(100);
+
+        // Fresh visit: no attempts yet, so the results row stays hidden.
+        assert.equal(await b.evaluate('document.getElementById("tactics_results").hidden'), true);
+
+        // 1) Wrong move, Retry, then solve.
+        await b.evaluate(`(() => {
+            const t = controller.view.tactics;
+            t.pick(t.puzzles.find(p => p.id === "small-5x5-6752:5"));
+            const wrong = t.oriented.refutes[0][0];
+            t.play(wrong);
+            document.getElementById("tactics_retry").click();
+            t.play(t.oriented.move);
+        })()`);
+        const afterFirst = await b.evaluate(`(() => {
+            const bounds = [...document.querySelectorAll(".player_panel:not([hidden]), #board_table, #tactics_panel")]
+                .map(el => el.getBoundingClientRect().toJSON());
+            return {
+                hidden: document.getElementById("tactics_results").hidden,
+                summary: document.getElementById("tactics_summary").textContent,
+                bounds
+            };
+        })()`);
+        assert.equal(afterFirst.hidden, false);
+        assert.match(afterFirst.summary, /^0 solved · 1 missed · avg /);
+        assert.ok(afterFirst.bounds.every(r => r.width > 0 && r.left >= 0 && r.right <= 393 && r.bottom <= 700),
+            "Tactics with results row fits on a 393x700 phone: " + JSON.stringify(afterFirst.bounds));
+
+        // 2) Open Analyze before solving, return, then solve.
+        await b.evaluate(`(() => {
+            const t = controller.view.tactics;
+            t.pick(t.puzzles.find(p => p.id === "small-5x5-5194:5"));
+            document.getElementById("tactics_analyze").click();
+        })()`);
+        await b.evaluate(`(() => {
+            document.getElementById("analysis_exit").click();
+            const t = controller.view.tactics;
+            t.play(t.oriented.move);
+        })()`);
+
+        // 3) Click Show answer (usedHint = true, solved = false).
+        await b.evaluate(`(() => {
+            const t = controller.view.tactics;
+            t.pick(t.puzzles.find(p => p.id === "selfplay-9x9-20155:43"));
+            document.getElementById("tactics_answer").click();
+        })()`);
+
+        // 4) Clean first-try solve.
+        await b.evaluate(`(() => {
+            const t = controller.view.tactics;
+            const next = t.puzzles.find(p => !["small-5x5-6752:5", "small-5x5-5194:5", "selfplay-9x9-20155:43"].includes(p.id));
+            t.pick(next);
+            t.play(t.oriented.move);
+        })()`);
+
+        const logged = await b.evaluate(`(() => {
+            const saved = JSON.parse(localStorage.getItem("quoridorTactics"));
+            return {
+                summary: document.getElementById("tactics_summary").textContent,
+                attempts: saved.attempts
+            };
+        })()`);
+        assert.match(logged.summary, /^1 solved · 3 missed · avg /);
+        assert.equal(logged.attempts.length, 4);
+        assert.equal(logged.attempts[0].puzzle, "small-5x5-6752:5");
+        assert.equal(logged.attempts[0].solved, true);
+        assert.equal(logged.attempts[0].firstTry, false);
+        assert.equal(logged.attempts[0].wrongMoves.length, 1);
+        assert.equal(logged.attempts[0].usedAnalyze, false);
+        assert.equal(logged.attempts[0].usedHint, false);
+        assert.equal(logged.attempts[0].app, await b.evaluate("APP_VERSION"));
+        assert.equal(typeof logged.attempts[0].ms, "number");
+        assert.equal(logged.attempts[1].usedAnalyze, true);
+        assert.equal(logged.attempts[1].solved, true);
+        assert.equal(logged.attempts[1].firstTry, false);
+        assert.equal(logged.attempts[2].solved, false);
+        assert.equal(logged.attempts[2].usedHint, true);
+        assert.equal(logged.attempts[3].solved, true);
+        assert.equal(logged.attempts[3].firstTry, true);
+        assert.deepEqual(logged.attempts[3].wrongMoves, []);
+
+        // Copy results writes valid JSON and announces Copied.
+        const copied = await b.evaluate(`(async () => {
+            let text = null;
+            Object.defineProperty(navigator, "clipboard", {
+                configurable: true,
+                value: {writeText: async s => { text = s; }}
+            });
+            await controller.view.tactics.copyResults();
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            return {
+                text,
+                status: document.getElementById("tactics_copy_status").textContent
+            };
+        })()`);
+        assert.equal(copied.status.trim(), "Copied");
+        const parsed = JSON.parse(copied.text);
+        assert.equal(parsed.summary.total, 4);
+        assert.equal(parsed.summary.solved, 1);
+        assert.equal(parsed.summary.missed, 3);
+        assert.equal(parsed.attempts.length, 4);
+
+        // Reload keeps all attempts in localStorage and shows the summary line.
+        await load(b, base);
+        await b.evaluate(`document.querySelector('[data-go="tactics"]').click()`);
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.tactics.puzzles"); i++) await sleep(100);
+        assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("quoridorTactics")).attempts.length'), 4);
+        assert.match(await b.evaluate('document.getElementById("tactics_summary").textContent'), /^1 solved · 3 missed · avg /);
+        assert.equal(await b.evaluate("window.pageError"), undefined);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});

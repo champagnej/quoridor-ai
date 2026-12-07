@@ -41,6 +41,13 @@ for (;;) {  // pages of 200, so one answer stays small
             fs.writeFileSync(path.join(ROOT, "games", "maps", `${r.guest.slice(0, 8)}.json`), JSON.stringify(g, null, 1));
             continue;
         }
+        // Tactics attempt logs come through POST /api/games (recorder.js backupTactics): games/tactics/<guest>.json.
+        if (g.kind === "tactics") {
+            fs.mkdirSync(path.join(ROOT, "games", "tactics"), {recursive: true});
+            const name = r.id === "tactics-backup" ? `${r.guest.slice(0, 8)}.json` : `${r.id}--${r.guest.slice(0, 8)}.json`;
+            fs.writeFileSync(path.join(ROOT, "games", "tactics", name), JSON.stringify(g, null, 1));
+            continue;
+        }
         fs.writeFileSync(path.join(OUT, `${r.id}--${r.guest.slice(0, 8)}.json`), JSON.stringify(g));
         n++;
     }

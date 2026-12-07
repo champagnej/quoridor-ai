@@ -138,3 +138,215 @@ test("analysisRecord replays a flipped Black tactic from the solver's side with 
     assert.deepEqual(midPositions[3].board.pawns.map(p => [p.position.row, p.position.col]),
         direct.board.pawns.map(p => [p.position.row, p.position.col]));
 });
+
+test("tactics progress extends quoridorTactics without losing existing results or deleting attempts", () => {
+    const legacy = JSON.stringify({current: "p1", daily: true, results: {p1: "solved"}});
+    const progress = Tactics.loadProgress(legacy);
+    assert.deepEqual(progress, {current: "p1", daily: true, results: {p1: "solved"}, attempts: []});
+
+    const a1 = Tactics.makeAttempt({puzzle: "p2", solved: true, ms: 4200, app: "1.0.14", time: "2026-12-07T10:00:00.000Z"});
+    const a2 = Tactics.makeAttempt({puzzle: "p2", solved: true, wrongMoves: ["e5"], ms: 9100, app: "1.0.14", time: "2026-12-07T10:01:00.000Z"});
+    Tactics.recordAttempt(progress, a1);
+    Tactics.recordAttempt(progress, a2);
+    assert.equal(progress.attempts.length, 2);
+    assert.equal(progress.results.p1, "solved");
+
+    const reloaded = Tactics.loadProgress(JSON.stringify(progress));
+    assert.deepEqual(reloaded.attempts, [a1, a2]);
+
+    const a3 = Tactics.makeAttempt({puzzle: "p3", solved: false, usedHint: true, ms: 6000, app: "1.0.14", time: "2026-12-07T09:59:00.000Z"});
+    const merged = Tactics.mergeAttempts(reloaded.attempts, [a2, a3]);
+    assert.deepEqual(merged.map(a => a.puzzle), ["p3", "p2", "p2"]);
+});
+
+test("attempt clock pauses while the tab is hidden using visibility-state entries and fallback pause/resume", () => {
+    // VisibilityStateEntry path (Chrome/Edge): excludes hidden spans even inside one segment.
+    const entries = [
+        {name: "visible", startTime: 0},
+        {name: "hidden", startTime: 5000},
+        {name: "visible", startTime: 15000}
+    ];
+    assert.equal(Tactics.visibleSpanMs(2000, 19000, entries), 7000);
+    assert.equal(Tactics.visibleSpanMs(6000, 12000, entries), 0);
+
+    let now = 2000;
+    const timelineClock = Tactics.createClock({now: () => now, hidden: () => false, entries: () => entries});
+    now = 19000;
+    assert.equal(timelineClock.ms(), 7000);
+
+    // Fallback path (Safari/Firefox): empty visibility-state entries, driven by visibilitychange pause/resume.
+    let t = 1000, isHidden = false;
+    const clock = Tactics.createClock({now: () => t, hidden: () => isHidden, entries: () => []});
+    t = 4500;
+    isHidden = true;
+    clock.pause();
+    t = 24500; // 20s hidden
+    assert.equal(clock.ms(), 3500);
+    isHidden = false;
+    clock.resume();
+    t = 27000; // 2.5s visible
+    clock.pause();
+    assert.equal(clock.ms(), 6000);
+
+    // Starting while already hidden counts 0 until visible and resumed.
+    let bgTime = 0, bgHidden = true;
+    const bgClock = Tactics.createClock({now: () => bgTime, hidden: () => bgHidden, entries: () => []});
+    bgTime = 10000;
+    assert.equal(bgClock.ms(), 0);
+    bgHidden = false;
+    bgClock.resume();
+    bgTime = 13200;
+    assert.equal(bgClock.ms(), 3200);
+});
+
+test("attempts classify firstTry, wrongMoves, hint, Analyze, summaryText, and export JSON", () => {
+    const clean = Tactics.makeAttempt({puzzle: "p1", solved: true, ms: 8400, app: "1.0.14", time: "2026-12-07T10:00:00.000Z"});
+    const retried = Tactics.makeAttempt({puzzle: "p2", solved: true, wrongMoves: ["e5", "hd4"], ms: 19600, app: "1.0.14", time: "2026-12-07T10:01:00.000Z"});
+    const analyzed = Tactics.makeAttempt({puzzle: "p3", solved: true, usedAnalyze: true, ms: 14000, app: "1.0.14", time: "2026-12-07T10:02:00.000Z"});
+    const revealed = Tactics.makeAttempt({puzzle: "p4", solved: false, usedHint: true, ms: 5000, app: "1.0.14", time: "2026-12-07T10:03:00.000Z"});
+
+    assert.equal(clean.firstTry, true);
+    assert.equal(retried.firstTry, false);
+    assert.deepEqual(retried.wrongMoves, ["e5", "hd4"]);
+    assert.equal(analyzed.firstTry, false);
+    assert.equal(analyzed.usedAnalyze, true);
+    assert.equal(revealed.firstTry, false);
+    assert.equal(revealed.usedHint, true);
+
+    assert.equal(Tactics.summaryText([]), "");
+    assert.equal(Tactics.summaryText([revealed]), "0 solved · 1 missed");
+    assert.equal(Tactics.summaryText([clean, retried, analyzed, revealed]), "1 solved · 3 missed · avg 14s");
+    assert.equal(Tactics.formatDuration(400), "<1s");
+    assert.equal(Tactics.formatDuration(65000), "1m 5s");
+
+    const exported = Tactics.exportResults([clean, revealed], "1.0.14", new Date("2026-12-07T12:00:00.000Z"));
+    assert.equal(exported.app, "1.0.14");
+    assert.equal(exported.exported, "2026-12-07T12:00:00.000Z");
+    assert.deepEqual(exported.summary, {total: 2, solved: 1, missed: 1, avgMs: 8400});
+    assert.equal(exported.attempts.length, 2);
+});
+
+test("tactics backup chunks under the server limit and is accepted by the existing POST /api/games API", async () => {
+    const {pathToFileURL} = require("node:url");
+    const {onRequest} = await import(pathToFileURL(path.resolve(__dirname, "../server/functions/api/[[route]].js")).href);
+    const guest = "0123456789abcdef01234567";
+    const attempts = Array.from({length: 6}, (_, i) => Tactics.makeAttempt({
+        puzzle: `p${i}`, solved: i % 2 === 0, wrongMoves: i % 2 ? ["e5"] : [],
+        ms: (i + 1) * 3000, app: "1.0.14", time: `2026-12-07T10:0${i}:00.000Z`
+    }));
+
+    // Small maxBytes verifies chunking never drops attempts.
+    const chunked = Tactics.backupRecords(attempts, {guest, player: "jason", app: "1.0.14", seq: 100, maxBytes: 550});
+    assert.ok(chunked.length >= 2);
+    assert.equal(chunked[0].id, "tactics-backup");
+    assert.equal(chunked[1].id, "tactics-backup-2");
+    assert.deepEqual(chunked.flatMap(r => r.attempts), attempts);
+
+    // Feed real backup payload into the unmodified Cloudflare Pages Function POST /api/games handler.
+    const rows = new Map();
+    const DB = {
+        prepare(sql) {
+            return {
+                args: [],
+                bind(...args) { this.args = args; return this; },
+                async first() {
+                    if (sql.includes("SELECT seq FROM games")) {
+                        const row = rows.get(`${this.args[0]}:${this.args[1]}`);
+                        return row ? {seq: row.seq} : null;
+                    }
+                    if (sql.includes("COUNT(*)")) return {n: rows.size};
+                    return null;
+                },
+                async all() {
+                    const guestId = this.args[0];
+                    const results = [...rows.values()].filter(r => r.guest === guestId)
+                        .sort((a, b) => b.id.localeCompare(a.id)).map(r => ({body: r.body}));
+                    return {results};
+                },
+                async run() {
+                    if (sql.startsWith("INSERT INTO games")) {
+                        const [seq, app, level, result, plies, body, received, g, id] = this.args;
+                        rows.set(`${g}:${id}`, {seq, app, level, result, plies, body, received, guest: g, id});
+                    } else if (sql.startsWith("UPDATE games")) {
+                        const [seq, app, level, result, plies, body, received, g, id] = this.args;
+                        rows.set(`${g}:${id}`, {seq, app, level, result, plies, body, received, guest: g, id});
+                    }
+                    return {success: true};
+                }
+            };
+        }
+    };
+
+    const records = Tactics.backupRecords(attempts, {guest, player: "jason", app: "1.0.14", seq: 200});
+    assert.equal(records.length, 1);
+    const postRes = await onRequest({
+        request: new Request("https://quoridor-games.pages.dev/api/games", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", Origin: "https://champagnej.github.io"},
+            body: JSON.stringify(records[0])
+        }),
+        env: {DB}
+    });
+    assert.equal(postRes.status, 200);
+    assert.deepEqual(await postRes.json(), {ok: true});
+
+    const getRes = await onRequest({
+        request: new Request(`https://quoridor-games.pages.dev/api/games?guest=${guest}`, {
+            method: "GET",
+            headers: {Origin: "https://champagnej.github.io"}
+        }),
+        env: {DB}
+    });
+    assert.equal(getRes.status, 200);
+    const fetched = await getRes.json();
+    assert.equal(fetched.games.length, 1);
+    assert.equal(fetched.games[0].kind, "tactics");
+    assert.deepEqual(fetched.games[0].attempts, attempts);
+});
+
+test("GameRecorder.backupTactics honors sharing and mergeTactics keeps local attempts", () => {
+    const fs = require("node:fs");
+    const vm = require("node:vm");
+    const storage = new Map();
+    const sent = [];
+    const ctx = vm.createContext({
+        navigator: {userAgent: "test"},
+        location: {protocol: "https:", origin: "https://champagnej.github.io", pathname: "/quoridor-ai/"},
+        crypto: require("node:crypto").webcrypto,
+        localStorage: {
+            getItem: k => storage.has(k) ? storage.get(k) : null,
+            setItem: (k, v) => storage.set(k, String(v)),
+            removeItem: k => storage.delete(k)
+        },
+        fetch: (url, opts) => {
+            sent.push({url, body: opts?.body ? JSON.parse(opts.body) : null});
+            return Promise.resolve({ok: true, json: async () => ({ok: true})});
+        }
+    });
+    const src = path.resolve(__dirname, "../src/js");
+    vm.runInContext(fs.readFileSync(path.join(src, "tactics.js"), "utf8"), ctx);
+    vm.runInContext(fs.readFileSync(path.join(src, "recorder.js"), "utf8"), ctx);
+    ctx.self = ctx;
+    const {GameRecorder, QTactics} = vm.runInContext("({GameRecorder, QTactics})", ctx);
+
+    const a1 = QTactics.makeAttempt({puzzle: "p1", solved: true, ms: 5000, app: "1.0.14", time: "2026-12-07T10:00:00.000Z"});
+    const a2 = QTactics.makeAttempt({puzzle: "p2", solved: false, usedHint: true, ms: 7000, app: "1.0.14", time: "2026-12-07T10:05:00.000Z"});
+    storage.set(QTactics.STORAGE_KEY, JSON.stringify({current: "p1", daily: false, results: {p1: "solved"}, attempts: [a1]}));
+
+    const rec = Object.assign(Object.create(GameRecorder.prototype), {upload: true, base: "https://quoridor-games.pages.dev/api/"});
+    GameRecorder.setSharing(false);
+    rec.backupTactics();
+    assert.equal(sent.length, 0);
+
+    GameRecorder.setSharing(true);
+    rec.backupTactics();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, "https://quoridor-games.pages.dev/api/games");
+    assert.equal(sent[0].body.kind, "tactics");
+    assert.equal(sent[0].body.attempts.length, 1);
+
+    GameRecorder.mergeTactics([a1, a2]);
+    const saved = QTactics.loadProgress(storage.get(QTactics.STORAGE_KEY));
+    assert.equal(saved.attempts.length, 2);
+    assert.deepEqual(Array.from(saved.attempts, a => a.puzzle), ["p1", "p2"]);
+});

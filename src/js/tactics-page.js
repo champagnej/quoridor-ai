@@ -20,23 +20,126 @@ class TacticsPage {
         this.back = document.getElementById("tactics_back");
         this.forward = document.getElementById("tactics_forward");
         this.step = document.getElementById("tactics_step");
+        this.resultsBar = document.getElementById("tactics_results");
+        this.summary = document.getElementById("tactics_summary");
+        this.copy = document.getElementById("tactics_copy");
+        this.copyStatus = document.getElementById("tactics_copy_status");
         this.daily.onclick = () => this.pick(QTactics.dailyPuzzle(this.puzzles));
         this.next.onclick = () => this.pickNext();
-        this.retry.onclick = () => this.showPosition(0, "ready");
-        this.answer.onclick = () => this.showAnswer("revealed");
+        this.retry.onclick = () => this.retryPuzzle();
+        this.answer.onclick = () => this.revealAnswer();
         this.analyze.onclick = () => this.openAnalysis();
         this.back.onclick = () => this.showPosition(this.ply - 1, this.result);
         this.forward.onclick = () => this.showPosition(this.ply + 1, this.result);
-        this.progress = {current: null, results: {}};
+        this.copy.onclick = () => this.copyResults();
+        this.attempt = null;
+        this.copyTimer = null;
+        this.lastCopyMessage = "";
+        this.progress = QTactics.loadProgress(null);
         try {
-            const saved = JSON.parse(localStorage.getItem("quoridorTactics"));
-            if (saved?.results) this.progress = saved;
+            this.progress = QTactics.loadProgress(localStorage.getItem(QTactics.STORAGE_KEY));
         } catch (error) { /* storage unavailable */ }
+        document.addEventListener("visibilitychange", () => {
+            if (!this.attempt) return;
+            if (document.hidden) this.attempt.clock.pause();
+            else if (this.opened) this.attempt.clock.resume();
+        });
+        window.addEventListener("pagehide", () => this.abandonAttempt());
     }
 
     save() {
-        try { localStorage.setItem("quoridorTactics", JSON.stringify(this.progress)); }
+        try { localStorage.setItem(QTactics.STORAGE_KEY, JSON.stringify(this.progress)); }
         catch (error) { /* storage unavailable */ }
+    }
+
+    startAttempt(puzzleId, usedHint = false) {
+        this.attempt = {
+            puzzle: puzzleId,
+            wrongMoves: [],
+            usedHint: !!usedHint,
+            usedAnalyze: false,
+            clock: QTactics.createClock()
+        };
+    }
+
+    finishAttempt(solved, usedHint = false) {
+        if (!this.attempt) return null;
+        this.attempt.clock.pause();
+        const record = QTactics.makeAttempt({
+            puzzle: this.attempt.puzzle,
+            solved,
+            wrongMoves: this.attempt.wrongMoves,
+            ms: this.attempt.clock.ms(),
+            usedHint: this.attempt.usedHint || usedHint,
+            usedAnalyze: this.attempt.usedAnalyze,
+            app: typeof APP_VERSION !== "undefined" ? APP_VERSION : null
+        });
+        QTactics.recordAttempt(this.progress, record);
+        this.attempt = null;
+        this.save();
+        this.renderResults();
+        this.view.controller?.recorder?.backupTactics();
+        return record;
+    }
+
+    abandonAttempt() {
+        if (!this.attempt) return;
+        if (this.attempt.wrongMoves.length) this.finishAttempt(false, false);
+        else {
+            this.attempt.clock.pause();
+            this.attempt = null;
+        }
+    }
+
+    renderResults() {
+        const text = QTactics.summaryText(this.progress.attempts);
+        this.summary.textContent = text;
+        this.resultsBar.hidden = !text;
+    }
+
+    async copyResults() {
+        const payload = QTactics.exportResults(this.progress.attempts, typeof APP_VERSION !== "undefined" ? APP_VERSION : null);
+        const text = JSON.stringify(payload, null, 1);
+        let ok = false;
+        try {
+            if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+            await navigator.clipboard.writeText(text);
+            ok = true;
+        } catch (error) {
+            ok = TacticsPage.legacyCopy(text);
+        }
+        this.reportCopy(ok);
+    }
+
+    static legacyCopy(text) {
+        const previousFocus = document.activeElement;
+        const field = Object.assign(document.createElement("textarea"), {value: text});
+        field.setAttribute("readonly", "");
+        field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+        document.body.append(field);
+        field.select();
+        try {
+            return !!document.execCommand("copy");
+        } catch (error) {
+            return false;
+        } finally {
+            field.remove();
+            previousFocus?.focus?.({preventScroll: true});
+        }
+    }
+
+    reportCopy(ok) {
+        clearTimeout(this.copyTimer);
+        let message = ok ? "Copied" : "Copy failed";
+        if (message === this.lastCopyMessage) message += "\u00A0";
+        this.lastCopyMessage = message;
+        this.copyStatus.dataset.state = ok ? "copied" : "failed";
+        this.copyStatus.textContent = "";
+        requestAnimationFrame(() => { this.copyStatus.textContent = message; });
+        this.copyTimer = setTimeout(() => {
+            delete this.copyStatus.dataset.state;
+            this.copyStatus.textContent = "";
+        }, 2000);
     }
 
     async open() {
@@ -58,7 +161,7 @@ class TacticsPage {
         this.goal.hidden = true;
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
-        for (const el of [this.daily, this.next, this.retry, this.answer, this.analyze, this.line]) el.hidden = true;
+        for (const el of [this.daily, this.next, this.retry, this.answer, this.analyze, this.line, this.resultsBar]) el.hidden = true;
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
@@ -97,6 +200,7 @@ class TacticsPage {
     }
 
     close() {
+        this.abandonAttempt();
         this.leaveView();
         const view = this.view;
         view.game = view.controller.game;
@@ -109,7 +213,11 @@ class TacticsPage {
 
     openAnalysis() {
         if (!this.oriented || !this.view.analysis) return;
-        const puzzle = this.puzzle, ply = this.ply, result = this.result, wrongMove = this.wrongMove;
+        if (this.attempt) {
+            this.attempt.usedAnalyze = true;
+            this.attempt.clock.pause();
+        }
+        const puzzle = this.puzzle, ply = this.ply, result = this.result, wrongMove = this.wrongMove, attempt = this.attempt;
         const newGameWasOpen = this.newGameWasOpen, resultWasOpen = this.resultWasOpen;
         const record = QTactics.analysisRecord(this.oriented, ply);
         this.leaveView();
@@ -118,28 +226,32 @@ class TacticsPage {
             backLabel: "Back to tactics",
             newGameWasOpen,
             resultWasOpen,
-            onReturn: () => this.resume(puzzle, ply, result, wrongMove, newGameWasOpen, resultWasOpen)
+            onReturn: () => this.resume(puzzle, ply, result, wrongMove, attempt, newGameWasOpen, resultWasOpen)
         });
     }
 
-    resume(puzzle, ply, result, wrongMove, newGameWasOpen, resultWasOpen) {
+    resume(puzzle, ply, result, wrongMove, attempt, newGameWasOpen, resultWasOpen) {
         this.opened = {};
         this.newGameWasOpen = newGameWasOpen;
         this.resultWasOpen = resultWasOpen;
         this.puzzle = puzzle;
         this.oriented = QTactics.orient(puzzle);
         this.wrongMove = wrongMove;
+        this.attempt = attempt;
+        this.attempt?.clock.resume();
         const view = this.view;
         view.controller.pauseForAnalysis();
         View.removePreviousFadeInoutBox();
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("tactics");
         this.panel.hidden = false;
+        this.line.before(this.confirmRow);
         view.moveHandler = move => this.play(move);
         this.showPosition(ply, result);
     }
 
     pick(puzzle) {
+        this.abandonAttempt();
         this.puzzle = puzzle;
         this.oriented = QTactics.orient(puzzle);
         this.wrongMove = null;
@@ -147,7 +259,21 @@ class TacticsPage {
         this.progress.daily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         this.save();
         const state = this.progress.results[puzzle.id] ?? "ready";
+        if (state === "ready") this.startAttempt(puzzle.id, false);
+        else this.attempt = null;
         this.showPosition(0, state);
+    }
+
+    retryPuzzle() {
+        if (this.result === "revealed" || !this.attempt) {
+            this.startAttempt(this.puzzle.id, this.result === "revealed");
+        }
+        this.showPosition(0, "ready");
+    }
+
+    revealAnswer() {
+        if (this.attempt) this.finishAttempt(false, true);
+        this.showAnswer("revealed");
     }
 
     pickNext() {
@@ -159,8 +285,13 @@ class TacticsPage {
     play(move) {
         if (!this.accepting) return;
         const result = QTactics.checkMove(this.view.game, move, this.oriented.move);
-        if (result === "correct") this.showAnswer("solved");
-        else if (result === "wrong") {
+        if (result === "correct") {
+            if (!this.attempt) this.startAttempt(this.puzzle.id, false);
+            this.finishAttempt(true, false);
+            this.showAnswer("solved");
+        } else if (result === "wrong") {
+            if (!this.attempt) this.startAttempt(this.puzzle.id, false);
+            this.attempt.wrongMoves.push(QAnalysis.notation(move, this.view.game.size));
             this.wrongMove = move;
             this.showPosition(0, "wrong");
         }
@@ -222,5 +353,6 @@ class TacticsPage {
         this.back.disabled = ply === 0;
         this.forward.disabled = ply === puzzle.line.length;
         this.step.textContent = QTactics.stepText(puzzle, ply, QAnalysis.notation);
+        this.renderResults();
     }
 }

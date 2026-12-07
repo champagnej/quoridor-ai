@@ -1306,6 +1306,13 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 .tactics_actions, #tactics_line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 #tactics_line { margin-bottom: 8px; }
 #tactics_step { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+#tactics_results {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+    margin-top: 8px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+#tactics_copy { min-height: 28px; min-width: 28px; }
+.tactics_copy_status { opacity: 0; transition: opacity .15s; color: var(--text); }
+.tactics_copy_status[data-state] { opacity: 1; }
 
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app.tactics:not(.analyzing) {

@@ -112,6 +112,7 @@ class GameRecorder {
             for (const key of Object.keys(all)) all[key].sent = false;  // sent again under the shared id
             for (const g of data.games || []) {
                 if (g && g.kind === "maps") { GameRecorder.mergeMaps(g.maps); continue; }
+                if (g && g.kind === "tactics") { GameRecorder.mergeTactics(g.attempts); continue; }
                 if (!g || typeof g.id !== "string" || !Array.isArray(g.moves)) continue;
                 if (all[g.id] && (all[g.id].seq || 0) >= (g.seq || 0)) continue;
                 all[g.id] = Object.assign({}, g, {guest: undefined, player: undefined, received: undefined, sent: true});
@@ -135,6 +136,14 @@ class GameRecorder {
         for (const item of maps) if (item && item.id && item.map && !have.has(item.id)) saved.push(item);
         stored.saved = saved;
         localStorage.setItem("quoridorMaps", JSON.stringify(stored));
+    }
+
+    // Tactics attempts from a save join this device's attempts without deleting any.
+    static mergeTactics(attempts) {
+        if (!Array.isArray(attempts) || !attempts.length || typeof QTactics === "undefined") return;
+        const stored = QTactics.loadProgress(localStorage.getItem(QTactics.STORAGE_KEY));
+        stored.attempts = QTactics.mergeAttempts(stored.attempts, attempts);
+        localStorage.setItem(QTactics.STORAGE_KEY, JSON.stringify(stored));
     }
 
     // "Send my games" in About: on unless the player turned it off.
@@ -365,9 +374,28 @@ class GameRecorder {
         fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body}).catch(() => {});
     }
 
+    // A backup copy of tactics attempts, stored through POST /api/games (like maps-backup) so no server change is needed.
+    backupTactics() {
+        if (!this.upload || (this.base !== "api/" && !GameRecorder.sharing()) || typeof QTactics === "undefined") return;
+        let attempts;
+        try { attempts = QTactics.loadProgress(localStorage.getItem(QTactics.STORAGE_KEY)).attempts; } catch (e) { return; }
+        if (!attempts.length) return;
+        const records = QTactics.backupRecords(attempts, {
+            guest: GameRecorder.guest(),
+            player: GameRecorder.player() || undefined,
+            app: APP_VERSION,
+            seq: Date.now()
+        });
+        for (const rec of records) {
+            fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(rec)}).catch(() => {});
+        }
+    }
+
     // Games played while the server was unreachable get sent once it is back.
     flushAll() {
         this.backupMaps();
+        this.backupTactics();
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
             for (const id of Object.keys(all)) if (!all[id].sent && all[id].moves.length) this.send(all[id]);

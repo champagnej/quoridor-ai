@@ -82,7 +82,202 @@
         return game;
     }
 
-    const api = {analysisRecord, checkMove, dailyPuzzle, needsFlip, orient, restore, stepText};
+    const STORAGE_KEY = "quoridorTactics";
+
+    function loadProgress(raw) {
+        const empty = {current: null, daily: false, results: {}, attempts: []};
+        if (!raw) return empty;
+        try {
+            const saved = typeof raw === "string" ? JSON.parse(raw) : raw;
+            if (!saved || typeof saved !== "object") return empty;
+            return {
+                current: typeof saved.current === "string" ? saved.current : null,
+                daily: !!saved.daily,
+                results: saved.results && typeof saved.results === "object" ? {...saved.results} : {},
+                attempts: Array.isArray(saved.attempts) ? saved.attempts.filter(Boolean) : []
+            };
+        } catch (error) {
+            return empty;
+        }
+    }
+
+    // Foreground time inside [from, to], using PerformanceTimeline visibility-state entries when available.
+    function visibleSpanMs(from, to, entries) {
+        if (!(to > from)) return 0;
+        if (!entries || !entries.length) return to - from;
+        let total = 0;
+        for (let i = 0; i < entries.length; i++) {
+            if (entries[i].name !== "visible") continue;
+            const start = Math.max(from, entries[i].startTime);
+            const end = Math.min(to, i + 1 < entries.length ? entries[i + 1].startTime : to);
+            if (end > start) total += end - start;
+        }
+        return total;
+    }
+
+    function createClock(options = {}) {
+        const now = options.now || (() => typeof performance !== "undefined" ? performance.now() : Date.now());
+        const hidden = options.hidden || (() => typeof document !== "undefined" && !!document.hidden);
+        const entries = options.entries || (() => typeof performance !== "undefined" &&
+            typeof performance.getEntriesByType === "function" ? performance.getEntriesByType("visibility-state") : []);
+        let elapsed = 0;
+        let startedAt = null;
+        const clock = {
+            start() {
+                if (startedAt === null && !hidden()) startedAt = now();
+            },
+            pause() {
+                if (startedAt === null) return;
+                elapsed += visibleSpanMs(startedAt, now(), entries());
+                startedAt = null;
+            },
+            resume() {
+                if (startedAt === null && !hidden()) startedAt = now();
+            },
+            ms() {
+                const live = startedAt !== null ? visibleSpanMs(startedAt, now(), entries()) : 0;
+                return Math.max(0, Math.round(elapsed + live));
+            }
+        };
+        if (options.autoStart !== false) clock.start();
+        return clock;
+    }
+
+    function makeAttempt({puzzle, solved, wrongMoves = [], ms = 0, usedHint = false, usedAnalyze = false, app = null, time = null}) {
+        const wrong = Array.isArray(wrongMoves) ? wrongMoves.map(String) : [];
+        const ok = !!solved;
+        const hint = !!usedHint;
+        const analyze = !!usedAnalyze;
+        return {
+            puzzle: String(puzzle),
+            solved: ok,
+            firstTry: ok && wrong.length === 0 && !hint && !analyze,
+            wrongMoves: wrong,
+            ms: Math.max(0, Math.round(Number(ms) || 0)),
+            usedHint: hint,
+            usedAnalyze: analyze,
+            app: app ? String(app) : null,
+            time: time || new Date().toISOString()
+        };
+    }
+
+    // Attempts are append-only: never delete a player's history.
+    function recordAttempt(progress, attempt) {
+        if (!Array.isArray(progress.attempts)) progress.attempts = [];
+        progress.attempts.push(attempt);
+        return attempt;
+    }
+
+    function attemptKey(a) {
+        return `${a.puzzle}|${a.time}|${a.ms}|${a.solved ? 1 : 0}|${a.firstTry ? 1 : 0}`;
+    }
+
+    function mergeAttempts(existing = [], incoming = []) {
+        const out = [], seen = new Set();
+        for (const a of [...existing, ...incoming]) {
+            if (!a || typeof a.puzzle !== "string" || typeof a.time !== "string") continue;
+            const key = attemptKey(a);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(a);
+        }
+        return out.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    }
+
+    function summarizeAttempts(attempts = []) {
+        let solved = 0, missed = 0, solveMs = 0, solveCount = 0;
+        for (const a of attempts) {
+            if (!a) continue;
+            if (a.firstTry) solved++;
+            else missed++;
+            if (a.solved && typeof a.ms === "number" && a.ms >= 0) {
+                solveMs += a.ms;
+                solveCount++;
+            }
+        }
+        return {
+            total: solved + missed,
+            solved,
+            missed,
+            avgMs: solveCount ? Math.round(solveMs / solveCount) : null
+        };
+    }
+
+    function formatDuration(ms) {
+        if (!(ms >= 0)) return "";
+        if (ms < 1000) return "<1s";
+        const sec = Math.round(ms / 1000);
+        if (sec < 60) return `${sec}s`;
+        const min = Math.floor(sec / 60), rem = sec % 60;
+        return rem ? `${min}m ${rem}s` : `${min}m`;
+    }
+
+    function summaryText(attempts = []) {
+        const {total, solved, missed, avgMs} = summarizeAttempts(attempts);
+        if (!total) return "";
+        const parts = [`${solved} solved`, `${missed} missed`];
+        if (avgMs !== null) parts.push(`avg ${formatDuration(avgMs)}`);
+        return parts.join(" · ");
+    }
+
+    function exportResults(attempts = [], app = null, now = new Date()) {
+        return {
+            exported: now.toISOString(),
+            app: app || null,
+            summary: summarizeAttempts(attempts),
+            attempts: attempts.slice()
+        };
+    }
+
+    // Pack attempts into POST /api/games records under the 300 KB server limit without dropping old attempts.
+    function backupRecords(attempts = [], {guest, player, app = null, seq = Date.now(), maxBytes = 240000} = {}) {
+        if (!attempts.length) return [];
+        const make = (chunkIndex, slice) => ({
+            id: chunkIndex === 0 ? "tactics-backup" : `tactics-backup-${chunkIndex + 1}`,
+            kind: "tactics",
+            seq,
+            app: app || null,
+            moves: [],
+            guest,
+            ...(player ? {player} : {}),
+            attempts: slice
+        });
+        const records = [];
+        let slice = [];
+        for (const attempt of attempts) {
+            const candidate = [...slice, attempt];
+            if (slice.length && JSON.stringify(make(records.length, candidate)).length > maxBytes) {
+                records.push(make(records.length, slice));
+                slice = [attempt];
+            } else {
+                slice = candidate;
+            }
+        }
+        if (slice.length) records.push(make(records.length, slice));
+        return records;
+    }
+
+    const api = {
+        STORAGE_KEY,
+        analysisRecord,
+        backupRecords,
+        checkMove,
+        createClock,
+        dailyPuzzle,
+        exportResults,
+        formatDuration,
+        loadProgress,
+        makeAttempt,
+        mergeAttempts,
+        needsFlip,
+        orient,
+        recordAttempt,
+        restore,
+        stepText,
+        summarizeAttempts,
+        summaryText,
+        visibleSpanMs
+    };
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else root.QTactics = api;
 })(globalThis);
