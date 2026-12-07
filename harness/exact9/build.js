@@ -95,7 +95,7 @@ function grade(puzzle) {
 const [out, ...files] = process.argv.slice(2);
 const puzzles = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : [];
 const boardKey = p => JSON.stringify([p.position.fences]);
-const boards = new Set(puzzles.map(boardKey)), dropped = {greedyBlock: 0, sameBoard: 0};
+const boards = new Set(puzzles.map(boardKey)), dropped = {greedyBlock: 0, sameBoard: 0, overTwenty: 0};
 for (let f = 0; f < files.length; f += 2) {
     const read = file => fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
     const candidates = new Map(read(files[f]).map(line => [line.split(" ")[0], line.split(" ")]));
@@ -112,6 +112,8 @@ for (let f = 0; f < files.length; f += 2) {
             side: side === 0 ? "White" : "Black", move: moves[0], line: moves, forcedMoves: +forced,
             fencesInSolution: +fencesUsed, losingMoves: +losing, plies: moves.length, winIn: Math.ceil(moves.length / 2),
             verification: "proven", position: position(c)};
+        // A real game has 20 fences, on the board and in hand together.
+        if (puzzle.position.fences.length + +w0 + +w1 > 20) { dropped.overTwenty++; continue; }
         if (boards.has(boardKey(puzzle))) { dropped.sameBoard++; continue; }
         const state = Any.State.fromOriginal(Tactics.restore(puzzle, Game));
         if (+line.split(",")[0] === greedyBlock(state)) { dropped.greedyBlock++; continue; }

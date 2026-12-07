@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.21 (2026-12-07)
+
+- **Labs: 44 multi-move tactics.** Up from 10. Three of the first set had more than 20 fences between the board and
+  your hand, which no real game has, so they are gone.
+
 ## 1.0.20 (2026-12-07 12:31 PM)
 
 - **Tactics shows which side is yours.** Your pawn wears a thick blue ring, so one look at the board is enough.
