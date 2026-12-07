@@ -207,9 +207,10 @@ class TacticsPage {
                     .then(cache => cache.put(url, copy)).catch(() => {});
             }
             if (this.opened !== visit) return;
-            const daily = QTactics.dailyPuzzle(this.puzzles);
+            // Come back to an unfinished puzzle; after a tried one, move on.
             const saved = this.puzzles.find(puzzle => puzzle.id === this.progress.current);
-            this.pick(this.progress.daily ? daily : saved ?? daily);
+            if (saved && !QTactics.isTried(this.progress, saved.id)) this.pick(saved);
+            else this.pickNext();
         } catch (error) {
             if (this.opened === visit) this.status.textContent = "Puzzles could not load. Open Tactics again to retry.";
         }
@@ -311,9 +312,15 @@ class TacticsPage {
     }
 
     pickNext() {
-        const start = this.puzzles.indexOf(this.puzzle);
-        const next = this.puzzles.slice(start + 1).concat(this.puzzles.slice(0, start));
-        this.pick(next.find(puzzle => !this.progress.results[puzzle.id]) ?? next[0] ?? this.puzzle);
+        this.abandonAttempt();
+        const current = this.puzzle?.id ?? this.progress.current;
+        // Left without finishing, so offer the others first.
+        if (this.puzzle && !this.progress.results[current])
+            this.progress.passed = {...this.progress.passed, [current]: new Date().toISOString()};
+        const next = QTactics.pickPuzzle(this.puzzles, this.progress, current);
+        // A revisit starts unsolved.
+        if (this.progress.attempts.some(a => a.puzzle === next.id)) delete this.progress.results[next.id];
+        this.pick(next);
     }
 
     play(move) {

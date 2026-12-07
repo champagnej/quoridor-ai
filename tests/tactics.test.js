@@ -390,3 +390,26 @@ test("tactics rating: a miss from 1.0.19 or earlier moves the player but not the
         {puzzle: "a", firstTry: false, app: "1.0.20", time: "2"}], [p]);
     assert.equal(retried.puzzle(p), 1200);
 });
+
+test("tactics picker: untried puzzles closest to the player's rating, then misses and oldest", () => {
+    const T = require("../src/js/tactics.js");
+    const set = [800, 1190, 1210, 1500].map(rating => ({id: "r" + rating, rating}));
+    const progress = (extra = {}) => ({results: {}, attempts: [], ...extra});
+    const pick = (p, current, random = () => 0) => T.pickPuzzle(set, p, current, random).id;
+    // Near ties are chosen at random.
+    assert.equal(pick(progress()), "r1190");
+    assert.equal(pick(progress(), null, () => 0.99), "r1210");
+    // Tried puzzles, including ones from before the log, are left out.
+    const tried = (id, solved, time) => ({puzzle: id, solved, firstTry: solved, wrongMoves: [], time});
+    assert.equal(pick(progress({results: {r1190: "solved"}, attempts: [tried("r1210", true, "1")]})), "r1500");
+    // A skipped puzzle waits for the others, then the longest-skipped one returns.
+    assert.equal(pick(progress({passed: {r1190: "2", r1210: "1"}}), "r1500"), "r800");
+    assert.equal(pick(progress({passed: {r800: "3", r1190: "2", r1210: "1", r1500: "4"}}), "r800"), "r1210");
+    // All tried: a miss first, then the longest unseen. A skipped miss stops jumping the queue.
+    const all = [tried("r800", true, "3"), tried("r1190", true, "2"), tried("r1210", true, "1"), tried("r1500", false, "4")];
+    assert.equal(pick(progress({attempts: all})), "r1500");
+    assert.equal(pick(progress({attempts: all}), "r1500"), "r1210");
+    assert.equal(pick(progress({attempts: all, passed: {r1500: "5"}})), "r1210");
+    // A swapped puzzle set starts untried, whatever the old log holds.
+    assert.equal(T.pickPuzzle([{id: "new", forcedMoves: 3}], progress({attempts: all})).id, "new");
+});
