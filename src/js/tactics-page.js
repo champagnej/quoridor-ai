@@ -481,7 +481,9 @@ class TacticsPage {
         const refuted = result === "wrong" && !ply && this.wrongMove &&
             puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
-        this.goal.textContent = puzzle.side + " to move, reach the top";
+        // On some maps the goal is a set of squares, not the far row.
+        const squares = QTactics.restore(puzzle).pawnOfTurn.goals;
+        this.goal.textContent = puzzle.side + " to move, reach " + (squares ? "your goal squares" : "the top");
         this.goal.hidden = false;
         const moves = QTactics.forcedCount(puzzle);
         // Middlegame answers come from deep search, not proof, so the words say so.

@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.31 (2026-12-07 3:14 PM)
+
+- **Labs Tactics: 5 new puzzles.** Three you have to calculate out, and two from the middle of a game. The middlegame
+  answers are the engine's best moves, not a proof.
+
 ## 1.0.30 (2026-12-07 3:03 PM)
 
 - **A losing side keeps running for its goal.** In puzzle answers and Analysis it no longer walks backwards to drag
