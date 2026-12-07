@@ -105,7 +105,8 @@ class TacticsPage {
     renderRating() {
         const open = this.attempt;
         const attempts = this.progress.attempts.slice();
-        if (open && (open.wrongMoves.length || open.usedAnalyze)) attempts.push({puzzle: open.puzzle, firstTry: false});
+        if (open && (open.wrongMoves.length || open.usedAnalyze)) attempts.push({puzzle: open.puzzle, firstTry: false,
+            app: typeof APP_VERSION !== "undefined" ? APP_VERSION : null});
         const ratings = QTactics.replayRatings(attempts, this.puzzles);
         // Show the change only while this puzzle is the newest one to count.
         const change = ratings.last?.puzzle === this.puzzle.id ? ratings.last.change : 0;

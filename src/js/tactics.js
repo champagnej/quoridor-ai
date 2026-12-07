@@ -224,14 +224,19 @@
         return Math.min(2400, 700 + 100 * winIn + 200 * ((puzzle.difficulty || 1) - 1));
     }
 
+    // Through 1.0.19 the board did not make clear which side was the solver's, so a miss from then says nothing about
+    // the puzzle.
+    const unfairMiss = a => !a.firstTry && !!a.app && a.app.localeCompare("1.0.19", undefined, {numeric: true}) <= 0;
+
     // Elo replayed from the attempt log, oldest first, whatever order tabs or devices stored it in. Only the first
-    // try at each puzzle counts, and the puzzle moves by the exact opposite of the player. An attempt keeps the
+    // try at each puzzle counts, and the puzzle moves by the exact opposite of the player (except an `unfairMiss`, which
+    // moves only the player). An attempt keeps the
     // starting rating it was played against (`pr`), so a changed or removed puzzle leaves the player's history alone.
     // A removed puzzle with no `pr` counts as 1200. An attempt with no time (one still open) is the newest.
     function replayRatings(attempts = [], puzzles = []) {
         const starts = new Map(puzzles.map(p => [p.id, puzzleRating(p)]));
         const time = a => a.time || "9999";
-        const changes = new Map();
+        const changes = new Map(), puzzleChanges = new Map();
         let player = 1200, last = null;
         for (const a of attempts.filter(Boolean).sort((a, b) => time(a).localeCompare(time(b)))) {
             if (changes.has(a.puzzle)) continue;
@@ -239,9 +244,10 @@
             const change = Math.round(32 * ((a.firstTry ? 1 : 0) - 1 / (1 + 10 ** ((against - player) / 400))));
             player += change;
             changes.set(a.puzzle, change);
+            if (!unfairMiss(a)) puzzleChanges.set(a.puzzle, -change);
             last = {puzzle: a.puzzle, change};
         }
-        return {player, last, puzzle: p => puzzleRating(p) - (changes.get(p.id) || 0)};
+        return {player, last, puzzle: p => puzzleRating(p) + (puzzleChanges.get(p.id) || 0)};
     }
 
     function exportResults(attempts = [], app = null, now = new Date()) {

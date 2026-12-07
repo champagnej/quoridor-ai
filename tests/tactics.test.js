@@ -374,3 +374,19 @@ test("tactics rating: the puzzle moves opposite to the player, more for an upset
     // An open attempt (no time yet) is the newest one.
     assert.equal(T.replayRatings([tried("hard", true), {puzzle: "easy", firstTry: false}], [hard, easy]).last.puzzle, "easy");
 });
+
+test("tactics rating: a miss from 1.0.19 or earlier moves the player but not the puzzle", () => {
+    const T = require("../src/js/tactics.js");
+    const p = {id: "a", rating: 1200};
+    const replay = (firstTry, app) => T.replayRatings([{puzzle: "a", firstTry, app, time: "2026-01-01"}], [p]);
+    for (const app of ["1.0.17", "1.0.19"]) {
+        assert.equal(replay(false, app).player, 1184);
+        assert.equal(replay(false, app).puzzle(p), 1200);
+        assert.equal(replay(true, app).puzzle(p), 1184);
+    }
+    for (const app of ["1.0.20", "1.0.100", "1.1.0"]) assert.equal(replay(false, app).puzzle(p), 1216);
+    // A later retry on a new version does not move it either.
+    const retried = T.replayRatings([{puzzle: "a", firstTry: false, app: "1.0.19", time: "1"},
+        {puzzle: "a", firstTry: false, app: "1.0.20", time: "2"}], [p]);
+    assert.equal(retried.puzzle(p), 1200);
+});
