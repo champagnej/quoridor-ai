@@ -7,6 +7,12 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.18 (2026-12-07 12:08 PM)
+
+- **Tactics has a rating.** You start at 1200. It goes up when you solve a puzzle on the first try and down when you
+  miss, and your past puzzle tries count. Each puzzle's rating is a starting estimate from how long and hidden the win is. It is
+  not measured from players yet.
+
 ## 1.0.17 (2026-12-07 11:49 AM)
 
 - **Tactics keeps your results.** Each puzzle try is saved with its solve time, with a summary line and a button to

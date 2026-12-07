@@ -206,6 +206,28 @@
         return parts.join(" · ");
     }
 
+    // A starting estimate from the win length and how hidden the key move is. It is not measured from players.
+    function puzzleRating(puzzle) {
+        const winIn = puzzle.winIn || Math.ceil((puzzle.line?.length || 5) / 2);
+        return Math.min(2400, 700 + 100 * winIn + 200 * ((puzzle.difficulty || 1) - 1));
+    }
+
+    // Elo from the attempt log. Only the first try at each puzzle counts, and puzzle ratings stay fixed.
+    // An attempt keeps the rating it was played against (`pr`), so a changed or removed puzzle leaves history alone.
+    function playerRating(attempts = [], puzzles = []) {
+        const ratings = new Map(puzzles.map(p => [p.id, puzzleRating(p)]));
+        const seen = new Set();
+        let rating = 1200;
+        for (const a of attempts) {
+            if (!a || seen.has(a.puzzle)) continue;
+            seen.add(a.puzzle);
+            const against = a.pr || ratings.get(a.puzzle);
+            if (!against) continue;
+            rating += 32 * ((a.firstTry ? 1 : 0) - 1 / (1 + 10 ** ((against - rating) / 400)));
+        }
+        return rating;
+    }
+
     function exportResults(attempts = [], app = null, now = new Date()) {
         return {
             exported: now.toISOString(),
@@ -260,6 +282,8 @@
         mergeAttempts,
         needsFlip,
         orient,
+        playerRating,
+        puzzleRating,
         recordAttempt,
         restore,
         stepText,

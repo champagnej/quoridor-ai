@@ -11,6 +11,7 @@ class TacticsPage {
         this.goal = document.getElementById("tactics_goal");
         this.status = document.getElementById("tactics_status");
         this.detail = document.getElementById("tactics_detail");
+        this.rating = document.getElementById("tactics_rating");
         this.daily = document.getElementById("tactics_daily");
         this.next = document.getElementById("tactics_next");
         this.retry = document.getElementById("tactics_retry");
@@ -81,6 +82,7 @@ class TacticsPage {
         });
         // An earlier try at this puzzle means this one is not a first try.
         if (this.progress.attempts.some(a => a.puzzle === record.puzzle)) record.firstTry = false;
+        if (this.puzzle?.id === record.puzzle) record.pr = QTactics.puzzleRating(this.puzzle);
         QTactics.recordAttempt(this.progress, record);
         this.attempt = null;
         this.save();
@@ -98,7 +100,22 @@ class TacticsPage {
         }
     }
 
+    // A wrong move or Analyze already decides the first try, so show the drop before the attempt is saved.
+    renderRating() {
+        const open = this.attempt;
+        const attempts = this.progress.attempts.slice();
+        if (open && (open.wrongMoves.length || open.usedAnalyze)) attempts.push({puzzle: open.puzzle, firstTry: false});
+        const rating = list => Math.round(QTactics.playerRating(list, this.puzzles));
+        const now = rating(attempts);
+        // Show the change only while this puzzle is the newest one to count.
+        const counted = [...new Set(attempts.map(a => a.puzzle))];
+        const change = counted.at(-1) === this.puzzle.id ? now - rating(attempts.filter(a => a.puzzle !== this.puzzle.id)) : 0;
+        this.rating.textContent = "Rating " + now + (change ? ` (${change > 0 ? "+" : ""}${change})` : "");
+        this.rating.hidden = false;
+    }
+
     renderResults() {
+        this.renderRating();
         const text = QTactics.summaryText(this.progress.attempts);
         this.summary.textContent = text;
         this.resultsBar.hidden = !text;
@@ -168,7 +185,7 @@ class TacticsPage {
         this.goal.hidden = true;
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
-        for (const el of [this.daily, this.next, this.retry, this.answer, this.analyze, this.line, this.resultsBar]) el.hidden = true;
+        for (const el of [this.rating, this.daily, this.next, this.retry, this.answer, this.analyze, this.line, this.resultsBar]) el.hidden = true;
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
@@ -349,7 +366,7 @@ class TacticsPage {
             revealed: "Follow the winning line."
         }[result];
         this.detail.textContent = [puzzle.winIn ? "Win in " + puzzle.winIn : null,
-            puzzle.winIn && puzzle.difficulty ? "Difficulty " + puzzle.difficulty + "/5" : null,
+            "Puzzle ~" + QTactics.puzzleRating(puzzle) + " est.",
             puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");
         this.daily.hidden = isDaily;
         this.next.hidden = false;

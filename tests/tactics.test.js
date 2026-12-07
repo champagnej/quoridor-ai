@@ -336,3 +336,18 @@ test("GameRecorder.backupTactics honors sharing and mergeTactics keeps local att
     assert.equal(saved.attempts.length, 2);
     assert.deepEqual(Array.from(saved.attempts, a => a.puzzle), ["p1", "p2"]);
 });
+
+test("tactics rating: first tries only, estimates labelled by win length, stored rating wins", () => {
+    const T = require("../src/js/tactics.js");
+    const puzzles = [{id: "a", winIn: 5, difficulty: 1}, {id: "b", winIn: 5, difficulty: 1}];
+    assert.equal(T.puzzleRating(puzzles[0]), 1200);
+    assert.ok(T.puzzleRating({winIn: 8}) > T.puzzleRating({winIn: 4}));
+    assert.ok(T.puzzleRating({line: new Array(21)}) > 1200);
+    const win = {puzzle: "a", firstTry: true}, miss = {puzzle: "a", firstTry: false};
+    assert.equal(T.playerRating([], puzzles), 1200);
+    assert.equal(T.playerRating([win], puzzles), 1216);
+    assert.equal(T.playerRating([miss], puzzles), 1184);
+    assert.equal(T.playerRating([miss, win], puzzles), 1184);
+    assert.equal(T.playerRating([{puzzle: "gone", firstTry: true}], puzzles), 1200);
+    assert.equal(T.playerRating([{puzzle: "gone", firstTry: true, pr: 1200}], puzzles), 1216);
+});
