@@ -7,6 +7,12 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.12 (2026-12-06 8:04 PM)
+
+- **Turn move confirmation off on a phone.** More > Settings > Confirm moves. It's on by default, as before. With it
+  off, a tap plays the move at once, which helps in fast games. It works in every mode, Tactics included, and only
+  shows on touch screens.
+
 ## 1.0.11 (2026-12-06 7:56 PM)
 
 - **Black's goal row stands out on the default board.** It was a shade away from the plain squares, so in a puzzle
