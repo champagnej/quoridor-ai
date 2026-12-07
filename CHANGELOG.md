@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.32 (2026-12-07 3:48 PM)
+
+**Sync your phone and computer.** Copy your sync link in Settings and open it once on the other device. Tactics rating and tries, finished games and maps then stay in step. A game in progress stays on the device where you started it.
+
 ## 1.0.31 (2026-12-07 3:14 PM)
 
 - **Labs Tactics: 5 new puzzles.** Three you have to calculate out, and two from the middle of a game. The middlegame

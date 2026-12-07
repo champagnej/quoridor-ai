@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "1.0.31";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "1.0.32";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "1.0.8";
@@ -296,7 +296,7 @@ class GameRecorder {
     static closeStale(labs = true) {
         try {
             const all = JSON.parse(localStorage.getItem("quoridorGames") || "{}");
-            const eligible = Object.values(all).filter(r => GameRecorder.canOpen(r, labs))
+            const eligible = Object.values(all).filter(r => !r.synced && GameRecorder.canOpen(r, labs))
                 .sort((a, b) => String(b.started).localeCompare(String(a.started)));
             const newestPublic = eligible.find(r => !GameRecorder.requiresLabs(r));
             const newestLabs = eligible.find(r => GameRecorder.requiresLabs(r));

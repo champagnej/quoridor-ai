@@ -868,12 +868,20 @@ test("a linked device pulls the other one's tactics tries and maps, and a delete
             records[1] = {id: "maps-backup-phone", kind: "maps", maps: [{id: "m1", map}], gone: ["m1"]};
             rec.syncedAt = 0;
             await rec.sync();
-            return {unlinked, first, tries: tries(), maps: editor.saved.map(m => m.id)};
+            // This device's own unfinished game is older than the pulled one and must still be there to resume.
+            const all = GameRecorder.savedGames();
+            all.own = {id: "own", started: "2026-12-07T09:00:00.000Z", seq: 1, moves: [{by: "human", move: [[7, 4], null, null]}]};
+            Object.values(all).forEach(r => r.started ??= "2026-12-07T10:00:00.000Z");
+            localStorage.setItem("quoridorGames", JSON.stringify(all));
+            GameRecorder.closeStale();
+            const ownClosed = !!GameRecorder.savedGames().own.aborted;
+            return {unlinked, first, ownClosed, tries: tries(), maps: editor.saved.map(m => m.id)};
         })()`);
         assert.equal(got.unlinked, 0, "a device that was never linked asks for nothing");
         assert.deepEqual(got.first, {tries: 1, maps: ["m1"], games: 1});
         assert.equal(got.tries, 1, "the same try is not counted twice");
         assert.deepEqual(got.maps, []);
+        assert.equal(got.ownClosed, false, "a pulled game doesn't close this device's open one");
     } finally {
         await b.close();
         server.close();
