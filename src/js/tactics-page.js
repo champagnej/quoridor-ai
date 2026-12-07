@@ -25,7 +25,7 @@ class TacticsPage {
         this.summary = document.getElementById("tactics_summary");
         this.copy = document.getElementById("tactics_copy");
         this.copyStatus = document.getElementById("tactics_copy_status");
-        this.daily.onclick = () => this.pick(QTactics.dailyPuzzle(this.puzzles));
+        this.daily.onclick = () => this.pickFresh(QTactics.dailyPuzzle(this.puzzles));
         this.next.onclick = () => this.pickNext();
         this.retry.onclick = () => this.retryPuzzle();
         this.answer.onclick = () => this.revealAnswer();
@@ -318,11 +318,14 @@ class TacticsPage {
         this.abandonAttempt();
         const current = this.puzzle?.id ?? this.progress.current;
         const next = QTactics.pickPuzzle(this.puzzles, this.progress, current);
-        // A revisit starts unsolved, even one solved before the tries log (1.0.17) and so missing from it. A kept
-        // result would open the puzzle on its answer with no move to make (1.0.19-1.0.21 did this to every puzzle
-        // once the 10-puzzle Labs set was used up).
-        delete this.progress.results[next.id];
-        this.pick(next);
+        this.pickFresh(next);
+    }
+
+    // A puzzle the player asks for starts unsolved. A kept result would open it on its answer with no move to make
+    // (1.0.19-1.0.21 did this to every puzzle once the 10-puzzle Labs set was used up). The tries log is untouched.
+    pickFresh(puzzle) {
+        delete this.progress.results[puzzle.id];
+        this.pick(puzzle);
     }
 
     play(move) {

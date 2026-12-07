@@ -435,3 +435,13 @@ test("tactics: only a solve or a viewed answer lets the player move on", () => {
     const line = length => ({line: Array(length)});
     assert.deepEqual([T.seenPly(line(25)), T.seenPly(line(25), 4), T.seenPly(line(1))], [3, 7, 1]);
 });
+
+test("tactics page: Next and Daily open a puzzle unsolved and keep the tries log", () => {
+    const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/js/tactics-page.js"), "utf8");
+    assert.match(source, /daily\.onclick = \(\) => this\.pickFresh\(/);
+    assert.match(source, /this\.pickFresh\(next\);/);
+    const body = source.match(/pickFresh\(puzzle\) \{([\s\S]*?)\r?\n    \}/)[1];
+    const page = {progress: {results: {a: "solved", b: "solved"}, attempts: [{puzzle: "a"}]}, pick() {}};
+    new Function("puzzle", body).call(page, {id: "a"});
+    assert.deepEqual(page.progress, {results: {b: "solved"}, attempts: [{puzzle: "a"}]});
+});

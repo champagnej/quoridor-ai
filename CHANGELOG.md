@@ -12,6 +12,7 @@ The published changelog folds the patches leading to that release under its summ
 - **Tactics: a puzzle you come back to always starts fresh.** Before 1.0.22, once every Labs puzzle was tried, each
   Next opened a used puzzle already solved, with no move to make. 1.0.22 fixed that, and now it also holds for puzzles
   solved before the tries log began.
+- **Tactics: the Daily puzzle button no longer opens on the answer** when you've already solved today's puzzle.
 
 ## 1.0.22 (2026-12-07 12:56 PM)
 
