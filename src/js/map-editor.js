@@ -168,8 +168,11 @@ class MapEditor {
         this.slider = new SlideTrack(document.getElementById("map_slider"), [...modes.map(m => m.label), "Custom"], at => {
             if (at < custom) this.select(modes[at].id);
             else if (!this.customMap) this.openCustom();
-        }, at => this.view.previewMap(at === this.slider.at ? undefined
-            : at < custom ? this.modeMap(modes[at].key) : this.customMap || this.firstCustom()));
+        }, at => {
+            this.previewRows(at);
+            this.view.previewMap(at === this.slider.at ? undefined
+                : at < custom ? this.modeMap(modes[at].key) : this.customMap || this.firstCustom());
+        });
         // The Custom maps panel.
         try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
@@ -754,6 +757,25 @@ class MapEditor {
         this.sizeRow.classList.toggle("split", !!size.split);
         this.showSize(size);
         this.sizeFold.replaceChildren(...this.sizeControls(mode));
+    }
+
+    // While the Map row is held, the rows under it follow the choice under the finger, like the board does (his ask,
+    // 2026-12-06: "the part below it doesn't update until you let go... make it update while you're holding it").
+    // Text only: letting go runs select(), which sets the real values; going back to the picked one restores them.
+    previewRows(at) {
+        const modes = MapEditor.MODES, picked = at === this.slider.at;
+        const map = at < modes.length ? null : picked ? this.customMap : this.customMap || this.firstCustom();
+        const key = at < modes.length ? modes[at].key : null;
+        const rule = document.getElementById("map_rule");
+        this.sizeRow.hidden = at >= modes.length;
+        rule.textContent = key && key !== "standard" ? modes[at].rule : "";
+        if (key) this.showSize(picked ? this.modes[this.sizeKey ?? key] : this.modes[key]);
+        const view = this.view;
+        const fences = picked ? view.fences : map ? {human: map.walls?.bottom, bot: map.walls?.top}
+            : key === "escape" ? view.escapeFences : key ? view.standardFences : view.fences;
+        if (fences?.human === undefined) return;  // an empty My maps: keep what is shown
+        View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(fences.human));
+        View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(fences.bot));
     }
 
     showSize(size) {

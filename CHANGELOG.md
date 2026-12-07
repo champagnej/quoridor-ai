@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.13 (2026-12-06 8:11 PM)
+
+- **The rows under Map follow your finger.** While you hold and drag the Map row, Size, Fences and the rule line
+  now change with it, the way the board already did, instead of waiting until you let go.
+
 ## 1.0.12 (2026-12-06 8:04 PM)
 
 - **Turn move confirmation off on a phone.** More > Settings > Confirm moves. It's on by default, as before. With it
