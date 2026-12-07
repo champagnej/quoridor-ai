@@ -1882,3 +1882,74 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     .app.four_seat_list:not(.analyzing) .player_panel { height: 44px; padding-inline: 10px; }
     .app.four_seat_list:not(.analyzing) > #message_box { justify-content: center; height: 28px; }
 }
+
+/* ---------- phone layout fixes (mobile audit, 2026-12-07) ---------- */
+/* Analysis: the column was as wide as the board, so a short phone squeezed the panel to 140 px and cut off the win
+   chance. The panel now keeps the page's width and the board has a floor. */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app.analyzing:has(#analysis_panel) {
+        --board-table-side-length: min(92vw, max(min(200px, 100svh - 420px), 100svh - 500px));
+        grid-template-columns: max(var(--board-width), min(92vw, 480px));
+    }
+    .app.analyzing > #board_table_container { justify-self: center; }
+    .analyzing .analysis_header .text_button { margin-top: 0; }
+    .analyzing #analysis_lines button { min-height: 30px; }
+}
+/* A short phone: Undo, Redo and Abort sat under the tab bar. */
+@media (max-aspect-ratio: 1/1) and (max-height: 660px) {
+    .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) { row-gap: 4px; }
+    .confirm_row button.button { height: 44px; }
+    :root { --board-table-side-length: min(92vw, calc(100svh - 296px), 720px); }
+}
+/* A very short phone: the New game and Theme preview shrank to a dot. */
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+    .app:not(.analyzing):has(> :is(#new_game_box, #customize_box):not(.hidden)) { --board-table-side-length: 90px; }
+}
+/* Four players: your name was cut to one letter beside the win chance. The fence count takes a second line. */
+@media (max-width: 430px) {
+    .app.four_players:not(.analyzing) .player_panel { flex-wrap: wrap; align-content: center; height: 42px; row-gap: 0; padding: 0 8px; line-height: 1.2; }
+}
+/* Four players setup: "Strength" wrapped away from its list. */
+@media (max-width: 399px) {
+    #ng_four_bots:not([hidden]) { display: grid; grid-template-columns: auto 1fr; }
+    #ng_four_bots select { justify-self: start; }
+    #ng_four_bots label[for="ng_four_level"] { margin-left: 0; }
+}
+/* 320 px phones: Play as White and Black, tab names, your name and the give-up line were cut off. */
+@media (max-width: 359px) {
+    .side_button { gap: 8px; padding: 0 8px; font-size: 14px; }
+    .side_button small { white-space: nowrap; }
+    .slide_track button { font-size: 12px; letter-spacing: -0.01em; padding: 0; }
+    .app:not(.analyzing) .player_panel { gap: 6px; padding: 0 8px; }
+    .app:not(.analyzing) .player_panel .walls_left { gap: 5px; }
+    .app:not(.analyzing) .player_panel .player_name:not([hidden]) { min-width: 2.2em; }
+    .app.four_players:not(.analyzing) .player_panel { gap: 3px; height: auto; min-height: 42px; padding: 0 3px; }
+    .app.four_players .player_panel .win_chance { padding-left: 5px; padding-right: 5px; font-size: 11px; }
+    .app.four_players .player_panel .pawn.symbol { flex: none; transform: scale(0.85); margin: 0 -2px; }
+    .app:not(.analyzing) .player_panel .win_chance { padding-left: 7px; padding-right: 7px; font-size: 12px; }
+    .app:not(.analyzing) .wall_pips { gap: 2px; }
+    .app:not(.analyzing) .wall_pips i { width: 3px; }
+    .give_up_offer button { padding: 0 8px; font-size: 13px; }
+    .give_up_text { font-size: 13px; }
+    .map_list_row { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 0; }
+    .map_thumb_box { width: 44px; height: 44px; overflow: hidden; }
+    .map_thumb_box > * { max-width: 100%; max-height: 100%; }
+    .map_list_row .map_list_actions { gap: 0; }
+    .map_list_row .map_list_actions button:first-child { padding: 0 10px; }
+    .map_list_row .map_list_actions button:not(:first-child) { padding: 0 4px; font-size: 13px; }
+    .tactics_actions { gap: 4px; }
+    .tactics_actions button { padding-left: 8px; padding-right: 8px; }
+}
+/* Long map names: the saved games list scrolled sideways. The name wraps, so the game code stays readable. */
+#saved_games_list { grid-template-columns: minmax(0, 1fr); }
+.saved_game_row { grid-template-columns: minmax(0, 1fr) auto; }
+#saved_games_list button { min-width: 0; overflow-wrap: anywhere; }
+#saved_games_list .game_code { white-space: nowrap; }
+/* The save link button broke the note above it in odd places. */
+#save_link_copy { display: block; margin: 0; padding: 8px 8px 8px 0; }
+/* Fingers: taller targets where the layout has the room. */
+@media (pointer: coarse) {
+    .ng_num { height: 36px; }
+    .ng_howto { margin: -5px 0; padding: 9px 2px; }
+    label.setting:not([hidden]) { min-height: 32px; }
+}
