@@ -15,7 +15,6 @@ class TacticsPage {
         this.daily = document.getElementById("tactics_daily");
         this.next = document.getElementById("tactics_next");
         this.retry = document.getElementById("tactics_retry");
-        this.answer = document.getElementById("tactics_answer");
         this.analyze = document.getElementById("tactics_analyze");
         this.line = document.getElementById("tactics_line");
         this.back = document.getElementById("tactics_back");
@@ -26,9 +25,13 @@ class TacticsPage {
         this.copy = document.getElementById("tactics_copy");
         this.copyStatus = document.getElementById("tactics_copy_status");
         this.daily.onclick = () => this.pickFresh(QTactics.dailyPuzzle(this.puzzles));
-        this.next.onclick = () => this.pickNext();
+        // One main button: "Give up" until the puzzle is done, then "Next puzzle".
+        this.next.onclick = () => {
+            if (QTactics.isDone(this.progress, this.puzzle.id)) this.pickNext();
+            // A double tap on "Next puzzle" must not give up the puzzle it brings.
+            else if (Date.now() - this.pickedAt > 600) this.revealAnswer();
+        };
         this.retry.onclick = () => this.retryPuzzle();
-        this.answer.onclick = () => this.revealAnswer();
         this.analyze.onclick = () => this.openAnalysis();
         this.back.onclick = () => this.showPosition(this.ply - 1, this.result);
         this.forward.onclick = () => this.showPosition(this.ply + 1, this.result);
@@ -245,7 +248,7 @@ class TacticsPage {
         this.goal.hidden = true;
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
-        for (const el of [this.rating, this.daily, this.next, this.retry, this.answer, this.analyze, this.line, this.resultsBar]) el.hidden = true;
+        for (const el of [this.rating, this.daily, this.next, this.retry, this.analyze, this.line, this.resultsBar]) el.hidden = true;
         const visit = this.opened = {};
         try {
             if (!this.puzzles) this.puzzles = await this.load(view.labs ? "data/puzzles-multi.json" : "data/puzzles.json");
@@ -333,6 +336,7 @@ class TacticsPage {
         this.oriented = QTactics.orient(puzzle);
         this.wrongMove = null;
         this.revealedFrom = 0;
+        this.pickedAt = Date.now();
         // Only a link leaves an unfinished puzzle, and Next comes back to it.
         const left = this.progress.current;
         if (left && left !== puzzle.id && !this.progress.owed && !QTactics.isDone(this.progress, left))
@@ -455,9 +459,11 @@ class TacticsPage {
             revealed: done ? "Follow the winning line." : "Step ahead with › to move on."
         }[result];
         this.daily.hidden = isDaily || !done;
-        this.next.hidden = !done;
+        this.next.hidden = false;
+        this.next.textContent = done ? "Next puzzle" : "Give up";
+        // While the answer is being walked through, or a reply is on its way, there is nothing to tap.
+        this.next.disabled = !done && (result === "revealed" || result === "replying");
         this.retry.hidden = result !== "wrong" && result !== "revealed";
-        this.answer.hidden = showLine || result === "replying";
         this.analyze.hidden = false;
         this.line.hidden = !showLine;
         this.back.disabled = ply === 0;

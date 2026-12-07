@@ -624,11 +624,12 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
             t.play(t.oriented.move);
         })()`);
 
-        // 3) Click Show answer (usedHint = true, solved = false).
+        // 3) Click Give up (usedHint = true, solved = false).
         await b.evaluate(`(() => {
             const t = controller.view.tactics;
             t.pick(t.puzzles.find(p => p.id === "selfplay-9x9-20155:43"));
-            document.getElementById("tactics_answer").click();
+            t.pickedAt = 0;  // past the double-tap guard
+            document.getElementById("tactics_next").click();
         })()`);
 
         // 4) Clean first-try solve.
