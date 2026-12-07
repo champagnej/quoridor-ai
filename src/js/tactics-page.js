@@ -289,6 +289,7 @@ class TacticsPage {
         this.puzzle = puzzle;
         this.oriented = QTactics.orient(puzzle);
         this.wrongMove = null;
+        this.revealedFrom = 0;
         this.progress.current = puzzle.id;
         this.progress.daily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         this.save();
@@ -309,6 +310,7 @@ class TacticsPage {
 
     revealAnswer() {
         if (this.attempt) this.finishAttempt(false, true);
+        this.revealedFrom = this.ply;
         this.showAnswer("revealed", this.ply + 1);
     }
 
@@ -372,7 +374,7 @@ class TacticsPage {
             view._renderValidNextPawnPositions();
             view._renderValidNextWalls();
         }
-        if (result === "revealed" && ply === puzzle.line.length && !QTactics.isDone(this.progress, this.puzzle.id)) {
+        if (result === "revealed" && ply >= QTactics.seenPly(puzzle, this.revealedFrom) && !QTactics.isDone(this.progress, this.puzzle.id)) {
             this.progress.results[this.puzzle.id] = "seen";
             this.save();
         }
@@ -394,7 +396,7 @@ class TacticsPage {
             wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "."
                 : moves === 1 ? "That move loses." : "That lets the win slip.",
             solved: "Correct. Follow the winning line.",
-            revealed: done ? "Follow the winning line." : "Step to the end of the line to move on."
+            revealed: done ? "Follow the winning line." : "Step ahead with › to move on."
         }[result];
         this.daily.hidden = isDaily || !done;
         this.next.hidden = !done;

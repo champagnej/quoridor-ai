@@ -410,8 +410,11 @@ test("tactics picker: untried puzzles closest to the player's rating, then misse
     assert.equal(T.pickPuzzle([{id: "new", forcedMoves: 3}], progress({attempts: all})).id, "new");
 });
 
-test("tactics: only a solve or a fully viewed answer lets the player move on", () => {
+test("tactics: only a solve or a viewed answer lets the player move on", () => {
     const T = require("../src/js/tactics.js");
     const done = result => T.isDone({results: {a: result}}, "a");
     assert.deepEqual([undefined, "revealed", "seen", "solved"].map(done), [false, false, true, true]);
+    // Two of the solver's moves from the missed one, or the whole line when it is shorter.
+    const line = length => ({line: Array(length)});
+    assert.deepEqual([T.seenPly(line(25)), T.seenPly(line(25), 4), T.seenPly(line(1))], [3, 7, 1]);
 });

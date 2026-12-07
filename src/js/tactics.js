@@ -254,7 +254,12 @@
         return !!progress.results[id] || progress.attempts.some(a => a.puzzle === id);
     }
 
-    // The player may move on once they solved the puzzle or stepped to the end of the shown answer ("seen").
+    // The ply to reach in a shown answer before moving on: two of the solver's winning moves, from the missed one.
+    function seenPly(puzzle, from = 0) {
+        return Math.min(from + 3, puzzle.line.length);
+    }
+
+    // The player may move on once they solved the puzzle or stepped that far into the answer ("seen").
     function isDone(progress, id) {
         return progress.results[id] === "solved" || progress.results[id] === "seen";
     }
@@ -343,6 +348,7 @@
         puzzleRating,
         recordAttempt,
         replayRatings,
+        seenPly,
         restore,
         stepText,
         summarizeAttempts,
