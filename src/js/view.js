@@ -748,7 +748,7 @@ class View {
         // An online game keeps going on the server: leaving it is not resigning it.
         if (this.controller.online) this.controller.online.detach();
         if (this.gameInProgress()) {
-            if (this.controller.isLocalGame()) this.controller.abort();
+            if (this.controller.isLocalGame() || this.controller.canAbort()) this.controller.abort();
             else this.controller.resign();
         }
         this.welcomed?.();
