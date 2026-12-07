@@ -7,7 +7,7 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
-## 1.0.23 (2026-12-07)
+## 1.0.23 (2026-12-07 1:22 PM)
 
 - **Tactics: a puzzle you come back to always starts fresh.** Before 1.0.22, once every Labs puzzle was tried, each
   Next opened a used puzzle already solved, with no move to make. 1.0.22 fixed that, and now it also holds for puzzles
