@@ -795,3 +795,39 @@ test("Tactics puzzle links open unsolved, log nothing, keep Labs off, and never 
         server.close();
     }
 });
+
+test("the pawn's move dots and a fence preview never show together", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve(), b = await browser();
+    try {
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, "http://127.0.0.1:" + server.address().port + "/");
+        await b.evaluate('localStorage.setItem("quoridorShareGames", "0"); document.querySelector(\'.rail [data-go="tactics"]\').click()');
+        for (let i = 0; i < 50 && !await b.evaluate('!!controller.view.tactics.accepting'); i++) await sleep(100);
+        const got = await b.evaluate(`(() => {
+            const v = controller.view, board = v.htmlBoardTable;
+            v.pointerType = "touch";
+            v.confirmMovesSetting.checked = true;
+            v.setUIForTouchDevice();
+            // The first puzzle is a random pick, and some leave no fence to place.
+            v.tactics.pickFresh(v.tactics.puzzles.find(p => p.position.left.every(n => n > 0)));
+            const pawnCell = () => v.htmlPawns[v.game.pawnIndexOfTurn].parentElement;
+            const slot = () => [...board.querySelectorAll("td")].find(td => td.onclick && (td.parentElement.rowIndex % 2 || td.cellIndex % 2));
+            const press = el => el.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, button: 0, pointerType: "touch"}));
+            const state = () => [v.pawnPicked(), board.querySelectorAll(".horizontal_wall.shadow, .vertical_wall.shadow").length > 0];
+            // One tap whose press lands on the pawn and whose click lands on a fence line.
+            press(pawnCell()); slot().click(); window.dispatchEvent(new PointerEvent("pointerup"));
+            const oneTap = state();
+            // A fence shown by other means while the pawn is picked puts the pawn down.
+            v.skipClick = false; slot().click();
+            const fence = state();
+            press(pawnCell()); window.dispatchEvent(new PointerEvent("pointerup"));
+            return {oneTap, fence, pawn: state()};
+        })()`);
+        assert.deepEqual(got.oneTap, [true, false]);
+        assert.deepEqual(got.fence, [false, true]);
+        assert.deepEqual(got.pawn, [true, false]);
+    } finally {
+        await b.close();
+        server.close();
+    }
+});

@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.29 (2026-12-07 2:55 PM)
+
+- **No more move dots and a fence at once.** On phones, a tap on your pawn only picks the pawn, and showing a fence
+  puts the pawn down.
+
 ## 1.0.28 (2026-12-07 2:35 PM)
 
 - **Map editor: no more "goal square is on a barrier".** A barrier placed on a goal replaces it, and a goal placed on
