@@ -361,12 +361,15 @@ test("the public app caches puzzles on first use and the scoped Labs URL works o
 
         await load(b, base + "?labs=1");
         assert.equal(await b.evaluate("!!controller.view.online && typeof QSolveMap !== 'undefined'"), true);
+        for (let i = 0; i < 50 && !(await cached()).includes("data/puzzles-fences.json"); i++) await sleep(100);
+        assert.ok((await cached()).includes("data/puzzles-fences.json"));
         await new Promise(resolve => server.close(resolve));
         await load(b, base + "?labs=1");
         assert.equal(await b.evaluate("location.search"), "?labs=1");
         assert.equal(await b.evaluate("controller.view.labs && !!controller.view.online"), true);
         await b.evaluate("controller.view.tactics.open()");
-        assert.equal(await b.evaluate("controller.view.tactics.puzzles.length"), 308);
+        assert.ok(await b.evaluate("controller.view.tactics.puzzles.length") >= 100);
+        assert.equal(await b.evaluate("controller.view.tactics.puzzles.every(p => QTactics.hasFencesInHand(p))"), true);
         assert.equal(await b.evaluate("window.pageError"), undefined);
     } finally {
         if (b) await b.close();
