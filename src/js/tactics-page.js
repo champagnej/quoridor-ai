@@ -48,7 +48,12 @@ class TacticsPage {
     }
 
     save() {
-        try { localStorage.setItem(QTactics.STORAGE_KEY, JSON.stringify(this.progress)); }
+        try {
+            // Keep attempts another tab or a save link added since this page loaded.
+            const stored = QTactics.loadProgress(localStorage.getItem(QTactics.STORAGE_KEY));
+            this.progress.attempts = QTactics.mergeAttempts(stored.attempts, this.progress.attempts);
+            localStorage.setItem(QTactics.STORAGE_KEY, JSON.stringify(this.progress));
+        }
         catch (error) { /* storage unavailable */ }
     }
 
@@ -74,6 +79,8 @@ class TacticsPage {
             usedAnalyze: this.attempt.usedAnalyze,
             app: typeof APP_VERSION !== "undefined" ? APP_VERSION : null
         });
+        // An earlier try at this puzzle means this one is not a first try.
+        if (this.progress.attempts.some(a => a.puzzle === record.puzzle)) record.firstTry = false;
         QTactics.recordAttempt(this.progress, record);
         this.attempt = null;
         this.save();
@@ -84,7 +91,7 @@ class TacticsPage {
 
     abandonAttempt() {
         if (!this.attempt) return;
-        if (this.attempt.wrongMoves.length) this.finishAttempt(false, false);
+        if (this.attempt.wrongMoves.length || this.attempt.usedAnalyze) this.finishAttempt(false, false);
         else {
             this.attempt.clock.pause();
             this.attempt = null;

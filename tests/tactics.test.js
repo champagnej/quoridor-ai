@@ -159,24 +159,9 @@ test("tactics progress extends quoridorTactics without losing existing results o
     assert.deepEqual(merged.map(a => a.puzzle), ["p3", "p2", "p2"]);
 });
 
-test("attempt clock pauses while the tab is hidden using visibility-state entries and fallback pause/resume", () => {
-    // VisibilityStateEntry path (Chrome/Edge): excludes hidden spans even inside one segment.
-    const entries = [
-        {name: "visible", startTime: 0},
-        {name: "hidden", startTime: 5000},
-        {name: "visible", startTime: 15000}
-    ];
-    assert.equal(Tactics.visibleSpanMs(2000, 19000, entries), 7000);
-    assert.equal(Tactics.visibleSpanMs(6000, 12000, entries), 0);
-
-    let now = 2000;
-    const timelineClock = Tactics.createClock({now: () => now, hidden: () => false, entries: () => entries});
-    now = 19000;
-    assert.equal(timelineClock.ms(), 7000);
-
-    // Fallback path (Safari/Firefox): empty visibility-state entries, driven by visibilitychange pause/resume.
+test("attempt clock pauses while the tab is hidden", () => {
     let t = 1000, isHidden = false;
-    const clock = Tactics.createClock({now: () => t, hidden: () => isHidden, entries: () => []});
+    const clock = Tactics.createClock({now: () => t, hidden: () => isHidden});
     t = 4500;
     isHidden = true;
     clock.pause();
@@ -190,7 +175,7 @@ test("attempt clock pauses while the tab is hidden using visibility-state entrie
 
     // Starting while already hidden counts 0 until visible and resumed.
     let bgTime = 0, bgHidden = true;
-    const bgClock = Tactics.createClock({now: () => bgTime, hidden: () => bgHidden, entries: () => []});
+    const bgClock = Tactics.createClock({now: () => bgTime, hidden: () => bgHidden});
     bgTime = 10000;
     assert.equal(bgClock.ms(), 0);
     bgHidden = false;
@@ -343,6 +328,7 @@ test("GameRecorder.backupTactics honors sharing and mergeTactics keeps local att
     assert.equal(sent.length, 1);
     assert.equal(sent[0].url, "https://quoridor-games.pages.dev/api/games");
     assert.equal(sent[0].body.kind, "tactics");
+    assert.match(sent[0].body.id, /^tactics-backup-[a-z0-9]+$/);
     assert.equal(sent[0].body.attempts.length, 1);
 
     GameRecorder.mergeTactics([a1, a2]);

@@ -91,6 +91,7 @@
             const saved = typeof raw === "string" ? JSON.parse(raw) : raw;
             if (!saved || typeof saved !== "object") return empty;
             return {
+                ...saved,
                 current: typeof saved.current === "string" ? saved.current : null,
                 daily: !!saved.daily,
                 results: saved.results && typeof saved.results === "object" ? {...saved.results} : {},
@@ -101,25 +102,10 @@
         }
     }
 
-    // Foreground time inside [from, to], using PerformanceTimeline visibility-state entries when available.
-    function visibleSpanMs(from, to, entries) {
-        if (!(to > from)) return 0;
-        if (!entries || !entries.length) return to - from;
-        let total = 0;
-        for (let i = 0; i < entries.length; i++) {
-            if (entries[i].name !== "visible") continue;
-            const start = Math.max(from, entries[i].startTime);
-            const end = Math.min(to, i + 1 < entries.length ? entries[i + 1].startTime : to);
-            if (end > start) total += end - start;
-        }
-        return total;
-    }
-
+    // Counts only visible time: the page pauses and resumes it on visibilitychange.
     function createClock(options = {}) {
         const now = options.now || (() => typeof performance !== "undefined" ? performance.now() : Date.now());
         const hidden = options.hidden || (() => typeof document !== "undefined" && !!document.hidden);
-        const entries = options.entries || (() => typeof performance !== "undefined" &&
-            typeof performance.getEntriesByType === "function" ? performance.getEntriesByType("visibility-state") : []);
         let elapsed = 0;
         let startedAt = null;
         const clock = {
@@ -128,18 +114,18 @@
             },
             pause() {
                 if (startedAt === null) return;
-                elapsed += visibleSpanMs(startedAt, now(), entries());
+                elapsed += now() - startedAt;
                 startedAt = null;
             },
             resume() {
-                if (startedAt === null && !hidden()) startedAt = now();
+                clock.start();
             },
             ms() {
-                const live = startedAt !== null ? visibleSpanMs(startedAt, now(), entries()) : 0;
+                const live = startedAt !== null ? now() - startedAt : 0;
                 return Math.max(0, Math.round(elapsed + live));
             }
         };
-        if (options.autoStart !== false) clock.start();
+        clock.start();
         return clock;
     }
 
@@ -230,10 +216,11 @@
     }
 
     // Pack attempts into POST /api/games records under the 300 KB server limit without dropping old attempts.
-    function backupRecords(attempts = [], {guest, player, app = null, seq = Date.now(), maxBytes = 240000} = {}) {
+    // The id carries the device, so two devices on one save link never overwrite each other's copy.
+    function backupRecords(attempts = [], {guest, device, player, app = null, seq = Date.now(), maxBytes = 240000} = {}) {
         if (!attempts.length) return [];
         const make = (chunkIndex, slice) => ({
-            id: chunkIndex === 0 ? "tactics-backup" : `tactics-backup-${chunkIndex + 1}`,
+            id: ["tactics-backup", device, chunkIndex ? chunkIndex + 1 : null].filter(Boolean).join("-"),
             kind: "tactics",
             seq,
             app: app || null,
@@ -243,17 +230,19 @@
             attempts: slice
         });
         const records = [];
-        let slice = [];
+        const empty = JSON.stringify(make(999, [])).length;
+        let slice = [], size = empty;
         for (const attempt of attempts) {
-            const candidate = [...slice, attempt];
-            if (slice.length && JSON.stringify(make(records.length, candidate)).length > maxBytes) {
+            const added = JSON.stringify(attempt).length + 1;
+            if (slice.length && size + added > maxBytes) {
                 records.push(make(records.length, slice));
-                slice = [attempt];
-            } else {
-                slice = candidate;
+                slice = [];
+                size = empty;
             }
+            slice.push(attempt);
+            size += added;
         }
-        if (slice.length) records.push(make(records.length, slice));
+        records.push(make(records.length, slice));
         return records;
     }
 
@@ -275,8 +264,7 @@
         restore,
         stepText,
         summarizeAttempts,
-        summaryText,
-        visibleSpanMs
+        summaryText
     };
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     else root.QTactics = api;

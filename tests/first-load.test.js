@@ -684,6 +684,29 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
         assert.equal(parsed.summary.missed, 3);
         assert.equal(parsed.attempts.length, 4);
 
+        // Leaving after Analyze counts as a miss, a later solve is not a first try, and another tab's attempt survives.
+        const later = await b.evaluate(`(() => {
+            const t = controller.view.tactics;
+            const used = JSON.parse(localStorage.getItem("quoridorTactics"));
+            const open = t.puzzles.filter(p => !used.results[p.id]);
+            used.attempts.push({puzzle: "other-tab", time: "2020-01-01T00:00:00.000Z", ms: 1, solved: true, firstTry: true});
+            localStorage.setItem("quoridorTactics", JSON.stringify(used));
+            t.pick(open[0]);
+            document.getElementById("tactics_analyze").click();
+            document.getElementById("analysis_exit").click();
+            t.pick(open[1]);
+            t.pick(open[0]);
+            t.play(t.oriented.move);
+            const saved = JSON.parse(localStorage.getItem("quoridorTactics")).attempts;
+            const result = {total: saved.length, other: saved.some(a => a.puzzle === "other-tab"),
+                mine: saved.filter(a => a.puzzle === open[0].id).map(a => [a.solved, a.firstTry])};
+            used.attempts.pop();
+            localStorage.setItem("quoridorTactics", JSON.stringify(used));
+            t.progress.attempts = used.attempts;
+            return result;
+        })()`);
+        assert.deepEqual(later, {total: 7, other: true, mine: [[false, false], [true, false]]});
+
         // Reload keeps all attempts in localStorage and shows the summary line.
         await load(b, base);
         await b.evaluate(`document.querySelector('[data-go="tactics"]').click()`);

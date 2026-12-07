@@ -48,6 +48,15 @@ class GameRecorder {
         } catch (e) { return "nostorage0000000"; }
     }
 
+    // Stays with this browser even when a save link changes the guest id.
+    static device() {
+        try {
+            let d = localStorage.getItem("quoridorDevice");
+            if (!d) localStorage.setItem("quoridorDevice", d = Math.random().toString(36).slice(2, 10));
+            return d;
+        } catch (e) { return null; }
+    }
+
     // A tester link, ?from=alex (his ask, 2026-12-05: "send the link to a couple people and have them test out a few
     // games/maps... so i want to make sure i can get their games/results"). The name stays in this browser and goes
     // with every game and the maps backup as player, so harness/players.js can tell testers apart. A later link with
@@ -382,6 +391,7 @@ class GameRecorder {
         if (!attempts.length) return;
         const records = QTactics.backupRecords(attempts, {
             guest: GameRecorder.guest(),
+            device: GameRecorder.device(),
             player: GameRecorder.player() || undefined,
             app: APP_VERSION,
             seq: Date.now()
