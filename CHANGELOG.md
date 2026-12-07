@@ -7,6 +7,13 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.15 (2026-12-07 11:10 AM)
+
+- **Your saved games are no longer deleted after 200.** This device keeps them all. Only if its storage fills up are
+  the oldest games already sent to the server removed to make room.
+- **New game early on no longer counts as a resignation.** While the button still says Abort, starting a new game
+  drops the old one with no result.
+
 ## 1.0.14 (2026-12-06 9:23 PM)
 
 - **Tactics: you always move up.** The board turns so the side to move starts at the bottom, and a line under the
