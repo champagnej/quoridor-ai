@@ -7,6 +7,11 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.16 (2026-12-07 11:18 AM)
+
+- **Playing an old version no longer deletes your saved games.** Old versions share this device's saved games, and
+  they still removed everything past 200. Now they keep them all too.
+
 ## 1.0.15 (2026-12-07 11:10 AM)
 
 - **Your saved games are no longer deleted after 200.** This device keeps them all. Only if its storage fills up are
