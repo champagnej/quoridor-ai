@@ -18,20 +18,29 @@ class TacticsPage {
         this.step = document.getElementById("tactics_step");
         this.daily.onclick = () => this.pick(QTactics.dailyPuzzle(this.puzzles));
         this.next.onclick = () => this.pickNext();
-        this.retry.onclick = () => this.showPosition(0, "ready");
+        this.retry.onclick = () => this.showPosition(this.result === "wrong" ? this.ply : 0, "ready");
         this.answer.onclick = () => this.showAnswer("revealed");
         this.back.onclick = () => this.showPosition(this.ply - 1, this.result);
         this.forward.onclick = () => this.showPosition(this.ply + 1, this.result);
+        this.replyTimer = null;
+        this.storageKey = this.view.labs ? "quoridorTacticsLabs" : "quoridorTactics";
         this.progress = {current: null, results: {}};
         try {
-            const saved = JSON.parse(localStorage.getItem("quoridorTactics"));
+            const saved = JSON.parse(localStorage.getItem(this.storageKey));
             if (saved?.results) this.progress = saved;
         } catch (error) { /* storage unavailable */ }
     }
 
     save() {
-        try { localStorage.setItem("quoridorTactics", JSON.stringify(this.progress)); }
+        try { localStorage.setItem(this.storageKey, JSON.stringify(this.progress)); }
         catch (error) { /* storage unavailable */ }
+    }
+
+    clearReplyTimer() {
+        if (this.replyTimer !== null) {
+            clearTimeout(this.replyTimer);
+            this.replyTimer = null;
+        }
     }
 
     async open() {
@@ -54,13 +63,14 @@ class TacticsPage {
         const visit = this.opened = {};
         try {
             if (!this.puzzles) {
-                const url = "data/puzzles.json";
+                const url = this.view.labs ? "data/puzzles-fences.json" : "data/puzzles.json";
                 // The player can open Tactics before the worker has taken control of the first page.
                 const firstLoad = !navigator.serviceWorker?.controller && typeof caches !== "undefined";
                 const response = await fetch(url);
                 if (!response.ok) throw new Error("Puzzle data unavailable");
                 const copy = firstLoad ? response.clone() : null;
-                const puzzles = await response.json();
+                const loaded = await response.json();
+                const puzzles = QTactics.servedPuzzles(loaded, this.view.labs);
                 if (!puzzles.length) throw new Error("Puzzle set is empty");
                 this.puzzles = puzzles;
                 if (copy) caches.open("quoridor-ai-cache-v" + APP_VERSION)
@@ -76,6 +86,7 @@ class TacticsPage {
     }
 
     close() {
+        this.clearReplyTimer();
         this.opened = null;
         this.accepting = false;
         this.panel.hidden = true;
@@ -110,25 +121,41 @@ class TacticsPage {
 
     play(move) {
         if (!this.accepting) return;
-        const result = QTactics.checkMove(this.view.game, move, this.puzzle.move);
-        if (result === "correct") this.showAnswer("solved");
-        else if (result === "wrong") {
+        const expected = QTactics.expectedMove(this.puzzle, this.ply);
+        const result = QTactics.checkMove(this.view.game, move, expected);
+        if (result === "correct") {
+            const nextPly = this.ply + 1;
+            if (QTactics.isSolvedAt(this.puzzle, nextPly)) {
+                this.showAnswer("solved", nextPly);
+            } else {
+                const puzzle = this.puzzle;
+                this.showPosition(nextPly, "replying");
+                this.replyTimer = setTimeout(() => {
+                    this.replyTimer = null;
+                    if (this.opened && this.puzzle === puzzle && this.result === "replying") {
+                        this.showPosition(nextPly + 1, "ready");
+                    }
+                }, 280);
+            }
+        } else if (result === "wrong") {
             this.wrongMove = move;
-            this.showPosition(0, "wrong");
+            this.showPosition(this.ply, "wrong");
         }
     }
 
-    showAnswer(result) {
+    showAnswer(result, ply = 1) {
         this.progress.results[this.puzzle.id] = result;
         this.save();
-        this.showPosition(1, result);
+        this.showPosition(ply, result);
     }
 
     showPosition(ply, result) {
+        this.clearReplyTimer();
         this.ply = ply;
         this.result = result;
         this.accepting = result === "ready";
         const puzzle = this.puzzle;
+        const forced = QTactics.forcedCount(puzzle);
         const game = QTactics.restore(puzzle);
         for (const move of puzzle.line.slice(0, ply)) game.doMove(move);
         const view = this.view;
@@ -150,23 +177,33 @@ class TacticsPage {
         const isDaily = puzzle === QTactics.dailyPuzzle(this.puzzles);
         const showLine = result === "solved" || result === "revealed";
         const name = move => QAnalysis.notation(move, game.size);
-        // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js).
-        const refuted = result === "wrong" && this.wrongMove &&
-            puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
+        // Round 2 & 3 puzzles store the refutation of the moves a quick look / simple solver likes.
+        const refuted = result === "wrong" && ply === 0 && this.wrongMove &&
+            puzzle.refutes?.find(([move]) => QTactics.sameMove(move, this.wrongMove));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
+        const readyText = forced > 1
+            ? (ply === 0 ? `${puzzle.side} to move. Find the winning line (${forced} moves).`
+                : `Good move. Find move ${Math.floor(ply / 2) + 1} of ${forced}.`)
+            : `${puzzle.side} to move. Find the only winning move.`;
         this.status.textContent = {
-            ready: puzzle.side + " to move. Find the only winning move.",
+            ready: readyText,
+            replying: "Good move…",
             wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "." : "That move loses.",
             solved: "Correct. Follow the winning line.",
             revealed: "Follow the winning line."
         }[result];
+        const levelLabel = puzzle.botLevel
+            || (puzzle.winIn && puzzle.difficulty ? "Difficulty " + puzzle.difficulty + "/5" : null);
+        const verifiedLabel = puzzle.verification === "proven" ? "Proven"
+            : puzzle.verification === "checked" ? "Checked" : null;
         this.detail.textContent = [puzzle.winIn ? "Win in " + puzzle.winIn : null,
-            puzzle.winIn && puzzle.difficulty ? "Difficulty " + puzzle.difficulty + "/5" : null,
+            levelLabel,
+            verifiedLabel,
             puzzle.board.map || `${puzzle.board.rows} × ${puzzle.board.cols}`].filter(Boolean).join(" · ");
         this.daily.hidden = isDaily;
         this.next.hidden = false;
         this.retry.hidden = result !== "wrong" && result !== "revealed";
-        this.answer.hidden = showLine;
+        this.answer.hidden = showLine || result === "replying";
         this.line.hidden = !showLine;
         this.back.disabled = ply === 0;
         this.forward.disabled = ply === puzzle.line.length;

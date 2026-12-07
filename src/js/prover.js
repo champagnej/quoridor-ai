@@ -151,6 +151,16 @@ function immuneRoute(state, w) {
     return {plies: first ? 2 * length - 1 : 2 * length, route};
 }
 
+// Tie-break among losing defender moves: slowest loss first, then most lengthening the winner's shortest path,
+// then most shortening the defender's own shortest path (so a losing pawn steps toward its goal, never away,
+// unless a different move loses slower or lengthens the winner's route).
+function betterDefense(plies, opDist, myDist, best) {
+    if (!best) return true;
+    if (plies !== best.plies) return plies > best.plies;
+    if (opDist !== best.opDist) return opDist > best.opDist;
+    return myDist < best.myDist;
+}
+
 // Every legal move for the side to move, best first by a quick count: steps gained by pawn moves, and for fences
 // the other side's added steps minus 1.5 times our own.
 function orderedMoves(state, killer = -1, preferred = null) {
@@ -274,6 +284,7 @@ class Prover {
         if (!proof && !settled && depth > 1) {
             const moves = orderedMoves(state, this.killers[ply] ?? -1, ply === 0 && attack ? this.preferred : null);
             const tries = attack ? moves.slice(0, width) : moves;
+            let bestDef = null;
             for (const move of tries) {
                 const c = this.child(state, move, ply + 1);
                 const next = this.seek(c, w, depth - 1, width, ply + 1,
@@ -285,7 +296,14 @@ class Prover {
                     break;
                 }
                 if (!next) { proof = null; this.killers[ply] = move; break; }
-                if (!proof || next.plies + 1 > proof.plies) proof = {plies: next.plies + 1, move, next};
+                const plies = next.plies + 1;
+                if (!bestDef || plies >= bestDef.plies) {
+                    const opDist = c.dist(w), myDist = c.dist(side);
+                    if (betterDefense(plies, opDist, myDist, bestDef)) {
+                        bestDef = {plies, opDist, myDist};
+                        proof = {plies, move, next};
+                    }
+                }
             }
             // A side with no legal move is stuck. The rules don't say who wins then, so it is never a proof.
             if (!tries.length) proof = null;
@@ -396,11 +414,16 @@ function playOut(rootState, w, {line, route}, maxPlies = 600) {
                 if (move < 0) return null;
                 play(move);
             } else {
-                let best = -1, most = -1;
-                const count = s.pawnMoves(buf);
+                let best = -1, bestDef = null;
+                const count = s.pawnMoves(buf), oppDist = s.dist(w), myMap = s.distanceMap(t);
                 for (let k = 0; k < count; k++) {
                     const to = buf[k], j = t === 0 ? table.at(to, pos[1], 1) : table.at(pos[0], to, 0);
-                    if (table.val[j] === 1 && table.dist[j] > most) { most = table.dist[j]; best = to; }
+                    if (table.val[j] !== 1) continue;
+                    const plies = table.dist[j], myDist = myMap[to];
+                    if (betterDefense(plies, oppDist, myDist, bestDef)) {
+                        bestDef = {plies, opDist: oppDist, myDist};
+                        best = to;
+                    }
                 }
                 if (best < 0) return null;
                 play(best);
@@ -413,7 +436,18 @@ function playOut(rootState, w, {line, route}, maxPlies = 600) {
             } else {
                 const moves = orderedMoves(s);
                 if (!moves.length) return null;
-                play(moves[0]);
+                let best = moves[0], bestDef = null;
+                const t = s.toMove, c = s.clone();
+                for (const move of moves) {
+                    c.copyFrom(s);
+                    c.play(move);
+                    const opDist = c.dist(w), myDist = c.dist(t);
+                    if (betterDefense(0, opDist, myDist, bestDef)) {
+                        bestDef = {plies: 0, opDist, myDist};
+                        best = move;
+                    }
+                }
+                play(best);
             }
         } else return null;
     }
@@ -426,7 +460,7 @@ function movesToWin(plies, winnerToMove) {
     return winnerToMove ? Math.ceil(plies / 2) : Math.floor(plies / 2);
 }
 
-const api = {Prover, playOut, raceTable, immuneRoute, orderedMoves, describe, movesToWin, SCHEDULE, ALL_RULES};
+const api = {Prover, playOut, raceTable, immuneRoute, orderedMoves, betterDefense, describe, movesToWin, SCHEDULE, ALL_RULES};
 if (node) module.exports = api;
 else root.QProver = api;
 })(typeof self !== "undefined" ? self : globalThis);
