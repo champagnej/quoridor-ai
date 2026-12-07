@@ -7,6 +7,13 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.26 (2026-12-07 2:11 PM)
+
+- **Tactics: keep trying.** After a wrong move the board stays open, so just play your next idea.
+- Analyze shows up only after you solve a puzzle or give up. It holds the whole solution to step through, and a
+  **Back to puzzle** button takes you back.
+- The step arrows stay put, quick taps no longer zoom the page, and Analysis keeps a bigger board on phones.
+
 ## 1.0.25 (2026-12-07 2:03 PM)
 
 - **Tactics: say if a puzzle was good or bad.** Two thumbs show up once you solve it or see the answer. They are
