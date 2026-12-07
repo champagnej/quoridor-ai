@@ -86,50 +86,50 @@ in the cap report requires the entire conditional interval to fit that band.
 
 ## R1b baseline results
 
-Novice won 48 of 134 games against Average across 67 distinct openings.
+Novice won 63 of 192 games against Average across 96 distinct openings.
 Average scored higher in the new sample. Novice won 71 of 98 in the old sample.
-The fitted Expert-to-Strong gap is 117 Elo at live caps and 153 Elo in the candidate refit.
+The fitted Expert-to-Strong gap is 130 Elo at live caps and 153 Elo in the candidate refit.
 The measured gaps are both smaller than the 300-Elo goal for a single rung.
 
 ```text
-Round robin: 936 games on 468 opening pairs, 3 unpaired games and 0 forfeits excluded.
+Round robin: 1342 games on 671 opening pairs, 1 unpaired games and 0 forfeits excluded.
 95% bootstrap intervals, +/-40 Elo: FAIL.
 0/2000 bootstrap fits had no finite solution.
-  Novice: 1589.5 [1511.7 to 1652.8]
-  Average: 1690.1 [1619.3 to 1747.0]
-  Good: 1939.9 [1884.8 to 1991.2]
-  Strong: 1982.6 [1931.6 to 2029.3]
+  Novice: 1589.9 [1524.2 to 1648.4]
+  Average: 1718.6 [1664.1 to 1770.5]
+  Good: 1940.3 [1894.3 to 1983.2]
+  Strong: 1969.7 [1929.4 to 2007.3]
   Expert: 2100.0 [2100.0 to 2100.0]
-  First-move bonus: 14.9 [-12.2 to 42.3]
+  First-move bonus: 20.4 [-2.0 to 44.3]
 Observed pairs (score for the first named level):
-  Novice / Average: 134 games, 67 distinct openings across 67 pairs, 48W/0D/86L, 35.8% [27.6% to 44.0%]
-  Novice / Good: 68 games, 34 distinct openings across 34 pairs, 2W/0D/66L, 2.9% [0.0% to 7.4%]
-  Novice / Strong: 68 games, 34 distinct openings across 34 pairs, 8W/0D/60L, 11.8% [4.4% to 19.1%]
-  Novice / Expert: 68 games, 34 distinct openings across 34 pairs, 8W/0D/60L, 11.8% [4.4% to 19.1%]
-  Average / Good: 134 games, 67 distinct openings across 67 pairs, 28W/0D/106L, 20.9% [14.2% to 28.4%]
-  Average / Strong: 68 games, 34 distinct openings across 34 pairs, 11W/0D/57L, 16.2% [8.8% to 25.0%]
-  Average / Expert: 66 games, 33 distinct openings across 33 pairs, 3W/0D/63L, 4.5% [0.0% to 12.1%]
-  Good / Strong: 132 games, 66 distinct openings across 66 pairs, 56W/0D/76L, 42.4% [34.1% to 51.5%]
-  Good / Expert: 66 games, 33 distinct openings across 33 pairs, 17W/0D/49L, 25.8% [16.7% to 34.8%]
-  Strong / Expert: 132 games, 66 distinct openings across 66 pairs, 43W/3D/86L, 33.7% [26.1% to 41.3%]
+  Novice / Average: 192 games, 96 distinct openings across 96 pairs, 63W/0D/129L, 32.8% [26.6% to 39.1%]
+  Novice / Good: 96 games, 48 distinct openings across 48 pairs, 6W/0D/90L, 6.3% [2.1% to 11.5%]
+  Novice / Strong: 96 games, 48 distinct openings across 48 pairs, 10W/0D/86L, 10.4% [5.2% to 16.7%]
+  Novice / Expert: 96 games, 48 distinct openings across 48 pairs, 9W/0D/87L, 9.4% [4.2% to 14.6%]
+  Average / Good: 192 games, 96 distinct openings across 96 pairs, 40W/0D/152L, 20.8% [15.6% to 26.6%]
+  Average / Strong: 96 games, 48 distinct openings across 48 pairs, 21W/0D/75L, 21.9% [14.6% to 29.2%]
+  Average / Expert: 96 games, 48 distinct openings across 48 pairs, 10W/0D/86L, 10.4% [4.2% to 17.7%]
+  Good / Strong: 192 games, 96 distinct openings across 96 pairs, 82W/0D/110L, 42.7% [35.9% to 49.5%]
+  Good / Expert: 96 games, 48 distinct openings across 48 pairs, 26W/0D/70L, 27.1% [19.8% to 34.4%]
+  Strong / Expert: 190 games, 95 distinct openings across 95 pairs, 56W/4D/130L, 30.5% [24.2% to 36.8%]
 Check 1, held-out pairs: FAIL.
-  Novice / Good: n=68, predicted 12.8%, observed 2.9%, difference 9.9 pp, opening-based 95% [0.0% to 7.4%]: FAIL
-  Novice / Strong: n=68, predicted 9.8%, observed 11.8%, difference 2.0 pp, opening-based 95% [4.4% to 19.1%]: PASS
-  Novice / Expert: n=68, predicted 5.2%, observed 11.8%, difference 6.5 pp, opening-based 95% [4.4% to 19.1%]: PASS
-  Average / Strong: n=68, predicted 16.3%, observed 16.2%, difference 0.1 pp, opening-based 95% [8.8% to 25.0%]: PASS
-  Average / Expert: n=66, predicted 9.0%, observed 4.5%, difference 4.5 pp, opening-based 95% [0.0% to 12.1%]: PASS
-  Good / Expert: n=66, predicted 27.3%, observed 25.8%, difference 1.5 pp, opening-based 95% [16.7% to 34.8%]: PASS
-Check 2, calibration: FAIL (5/5 buckets populated).
-  50.0% to 60.0%: n=132, predicted 56.1%, observed 57.6%: PASS
-  60.0% to 70.0%: n=299, predicted 65.7%, observed 65.7%: PASS
-  70.0% to 80.0%: n=100, predicted 77.4%, observed 82.0%: FAIL
-  80.0% to 90.0%: n=237, predicted 85.6%, observed 84.4%: PASS
-  90.0% to 100.0%: n=168, predicted 92.8%, observed 92.9%: PASS
-Check 3, split halves: FAIL (468 and 468 games).
-  Novice: 1578.3 / 1597.1, gap 18.8: PASS
-  Average: 1654.1 / 1722.7, gap 68.6: FAIL
-  Good: 1931.6 / 1946.7, gap 15.2: PASS
-  Strong: 1952.3 / 2011.4, gap 59.1: FAIL
+  Novice / Good: n=96, predicted 11.4%, observed 6.3%, difference 5.1 pp, opening-based 95% [2.1% to 11.5%]: PASS
+  Novice / Strong: n=96, predicted 8.7%, observed 10.4%, difference 1.7 pp, opening-based 95% [5.2% to 16.7%]: PASS
+  Novice / Expert: n=96, predicted 4.0%, observed 9.4%, difference 5.3 pp, opening-based 95% [4.2% to 14.6%]: FAIL
+  Average / Strong: n=96, predicted 16.4%, observed 21.9%, difference 5.5 pp, opening-based 95% [14.6% to 29.2%]: PASS
+  Average / Expert: n=96, predicted 7.9%, observed 10.4%, difference 2.5 pp, opening-based 95% [4.2% to 17.7%]: PASS
+  Good / Expert: n=96, predicted 24.7%, observed 27.1%, difference 2.4 pp, opening-based 95% [19.8% to 34.4%]: PASS
+Check 2, calibration: PASS (5/5 buckets populated).
+  50.0% to 60.0%: n=192, predicted 54.2%, observed 57.3%: PASS
+  60.0% to 70.0%: n=239, predicted 66.0%, observed 68.6%: PASS
+  70.0% to 80.0%: n=383, predicted 73.3%, observed 73.4%: PASS
+  80.0% to 90.0%: n=336, predicted 85.3%, observed 85.4%: PASS
+  90.0% to 100.0%: n=192, predicted 92.9%, observed 91.1%: PASS
+Check 3, split halves: PASS (672 and 670 games).
+  Novice: 1580.7 / 1597.5, gap 16.8: PASS
+  Average: 1717.9 / 1718.3, gap 0.4: PASS
+  Good: 1947.3 / 1932.8, gap 14.5: PASS
+  Strong: 1973.9 / 1965.1, gap 8.8: PASS
   Expert: 2100.0 / 2100.0, gap 0.0: PASS
 ```
 
@@ -147,77 +147,77 @@ disappeared.
 
 ```text
 Adjacent cap trials: 3976 paired games, 0 unpaired games and 0 forfeits excluded.
-Expert anchor: 2100. First-move term: 14.9.
+Expert anchor: 2100. First-move term: 20.4.
   Strong target 1800: cap 500 (point estimate).
-    500 vs Expert live: 2/12 on 6 openings, 1820.0 Elo [-inf to 2100.0], gap -280.0 [-inf to -0.0], 329.2 mean searches/move
-    1500 vs Expert live: 3/12 on 6 openings, 1908.8 Elo [1682.9 to 2041.4], gap -191.2 [-417.1 to -58.6], 907.8 mean searches/move
-    3000 vs Expert live: 1/12 on 6 openings, 1682.9 Elo [-inf to 1908.8], gap -417.1 [-inf to -191.2], 1779.3 mean searches/move
-    6000 vs Expert live: 4/12 on 6 openings, 1979.4 Elo [1820.0 to 2100.0], gap -120.6 [-280.0 to -0.0], 3211.0 mean searches/move
-    12000 vs Expert live: 5/12 on 6 openings, 2041.4 Elo [1908.8 to 2100.0], gap -58.6 [-191.2 to -0.0], 5770.8 mean searches/move
-    16000 vs Expert live: 5/12 on 6 openings, 2041.4 Elo [1908.8 to 2100.0], gap -58.6 [-191.2 to -0.0], 7500.8 mean searches/move
+    500 vs Expert live: 2/12 on 6 openings, 1819.6 Elo [-inf to 2100.0], gap -280.4 [-inf to -0.0], 329.2 mean searches/move
+    1500 vs Expert live: 3/12 on 6 openings, 1908.6 Elo [1682.4 to 2041.3], gap -191.4 [-417.6 to -58.7], 907.8 mean searches/move
+    3000 vs Expert live: 1/12 on 6 openings, 1682.4 Elo [-inf to 1908.6], gap -417.6 [-inf to -191.4], 1779.3 mean searches/move
+    6000 vs Expert live: 4/12 on 6 openings, 1979.2 Elo [1819.6 to 2100.0], gap -120.8 [-280.4 to -0.0], 3211.0 mean searches/move
+    12000 vs Expert live: 5/12 on 6 openings, 2041.3 Elo [1908.6 to 2100.0], gap -58.7 [-191.4 to -0.0], 5770.8 mean searches/move
+    16000 vs Expert live: 5/12 on 6 openings, 2041.3 Elo [1908.6 to 2100.0], gap -58.7 [-191.4 to -0.0], 7500.8 mean searches/move
   Good target 1500: cap 120 (point estimate).
-    50 vs Strong 500: 1/24 on 12 openings, 1274.7 Elo [-inf to 1481.5], gap -545.3 [-inf to -338.5], 48.8 mean searches/move
-    120 vs Strong 500: 4/24 on 12 openings, 1540.0 Elo [1274.7 to 1665.6], gap -280.0 [-545.3 to -154.4], 112.8 mean searches/move
-    250 vs Strong 500: 11/24 on 12 openings, 1790.9 Elo [1628.8 to 1940.6], gap -29.1 [-191.2 to 120.6], 228.5 mean searches/move
-    425 vs Strong 500: 12/24 on 12 openings, 1820.0 Elo [1699.4 to 1940.6], gap -0.0 [-120.6 to 120.6], 409.9 mean searches/move
+    50 vs Strong 500: 1/24 on 12 openings, 1273.8 Elo [-inf to 1480.7], gap -545.8 [-inf to -338.9], 48.8 mean searches/move
+    120 vs Strong 500: 4/24 on 12 openings, 1539.2 Elo [1273.8 to 1665.0], gap -280.4 [-545.8 to -154.6], 112.8 mean searches/move
+    250 vs Strong 500: 11/24 on 12 openings, 1790.5 Elo [1628.2 to 1940.4], gap -29.1 [-191.4 to 120.8], 228.5 mean searches/move
+    425 vs Strong 500: 12/24 on 12 openings, 1819.6 Elo [1698.8 to 1940.4], gap -0.0 [-120.8 to 120.8], 409.9 mean searches/move
   Average target 1200: cap 24 (point estimate).
-    8 vs Good 120: 7/96 on 48 openings, 1097.7 Elo [942.8 to 1201.5], gap -442.3 [-597.1 to -338.5], 7.9 mean searches/move
-    12 vs Good 120: 6/96 on 48 openings, 1069.0 Elo [870.5 to 1184.3], gap -471.0 [-669.5 to -355.7], 11.9 mean searches/move
-    16 vs Good 120: 7/96 on 48 openings, 1097.7 Elo [870.5 to 1201.5], gap -442.3 [-669.5 to -338.5], 15.9 mean searches/move
-    24 vs Good 120: 15/96 on 48 openings, 1246.6 Elo [1122.9 to 1328.9], gap -293.4 [-417.1 to -211.1], 23.5 mean searches/move
-    32 vs Good 120: 16/96 on 48 openings, 1260.0 Elo [1165.7 to 1328.9], gap -280.0 [-374.3 to -211.1], 31.0 mean searches/move
-    40 vs Good 120: 17/96 on 48 openings, 1272.7 Elo [1184.3 to 1339.0], gap -267.3 [-355.7 to -201.0], 38.6 mean searches/move
-    48 vs Good 120: 23/96 on 48 openings, 1339.0 Elo [1272.7 to 1402.8], gap -201.0 [-267.3 to -137.2], 47.1 mean searches/move
-    56 vs Good 120: 33/96 on 48 openings, 1427.4 Elo [1376.7 to 1473.9], gap -112.5 [-163.3 to -66.0], 54.1 mean searches/move
-    64 vs Good 120: 16/48 on 24 openings, 1419.3 Elo [1328.9 to 1496.2], gap -120.6 [-211.1 to -43.7], 62.2 mean searches/move
-    88 vs Good 120: 19/48 on 24 openings, 1466.4 Elo [1385.6 to 1540.0], gap -73.6 [-154.4 to -0.0], 83.9 mean searches/move
+    8 vs Good 120: 7/96 on 48 openings, 1096.5 Elo [941.6 to 1200.3], gap -442.7 [-597.7 to -338.9], 7.9 mean searches/move
+    12 vs Good 120: 6/96 on 48 openings, 1067.7 Elo [869.2 to 1183.1], gap -471.5 [-670.0 to -356.1], 11.9 mean searches/move
+    16 vs Good 120: 7/96 on 48 openings, 1096.5 Elo [869.2 to 1200.3], gap -442.7 [-670.0 to -338.9], 15.9 mean searches/move
+    24 vs Good 120: 15/96 on 48 openings, 1245.4 Elo [1121.7 to 1327.9], gap -293.8 [-417.6 to -211.4], 23.5 mean searches/move
+    32 vs Good 120: 16/96 on 48 openings, 1258.8 Elo [1164.5 to 1327.9], gap -280.4 [-374.7 to -211.4], 31.0 mean searches/move
+    40 vs Good 120: 17/96 on 48 openings, 1271.6 Elo [1183.1 to 1338.0], gap -267.6 [-356.1 to -201.3], 38.6 mean searches/move
+    48 vs Good 120: 23/96 on 48 openings, 1338.0 Elo [1271.6 to 1401.8], gap -201.3 [-267.6 to -137.4], 47.1 mean searches/move
+    56 vs Good 120: 33/96 on 48 openings, 1426.5 Elo [1375.7 to 1473.1], gap -112.7 [-163.5 to -66.1], 54.1 mean searches/move
+    64 vs Good 120: 16/48 on 24 openings, 1418.4 Elo [1327.9 to 1495.4], gap -120.8 [-211.4 to -43.8], 62.2 mean searches/move
+    88 vs Good 120: 19/48 on 24 openings, 1465.5 Elo [1384.6 to 1539.2], gap -73.7 [-154.6 to -0.0], 83.9 mean searches/move
   Novice target 900: no measured cap within 50, closest cap 2.
-    1 vs Average 24: 19/64 on 32 openings, 1096.5 Elo [1025.1 to 1169.2], gap -150.0 [-221.5 to -77.4], 1.0 mean searches/move
-    2 vs Average 24: 17/64 on 32 openings, 1069.6 Elo [973.0 to 1146.0], gap -177.0 [-273.6 to -100.6], 2.0 mean searches/move
-    3 vs Average 24: 19/64 on 32 openings, 1096.5 Elo [1025.1 to 1169.2], gap -150.0 [-221.5 to -77.4], 3.0 mean searches/move
-    4 vs Average 24: 17/64 on 32 openings, 1069.6 Elo [973.0 to 1146.0], gap -177.0 [-273.6 to -100.6], 4.0 mean searches/move
-    5 vs Average 24: 18/64 on 32 openings, 1083.3 Elo [991.4 to 1146.0], gap -163.3 [-255.1 to -100.6], 4.9 mean searches/move
-    6 vs Average 24: 21/64 on 32 openings, 1121.9 Elo [1055.4 to 1180.5], gap -124.7 [-191.2 to -66.0], 5.8 mean searches/move
-    7 vs Average 24: 21/64 on 32 openings, 1121.9 Elo [1055.4 to 1180.5], gap -124.7 [-191.2 to -66.0], 6.7 mean searches/move
-    8 vs Average 24: 26/64 on 32 openings, 1180.5 Elo [1134.0 to 1224.8], gap -66.0 [-112.5 to -21.8], 7.7 mean searches/move
-    9 vs Average 24: 25/64 on 32 openings, 1169.2 Elo [1109.4 to 1213.8], gap -77.4 [-137.2 to -32.7], 8.7 mean searches/move
-    10 vs Average 24: 26/64 on 32 openings, 1180.5 Elo [1121.9 to 1224.8], gap -66.0 [-124.7 to -21.8], 9.6 mean searches/move
-    11 vs Average 24: 28/64 on 32 openings, 1202.8 Elo [1157.7 to 1235.7], gap -43.7 [-88.9 to -10.9], 10.5 mean searches/move
-    12 vs Average 24: 27/64 on 32 openings, 1191.7 Elo [1146.0 to 1235.7], gap -54.8 [-100.6 to -10.9], 11.5 mean searches/move
-    13 vs Average 24: 28/64 on 32 openings, 1202.8 Elo [1157.7 to 1235.7], gap -43.7 [-88.9 to -10.9], 12.5 mean searches/move
-    14 vs Average 24: 29/64 on 32 openings, 1213.8 Elo [1169.2 to 1246.6], gap -32.7 [-77.4 to -0.0], 13.3 mean searches/move
-    15 vs Average 24: 31/64 on 32 openings, 1235.7 Elo [1202.8 to 1268.4], gap -10.9 [-43.7 to 21.8], 14.2 mean searches/move
-    16 vs Average 24: 31/64 on 32 openings, 1235.7 Elo [1191.7 to 1268.4], gap -10.9 [-54.8 to 21.8], 15.2 mean searches/move
-    17 vs Average 24: 29/64 on 32 openings, 1213.8 Elo [1169.2 to 1246.6], gap -32.7 [-77.4 to -0.0], 16.1 mean searches/move
-    18 vs Average 24: 30/64 on 32 openings, 1224.8 Elo [1191.7 to 1246.6], gap -21.8 [-54.8 to -0.0], 17.1 mean searches/move
-    19 vs Average 24: 31/64 on 32 openings, 1235.7 Elo [1191.7 to 1279.3], gap -10.9 [-54.8 to 32.7], 17.9 mean searches/move
-    20 vs Average 24: 30/64 on 32 openings, 1224.8 Elo [1191.7 to 1246.6], gap -21.8 [-54.8 to -0.0], 19.0 mean searches/move
-    21 vs Average 24: 31/64 on 32 openings, 1235.7 Elo [1191.7 to 1268.4], gap -10.9 [-54.8 to 21.8], 19.9 mean searches/move
-    22 vs Average 24: 31/64 on 32 openings, 1235.7 Elo [1213.8 to 1246.6], gap -10.9 [-32.7 to -0.0], 20.8 mean searches/move
-    23 vs Average 24: 32/64 on 32 openings, 1246.6 Elo [1213.8 to 1279.3], gap -0.0 [-32.7 to 32.7], 21.7 mean searches/move
-    24 vs Average 24: 31/64 on 32 openings, 1235.7 Elo [1213.8 to 1246.6], gap -10.9 [-32.7 to -0.0], 22.6 mean searches/move
-    32 vs Average 24: 35/64 on 32 openings, 1279.3 Elo [1246.6 to 1312.6], gap 32.7 [-0.0 to 66.0], 30.1 mean searches/move
-    48 vs Average 24: 43/64 on 32 openings, 1371.3 Elo [1312.6 to 1437.7], gap 124.7 [66.0 to 191.2], 44.6 mean searches/move
-    60 vs Average 24: 46/64 on 32 openings, 1409.8 Elo [1347.2 to 1501.7], gap 163.3 [100.6 to 255.1], 55.3 mean searches/move
-    64 vs Average 24: 47/64 on 32 openings, 1423.5 Elo [1359.1 to 1501.7], gap 177.0 [112.5 to 255.1], 59.3 mean searches/move
-    65 vs Average 24: 48/64 on 32 openings, 1437.7 Elo [1371.3 to 1540.0], gap 191.2 [124.7 to 293.4], 59.8 mean searches/move
-    66 vs Average 24: 46/64 on 32 openings, 1409.8 Elo [1347.2 to 1501.7], gap 163.3 [100.6 to 255.1], 60.7 mean searches/move
-    67 vs Average 24: 47/64 on 32 openings, 1423.5 Elo [1359.1 to 1520.1], gap 177.0 [112.5 to 273.6], 61.7 mean searches/move
-    68 vs Average live: 16/64 on 32 openings, n/a Elo [n/a], gap -191.2 [-293.4 to -112.5], 64.9 mean searches/move
-    68 vs Average 24: 48/64 on 32 openings, 1437.7 Elo [1371.3 to 1540.0], gap 191.2 [124.7 to 293.4], 62.6 mean searches/move
-    69 vs Average live: 15/64 on 32 openings, n/a Elo [n/a], gap -206.0 [-314.9 to -124.7], 67.5 mean searches/move
-    69 vs Average 24: 45/64 on 32 openings, 1396.6 Elo [1324.0 to 1484.4], gap 150.0 [77.4 to 237.8], 63.6 mean searches/move
-    70 vs Average 24: 47/64 on 32 openings, 1423.5 Elo [1359.1 to 1520.1], gap 177.0 [112.5 to 273.6], 64.4 mean searches/move
-    71 vs Average 24: 48/64 on 32 openings, 1437.7 Elo [1371.3 to 1540.0], gap 191.2 [124.7 to 293.4], 65.1 mean searches/move
-    72 vs Average 24: 47/64 on 32 openings, 1423.5 Elo [1359.1 to 1520.1], gap 177.0 [112.5 to 273.6], 66.6 mean searches/move
-    80 vs Average 24: 47/64 on 32 openings, 1423.5 Elo [1347.2 to 1520.1], gap 177.0 [100.6 to 273.6], 74.0 mean searches/move
-    88 vs Average 24: 51/64 on 32 openings, 1484.4 Elo [1409.8 to 1611.4], gap 237.8 [163.3 to 364.8], 80.1 mean searches/move
-    96 vs Average 24: 48/64 on 32 openings, 1437.7 Elo [1371.3 to 1540.0], gap 191.2 [124.7 to 293.4], 88.6 mean searches/move
-    100 vs Average 24: 48/64 on 32 openings, 1437.7 Elo [1371.3 to 1540.0], gap 191.2 [124.7 to 293.4], 92.3 mean searches/move
-    120 vs Average 24: 50/64 on 32 openings, 1468.1 Elo [1396.6 to 1585.1], gap 221.5 [150.0 to 338.5], 109.5 mean searches/move
-    140 vs Average 24: 51/64 on 32 openings, 1484.4 Elo [1409.8 to 1611.4], gap 237.8 [163.3 to 364.8], 127.0 mean searches/move
-    160 vs Average 24: 52/64 on 32 openings, 1501.7 Elo [1423.5 to 1611.4], gap 255.1 [177.0 to 364.8], 146.4 mean searches/move
-    200 vs Average 24: 51/64 on 32 openings, 1484.4 Elo [1396.6 to 1611.4], gap 237.8 [150.0 to 364.8], 183.0 mean searches/move
+    1 vs Average 24: 19/64 on 32 openings, 1095.2 Elo [1023.6 to 1167.9], gap -150.3 [-221.8 to -77.5], 1.0 mean searches/move
+    2 vs Average 24: 17/64 on 32 openings, 1068.2 Elo [971.5 to 1144.7], gap -177.2 [-273.9 to -100.8], 2.0 mean searches/move
+    3 vs Average 24: 19/64 on 32 openings, 1095.2 Elo [1023.6 to 1167.9], gap -150.3 [-221.8 to -77.5], 3.0 mean searches/move
+    4 vs Average 24: 17/64 on 32 openings, 1068.2 Elo [971.5 to 1144.7], gap -177.2 [-273.9 to -100.8], 4.0 mean searches/move
+    5 vs Average 24: 18/64 on 32 openings, 1081.9 Elo [990.0 to 1144.7], gap -163.5 [-255.5 to -100.8], 4.9 mean searches/move
+    6 vs Average 24: 21/64 on 32 openings, 1120.5 Elo [1054.0 to 1179.3], gap -124.9 [-191.4 to -66.1], 5.8 mean searches/move
+    7 vs Average 24: 21/64 on 32 openings, 1120.5 Elo [1054.0 to 1179.3], gap -124.9 [-191.4 to -66.1], 6.7 mean searches/move
+    8 vs Average 24: 26/64 on 32 openings, 1179.3 Elo [1132.7 to 1223.6], gap -66.1 [-112.7 to -21.8], 7.7 mean searches/move
+    9 vs Average 24: 25/64 on 32 openings, 1167.9 Elo [1108.0 to 1212.7], gap -77.5 [-137.4 to -32.8], 8.7 mean searches/move
+    10 vs Average 24: 26/64 on 32 openings, 1179.3 Elo [1120.5 to 1223.6], gap -66.1 [-124.9 to -21.8], 9.6 mean searches/move
+    11 vs Average 24: 28/64 on 32 openings, 1201.6 Elo [1156.4 to 1234.5], gap -43.8 [-89.0 to -10.9], 10.5 mean searches/move
+    12 vs Average 24: 27/64 on 32 openings, 1190.5 Elo [1144.7 to 1234.5], gap -54.9 [-100.8 to -10.9], 11.5 mean searches/move
+    13 vs Average 24: 28/64 on 32 openings, 1201.6 Elo [1156.4 to 1234.5], gap -43.8 [-89.0 to -10.9], 12.5 mean searches/move
+    14 vs Average 24: 29/64 on 32 openings, 1212.7 Elo [1167.9 to 1245.4], gap -32.8 [-77.5 to -0.0], 13.3 mean searches/move
+    15 vs Average 24: 31/64 on 32 openings, 1234.5 Elo [1201.6 to 1267.3], gap -10.9 [-43.8 to 21.8], 14.2 mean searches/move
+    16 vs Average 24: 31/64 on 32 openings, 1234.5 Elo [1190.5 to 1267.3], gap -10.9 [-54.9 to 21.8], 15.2 mean searches/move
+    17 vs Average 24: 29/64 on 32 openings, 1212.7 Elo [1167.9 to 1245.4], gap -32.8 [-77.5 to -0.0], 16.1 mean searches/move
+    18 vs Average 24: 30/64 on 32 openings, 1223.6 Elo [1190.5 to 1245.4], gap -21.8 [-54.9 to -0.0], 17.1 mean searches/move
+    19 vs Average 24: 31/64 on 32 openings, 1234.5 Elo [1190.5 to 1278.2], gap -10.9 [-54.9 to 32.8], 17.9 mean searches/move
+    20 vs Average 24: 30/64 on 32 openings, 1223.6 Elo [1190.5 to 1245.4], gap -21.8 [-54.9 to -0.0], 19.0 mean searches/move
+    21 vs Average 24: 31/64 on 32 openings, 1234.5 Elo [1190.5 to 1267.3], gap -10.9 [-54.9 to 21.8], 19.9 mean searches/move
+    22 vs Average 24: 31/64 on 32 openings, 1234.5 Elo [1212.7 to 1245.4], gap -10.9 [-32.8 to -0.0], 20.8 mean searches/move
+    23 vs Average 24: 32/64 on 32 openings, 1245.4 Elo [1212.7 to 1278.2], gap -0.0 [-32.8 to 32.8], 21.7 mean searches/move
+    24 vs Average 24: 31/64 on 32 openings, 1234.5 Elo [1212.7 to 1245.4], gap -10.9 [-32.8 to -0.0], 22.6 mean searches/move
+    32 vs Average 24: 35/64 on 32 openings, 1278.2 Elo [1245.4 to 1311.6], gap 32.8 [-0.0 to 66.1], 30.1 mean searches/move
+    48 vs Average 24: 43/64 on 32 openings, 1370.4 Elo [1311.6 to 1436.9], gap 124.9 [66.1 to 191.4], 44.6 mean searches/move
+    60 vs Average 24: 46/64 on 32 openings, 1409.0 Elo [1346.2 to 1500.9], gap 163.5 [100.8 to 255.5], 55.3 mean searches/move
+    64 vs Average 24: 47/64 on 32 openings, 1422.7 Elo [1358.2 to 1500.9], gap 177.2 [112.7 to 255.5], 59.3 mean searches/move
+    65 vs Average 24: 48/64 on 32 openings, 1436.9 Elo [1370.4 to 1539.2], gap 191.4 [124.9 to 293.8], 59.8 mean searches/move
+    66 vs Average 24: 46/64 on 32 openings, 1409.0 Elo [1346.2 to 1500.9], gap 163.5 [100.8 to 255.5], 60.7 mean searches/move
+    67 vs Average 24: 47/64 on 32 openings, 1422.7 Elo [1358.2 to 1519.4], gap 177.2 [112.7 to 273.9], 61.7 mean searches/move
+    68 vs Average live: 16/64 on 32 openings, n/a Elo [n/a], gap -191.4 [-293.8 to -112.7], 64.9 mean searches/move
+    68 vs Average 24: 48/64 on 32 openings, 1436.9 Elo [1370.4 to 1539.2], gap 191.4 [124.9 to 293.8], 62.6 mean searches/move
+    69 vs Average live: 15/64 on 32 openings, n/a Elo [n/a], gap -206.3 [-315.3 to -124.9], 67.5 mean searches/move
+    69 vs Average 24: 45/64 on 32 openings, 1395.7 Elo [1323.0 to 1483.6], gap 150.3 [77.5 to 238.2], 63.6 mean searches/move
+    70 vs Average 24: 47/64 on 32 openings, 1422.7 Elo [1358.2 to 1519.4], gap 177.2 [112.7 to 273.9], 64.4 mean searches/move
+    71 vs Average 24: 48/64 on 32 openings, 1436.9 Elo [1370.4 to 1539.2], gap 191.4 [124.9 to 293.8], 65.1 mean searches/move
+    72 vs Average 24: 47/64 on 32 openings, 1422.7 Elo [1358.2 to 1519.4], gap 177.2 [112.7 to 273.9], 66.6 mean searches/move
+    80 vs Average 24: 47/64 on 32 openings, 1422.7 Elo [1346.2 to 1519.4], gap 177.2 [100.8 to 273.9], 74.0 mean searches/move
+    88 vs Average 24: 51/64 on 32 openings, 1483.6 Elo [1409.0 to 1610.7], gap 238.2 [163.5 to 365.2], 80.1 mean searches/move
+    96 vs Average 24: 48/64 on 32 openings, 1436.9 Elo [1370.4 to 1539.2], gap 191.4 [124.9 to 293.8], 88.6 mean searches/move
+    100 vs Average 24: 48/64 on 32 openings, 1436.9 Elo [1370.4 to 1539.2], gap 191.4 [124.9 to 293.8], 92.3 mean searches/move
+    120 vs Average 24: 50/64 on 32 openings, 1467.3 Elo [1395.7 to 1584.4], gap 221.8 [150.3 to 338.9], 109.5 mean searches/move
+    140 vs Average 24: 51/64 on 32 openings, 1483.6 Elo [1409.0 to 1610.7], gap 238.2 [163.5 to 365.2], 127.0 mean searches/move
+    160 vs Average 24: 52/64 on 32 openings, 1500.9 Elo [1422.7 to 1610.7], gap 255.5 [177.2 to 365.2], 146.4 mean searches/move
+    200 vs Average 24: 51/64 on 32 openings, 1483.6 Elo [1395.7 to 1610.7], gap 238.2 [150.3 to 365.2], 183.0 mean searches/move
 ```
 
 ## R1b full round robin with candidate caps
