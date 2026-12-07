@@ -7,6 +7,14 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.14 (2026-12-06 9:23 PM)
+
+- **Tactics: you always move up.** The board turns so the side to move starts at the bottom, and a line under the
+  title says "Black to move, reach the top" (or White).
+- **Tactics: open any puzzle in Analysis.** Analyze, next to Show answer, opens the position with the moves played so
+  far. Back to tactics returns to the same step.
+- **Tactics: the step counter counts your moves,** for example "Move 2 of 8 · Black e7", so it matches "Win in 8".
+
 ## 1.0.13 (2026-12-06 8:11 PM)
 
 - **The rows under Map follow your finger.** While you hold and drag the Map row, Size, Fences and the rule line
