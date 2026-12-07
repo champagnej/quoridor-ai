@@ -23,6 +23,9 @@ class AnalysisBoard {
         this.live = null;
 
         this.exit.onclick = () => this.close();
+        // The top bar is hidden, so a caller to return to (a Tactics puzzle) gets its own button in the panel.
+        this.backToCaller = document.getElementById("analysis_back");
+        this.backToCaller.onclick = () => this.close();
         // The step dots show only once he picks the pawn to move, by a click or a drag, like lichess and chess.com
         // (his ask, 2026-12-04: "only when you click the player, or click/drag the player").
         this.drag = null;
@@ -227,6 +230,8 @@ class AnalysisBoard {
         this.returnFocus = returnFocus;
         this.onReturn = options.onReturn || null;
         this.exit.textContent = options.backLabel || "Back to play";
+        this.backToCaller.textContent = options.backLabel || "";
+        this.backToCaller.hidden = !this.onReturn;
         const view = this.view;
         this.playLevel = view.gameLevel;
         this.newGameWasOpen = options.newGameWasOpen ?? !view.htmlNewGameBox.classList.contains("hidden");
@@ -773,7 +778,7 @@ class AnalysisBoard {
         if (!p) return "";
         const who = by => this.usesColorNames() ? this.sideName(by) : by === "human" ? "you" : "the bot";
         const winner = who(p.human ? "human" : "bot");
-        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? " in " + p.moves + (p.moves === 1 ? " move" : " moves") : "");
+        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? (p.atMost && p.moves > 1 ? " within " : " in ") + p.moves + (p.moves === 1 ? " move" : " moves") : "");
         // The move into this position threw away a proven win: it lost the game.
         const before = this.proofs[node.ply - 1], move = this.moves[node.ply - 1];
         if (before && move && before.human === (move.by === "human") && p.human !== before.human) {

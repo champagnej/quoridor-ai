@@ -1775,6 +1775,8 @@ class View {
             this.button.confirm.disabled = true;
             this.button.cancel.disabled = true;
             this.pickPawn(true);
+            // This tap is the pawn's. A phone can hand its click to the fence line beside the pawn (his report, 2026-12-07).
+            this.skipClick = e.pointerType === "touch";
         } else if (this.pawnPicked() && !cell?.classList.contains("pawn_move")) {
             this.pickPawn(false);
             this.skipClick = true;
@@ -1905,6 +1907,7 @@ class View {
                 this.button.confirm.click();
                 return;
             }
+            this.pickPawn(false);  // a move's dots or a fence, never both
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.horizontalWallShadow(x, true);
@@ -1923,6 +1926,7 @@ class View {
                 this.button.confirm.click();
                 return;
             }
+            this.pickPawn(false);
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.verticalWallShadow(x, true);

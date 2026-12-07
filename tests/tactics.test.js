@@ -343,11 +343,175 @@ test("tactics rating: first tries only, estimates labelled by win length, stored
     assert.equal(T.puzzleRating(puzzles[0]), 1200);
     assert.ok(T.puzzleRating({winIn: 8}) > T.puzzleRating({winIn: 4}));
     assert.ok(T.puzzleRating({line: new Array(21)}) > 1200);
-    const win = {puzzle: "a", firstTry: true}, miss = {puzzle: "a", firstTry: false};
-    assert.equal(T.playerRating([], puzzles), 1200);
-    assert.equal(T.playerRating([win], puzzles), 1216);
-    assert.equal(T.playerRating([miss], puzzles), 1184);
-    assert.equal(T.playerRating([miss, win], puzzles), 1184);
-    assert.equal(T.playerRating([{puzzle: "gone", firstTry: true}], puzzles), 1200);
-    assert.equal(T.playerRating([{puzzle: "gone", firstTry: true, pr: 1200}], puzzles), 1216);
+    assert.equal(T.puzzleRating({winIn: 5, rating: 1550}), 1550);
+    const player = list => T.replayRatings(list, puzzles).player;
+    const win = {puzzle: "a", firstTry: true, time: "2026-01-01"}, miss = {puzzle: "a", firstTry: false, time: "2026-01-02"};
+    assert.equal(player([]), 1200);
+    assert.equal(player([win]), 1216);
+    assert.equal(player([miss]), 1184);
+    // The earliest try counts, whatever order two devices' logs were stored in.
+    assert.equal(player([miss, win]), 1216);
+    // A removed puzzle still counts: against its stored rating, else 1200.
+    assert.equal(player([{puzzle: "gone", firstTry: true}]), 1216);
+    assert.ok(player([{puzzle: "gone", firstTry: true, pr: 1600}]) > 1216);
+});
+
+test("tactics rating: the puzzle moves opposite to the player, more for an upset, and retries move neither", () => {
+    const T = require("../src/js/tactics.js");
+    const hard = {id: "hard", rating: 1600}, easy = {id: "easy", rating: 800};
+    const tried = (puzzle, firstTry, time = "2026-01-01") => ({puzzle, firstTry, time});
+    for (const [puzzle, solved] of [[hard, true], [hard, false], [easy, true], [easy, false]]) {
+        const r = T.replayRatings([tried(puzzle.id, solved)], [hard, easy]);
+        assert.equal(r.player - 1200, puzzle.rating - r.puzzle(puzzle));
+        assert.equal(r.player > 1200, solved);
+    }
+    const gain = puzzle => T.replayRatings([tried(puzzle.id, true)], [hard, easy]).player - 1200;
+    assert.ok(gain(hard) > gain(easy));
+    const once = T.replayRatings([tried("hard", true)], [hard]);
+    const retried = T.replayRatings([tried("hard", true), tried("hard", false, "2026-01-02")], [hard]);
+    assert.equal(retried.player, once.player);
+    assert.equal(retried.puzzle(hard), once.puzzle(hard));
+    // An open attempt (no time yet) is the newest one.
+    assert.equal(T.replayRatings([tried("hard", true), {puzzle: "easy", firstTry: false}], [hard, easy]).last.puzzle, "easy");
+});
+
+test("tactics rating: a miss from 1.0.19 or earlier moves the player but not the puzzle", () => {
+    const T = require("../src/js/tactics.js");
+    const p = {id: "a", rating: 1200};
+    const replay = (firstTry, app) => T.replayRatings([{puzzle: "a", firstTry, app, time: "2026-01-01"}], [p]);
+    for (const app of ["1.0.17", "1.0.19"]) {
+        assert.equal(replay(false, app).player, 1184);
+        assert.equal(replay(false, app).puzzle(p), 1200);
+        assert.equal(replay(true, app).puzzle(p), 1184);
+    }
+    for (const app of ["1.0.20", "1.0.100", "1.1.0"]) assert.equal(replay(false, app).puzzle(p), 1216);
+    // A later retry on a new version does not move it either.
+    const retried = T.replayRatings([{puzzle: "a", firstTry: false, app: "1.0.19", time: "1"},
+        {puzzle: "a", firstTry: false, app: "1.0.20", time: "2"}], [p]);
+    assert.equal(retried.puzzle(p), 1200);
+});
+
+test("tactics picker: untried puzzles closest to the player's rating, then misses and oldest", () => {
+    const T = require("../src/js/tactics.js");
+    const set = [800, 1190, 1210, 1500].map(rating => ({id: "r" + rating, rating}));
+    const progress = (extra = {}) => ({results: {}, attempts: [], ...extra});
+    const pick = (p, current, random = () => 0) => T.pickPuzzle(set, p, current, random).id;
+    // Near ties are chosen at random.
+    assert.equal(pick(progress()), "r1190");
+    assert.equal(pick(progress(), null, () => 0.99), "r1210");
+    // Tried puzzles, including ones from before the log, are left out.
+    const tried = (id, solved, time) => ({puzzle: id, solved, firstTry: solved, wrongMoves: [], time});
+    assert.equal(pick(progress({results: {r1190: "solved"}, attempts: [tried("r1210", true, "1")]})), "r1500");
+    // All tried: a miss first, then the longest unseen.
+    const all = [tried("r800", true, "3"), tried("r1190", true, "2"), tried("r1210", true, "1"), tried("r1500", false, "4")];
+    assert.equal(pick(progress({attempts: all})), "r1500");
+    assert.equal(pick(progress({attempts: all}), "r1500"), "r1210");
+    // A swapped puzzle set starts untried, whatever the old log holds.
+    assert.equal(T.pickPuzzle([{id: "new", forcedMoves: 3}], progress({attempts: all})).id, "new");
+});
+
+test("tactics picker: a used-up Labs set from 1.0.19 still leaves untried puzzles, and a full set gives a revisit", () => {
+    const T = require("../src/js/tactics.js");
+    // His state on 2026-12-07: all ten 1.0.19 Labs puzzles tried, seven of them still in the 44-puzzle set.
+    const old = Array.from({length: 10}, (_, i) => "old" + i);
+    const set = [...old.slice(0, 7), ...Array.from({length: 37}, (_, i) => "new" + i)].map(id => ({id, forcedMoves: 3}));
+    const attempts = old.map((id, i) => ({puzzle: id, solved: true, firstTry: true, wrongMoves: [], time: String(i)}));
+    const results = Object.fromEntries(old.map(id => [id, "solved"]));
+    for (let i = 0; i < 20; i++) {
+        const next = T.pickPuzzle(set, {results, attempts}, "old6", Math.random);
+        assert.ok(!T.isTried({results, attempts}, next.id), next.id + " was tried");
+    }
+    // With every puzzle tried, including one solved before the tries log, the picker still returns a puzzle.
+    const full = set.slice(0, 3);
+    const all = {results: {old0: "solved", old1: "solved", old2: "solved"}, attempts: attempts.slice(1, 3)};
+    assert.ok(full.some(p => p.id === T.pickPuzzle(full, all, "old2").id));
+});
+
+test("tactics: only a solve or a viewed answer lets the player move on", () => {
+    const T = require("../src/js/tactics.js");
+    const done = result => T.isDone({results: {a: result}}, "a");
+    assert.deepEqual([undefined, "revealed", "seen", "solved"].map(done), [false, false, true, true]);
+    // Two of the solver's moves from the missed one, or the whole line when it is shorter.
+    const line = length => ({line: Array(length)});
+    assert.deepEqual([T.seenPly(line(25)), T.seenPly(line(25), 4), T.seenPly(line(1))], [3, 7, 1]);
+});
+
+test("tactics page: Next and Daily open a puzzle unsolved and keep the tries log", () => {
+    const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/js/tactics-page.js"), "utf8");
+    assert.match(source, /daily\.onclick = \(\) => this\.pickFresh\(/);
+    assert.match(source, /this\.pickFresh\(next\);/);
+    const body = source.match(/pickFresh\(puzzle\) \{([\s\S]*?)\r?\n    \}/)[1];
+    const page = {progress: {results: {a: "solved", b: "solved"}, attempts: [{puzzle: "a"}]}, pick() {}};
+    new Function("puzzle", body).call(page, {id: "a"});
+    assert.deepEqual(page.progress, {results: {b: "solved"}, attempts: [{puzzle: "a"}]});
+});
+
+test("tactics puzzle links: the id is read back, and ids are unique across both sets", () => {
+    const T = require("../src/js/tactics.js");
+    const ids = [...require("../src/data/puzzles.json"), ...require("../src/data/puzzles-multi.json")].map(p => p.id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const id of ids) assert.equal(T.linkedId("#puzzle=" + id), id);
+    assert.equal(T.linkedId("#puzzle=" + encodeURIComponent(ids[0])), ids[0]);
+    assert.deepEqual(["", "#game=9qmm", "#puzzle=", "#puzzle=%"].map(T.linkedId), [null, null, null, null]);
+});
+
+test("tactics page: a reload of a done puzzle starts it unsolved", () => {
+    const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/js/tactics-page.js"), "utf8");
+    assert.match(source, /id === this\.progress\.current && !QTactics\.isDone\(this\.progress, id\)/);
+});
+
+test("puzzle votes: kept on a try, changeable, newest wins, ratings untouched, and listed per puzzle", () => {
+    const T = require("../src/js/tactics.js");
+    const {votes, split, PRAISED} = require("../harness/puzzle-votes.js");
+    const make = (puzzle, time) => T.makeAttempt({puzzle, solved: true, ms: 1000, time});
+    const log = [make("p1", "2026-12-07T10:00:00.000Z"), make("p1", "2026-12-07T11:00:00.000Z")];
+    const before = T.replayRatings(log).player;
+    const stale = structuredClone(log);
+    const at = minute => new Date(`2026-12-07T12:0${minute}:00.000Z`);
+
+    assert.equal(T.setVote(log, "never-tried", "good", at(0)), false);
+    assert.equal(T.setVote(log, "p1", "good", at(1)), true);
+    assert.equal(T.puzzleVote(log, "p1"), "good");
+    T.setVote(log, "p1", "bad", at(2));
+    assert.equal(T.puzzleVote(log, "p1"), "bad");
+    // An older stored copy of the same tries (another tab, a save link) must not erase the vote, in either order.
+    assert.equal(T.puzzleVote(T.mergeAttempts(stale, log), "p1"), "bad");
+    assert.equal(T.puzzleVote(T.mergeAttempts(log, stale), "p1"), "bad");
+    assert.equal(T.mergeAttempts(stale, log).length, 2);
+    assert.equal(T.replayRatings(log).player, before);
+
+    const guest = "g".repeat(20);
+    const read = () => votes(T.backupRecords(log, {guest, seq: 1}), [], []);
+    const [row] = read();
+    assert.deepEqual([row.player, row.puzzle, row.vote, row.outcome, row.seconds, row.playerRating],
+        ["gggggggg", "p1", "bad", "first try", 1, 1200]);
+    assert.equal(row.when, at(2).toISOString());
+    T.setVote(log, "p1", "bad", at(3));  // the same tap again takes it back
+    assert.equal(T.puzzleVote(log, "p1"), null);
+    assert.equal(read()[0].vote, null);
+
+    // Shown with no tap is a row; never shown is not. A solve after seeing the answer still counts as a miss.
+    log.push(T.makeAttempt({puzzle: "p2", solved: false, usedHint: true, ms: 4000, time: "2026-12-07T13:00:00.000Z"}));
+    log.push(T.makeAttempt({puzzle: "p3", solved: true, ms: 1000, time: "2026-12-07T13:01:00.000Z"}));
+    assert.equal(T.markAsked(log, "p2", at(4)), true);
+    assert.equal(T.markAsked(log, "p2", at(5)), false);
+    assert.equal(T.mergeAttempts(stale, log).find(a => a.puzzle === "p2").asked, at(4).toISOString());
+    assert.deepEqual(read().map(r => [r.puzzle, r.vote, r.outcome]), [["p1", null, "first try"], ["p2", null, "missed"]]);
+    T.setVote(log, "p2", "good", at(6));
+    assert.deepEqual(split(read()), {solved: {good: 0, bad: 0, none: 1}, missed: {good: 1, bad: 0, none: 0}});
+
+    assert.deepEqual(votes([]).map(r => [r.puzzle, r.vote, r.outcome]).sort(),
+        PRAISED.map(id => [id, "good", "missed"]).sort());
+    const ids = new Set([...require("../src/data/puzzles.json"), ...require("../src/data/puzzles-multi.json")].map(p => p.id));
+    for (const id of PRAISED) assert.ok(ids.has(id), id);
+});
+
+test("hardest puzzles count wrong moves until a solve or a give up", () => {
+    const {fails} = require("../harness/puzzle-votes.js");
+    const t = (puzzle, minute, more) => ({puzzle, time: `2026-12-07T10:0${minute}:00.000Z`, ms: 1, solved: false, wrongMoves: [], ...more});
+    const rows = fails([{guest: "a", attempts: [
+        t("easy", 1, {wrongMoves: ["e2"]}), t("easy", 2, {solved: true}), t("easy", 3, {wrongMoves: ["e3", "e4"]}),
+        t("hard", 4, {wrongMoves: ["a1", "a2", "a3"], usedHint: true})]}]);
+    assert.deepEqual(rows, [{puzzle: "hard", players: 1, wrong: 3, solved: 0, gaveUp: 1},
+        {puzzle: "easy", players: 1, wrong: 1, solved: 1, gaveUp: 0}]);
 });

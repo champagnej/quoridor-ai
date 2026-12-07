@@ -452,14 +452,17 @@
             <p id="tactics_status" role="status"></p>
             <div id="tactics_line" aria-label="Winning line" hidden>
                 <button type="button" class="secondary_button" id="tactics_back" aria-label="Previous move">&lsaquo;</button>
-                <span id="tactics_step" aria-live="polite"></span>
                 <button type="button" class="secondary_button" id="tactics_forward" aria-label="Next move">&rsaquo;</button>
+                <span id="tactics_step" aria-live="polite"></span>
+                <span id="tactics_vote" role="group" aria-label="Rate this puzzle" hidden>
+                    <button type="button" value="good" aria-label="Good puzzle" title="Good puzzle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h4v9H3zM7 11l4-7c1.6 0 2.5 1.1 2.2 2.6L12.5 10H19c1.3 0 2.1 1.1 1.8 2.3l-1.6 6.4c-.2.8-1 1.3-1.8 1.3H7"/></svg></button>
+                    <button type="button" value="bad" aria-label="Bad puzzle" title="Bad puzzle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" d="M3 11h4v9H3zM7 11l4-7c1.6 0 2.5 1.1 2.2 2.6L12.5 10H19c1.3 0 2.1 1.1 1.8 2.3l-1.6 6.4c-.2.8-1 1.3-1.8 1.3H7"/></svg></button>
+                </span>
             </div>
             <div class="tactics_actions">
                 <button type="button" class="primary_button" id="tactics_next">Next puzzle</button>
-                <button type="button" class="secondary_button" id="tactics_daily">Daily puzzle</button>
+                <button type="button" class="secondary_button" id="tactics_daily">Daily</button>
                 <button type="button" class="secondary_button" id="tactics_retry">Retry</button>
-                <button type="button" class="text_button" id="tactics_answer">Show answer</button>
                 <button type="button" class="text_button" id="tactics_analyze">Analyze</button>
             </div>
             <div id="tactics_results" class="small" hidden>
@@ -471,6 +474,7 @@
         <section id="analysis_panel" aria-label="Game analysis" hidden>
             <div class="analysis_header">
                 <strong id="analysis_ply"></strong>
+                <button type="button" class="back_button" id="analysis_back" hidden></button>
                 <button type="button" class="text_button" id="analysis_copy_link">Copy link</button>
                 <!-- One game as a file (his ask, 2026-12-05: "make it easy to export game by game"). -->
                 <button type="button" class="text_button" id="analysis_export">Export game</button>

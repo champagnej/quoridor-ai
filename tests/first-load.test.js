@@ -481,7 +481,7 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
         assert.equal(setup.goalHidden, false);
         assert.equal(setup.goal, "Black to move, reach the top");
         assert.match(setup.detail, /Win in 8/);
-        assert.equal(setup.analyzeHidden, false);
+        assert.equal(setup.analyzeHidden, true, "no Analyze before solving or giving up");
         assert.deepEqual(setup.strips, ["White", "Black"]);
         assert.equal(setup.goalRow0IsBlack, true);
         assert.ok(setup.r0 < setup.p0 && setup.p0 < setup.p1, "Black starts below White and heads up to row 0");
@@ -492,12 +492,12 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
         await b.evaluate('document.getElementById("tactics_analyze").click()');
         assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("analyzing")'), true);
         assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("tactics")'), false);
-        assert.equal(await b.evaluate('document.getElementById("analysis_exit").textContent'), "Back to tactics");
-        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 0 / 0");
+        assert.equal(await b.evaluate('document.getElementById("analysis_exit").textContent'), "Back to puzzle");
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 0 / 15");
         assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".player_panel:not([hidden]) .player_name")].map(el => el.textContent)'),
             ["White", "Black"]);
         await b.evaluate(`controller.view.analysis.play(controller.view.tactics.oriented.move)`);
-        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Side line · ply 1");
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 1 / 15");
         for (let i = 0; i < 100 && !await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")'); i++) await sleep(100);
         assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /Black win chance \d+%/);
         await b.evaluate('document.getElementById("analysis_exit").click()');
@@ -526,8 +526,8 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
 
         // Open Analysis after solving at ply 3: moves played so far carry over and rail Tactics returns.
         await b.evaluate('document.getElementById("tactics_analyze").click()');
-        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 3 / 3");
-        assert.equal(await b.evaluate('document.querySelectorAll("#analysis_moves button").length'), 3);
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 3 / 15");
+        assert.equal(await b.evaluate('document.querySelectorAll("#analysis_moves button").length'), 15);
         for (let i = 0; i < 100 && !await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")'); i++) await sleep(100);
         assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /Black win chance \d+%/);
         await b.evaluate('document.querySelector(\'[data-go="tactics"]\').click()');
@@ -590,13 +590,13 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
         // Fresh visit: no attempts yet, so the results row stays hidden.
         assert.equal(await b.evaluate('document.getElementById("tactics_results").hidden'), true);
 
-        // 1) Wrong move, Retry, then solve.
+        // 1) Wrong move, then solve.
         await b.evaluate(`(() => {
             const t = controller.view.tactics;
             t.pick(t.puzzles.find(p => p.id === "small-5x5-6752:5"));
             const wrong = t.oriented.refutes[0][0];
             t.play(wrong);
-            document.getElementById("tactics_retry").click();
+            // No Retry tap: a wrong move leaves the board open.
             t.play(t.oriented.move);
         })()`);
         const afterFirst = await b.evaluate(`(() => {
@@ -625,11 +625,12 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
             t.play(t.oriented.move);
         })()`);
 
-        // 3) Click Show answer (usedHint = true, solved = false).
+        // 3) Click Give up (usedHint = true, solved = false).
         await b.evaluate(`(() => {
             const t = controller.view.tactics;
             t.pick(t.puzzles.find(p => p.id === "selfplay-9x9-20155:43"));
-            document.getElementById("tactics_answer").click();
+            t.pickedAt = 0;  // past the double-tap guard
+            document.getElementById("tactics_next").click();
         })()`);
 
         // 4) Clean first-try solve.
@@ -719,6 +720,115 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
         assert.equal(await b.evaluate("window.pageError"), undefined);
     } finally {
         if (b) await b.close();
+        server.close();
+    }
+});
+
+test("Tactics puzzle links open unsolved, log nothing, keep Labs off, and never strand the player",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await load(b, base);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close").click()`);
+        const until = async expr => {
+            for (let i = 0; i < 50; i++) {
+                if (await b.evaluate(expr).catch(() => false)) return;
+                await sleep(100);
+            }
+            assert.fail("Timed out: " + expr);
+        };
+        const on = id => until(`controller.view.tactics.puzzle?.id === "${id}"`);
+        const follow = async id => {
+            await b.evaluate(`location.hash = "puzzle=${id}"`);
+            await on(id);
+        };
+        const STATE = `(() => {
+            const t = controller.view.tactics, next = document.getElementById("tactics_next");
+            return {result: t.result, button: next.textContent, enabled: !next.disabled,
+                log: t.progress.attempts.length, rating: QTactics.replayRatings(t.progress.attempts, t.puzzles).player};
+        })()`;
+        const [a, c] = ["small-5x5-6752:5", "small-5x5-5194:5"];
+
+        await follow(a);
+        await b.evaluate(`controller.view.tactics.play(controller.view.tactics.oriented.move)`);
+        const solved = await b.evaluate(STATE);
+        assert.equal(solved.button, "Next puzzle");
+        assert.equal(await b.evaluate("location.search"), "");
+
+        // A reload keeps the puzzle as it was, with the way on.
+        await load(b, base + "#puzzle=" + a);
+        await on(a);
+        assert.deepEqual(await b.evaluate(STATE), solved);
+
+        // The link to a solved puzzle, followed from another one, opens it unsolved and logs nothing.
+        await follow(c);
+        await follow(a);
+        assert.deepEqual(await b.evaluate(STATE), {...solved, result: "ready", button: "Give up"});
+
+        // A link followed from Analysis opens when the page comes back to Tactics.
+        await b.evaluate(`document.getElementById("tactics_analyze").click(); location.hash = "puzzle=${c}"`);
+        await on(c);
+
+        // A puzzle from the Labs set opens without turning Labs on, and does not block remembering later ones.
+        const multi = require("../src/data/puzzles-multi.json")[0].id;
+        await follow(multi);
+        assert.equal(await b.evaluate('localStorage.getItem("quoridorLabs")'), null);
+        assert.equal(await b.evaluate("location.search"), "");
+        await b.evaluate("delete controller.view.tactics.progress.owed");
+        await follow(a);
+        assert.equal(await b.evaluate("controller.view.tactics.progress.owed"), undefined);
+        await follow(c);
+        assert.equal(await b.evaluate("controller.view.tactics.progress.owed"), a);
+
+        // Labs on in this browser: the copied link still carries no labs flag.
+        await load(b, base + "?labs=1#puzzle=" + a);
+        await on(a);
+        assert.equal(await b.evaluate("location.search"), "");
+        assert.equal(await b.evaluate("window.pageError"), undefined);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
+
+test("the pawn's move dots and a fence preview never show together", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve(), b = await browser();
+    try {
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, "http://127.0.0.1:" + server.address().port + "/");
+        await b.evaluate('localStorage.setItem("quoridorShareGames", "0"); document.querySelector(\'.rail [data-go="tactics"]\').click()');
+        for (let i = 0; i < 50 && !await b.evaluate('!!controller.view.tactics.accepting'); i++) await sleep(100);
+        const got = await b.evaluate(`(() => {
+            const v = controller.view, board = v.htmlBoardTable;
+            v.pointerType = "touch";
+            v.confirmMovesSetting.checked = true;
+            v.setUIForTouchDevice();
+            // The first puzzle is a random pick, and some leave no fence to place.
+            v.tactics.pickFresh(v.tactics.puzzles.find(p => p.position.left.every(n => n > 0)));
+            const pawnCell = () => v.htmlPawns[v.game.pawnIndexOfTurn].parentElement;
+            const slot = () => [...board.querySelectorAll("td")].find(td => td.onclick && (td.parentElement.rowIndex % 2 || td.cellIndex % 2));
+            const press = el => el.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, button: 0, pointerType: "touch"}));
+            const state = () => [v.pawnPicked(), board.querySelectorAll(".horizontal_wall.shadow, .vertical_wall.shadow").length > 0];
+            // One tap whose press lands on the pawn and whose click lands on a fence line.
+            press(pawnCell()); slot().click(); window.dispatchEvent(new PointerEvent("pointerup"));
+            const oneTap = state();
+            // A fence shown by other means while the pawn is picked puts the pawn down.
+            v.skipClick = false; slot().click();
+            const fence = state();
+            press(pawnCell()); window.dispatchEvent(new PointerEvent("pointerup"));
+            return {oneTap, fence, pawn: state()};
+        })()`);
+        assert.deepEqual(got.oneTap, [true, false]);
+        assert.deepEqual(got.fence, [false, true]);
+        assert.deepEqual(got.pawn, [true, false]);
+    } finally {
+        await b.close();
         server.close();
     }
 });
