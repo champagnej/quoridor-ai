@@ -357,7 +357,16 @@ other side), `tree.js` (visits and prior of one reply inside the bot's tree).
 - The 2-steps-per-turn rate (`sealRaceRate`) is a guess from o6fm (32 steps from 16 fences). Tune it on the matrix.
 - Box edges that no legal fence can close (his one-square door, problem 14) still count as closeable.
 - Then the bigger goal: his test set of maps across 7×7-19×19 (asked him to name 5-8 maps and a pass bar).
-
+18. **Escape 8×8: the pocket (his g1l0 win by 6, 12/7, bot 1.0.8, record in `results/escape-g1l0.json`).** His ha7 at
+   move 20 left his pawn a 4-step walk out that no fence anywhere could touch, with the bot 5 steps out and to move.
+   That is exact (a small search over every fence and walk). The pocket was one fence (ha7 or ha6) away from move 11,
+   and he waited while fencing the bot's exits. The bot read 55% at move 9, but from there the same bot at 16,000
+   searches won for his side 17 of 17 (9 after vb6, 8 after va6). Move 7 looks like the turn: after hb5 the bot's side
+   won 5 of 24, after vb6 10 of 24, and 256k and 1M searches pick vb6. va7, the one fence at moves 13-19 that denied
+   the pocket, did not save it (0 of 10 at move 13). The move list is complete on 8×8, so no fence was missing. The leaf
+   gives the pocket threat only `sealK` x the fence difference (1-3 steps). Raising `sealK` to 3 or turning
+   `sealRace` on for 64 cells still read about 50% at move 9. Idea, untested: detect "one fence from a route nobody
+   can touch" in the leaf and score the position as runner against fencer.
 
 ## 8. Files
 
