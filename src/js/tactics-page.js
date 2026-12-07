@@ -17,6 +17,9 @@ class TacticsPage {
         this.retry = document.getElementById("tactics_retry");
         this.analyze = document.getElementById("tactics_analyze");
         this.line = document.getElementById("tactics_line");
+        this.votes = document.getElementById("tactics_vote");
+        this.voteButtons = [...this.votes.querySelectorAll("button")];
+        for (const button of this.voteButtons) button.onclick = () => this.vote(button.value);
         this.back = document.getElementById("tactics_back");
         this.forward = document.getElementById("tactics_forward");
         this.step = document.getElementById("tactics_step");
@@ -96,6 +99,25 @@ class TacticsPage {
         this.renderResults();
         this.view.controller?.recorder?.backupTactics();
         return record;
+    }
+
+    vote(value) {
+        if (!QTactics.setVote(this.progress.attempts, this.puzzle.id, value)) return;
+        this.save();
+        this.renderVote();
+        this.view.controller?.recorder?.backupTactics();
+    }
+
+    // Offered once the puzzle is solved or its answer seen. Never required.
+    renderVote() {
+        const id = this.puzzle.id;
+        this.votes.hidden = !QTactics.isDone(this.progress, id) || !this.progress.attempts.some(a => a.puzzle === id);
+        if (!this.votes.hidden && QTactics.markAsked(this.progress.attempts, id)) {
+            this.save();
+            this.view.controller?.recorder?.backupTactics();
+        }
+        const vote = QTactics.puzzleVote(this.progress.attempts, id);
+        for (const button of this.voteButtons) button.setAttribute("aria-pressed", String(button.value === vote));
     }
 
     abandonAttempt() {
@@ -476,6 +498,7 @@ class TacticsPage {
         this.back.disabled = ply === 0;
         this.forward.disabled = ply === puzzle.line.length;
         this.step.textContent = QTactics.stepText(puzzle, ply, QAnalysis.notation);
+        this.renderVote();
         this.renderResults();
     }
 }

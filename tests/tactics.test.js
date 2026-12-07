@@ -459,3 +459,49 @@ test("tactics page: a reload of a done puzzle starts it unsolved", () => {
     const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/js/tactics-page.js"), "utf8");
     assert.match(source, /id === this\.progress\.current && !QTactics\.isDone\(this\.progress, id\)/);
 });
+
+test("puzzle votes: kept on a try, changeable, newest wins, ratings untouched, and listed per puzzle", () => {
+    const T = require("../src/js/tactics.js");
+    const {votes, split, PRAISED} = require("../harness/puzzle-votes.js");
+    const make = (puzzle, time) => T.makeAttempt({puzzle, solved: true, ms: 1000, time});
+    const log = [make("p1", "2026-12-07T10:00:00.000Z"), make("p1", "2026-12-07T11:00:00.000Z")];
+    const before = T.replayRatings(log).player;
+    const stale = structuredClone(log);
+    const at = minute => new Date(`2026-12-07T12:0${minute}:00.000Z`);
+
+    assert.equal(T.setVote(log, "never-tried", "good", at(0)), false);
+    assert.equal(T.setVote(log, "p1", "good", at(1)), true);
+    assert.equal(T.puzzleVote(log, "p1"), "good");
+    T.setVote(log, "p1", "bad", at(2));
+    assert.equal(T.puzzleVote(log, "p1"), "bad");
+    // An older stored copy of the same tries (another tab, a save link) must not erase the vote, in either order.
+    assert.equal(T.puzzleVote(T.mergeAttempts(stale, log), "p1"), "bad");
+    assert.equal(T.puzzleVote(T.mergeAttempts(log, stale), "p1"), "bad");
+    assert.equal(T.mergeAttempts(stale, log).length, 2);
+    assert.equal(T.replayRatings(log).player, before);
+
+    const guest = "g".repeat(20);
+    const read = () => votes(T.backupRecords(log, {guest, seq: 1}), [], []);
+    const [row] = read();
+    assert.deepEqual([row.player, row.puzzle, row.vote, row.outcome, row.seconds, row.playerRating],
+        ["gggggggg", "p1", "bad", "first try", 1, 1200]);
+    assert.equal(row.when, at(2).toISOString());
+    T.setVote(log, "p1", "bad", at(3));  // the same tap again takes it back
+    assert.equal(T.puzzleVote(log, "p1"), null);
+    assert.equal(read()[0].vote, null);
+
+    // Shown with no tap is a row; never shown is not. A solve after seeing the answer still counts as a miss.
+    log.push(T.makeAttempt({puzzle: "p2", solved: false, usedHint: true, ms: 4000, time: "2026-12-07T13:00:00.000Z"}));
+    log.push(T.makeAttempt({puzzle: "p3", solved: true, ms: 1000, time: "2026-12-07T13:01:00.000Z"}));
+    assert.equal(T.markAsked(log, "p2", at(4)), true);
+    assert.equal(T.markAsked(log, "p2", at(5)), false);
+    assert.equal(T.mergeAttempts(stale, log).find(a => a.puzzle === "p2").asked, at(4).toISOString());
+    assert.deepEqual(read().map(r => [r.puzzle, r.vote, r.outcome]), [["p1", null, "first try"], ["p2", null, "missed"]]);
+    T.setVote(log, "p2", "good", at(6));
+    assert.deepEqual(split(read()), {solved: {good: 0, bad: 0, none: 1}, missed: {good: 1, bad: 0, none: 0}});
+
+    assert.deepEqual(votes([]).map(r => [r.puzzle, r.vote, r.outcome]).sort(),
+        PRAISED.map(id => [id, "good", "missed"]).sort());
+    const ids = new Set([...require("../src/data/puzzles.json"), ...require("../src/data/puzzles-multi.json")].map(p => p.id));
+    for (const id of PRAISED) assert.ok(ids.has(id), id);
+});

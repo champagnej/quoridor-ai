@@ -1312,8 +1312,14 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #tactics_next:disabled { opacity: 0.35; }
 #tactics_detail { color: var(--muted); }
 .tactics_actions, #tactics_line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-#tactics_line { margin-bottom: 8px; }
+#tactics_line { flex-wrap: nowrap; margin-bottom: 8px; }
 #tactics_step { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+/* The good/bad vote sits at the end of the answer's row, so it adds no height. */
+#tactics_vote { display: flex; margin-left: auto; }
+#tactics_vote button { width: 34px; height: 34px; padding: 7px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#tactics_vote svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+#tactics_vote button[aria-pressed="true"] { color: var(--text); }
+#tactics_vote button[aria-pressed="true"] svg { fill: currentColor; }
 #tactics_results {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
     margin-top: 8px; color: var(--muted); font-variant-numeric: tabular-nums;

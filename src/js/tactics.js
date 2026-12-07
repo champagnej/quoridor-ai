@@ -168,15 +168,51 @@
     }
 
     function mergeAttempts(existing = [], incoming = []) {
-        const out = [], seen = new Set();
+        const out = [], seen = new Map();
         for (const a of [...existing, ...incoming]) {
             if (!a || typeof a.puzzle !== "string" || typeof a.time !== "string") continue;
             const key = attemptKey(a);
-            if (seen.has(key)) continue;
-            seen.add(key);
+            if (seen.has(key)) {
+                // Two copies of one try differ only by the vote fields: the newest vote and the first showing win.
+                const i = seen.get(key);
+                if (String(a.voteAt || "") > String(out[i].voteAt || "")) out[i] = {...out[i], vote: a.vote, voteAt: a.voteAt};
+                if (a.asked && !(out[i].asked <= a.asked)) out[i] = {...out[i], asked: a.asked};
+                continue;
+            }
+            seen.set(key, out.length);
             out.push(a);
         }
         return out.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    }
+
+    // A good/bad vote on a puzzle is stored on one of its tries, so the tries backup carries it. The newest tap wins
+    // across retries, tabs and devices, and null is a vote taken back.
+    function puzzleVote(attempts, id) {
+        let newest = null;
+        for (const a of attempts) if (a?.puzzle === id && a.voteAt && !(newest?.voteAt > a.voteAt)) newest = a;
+        return newest?.vote ?? null;
+    }
+
+    const lastTry = (attempts, id) => attempts.reduce((last, a) =>
+        a?.puzzle === id && (!last || String(a.time) >= String(last.time)) ? a : last, null);
+
+    // `asked` marks that the vote buttons were shown, so "saw them, no tap" differs from "never saw them".
+    // Returns true the first time.
+    function markAsked(attempts, id, now = new Date()) {
+        const last = lastTry(attempts, id);
+        if (!last || attempts.some(a => a?.puzzle === id && a.asked)) return false;
+        last.asked = now.toISOString();
+        return true;
+    }
+
+    // Tapping the current vote again takes it back. A puzzle with no logged try has nowhere to keep a vote.
+    function setVote(attempts, id, vote, now = new Date()) {
+        const last = lastTry(attempts, id);
+        if (!last) return false;
+        markAsked(attempts, id, now);
+        last.vote = puzzleVote(attempts, id) === vote ? null : vote;
+        last.voteAt = now.toISOString();
+        return true;
     }
 
     function summarizeAttempts(attempts = []) {
@@ -353,7 +389,7 @@
         orient,
         pickPuzzle,
         puzzleRating,
-        recordAttempt,
+        recordAttempt, puzzleVote, markAsked, setVote,
         replayRatings,
         seenPly,
         restore,

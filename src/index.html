@@ -454,6 +454,10 @@
                 <button type="button" class="secondary_button" id="tactics_back" aria-label="Previous move">&lsaquo;</button>
                 <span id="tactics_step" aria-live="polite"></span>
                 <button type="button" class="secondary_button" id="tactics_forward" aria-label="Next move">&rsaquo;</button>
+                <span id="tactics_vote" role="group" aria-label="Rate this puzzle" hidden>
+                    <button type="button" value="good" aria-label="Good puzzle" title="Good puzzle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h4v9H3zM7 11l4-7c1.6 0 2.5 1.1 2.2 2.6L12.5 10H19c1.3 0 2.1 1.1 1.8 2.3l-1.6 6.4c-.2.8-1 1.3-1.8 1.3H7"/></svg></button>
+                    <button type="button" value="bad" aria-label="Bad puzzle" title="Bad puzzle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(180 12 12)" d="M3 11h4v9H3zM7 11l4-7c1.6 0 2.5 1.1 2.2 2.6L12.5 10H19c1.3 0 2.1 1.1 1.8 2.3l-1.6 6.4c-.2.8-1 1.3-1.8 1.3H7"/></svg></button>
+                </span>
             </div>
             <div class="tactics_actions">
                 <button type="button" class="primary_button" id="tactics_next">Next puzzle</button>
