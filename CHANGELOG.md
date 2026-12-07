@@ -7,6 +7,12 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.25 (2026-12-07 2:03 PM)
+
+- **Tactics: say if a puzzle was good or bad.** Two thumbs show up once you solve it or see the answer. They are
+  optional, and tapping the same one again takes it back.
+- Your votes are saved with your tries, and your rating does not change.
+
 ## 1.0.24 (2026-12-07 2:00 PM)
 
 - **Tactics: every puzzle has its own link.** Copy the address bar to share the puzzle on screen. It opens unsolved,
