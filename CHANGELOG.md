@@ -7,6 +7,16 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.22 (2026-12-07 12:56 PM)
+
+- **Winning lines play the strongest moves for both sides.** The winner takes the fastest win and the other side
+  holds out longest, in Tactics and in Analysis when the position is small enough to solve. Four small puzzles turned
+  out to be win in 5, not 6.
+- **Puzzles match your level.** Opening Tactics or tapping Next gives a puzzle you have not tried, near your rating.
+  Tactics no longer opens on the Daily puzzle, and its button still works.
+- **See the answer before moving on.** Next unlocks when you solve the puzzle, or after Show answer and two taps
+  of the arrow.
+
 ## 1.0.21 (2026-12-07)
 
 - **Labs: 44 multi-move tactics.** Up from 10. Three of the first set had more than 20 fences between the board and
