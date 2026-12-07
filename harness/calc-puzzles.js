@@ -364,6 +364,8 @@ function build() {
     };
     const family = new Map();
     const unique = all.sort(rank).filter(p => {
+        // The favorite itself is the model, not a new puzzle: he has already solved it.
+        if (p.id === "calc-small-5x5-5847:5") return false;
         if (seen.has(shape(p, false)) || seen.has(shape(p, true))) return false;
         const name = p.source.family || p.id;
         if ((family.get(name) || 0) >= 3) return false;
