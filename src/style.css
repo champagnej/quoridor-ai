@@ -1312,11 +1312,21 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
 #tactics_next:disabled { opacity: 0.35; }
 #tactics_detail { color: var(--muted); }
 .tactics_actions, #tactics_line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-#tactics_line { flex-wrap: nowrap; margin-bottom: 8px; }
-#tactics_step { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+/* A fixed height: a longer move name must not nudge the arrows down. */
+#tactics_line { flex-wrap: nowrap; height: 40px; gap: 6px; margin-bottom: 8px; }
+#tactics_step { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#tactics_back, #tactics_forward { flex: none; width: 42px; height: 40px; padding: 0; }
+/* All four buttons on one row, so Analyze is not hidden under the tab bar once a puzzle is done. */
+.tactics_actions { gap: 6px; }
+.tactics_actions .text_button { margin: 0; }
+.tactics_actions button { padding-left: 11px; padding-right: 11px; }
+/* iPhones ignore user-scalable=no, and quick taps on a button zoomed the page. Pinch zoom still works. */
+html, button { touch-action: manipulation; }
+#analysis_back { flex: none; }
+#analysis_back[hidden] { display: none; }
 /* The good/bad vote sits at the end of the answer's row, so it adds no height. */
 #tactics_vote { display: flex; margin-left: auto; }
-#tactics_vote button { width: 34px; height: 34px; padding: 7px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#tactics_vote button { width: 32px; height: 34px; padding: 7px 6px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 #tactics_vote svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 #tactics_vote button[aria-pressed="true"] { color: var(--text); }
 #tactics_vote button[aria-pressed="true"] svg { fill: currentColor; }
@@ -1575,6 +1585,16 @@ body.competitive :is(#undo_button, #redo_button) { display: none; }
     /* A phone's Analysis tab fits all three, so "Analysis complete" goes once the report is there. */
     .analyzing #analysis_panel[data-pane="analysis"] #analysis_progress.done { display: none; }
     .analyzing #analysis_panel[data-pane="analysis"] #analysis_live { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* A short phone window (browser bars) squeezed the board to half width. Keep it usable and let the page scroll. */
+@media (max-width: 599px) and (max-height: 779px), (max-aspect-ratio: 1/1) and (max-height: 779px) {
+    .app.analyzing:has(#analysis_panel) {
+        --board-table-side-length: min(92vw, max(300px, calc(100svh - 440px)));
+        height: auto;
+        min-height: 100svh;
+        grid-template-rows: auto auto auto auto;
+    }
+    .analyzing .an_panes { flex: none; overflow: visible; }
 }
 
 /* ---------- computer ---------- */

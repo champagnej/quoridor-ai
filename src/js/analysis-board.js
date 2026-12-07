@@ -23,6 +23,9 @@ class AnalysisBoard {
         this.live = null;
 
         this.exit.onclick = () => this.close();
+        // The top bar is hidden, so a caller to return to (a Tactics puzzle) gets its own button in the panel.
+        this.backToCaller = document.getElementById("analysis_back");
+        this.backToCaller.onclick = () => this.close();
         // The step dots show only once he picks the pawn to move, by a click or a drag, like lichess and chess.com
         // (his ask, 2026-12-04: "only when you click the player, or click/drag the player").
         this.drag = null;
@@ -227,6 +230,8 @@ class AnalysisBoard {
         this.returnFocus = returnFocus;
         this.onReturn = options.onReturn || null;
         this.exit.textContent = options.backLabel || "Back to play";
+        this.backToCaller.textContent = options.backLabel || "";
+        this.backToCaller.hidden = !this.onReturn;
         const view = this.view;
         this.playLevel = view.gameLevel;
         this.newGameWasOpen = options.newGameWasOpen ?? !view.htmlNewGameBox.classList.contains("hidden");

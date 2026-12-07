@@ -324,11 +324,11 @@ class TacticsPage {
         const puzzle = this.puzzle, ply = this.ply + (replying ? 1 : 0), result = replying ? "ready" : this.result,
             wrongMove = this.wrongMove, attempt = this.attempt;
         const newGameWasOpen = this.newGameWasOpen, resultWasOpen = this.resultWasOpen;
-        const record = QTactics.analysisRecord(this.oriented, ply);
+        const record = QTactics.analysisRecord(this.oriented, this.oriented.line.length);
         this.leaveView();
         this.view.analysis.open(record, this.analyze, {
             ply,
-            backLabel: "Back to tactics",
+            backLabel: "Back to puzzle",
             newGameWasOpen,
             resultWasOpen,
             onReturn: () => this.resume(puzzle, ply, result, wrongMove, attempt, newGameWasOpen, resultWasOpen)
@@ -386,8 +386,7 @@ class TacticsPage {
         if (this.result === "revealed" || !this.attempt) {
             this.startAttempt(this.puzzle.id, this.result === "revealed");
         }
-        // After a wrong move, try that move again rather than the whole line.
-        this.showPosition(this.result === "wrong" ? this.ply : 0, "ready");
+        this.showPosition(0, "ready");
     }
 
     revealAnswer() {
@@ -443,7 +442,8 @@ class TacticsPage {
         clearTimeout(this.replyTimer);
         this.ply = ply;
         this.result = result;
-        this.accepting = result === "ready";
+        // A wrong move leaves the board open, so the next try needs no button.
+        this.accepting = result === "ready" || result === "wrong";
         const puzzle = this.oriented;
         const game = QTactics.restore(puzzle);
         for (const move of puzzle.line.slice(0, ply)) game.doMove(move);
@@ -482,18 +482,20 @@ class TacticsPage {
             ready: moves === 1 ? "Find the only winning move."
                 : ply ? `Good. Find move ${ply / 2 + 1} of ${moves}.` : `Find all ${moves} winning moves.`,
             replying: "Good.",
-            wrong: refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "."
-                : moves === 1 ? "That move loses." : "That lets the win slip.",
+            // Naming the move shows that each new try registered.
+            wrong: result !== "wrong" ? "" : (refuted ? name(refuted[0]) + " looks right, but it loses to " + name(refuted[1]) + "."
+                : name(this.wrongMove) + (moves === 1 ? " loses." : " lets the win slip.")) + " Try again.",
             solved: "Correct. Follow the winning line.",
-            revealed: done ? "Follow the winning line." : "Step ahead with › to move on."
+            revealed: "Follow the winning line."
         }[result];
         this.daily.hidden = isDaily || !done;
         this.next.hidden = false;
         this.next.textContent = done ? "Next puzzle" : "Give up";
         // While the answer is being walked through, or a reply is on its way, there is nothing to tap.
         this.next.disabled = !done && (result === "revealed" || result === "replying");
-        this.retry.hidden = result !== "wrong" && result !== "revealed";
-        this.analyze.hidden = false;
+        this.retry.hidden = result !== "revealed";
+        // No engine help until the puzzle is solved or given up.
+        this.analyze.hidden = !done && result !== "revealed";
         this.line.hidden = !showLine;
         this.back.disabled = ply === 0;
         this.forward.disabled = ply === puzzle.line.length;

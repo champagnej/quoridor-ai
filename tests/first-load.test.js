@@ -480,7 +480,7 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
         assert.equal(setup.goalHidden, false);
         assert.equal(setup.goal, "Black to move, reach the top");
         assert.match(setup.detail, /Win in 8/);
-        assert.equal(setup.analyzeHidden, false);
+        assert.equal(setup.analyzeHidden, true, "no Analyze before solving or giving up");
         assert.deepEqual(setup.strips, ["White", "Black"]);
         assert.equal(setup.goalRow0IsBlack, true);
         assert.ok(setup.r0 < setup.p0 && setup.p0 < setup.p1, "Black starts below White and heads up to row 0");
@@ -491,12 +491,12 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
         await b.evaluate('document.getElementById("tactics_analyze").click()');
         assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("analyzing")'), true);
         assert.equal(await b.evaluate('document.querySelector(".app").classList.contains("tactics")'), false);
-        assert.equal(await b.evaluate('document.getElementById("analysis_exit").textContent'), "Back to tactics");
-        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 0 / 0");
+        assert.equal(await b.evaluate('document.getElementById("analysis_exit").textContent'), "Back to puzzle");
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 0 / 15");
         assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".player_panel:not([hidden]) .player_name")].map(el => el.textContent)'),
             ["White", "Black"]);
         await b.evaluate(`controller.view.analysis.play(controller.view.tactics.oriented.move)`);
-        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Side line · ply 1");
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 1 / 15");
         for (let i = 0; i < 100 && !await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")'); i++) await sleep(100);
         assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /Black win chance \d+%/);
         await b.evaluate('document.getElementById("analysis_exit").click()');
@@ -525,8 +525,8 @@ test("Tactics flips the solver to head up, aligns the step counter, and opens in
 
         // Open Analysis after solving at ply 3: moves played so far carry over and rail Tactics returns.
         await b.evaluate('document.getElementById("tactics_analyze").click()');
-        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 3 / 3");
-        assert.equal(await b.evaluate('document.querySelectorAll("#analysis_moves button").length'), 3);
+        assert.equal(await b.evaluate('document.getElementById("analysis_ply").textContent'), "Ply 3 / 15");
+        assert.equal(await b.evaluate('document.querySelectorAll("#analysis_moves button").length'), 15);
         for (let i = 0; i < 100 && !await b.evaluate('document.getElementById("analysis_chance").textContent.includes("%")'); i++) await sleep(100);
         assert.match(await b.evaluate('document.getElementById("analysis_chance").textContent'), /Black win chance \d+%/);
         await b.evaluate('document.querySelector(\'[data-go="tactics"]\').click()');
@@ -589,13 +589,13 @@ test("Tactics logs attempts with solve time, wrong moves, Analyze/hint flags, su
         // Fresh visit: no attempts yet, so the results row stays hidden.
         assert.equal(await b.evaluate('document.getElementById("tactics_results").hidden'), true);
 
-        // 1) Wrong move, Retry, then solve.
+        // 1) Wrong move, then solve.
         await b.evaluate(`(() => {
             const t = controller.view.tactics;
             t.pick(t.puzzles.find(p => p.id === "small-5x5-6752:5"));
             const wrong = t.oriented.refutes[0][0];
             t.play(wrong);
-            document.getElementById("tactics_retry").click();
+            // No Retry tap: a wrong move leaves the board open.
             t.play(t.oriented.move);
         })()`);
         const afterFirst = await b.evaluate(`(() => {
