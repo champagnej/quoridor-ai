@@ -367,6 +367,18 @@ other side), `tree.js` (visits and prior of one reply inside the bot's tree).
    gives the pocket threat only `sealK` x the fence difference (1-3 steps). Raising `sealK` to 3 or turning
    `sealRace` on for 64 cells still read about 50% at move 9. Idea, untested: detect "one fence from a route nobody
    can touch" in the leaf and score the position as runner against fencer.
+19. **The pocket race (Neon's fix on night-pocket, checked 12/8 on night-escapebot).** His fourth blowout, smb3 (Escape
+   8×8, unlimited fences, won by 10 on his PC, 12/7, record in `results/mistakes/smb3.json`), had the same shape:
+   today's bot read 57% at move 9 and 65% at 32,000 searches, and the pocket-race leaf reads 33% there. The fix has
+   three parts. `regionSize` now joins all goal squares into one node, so a sealed pocket no longer "leaks" out through
+   an edge goal and back in. With more than 15 fences in the smaller stock (ramping to full weight at 25), the leaf
+   scores the seal race on each side's tube (`pocketRace`). The move priors favor fences that close one's own tube
+   sides or cut the other's (`pocketPrior`). Results at 16,000 searches against today's bot (fresh seeds, 12/8):
+   Escape 8×8 39/40, Escape 10×10 36/40, Race to the edge 35/40, so 110/120 (95% 85-95%), SPRT LLR 3.50, a pass. A
+   pocket-aware attacker (the new bot at 32,000) beat today's bot 36/36 but the new bot only 18/36, at half the
+   attacker's searches. A scripted pocket plan (`harness/pocket-spar.js`) lost 27/30 to today's bot and 30/30 to the
+   new one. The old mistake labels (`results/bot-mistakes.json`) came from the old score at high search, and the new
+   bot picks other moves there, so that score fell from 0.20 to 0.00 of 4. Treat those labels as unchecked.
 
 ## 8. Files
 

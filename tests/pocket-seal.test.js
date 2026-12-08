@@ -104,3 +104,12 @@ test("g1l0 ply 28: losing bot seals its own 3-step pocket (vb4/vc4) instead of w
     const name = notation(Any.toOriginalMove(mv, 8, 8), 8, 8);
     assert.ok(name === "vb4" || name === "vc4", `expected vb4 or vc4 (caps loss at 3), got ${name}`);
 });
+
+test("smb3 (his 10-step Escape 8x8 win, 12/7): after his d6 and hc6 the bot reads the pocket as losing", () => {
+    // Move 9, bot to move. Today's bot (1.0.37) read 57% live and 65% here, while his pocket was already a few
+    // fences from done. The pocket race reads it as lost.
+    const smb3 = loadGame("results/mistakes/smb3.json");
+    const bot = seededBot();
+    bot.chooseMove(smb3[8].clone());
+    assert.ok(bot.lastStats.winRate < 0.45, `expected a losing read at smb3 ply 8, got ${(100 * bot.lastStats.winRate).toFixed(1)}%`);
+});

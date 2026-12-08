@@ -145,7 +145,7 @@ function measureSpeedInterleaved(oldDir, newDir, map, runs = 6, searches = 16000
     const { execFileSync } = require("node:child_process");
     const runOnce = (dir, extra, seed) => {
         const out = execFileSync(process.execPath, [
-            __filename, "--speed-one", dir, String(searches), String(seed), JSON.stringify(extra),
+            __filename, "--speed-one", dir, String(searches), String(seed), JSON.stringify(extra), map,
         ], { encoding: "utf8" });
         return Number(out.trim());
     };
@@ -178,7 +178,7 @@ async function main() {
         const pair = dir === REPO_JS
             ? { Bot: require(path.join(REPO_JS, "bot.js")).Bot, Any: require(path.join(REPO_JS, "engine-any.js")) }
             : loadBotPair(dir);
-        const kti6 = loadMapSpec(path.join("results", "mistakes", "kti6.json")).map;
+        const kti6 = loadMapSpec(args[5] || path.join("results", "mistakes", "kti6.json")).map;
         const s0 = pair.Any.State.fromOriginal(new Game(true, false, null, kti6));
         // Warm up JIT once, then time the measured search.
         const warm = new pair.Bot({ maxIters: 4000, timeMs: Infinity, openingMoves: 0, reuse: 0, variety: 1, scoreWeight: 0.2, scoreScale: 4, waitingPlay: 1, rand: makeRng(seed + 1), ...extra });
@@ -204,6 +204,7 @@ async function main() {
     const searches = Number(arg("--searches", 16000));
     const timeMs = Number(arg("--time", 0));
     const threads = Math.max(1, Math.min(3, Number(arg("--threads", 3))));
+    const seedBase = Number(arg("--seed-base", 0));  // fresh seeds for a rerun (0 = the original seeds)
 
     const mapFiles = has("--maps")
         ? arg("--maps", "").split(",").filter(Boolean).map(s => fs.existsSync(s) ? s : path.join("results", "mistakes", s.endsWith(".json") ? s : s + ".json"))
@@ -219,10 +220,10 @@ async function main() {
     const specs = [...mapFiles, ...extraFiles].map(loadMapSpec);
 
     if (has("--speed")) {
-        const kti6 = loadMapSpec(path.join("results", "mistakes", "kti6.json")).map;
-        const { oldRate, newRate } = measureSpeedInterleaved(oldDir, newDir, kti6, 6, searches, oldExtra, newExtra);
+        const speedMap = arg("--speed-map", path.join("results", "mistakes", "kti6.json"));
+        const { oldRate, newRate } = measureSpeedInterleaved(oldDir, newDir, speedMap, 6, searches, oldExtra, newExtra);
         const delta = ((newRate - oldRate) / oldRate * 100).toFixed(1);
-        console.log(`10x10 start speed: baseline ${oldRate} iters/s, new ${newRate} iters/s (${delta >= 0 ? "+" : ""}${delta}%)`);
+        console.log(`${path.basename(speedMap)} start speed: baseline ${oldRate} iters/s, new ${newRate} iters/s (${delta >= 0 ? "+" : ""}${delta}%)`);
         if (gamesPerMap === 0) return;
     }
 
@@ -236,8 +237,8 @@ async function main() {
                 gameIdx: g,
                 map: specs[m].map,
                 newSide,
-                seed0: (m + 1) * 100003 + pairIdx * 1009 + 17 + newSide * 7,
-                seed1: (m + 1) * 200003 + pairIdx * 1013 + 31 + newSide * 11,
+                seed0: (m + 1) * 100003 + pairIdx * 1009 + 17 + newSide * 7 + seedBase * 7919,
+                seed1: (m + 1) * 200003 + pairIdx * 1013 + 31 + newSide * 11 + seedBase * 6151,
                 searches,
                 timeMs,
                 newExtra,
@@ -300,6 +301,21 @@ async function main() {
     }
     if (primaryRows.length) {
         const all = summarize(primaryRows);
+        // SPRT over color-swapped pairs, the same test as harness/scoreboard.js (pair score 0.50 vs 0.53, bounds +-2.94).
+        const {sprtLlr} = require(path.join(ROOT, "harness", "scoreboard.js"));
+        const counts = [0, 0, 0, 0, 0];
+        for (let m = 0; m < mapFiles.length; m++) {
+            const byIdx = new Map(results[m].map(r => [r.gameIdx, r]));
+            for (let g = 0; g + 1 < gamesPerMap; g += 2) {
+                const a = byIdx.get(g), b = byIdx.get(g + 1);
+                if (!a || !b) continue;
+                const pts = r => r.newWon ? 2 : r.draw ? 1 : 0;
+                counts[pts(a) + pts(b)]++;
+            }
+        }
+        const z = 1.96, n = all.n, ph = all.wins / n, d = 1 + z * z / n, c = (ph + z * z / (2 * n)) / d;
+        const h = z * Math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / d;
+        console.log(`95% interval ${(100 * (c - h)).toFixed(1)}-${(100 * (c + h)).toFixed(1)}% | pairs ${counts.join("/")} | SPRT LLR ${sprtLlr(counts).toFixed(2)} (pass >= 2.94, fail <= -2.94)`);
         console.log(
             `OVERALL (primary maps)           ${String(all.wins).padStart(2)}/${all.n} (${all.pct.toFixed(1).padStart(5)}%) ` +
             `[1st ${all.w1}/${all.n1}, 2nd ${all.w2}/${all.n2}] avgMargin=${all.avgMargin >= 0 ? "+" : ""}${all.avgMargin.toFixed(2)} ` +
