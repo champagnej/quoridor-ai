@@ -33,10 +33,27 @@ test("exact distances agree with the solved 5x5 map, fences in hand included", (
     assert.equal(checked, 300);
 });
 
+// The tie-break was sign-flipped: of two equally fast wins it took the one with the worse path count, here a fence in
+// the corner instead of the step toward goal.
+test("among equally fast wins the winner takes the best path count", () => {
+    const map = QMaps.clean({name: "t", size: 5, width: 5, bottom: [4, 2], top: [0, 2], walls: {bottom: 1, top: 1}});
+    const state = Any.State.fromOriginal(new Game(true, false, {human: 1, bot: 1}, map));
+    const at = move => Any.fromOriginalMove(move, 5, 5);
+    state.play(at([null, [1, 0], null]));
+    const solver = new BestLine(), plies = solver.value(state).plies;
+    const step = at([[1, 2], null, null]), fence = at([null, [0, 0], null]);
+    const values = solver.moveValues(state);
+    for (const move of [step, fence]) {
+        const m = values.find(v => v.move === move);
+        assert.deepEqual([m.result, m.plies], ["win", plies]);
+    }
+    assert.equal(solver.best(state), step);
+});
+
 // The four whose old line let the defender fold early or the winner dawdle, and a sample across fence counts.
 const CHECKED = ["small-5x5-5477:9", "small-5x5-363:9", "small-5x5-5717:9", "small-5x5-5830:9", "small-5x5-5680:4",
     "small-5x5-6162:4", "selfplay-9x9-6739:58", "selfplay-9x9-6201:48", "selfplay-9x9-6409:44", "selfplay-9x9-6604:22",
-    "selfplay-9x9-20155:43"];
+    "selfplay-9x9-20155:43", "small-5x5-5662:6"];
 
 test("shipped lines are the strongest play on both sides, with the true win length and refutations", () => {
     for (const id of CHECKED) {
@@ -52,8 +69,15 @@ test("shipped lines are the strongest play on both sides, with the true win leng
             child.play(code(p, wrong));
             const answer = solver.moveValues(child).find(m => m.move === code(p, reply));
             assert.deepEqual([answer.result, answer.plies], ["win", solver.value(child).plies], id);
+            assert.equal(answer.move, solver.best(child), id);
         }
     }
+});
+
+// A 9x9 line the flipped tie-break had changed. Too big for the sample above, so only its line is checked.
+test("a shipped 9x9 line takes the winner's best path count", () => {
+    const p = byId("selfplay-9x9-5964:22");
+    assert.deepEqual(p.line.map(m => code(p, m)), new BestLine({keep: 12000}).line(stateOf(p)));
 });
 
 test("every shipped puzzle's win length matches its line", () => {
