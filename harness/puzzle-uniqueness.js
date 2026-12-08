@@ -15,7 +15,15 @@ Tactics.sameMove = (a, b) => !!a && !!b && JSON.stringify(a) === JSON.stringify(
 Tactics.hasFencesInHand = puzzle => (puzzle?.position?.left?.[0] || 0) + (puzzle?.position?.left?.[1] || 0) > 0;
 const Simple = require(path.join(srcDir, "simple-solvers.js"));
 const Exact = require(path.join(srcDir, "exact.js"));
-const {Prover, playOut, raceTable, betterDefense, describe, movesToWin} = require(path.join(srcDir, "prover.js"));
+const {Prover, playOut, raceTable, describe, movesToWin} = require(path.join(srcDir, "prover.js"));
+// Also from the branch's old prover.js: among losing replies, the slowest loss, then the longest winner route, then
+// the shortest own route.
+function betterDefense(plies, opDist, myDist, best) {
+    if (!best) return true;
+    if (plies !== best.plies) return plies > best.plies;
+    if (opDist !== best.opDist) return opDist > best.opDist;
+    return myDist < best.myDist;
+}
 const {Bot} = require(path.join(srcDir, "bot.js"));
 const {Net} = require(path.join(srcDir, "neteval.js"));
 const {Game} = require("./map-start.js").loadReferee(srcDir);

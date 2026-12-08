@@ -36,7 +36,15 @@ Tactics.sameMove = (a, b) => !!a && !!b && JSON.stringify(a) === JSON.stringify(
 Tactics.hasFencesInHand = puzzle => (puzzle?.position?.left?.[0] || 0) + (puzzle?.position?.left?.[1] || 0) > 0;
 const QMaps = require(path.join(dir, "maps.js"));
 const {MapSolution} = require(path.join(dir, "solve-map.js"));
-const {Prover, playOut, raceTable, betterDefense, movesToWin} = require(path.join(dir, "prover.js"));
+const {Prover, playOut, raceTable, movesToWin} = require(path.join(dir, "prover.js"));
+// Also from the branch's old prover.js: among losing replies, the slowest loss, then the longest winner route, then
+// the shortest own route.
+function betterDefense(plies, opDist, myDist, best) {
+    if (!best) return true;
+    if (plies !== best.plies) return plies > best.plies;
+    if (opDist !== best.opDist) return opDist > best.opDist;
+    return myDist < best.myDist;
+}
 const Exact = require(path.join(dir, "exact.js"));
 const Simple = require(path.join(dir, "simple-solvers.js"));
 const {Bot} = require(path.join(dir, "bot.js"));

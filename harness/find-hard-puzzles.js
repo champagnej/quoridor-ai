@@ -31,7 +31,15 @@ const Tactics = require(path.join(srcDir, "tactics.js"));
 const Simple = require(path.join(srcDir, "simple-solvers.js"));
 const QMaps = require(path.join(srcDir, "maps.js"));
 const {MapSolution} = require(path.join(srcDir, "solve-map.js"));
-const {Prover, betterDefense, movesToWin} = require(path.join(srcDir, "prover.js"));
+const {Prover, movesToWin} = require(path.join(srcDir, "prover.js"));
+// Also from the branch's old prover.js: among losing replies, the slowest loss, then the longest winner route, then
+// the shortest own route.
+function betterDefense(plies, opDist, myDist, best) {
+    if (!best) return true;
+    if (plies !== best.plies) return plies > best.plies;
+    if (opDist !== best.opDist) return opDist > best.opDist;
+    return myDist < best.myDist;
+}
 const {Bot} = require(path.join(srcDir, "bot.js"));
 const {snapshot} = require("./find-puzzles.js");
 const {Game} = require("./map-start.js").loadReferee(srcDir);
