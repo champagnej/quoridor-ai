@@ -1277,7 +1277,7 @@ function validDimension(n) {
     return Number.isInteger(n) && n >= MIN_SIZE && n <= MAX_SIZE;
 }
 
-const refereeFour = () => typeof module !== "undefined" && module.exports ? require("./game-four.js") : FourPlayerGame;
+const refereeFour = () => FourPlayerGame;
 const sameSquare = ([r, c], [rr, cc]) => r === rr && c === cc;
 
 function edgeGoals(goals, barriers) {

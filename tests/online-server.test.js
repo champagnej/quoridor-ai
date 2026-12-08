@@ -53,6 +53,8 @@ async function startGame(call, time = "5+3", seat = 0, s = settings) {
 test("the generated rules file matches game.js and maps.js", () => {
     const file = fs.readFileSync(path.join(__dirname, "../server/lib/rules.gen.mjs"), "utf8").replace(/\r\n/g, "\n");
     assert.equal(file, build(), "run: node server/build-rules.js");
+    // Cloudflare bundles the server, and a require it can't follow fails the deploy (1.0.38's first try).
+    assert.doesNotMatch(file, /\brequire\(/);
 });
 
 test("a four-player map cannot start a two-seat online game", async () => {
