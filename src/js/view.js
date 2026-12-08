@@ -594,9 +594,6 @@ class View {
     markGameGoals(game) {
         const table = this.htmlBoardTable, size = game?.size ?? 9, width = game?.width ?? size;
         const four = game?.board.pawns.length === 4;
-        for (const cell of table.querySelectorAll(".goal0, .goal1, .goal2, .goal3, .goal_center")) {
-            cell.classList.remove("goal0", "goal1", "goal2", "goal3", "goal_center");
-        }
         const humanIsLight = game?.board.pawns[0].isHumanSide;
         table.classList.toggle("human_light", !four && (!game || !!humanIsLight));
         table.classList.toggle("human_dark", !four && !!game && !humanIsLight);
@@ -605,10 +602,32 @@ class View {
             for (const p of game.board.pawns) if (p.goals) goals[p.isHumanSide ? "bottom" : "top"] = p.goals;
         }
         View.markSquares(table, game?.barriers ?? [], goals);
-        if (four) {
-            for (const pawn of game.board.pawns) for (const [r, c] of pawn.goals) {
-                table.rows[r * 2].cells[c * 2].classList.add(game.type === "local-hill" ? "goal_center" : "goal" + pawn.index);
+        View.markFourGoals(table, four ? game.board.pawns.map(pawn => pawn.goals) : []);
+    }
+
+    // Seats whose goal is each square, keyed "row,col".
+    static fourGoalSeats(goals) {
+        const seatsBySquare = new Map();
+        for (const [seat, squares] of goals.entries()) {
+            for (const [r, c] of squares) {
+                const key = r + "," + c, list = seatsBySquare.get(key) ?? [];
+                if (!list.includes(seat)) list.push(seat);
+                seatsBySquare.set(key, list);
             }
+        }
+        return seatsBySquare;
+    }
+
+    // Four-player goal squares are tinted like the 2-player goal rows (his ask, 2026-12-07: "why are the board goal
+    // squares not consistent with the 2 player one?"): White's goal in the same light tint and Black's in the same dark
+    // tint as 2 players, Green's and Blue's in their colors. A square that is two seats' goal is split corner to corner,
+    // like a 2-player Center square, and the hill's center square is split four ways.
+    static markFourGoals(table, goals) {
+        table.classList.toggle("four_goals", goals.length > 0);
+        for (const cell of table.querySelectorAll("[data-four-goals]")) delete cell.dataset.fourGoals;
+        for (const [key, seats] of View.fourGoalSeats(goals)) {
+            const [r, c] = key.split(",").map(Number);
+            table.rows[r * 2].cells[c * 2].dataset.fourGoals = seats.sort((a, b) => a - b).join("");
         }
     }
 
@@ -1227,9 +1246,7 @@ class View {
         for (const el of table.querySelectorAll(".horizontal_wall, .vertical_wall")) el.remove();
         table.classList.add("human_light");
         table.classList.remove("human_dark");
-        for (const cell of table.querySelectorAll(".goal0, .goal1, .goal2, .goal3, .goal_center")) {
-            cell.classList.remove("goal0", "goal1", "goal2", "goal3", "goal_center");
-        }
+        View.markFourGoals(table, []);
         View.markSquares(table, map?.barriers ?? [], map?.goals ?? QMaps.defaultGoals(size, width));
         for (const [t, r, c] of map?.fences ?? []) View.addWall(table, t, r, c, true);
         const mid = Math.floor(width / 2), starts = [map?.bottom ?? [size - 1, mid], map?.top ?? [0, mid]];

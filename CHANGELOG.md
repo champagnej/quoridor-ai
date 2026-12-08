@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.36 (2026-12-07 9:15 PM)
+
+**4 players looks like 2 players.** Goal squares are tinted the same way in both: White's goal in the same light tint and Black's in the same dark tint, with Green's and Blue's goals in their own colors. A corner that is two players' goal is split in half, and the hill's center square is split four ways. The player strips show fence bars, and on a computer they stack one per row, so names aren't cut short.
+
 ## 1.0.35 (2026-12-07 9:02 PM)
 
 **No more flicker between two choices.** Dragging a slider and resting between two choices could flip the page back and forth. The page no longer shifts sideways when a scrollbar appears, and you now drag a little past the line before it switches.
