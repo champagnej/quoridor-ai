@@ -337,6 +337,18 @@ function deepen(game, weights, nodeLimit, report) {
     }
 }
 
+// The move Space may play on a side line of a tactic (his ask, 2026-12-07: "wait till you are fairly confident that the
+// move is the right continuation"): a solved position's move, or one the deepening search has picked three times in a
+// row. A search that ran out of memory first needs every round it did run, at least two, to agree. Otherwise null.
+// live: {result, rounds, same, done, failed}; same = how many rounds in a row picked result.bestMove. pass: the
+// position's one-off search, if it has one.
+function sureMove(live, pass) {
+    if (live?.result?.solved) return live.result.bestMove;
+    if (pass?.solved) return pass.bestMove;
+    if (!live?.result || live.failed) return null;
+    return live.same >= 3 || (live.done && live.rounds >= 2 && live.same === live.rounds) ? live.result.bestMove : null;
+}
+
 // Proven results for the late positions of a game (Labs, src/js/prover.js). From the last position back, each one
 // with few fences left gets a short proof search; only proofs are reported, so an unknown never reads as a result.
 // report({ply, human, moves, rules, atMost}): human = the winner is the human side, moves = its moves to win (null when
@@ -554,7 +566,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

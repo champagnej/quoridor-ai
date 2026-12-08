@@ -59,6 +59,16 @@ class AnalysisBoard {
             while (node.children.length) node = node.children[0];
             this.select(node);
         };
+        // Space walks a tactic (his ask, 2026-12-07). It is taken on both keydown and keyup, so it never scrolls the page
+        // or presses whichever button has focus.
+        const spaceHere = e => e.code === "Space" && this.positions && this.record.type === "tactics" &&
+            !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !document.querySelector("dialog[open]");
+        document.addEventListener("keydown", e => {
+            if (!spaceHere(e)) return;
+            e.preventDefault();
+            if (!e.repeat) this.space();
+        }, true);
+        document.addEventListener("keyup", e => { if (spaceHere(e)) e.preventDefault(); }, true);
         document.addEventListener("keydown", e => {
             if (!this.positions || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -285,6 +295,7 @@ class AnalysisBoard {
     close(returnToCaller = true) {
         const onReturn = returnToCaller ? this.onReturn : null;
         this.onReturn = null;
+        this.spaceWait = this.spaceUnsure = null;
         this.exit.textContent = "Back to play";
         this.stopLive();
         if (this.leadWork) this.leadWork.worker.terminate();
@@ -380,8 +391,37 @@ class AnalysisBoard {
         if (next) this.select(next);
     }
 
+    // The puzzle's own line steps like Forward. Off it, Space plays the engine's move once it is sure (QAnalysis.sureMove);
+    // until then the position is searched deeper, Keep thinking on or off, and the move plays when it is.
+    space() {
+        const node = this.node, next = node.children[0];
+        if (node.main && next?.main) return this.select(next);
+        if (!this.canAnalyze || node.game.winner !== null) return;
+        this.spaceWait = node;
+        this.spaceUnsure = null;
+        this.updateLive();
+        this.trySpace();
+        if (this.spaceWait === node || this.spaceUnsure === node) this.renderCurrent();
+    }
+
+    trySpace() {
+        const node = this.spaceWait;
+        if (!node || node !== this.node) return;
+        const live = this.live?.key === this.liveKey() ? this.live : null;
+        const move = QAnalysis.sureMove(live, node.main ? this.deep[node.ply] : node.result);
+        if (move) {
+            this.spaceWait = null;
+            this.play(move);
+        } else if (!live || live.done) {
+            this.spaceWait = null;
+            this.spaceUnsure = node;
+            this.renderCurrent();
+        }
+    }
+
     select(node) {
         if (node === this.node) return;
+        this.spaceWait = this.spaceUnsure = null;
         this.node = node;
         this.ply = node.mainPly;
         this.renderMoveList();
@@ -483,7 +523,10 @@ class AnalysisBoard {
             worker.onmessage = ({data}) => {
                 node.result = data;
                 if (this.sideWork === worker) this.sideWork = null;
-                if (this.node === node) this.renderCurrent();
+                if (this.node === node) {
+                    this.renderCurrent();
+                    this.trySpace();
+                }
             };
             worker.onerror = e => { e.preventDefault(); if (this.sideWork === worker) this.sideWork = null; };
             const record = this.record;
@@ -502,21 +545,26 @@ class AnalysisBoard {
 
     updateLive() {
         const node = this.node, shown = node?.game;
-        if (!this.infinite.checked || !this.canAnalyze || !shown || shown.winner !== null) return this.stopLive();
+        if ((!this.infinite.checked && this.spaceWait !== node) || !this.canAnalyze || !shown || shown.winner !== null) return this.stopLive();
         const key = this.liveKey();
         if (this.live?.key === key) return;
         this.stopLive();
         const moves = this.pathMoves(node);
         // A phone has less memory for the search tree: about 140 MB here, 300 MB where the browser reports 8 GB.
         const nodeLimit = (navigator.deviceMemory || 4) >= 8 ? 8e6 : 3.5e6;
-        const live = this.live = {key, result: null, done: false, worker: null};
+        const live = this.live = {key, result: null, done: false, worker: null, rounds: 0, same: 0};
         try {
             const worker = live.worker = new Worker("js/analysis-worker.js");
             worker.onmessage = ({data}) => {
                 if (this.live !== live) return;
                 if (data.done) live.done = true;
-                else live.result = data;
+                else {
+                    live.same = JSON.stringify(live.result?.bestMove) === JSON.stringify(data.bestMove) ? live.same + 1 : 1;
+                    live.rounds++;
+                    live.result = data;
+                }
                 this.renderCurrent();
+                this.trySpace();
             };
             worker.onerror = e => {
                 e.preventDefault();
@@ -524,6 +572,7 @@ class AnalysisBoard {
                 live.done = true;
                 live.failed = true;
                 this.renderCurrent();
+                this.trySpace();
             };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
@@ -751,7 +800,8 @@ class AnalysisBoard {
         this.renderLive();
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
         document.getElementById("analysis_best").textContent = node.game.winner !== null
-            ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
+            ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…") +
+                (this.spaceWait === node ? " · Space is waiting…" : this.spaceUnsure === node ? " · not sure enough to play" : "");
         // The summary and the graph show the same settled chance; only a side line off the game uses its own number.
         const chance = node.main ? this.chances[node.ply] : (live || pass)?.humanChance;
         const name = this.sideName("human", true), lead = chance === undefined ? "" : this.leadText(chance);

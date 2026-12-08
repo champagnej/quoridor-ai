@@ -986,3 +986,56 @@ test("dragging the game type slider switches the page before it is let go", {ski
         server.close();
     }
 });
+
+// His ask, 2026-12-07: "can you make space play the best move?" while analyzing a tactic.
+test("Space walks a tactic's line and plays a sure reply on a side line, in Tactics analysis only", {skip: !CHROME && "no Chrome", timeout: 90000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await load(b, `http://127.0.0.1:${server.address().port}/`);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close")?.click();
+            document.querySelector('.rail [data-go="tactics"]').click()`);
+        const until = async (expr, what) => {
+            for (let i = 0; i < 150; i++) {
+                if (await b.evaluate(expr)) return;
+                await sleep(200);
+            }
+            assert.fail("timed out: " + what);
+        };
+        await until(`!!controller.view.tactics.oriented`, "a puzzle");
+        await b.evaluate(`document.getElementById("tactics_analyze").hidden = false; controller.view.tactics.openAnalysis();
+            window.a = controller.view.analysis; a.infinite.checked = false; a.jump(0)`);
+        const space = async () => {
+            for (const type of ["keyDown", "keyUp"])
+                await b.send("Input.dispatchKeyEvent", {type, key: " ", code: "Space", windowsVirtualKeyCode: 32, ...(type === "keyDown" ? {text: " "} : {})});
+        };
+        // A focused button (jump to the end) is not pressed: Space moves one ply along the line.
+        await b.evaluate(`a.buttons[3].focus()`);
+        await space();
+        assert.deepEqual(await b.evaluate(`[a.node.ply, a.node.main]`), [1, true]);
+        // His own try: step back and play some other move, then Space answers it, with Keep thinking off.
+        await b.evaluate(`a.jump(0); (() => {
+            const line = JSON.stringify(a.main[1].move), game = a.node.game;
+            const moves = [];
+            for (let r = 0; r < game.size; r++) for (let c = 0; c < game.size; c++) moves.push([[r, c], null, null]);
+            for (const move of moves) {
+                if (JSON.stringify(move) !== line && a.addMove(a.node, move)) { a.play(move); return; }
+            }
+        })()`);
+        assert.equal(await b.evaluate(`a.node.main`), false);
+        await space();
+        await until(`a.node.ply === 2 || !!a.spaceUnsure`, "a reply or an honest not-sure");
+        assert.equal(await b.evaluate(`!!a.spaceWait`), false);
+        // Any other analysis leaves Space alone.
+        await b.evaluate(`a.record.type = "bot"; a.jump(0)`);
+        await space();
+        assert.equal(await b.evaluate(`a.node.ply`), 0);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
