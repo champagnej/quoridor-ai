@@ -182,4 +182,4 @@ if (!isMainThread) {
     });
 }
 
-module.exports = {play, wilson, sprt, winRate};
+module.exports = {play, wilson, sprt, winRate, loadBaseline, seeded, pairs};

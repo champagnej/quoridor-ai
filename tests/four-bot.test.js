@@ -153,3 +153,14 @@ test("bot teams finish legal smoke games on Standard, Center and Escape at their
         assert.equal(replay.at(-1).winner?.index, game.winner.index);
     }
 });
+
+test("the leaf value counts unused fences, so a seat that spends one for nothing loses value", () => {
+    const game = new Game();
+    put(game, [[5, 4], [4, 3], [3, 4], [4, 5]]);
+    const before = Bot.estimate(game);
+    assert.ok(Math.abs(before.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+    game.board.pawns[2].numberOfLeftWalls = 0;
+    const after = Bot.estimate(game);
+    assert.ok(after[2] < before[2], "Black's chance drops with no fences left");
+    for (const seat of [0, 1, 3]) assert.ok(after[seat] > before[seat]);
+});
