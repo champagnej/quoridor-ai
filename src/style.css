@@ -1988,4 +1988,6 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     #tactics_back, #tactics_forward { width: 36px; }
     #tactics_vote button { width: 28px; padding: 8px 4px; }
     #tactics_step { font-size: 12px; }
+    #tactics_panel .tactics_actions button { padding: 0 7px; font-size: 13px; }
+    #tactics_panel .tactics_actions .text_button { min-height: 40px; }
 }
