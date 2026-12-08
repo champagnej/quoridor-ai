@@ -267,6 +267,9 @@ async function main() {
         w.on("exit", code => code === 0 ? resolve() : reject(new Error("Worker exited " + code)));
     })));
     process.stdout.write("\n");
+    // --out <file>: every game, for pair-level tests such as the SPRT in scoreboard.js.
+    if (has("--out")) fs.writeFileSync(arg("--out"), JSON.stringify(results.map((games, m) =>
+        ({map: specs[m].label, games: games.sort((a, b) => a.gameIdx - b.gameIdx)}))) + "\n");
 
     const summarize = rows => {
         const n = rows.length;
