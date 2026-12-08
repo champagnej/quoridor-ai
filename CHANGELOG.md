@@ -7,6 +7,30 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.38
+
+**Labs: 4 players on every map.** With `?labs=1`, the 4 players tab has the same Map slider as 2 players: Standard, Center, Escape and Custom. Center and Escape work with four pawns, each seat can be a person or a bot, and the map editor can make four-seat maps (pick a seat, then place its start and goal squares). Four-seat maps save, back up and sync like other maps. Older versions of the app never see them, so they can't break there.
+
+## 1.0.37 (2026-12-07 9:30 PM)
+
+**Space walks a tactic.** When you analyze a Tactics puzzle, Space plays the next move of its line. On your own try, Space plays the engine's best reply once it is sure, and says it is waiting until then.
+
+## 1.0.36 (2026-12-07 9:15 PM)
+
+**4 players looks like 2 players.** Goal squares are tinted the same way in both: White's goal in the same light tint and Black's in the same dark tint, with Green's and Blue's goals in their own colors. A corner that is two players' goal is split in half, and the hill's center square is split four ways. The player strips show fence bars, and on a computer they stack one per row, so names aren't cut short.
+
+## 1.0.35 (2026-12-07 9:02 PM)
+
+**No more flicker between two choices.** Dragging a slider and resting between two choices could flip the page back and forth. The page no longer shifts sideways when a scrollbar appears, and you now drag a little past the line before it switches.
+
+## 1.0.34 (2026-12-07 8:54 PM)
+
+**Sliders switch as you drag.** Dragging across Vs bot, 2 players, 4 players and Online now changes the page under your finger or mouse, not only when you let go. The More tabs, My maps and Public, and the How to play pages do the same.
+
+## 1.0.33 (2026-12-07 8:43 PM)
+
+**Tactics in a half-screen window.** If you had opened Maps first, Tactics in a narrow or tall window showed no board and stacked its text. It now draws normally, and so do Theme and More after Maps.
+
 ## 1.0.32 (2026-12-07 3:48 PM)
 
 **Sync your phone and computer.** Copy your sync link in Settings and open it once on the other device. Tactics rating and tries, finished games and maps then stay in step. A game in progress stays on the device where you started it.

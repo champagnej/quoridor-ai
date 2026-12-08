@@ -2,10 +2,7 @@
 
 const FourBot = (() => {
     const Game = typeof module !== "undefined" && module.exports ? require("./game-four.js") : FourPlayerGame;
-    const SIZE = 9, AREA = SIZE * SIZE, SEATS = 4;
-    const square = (row, col) => row * SIZE + col;
-    const cell = index => [Math.floor(index / SIZE), index % SIZE];
-    const pawnMove = index => [cell(index), null, null];
+    const SEATS = 4;
     const pass = [null, null, null];
     const turnOffset = (seat, turn) => (seat - turn + SEATS) % SEATS / SEATS;
     const defaults = {temperature: 2.2, noise: 0.15, exploration: 0.55, fenceValue: 0.5, fenceCost: 0.65,
@@ -13,45 +10,55 @@ const FourBot = (() => {
     const teamDefaults = {teamDelay: 1, exploration: 0.42, fenceValue: 0.6, fenceCost: 0.85};
     const sameMove = (a, b) => a && b && a.every((point, i) =>
         point === b[i] || (point && b[i] && point[0] === b[i][0] && point[1] === b[i][1]));
-    const edges = [];
-    const neighbors = Array.from({length: AREA}, () => []);
-    function addEdge(a, b, kind, row, col) {
-        const id = edges.length;
-        edges.push({kind, row, col});
-        neighbors[a].push([b, id]);
-        neighbors[b].push([a, id]);
-        return id;
-    }
-    const down = Array.from({length: SIZE - 1}, (_, r) => Array.from({length: SIZE}, (_, c) =>
-        addEdge(square(r, c), square(r + 1, c), "upDown", r, c)));
-    const right = Array.from({length: SIZE}, (_, r) => Array.from({length: SIZE - 1}, (_, c) =>
-        addEdge(square(r, c), square(r, c + 1), "leftRight", r, c)));
-    const fences = [];
-    const fencesByEdge = edges.map(() => []);
-    for (const kind of ["horizontal", "vertical"]) {
-        for (let r = 0; r < SIZE - 1; r++) {
-            for (let c = 0; c < SIZE - 1; c++) {
-                const horizontal = kind === "horizontal";
-                const [a, b] = horizontal ? [down[r][c], down[r][c + 1]] : [right[r][c], right[r + 1][c]];
-                const fence = {kind, r, c, a, b, move: horizontal ? [null, [r, c], null] : [null, null, [r, c]]};
-                fences.push(fence);
-                fencesByEdge[a].push(fence);
-                fencesByEdge[b].push(fence);
+    const shapes = new Map();
+
+    function shape(rows, cols) {
+        const key = rows + "x" + cols;
+        if (shapes.has(key)) return shapes.get(key);
+        const area = rows * cols, square = (r, c) => r * cols + c;
+        const edges = [], neighbors = Array.from({length: area}, () => []);
+        function addEdge(a, b, kind, row, col) {
+            const id = edges.length;
+            edges.push({kind, row, col});
+            neighbors[a].push([b, id]);
+            neighbors[b].push([a, id]);
+            return id;
+        }
+        const down = Array.from({length: rows - 1}, (_, r) => Array.from({length: cols}, (_, c) =>
+            addEdge(square(r, c), square(r + 1, c), "upDown", r, c)));
+        const right = Array.from({length: rows}, (_, r) => Array.from({length: cols - 1}, (_, c) =>
+            addEdge(square(r, c), square(r, c + 1), "leftRight", r, c)));
+        const fences = [], fencesByEdge = edges.map(() => []);
+        for (const kind of ["horizontal", "vertical"]) {
+            for (let r = 0; r < rows - 1; r++) {
+                for (let c = 0; c < cols - 1; c++) {
+                    const horizontal = kind === "horizontal";
+                    const [a, b] = horizontal ? [down[r][c], down[r][c + 1]] : [right[r][c], right[r + 1][c]];
+                    const fence = {kind, r, c, a, b, move: horizontal ? [null, [r, c], null] : [null, null, [r, c]]};
+                    fences.push(fence);
+                    fencesByEdge[a].push(fence);
+                    fencesByEdge[b].push(fence);
+                }
             }
         }
+        const board = {area, square, edges, neighbors, fences, fencesByEdge};
+        shapes.set(key, board);
+        return board;
     }
 
     class Routes {
         constructor(game) {
             this.game = game;
+            this.shape = shape(game.size, game.width);
+            const {area, square, edges} = this.shape;
             this.turn = game.pawnIndexOfTurn;
             this.open = edges.map(({kind, row, col}) => game.openWays[kind][row][col]);
             this.squares = game.board.pawns.map(({position: {row, col}}) => square(row, col));
             this.goals = game.board.pawns.map(p => p.goals.map(([r, c]) => square(r, c)));
-            this.queue = new Uint8Array(AREA);
-            this.scratch = new Int8Array(AREA);
+            this.queue = new Uint16Array(area);
+            this.scratch = new Int16Array(area);
             this.maps = this.goals.map(goals => {
-                const distances = new Int8Array(AREA);
+                const distances = new Int16Array(area);
                 this.distances(goals, distances);
                 return distances;
             });
@@ -66,7 +73,7 @@ const FourBot = (() => {
                 const path = new Set();
                 let at = this.squares[seat];
                 while (map[at] > 0) {
-                    const [next, edge] = neighbors[at].find(([to, id]) => this.open[id] && map[to] === map[at] - 1);
+                    const [next, edge] = this.shape.neighbors[at].find(([to, id]) => this.open[id] && map[to] === map[at] - 1);
                     path.add(edge);
                     at = next;
                 }
@@ -84,7 +91,7 @@ const FourBot = (() => {
             for (let i = 0; i < end; i++) {
                 const at = this.queue[i];
                 if (at === stop) return distances[at];
-                const adjacent = neighbors[at];
+                const adjacent = this.shape.neighbors[at];
                 for (let j = 0; j < adjacent.length; j++) {
                     const [to, edge] = adjacent[j];
                     if (distances[to] >= 0 || !this.open[edge] || edge === blockedA || edge === blockedB) continue;
@@ -114,7 +121,7 @@ const FourBot = (() => {
             const candidates = new Set();
             for (const seat of seats) {
                 for (const edge of this.paths[seat]) {
-                    for (const fence of fencesByEdge[edge]) candidates.add(fence);
+                    for (const fence of this.shape.fencesByEdge[edge]) candidates.add(fence);
                 }
             }
             return candidates;
@@ -122,9 +129,9 @@ const FourBot = (() => {
 
         walks() {
             const map = this.maps[this.turn], legal = this.game.validNextPositions, moves = [];
-            for (let r = 0; r < SIZE; r++) {
-                for (let c = 0; c < SIZE; c++) {
-                    if (legal[r][c]) moves.push({move: pawnMove(square(r, c)), steps: map[square(r, c)]});
+            for (let r = 0; r < this.game.size; r++) {
+                for (let c = 0; c < this.game.width; c++) {
+                    if (legal[r][c]) moves.push({move: [[r, c], null, null], steps: map[this.shape.square(r, c)]});
                 }
             }
             return moves.sort((a, b) => a.steps - b.steps);
@@ -135,17 +142,18 @@ const FourBot = (() => {
         const {game, turn, order: [leader, second], steps} = routes;
         const walk = walks[0]?.move ?? null;
         const walls = game.pawnOfTurn.numberOfLeftWalls;
-        if (!walk) return (walls > 0 && fences.find(fence => routes.fenceGains(fence))?.move) || pass;
+        if (!walk) return (walls > 0 && routes.shape.fences.find(fence => routes.fenceGains(fence))?.move) || pass;
         if (walks[0].steps === 0 || !walls) return walk;
         if (team?.includes(turn)) {
-            const partner = team.find(seat => seat !== turn);
+            const partners = routes.order.filter(seat => seat !== turn && team.includes(seat));
+            const partner = partners[0];
             const rival = routes.order.find(seat => !team.includes(seat));
             const urgent = steps[rival] <= 2;
             if (!urgent && (walls === 1 || team.includes(leader) || routes.order[1] === partner)) return walk;
             let best = walk, bestScore = -Infinity;
             for (const fence of routes.fencesAgainst([rival])) {
                 const gains = routes.fenceGains(fence);
-                if (!gains || gains[partner] > 0 || gains[rival] < settings.teamDelay) continue;
+                if (!gains || partners.some(seat => gains[seat] > 0) || gains[rival] < settings.teamDelay) continue;
                 if (gains[turn] > 0 && routes.order.indexOf(turn) < routes.order.indexOf(partner)) continue;
                 const score = gains[rival] - gains[turn];
                 if (score > bestScore) {
@@ -171,29 +179,32 @@ const FourBot = (() => {
     }
 
     function rule(game, {team, weights} = {}) {
-        if (game.winner) return null;
+        if (game.winner || game.draw) return null;
         const routes = new Routes(game);
         return ruleChoice(routes, routes.walks(), team, {...defaults, ...(team && teamDefaults), ...weights});
     }
 
     function winChances(routes, settings) {
         if (routes.game.winner) return routes.steps.map((_, seat) => Number(seat === routes.game.winner.index));
+        if (routes.game.draw) return routes.steps.map(() => 1 / SEATS);
+        const lead = Math.min(...routes.steps);
         const weights = routes.steps.map((steps, seat) =>
-            Math.exp(-(steps + turnOffset(seat, routes.turn)) / settings.temperature));
+            Math.exp(-(steps - lead + turnOffset(seat, routes.turn)) / settings.temperature));
         const sum = weights.reduce((total, weight) => total + weight, 0);
         return weights.map(weight => weight / sum);
     }
 
     function candidates(routes, walks, preferred, own, team, settings) {
         const {game, turn, order} = routes;
-        const partner = team?.includes(turn) ? team.find(seat => seat !== turn) : undefined;
-        const rivals = order.filter(seat => seat !== turn && seat !== partner);
+        const partners = team?.includes(turn) ? order.filter(seat => seat !== turn && team.includes(seat)) : [];
+        const partner = partners[0];
+        const rivals = order.filter(seat => seat !== turn && !partners.includes(seat));
         if (walks[0]?.steps === 0) return [walks[0].move];
         const choices = walks.map(({move, steps}) => ({move, priority: routes.steps[turn] - steps}));
         if (game.pawnOfTurn.numberOfLeftWalls > 0) {
             for (const fence of routes.fencesAgainst(own ? rivals : rivals.slice(0, 1))) {
                 const gains = routes.fenceGains(fence);
-                if (!gains || (partner === undefined ? gains[turn] > 1 : gains[partner] > 0)) continue;
+                if (!gains || (partner === undefined ? gains[turn] > 1 : partners.some(seat => gains[seat] > 0))) continue;
                 const delay = rivals.reduce((sum, seat, rank) => sum + gains[seat] / (1 + rank), 0);
                 const ownCost = partner !== undefined && order.indexOf(partner) < order.indexOf(turn) ? 0.25 : 1;
                 if (delay > 0) choices.push({move: fence.move,
@@ -265,7 +276,7 @@ const FourBot = (() => {
         const settings = {...defaults, ...(team && teamDefaults), ...weights};
         const root = new Node(game), seat = game.pawnIndexOfTurn, routes = root.routes();
         const chances = winChances(routes, settings);
-        if (game.winner) return {move: null, chances, iterations: 0};
+        if (game.winner || game.draw) return {move: null, chances, iterations: 0};
         const walks = routes.walks();
         if (walks[0]?.steps === 0) {
             return {move: walks[0].move, chances: chances.map((_, i) => Number(i === seat)), iterations: 0};
@@ -275,7 +286,7 @@ const FourBot = (() => {
         for (; count < iterations && performance.now() < deadline; count++) {
             let node = root;
             const line = [root];
-            while (!node.game.winner) {
+            while (!node.game.winner && !node.game.draw) {
                 const index = node.select(seat, team, settings, random);
                 if (index === null) break;
                 node = node.child(index);
@@ -300,11 +311,11 @@ const FourBot = (() => {
     }
 
     function legalMoves(game) {
-        if (game.winner) return [];
+        if (game.winner || game.draw) return [];
         const routes = new Routes(game);
         const moves = routes.walks().map(({move}) => move);
         if (game.pawnOfTurn.numberOfLeftWalls > 0) {
-            for (const fence of fences) {
+            for (const fence of routes.shape.fences) {
                 if (routes.fenceGains(fence)) moves.push(fence.move);
             }
         }

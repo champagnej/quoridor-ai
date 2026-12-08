@@ -24,6 +24,7 @@ class Pages {
         this.aboutTabs = ["howto", "games", "settings", "info"];
         this.aboutTrack = new SlideTrack(document.getElementById("about_tabs"), ["How to play", "Games", "Settings", "About"],
             i => this.showAboutTab(this.aboutTabs[i]));
+        this.aboutTrack.live = true;
         this.showAboutTab("games");
 
         // Analysis.

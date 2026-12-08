@@ -91,6 +91,7 @@ class HowTo {
             <div class="ht_pager" aria-label="How to play page"></div>`;
         this.pages = Array.from(this.section.querySelectorAll(".ht_page"));
         this.pager = new SlideTrack(this.section.querySelector(".ht_pager"), ["1", "2"], i => this.show(i));
+        this.pager.live = true;
         this.pager.set(this.page);
         let swipe = null;
         this.section.addEventListener("pointerdown", e => {

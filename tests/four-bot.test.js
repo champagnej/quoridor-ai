@@ -97,3 +97,59 @@ test("seeded match records rotate through every pair and replay with the app ref
     const [low, high] = wilson(200, 400);
     assert.ok(low > 0.45 && high < 0.55 && low < 0.5 && high > 0.5);
 });
+
+test("two bot teams finish legal games on rectangular and maximum-size custom boards", () => {
+    const QMaps = require("../src/js/maps.js");
+    const maps = [
+        {size: 5, width: 8, barriers: [[2, 3], [3, 3]], fences: [["h", 1, 5]], barrierFences: false,
+            goals: {bottom: [[1, 4]], right: [[3, 1]]}},
+        {size: 19, barriers: [[9, 9], [14, 9], [4, 10]], fences: [["v", 11, 9]],
+            bottom: [16, 8], left: [10, 7], top: [2, 10], right: [9, 12],
+            goals: {bottom: [[11, 8]], left: [[9, 11]], top: [[7, 10]], right: [[10, 8]]}}
+    ];
+    for (const layout of maps) {
+        const map = QMaps.clean({...layout, players: 4, walls: {bottom: 2, left: 2, top: 2, right: 2}});
+        const game = new Game("local-four", {map});
+        for (let ply = 0; ply < 80 && !game.winner; ply++) {
+            const team = game.pawnIndexOfTurn % 2 === 0 ? [0, 2] : [1, 3];
+            const {move, chances} = Bot.search(game, {team, iterations: 8, ms: Infinity, random: () => 0.5});
+            assert.ok(chances.every(p => Number.isFinite(p) && p >= 0));
+            assert.ok(Math.abs(chances.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+            assert.ok(game.doMove(move), `illegal move at ply ${ply}: ${JSON.stringify(move)}`);
+            assert.ok(game.board.pawns.every(pawn => game._hasPath(pawn)));
+        }
+        assert.ok(game.winner, `no winner on ${game.width} by ${game.size}`);
+    }
+});
+
+test("bot teams finish legal smoke games on Standard, Center and Escape at their default sizes", () => {
+    const QMaps = require("../src/js/maps.js");
+    const modes = [
+        ["standard", 9, 9, 5],
+        ["center", 9, 9, 5],
+        ["escape", 12, 12, 7],
+    ];
+    for (const [mode, w, h, walls] of modes) {
+        const map = QMaps.fourModeMap(mode, w, h, walls);
+        const game = new Game("local-four", {map});
+        const moves = [];
+        let seed = 1000 + w * 31;
+        const random = () => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed / 2 ** 32;
+        };
+        for (let ply = 0; ply < 300 && !game.winner && !game.draw; ply++) {
+            const seat = game.pawnIndexOfTurn;
+            const team = seat % 2 === 0 ? [0, 2] : [1, 3];
+            const {move, chances} = Bot.search(game, {team, iterations: 8, ms: Infinity, random});
+            assert.ok(chances.every(p => Number.isFinite(p) && p >= 0), `${mode} ply ${ply} invalid chances`);
+            assert.ok(Math.abs(chances.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+            assert.ok(game.doMove(move), `${mode} illegal move at ply ${ply}: ${JSON.stringify(move)}`);
+            assert.ok(game.board.pawns.every(pawn => game._hasPath(pawn)), `${mode} ply ${ply} trapped pawn`);
+            moves.push({by: "player" + (seat + 1), move});
+        }
+        assert.ok(game.winner, `${mode} ${w}x${h} should finish with a winner`);
+        const replay = Analysis.replay({type: "local-four", map: map ? {map, side: 1} : null, moves});
+        assert.equal(replay.at(-1).winner?.index, game.winner.index);
+    }
+});

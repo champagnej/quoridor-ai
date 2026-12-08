@@ -63,6 +63,8 @@
     --barrier: #3a2718;
     --pawn-light: #f3ebdc;
     --pawn-dark: #241a13;
+    --pawn-green: #91ab72;
+    --pawn-blue: #527caa;
     --goal-light: #e9cf9f;
     --goal-dark: #b58b5d;
     --wall-gap-ratio: 0.16;
@@ -133,6 +135,8 @@
     --barrier: #3d3934;
     --pawn-light: #fdfcf8;
     --pawn-dark: #1c1b19;
+    --pawn-green: #63874c;
+    --pawn-blue: #426893;
     --goal-light: #f8eed3;
     --goal-dark: #e0dbd2;
     --wall-gap-ratio: 0.18;
@@ -203,7 +207,9 @@
 :root[data-accent="sky"]   { --accent: #9fc3e6; --accent-text: #0b1724; }
 :root[data-accent="ink"]   { --accent: #1c1b19; --accent-text: #fdfcf9; }
 
-html { box-sizing: border-box; }
+/* The scrollbar's space is always kept, so a page that scrolls and one that doesn't sit in the same place. Without it,
+   switching pages by dragging a slider moved the slider under the mouse and the two pages flickered (his catch, 12/7). */
+html { box-sizing: border-box; scrollbar-gutter: stable; }
 *, *:before, *:after { box-sizing: inherit; }
 html, body { margin: 0; background: var(--bg); }
 body {
@@ -276,7 +282,7 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #board_table_container { justify-self: center; }
 /* The map list needs the room on a phone; the board comes back with the settings. */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
-    .app:has(#map_list:not([hidden])) #board_table_container { display: none; }
+    .app:has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) #board_table_container { display: none; }
 }
 
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
@@ -347,7 +353,6 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 .player_panel[hidden] { display: none; }
 .four_players .player_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .four_players .player_panel { gap: 6px; }
-.four_players .wall_pips { display: none; }
 .player_name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; transition: color 0.2s; }
 .player_panel.active .player_name { color: var(--text); }
 /* Your own name opens for editing on a tap. A computer shows a faint underline on hover, and nothing else. */
@@ -413,15 +418,38 @@ td.pawn_move { cursor: pointer; }
 #board_table.flipped { transform: rotate(180deg); }
 .app { --pawn-green: #91ab72; --pawn-blue: #527caa; }
 [data-theme="light"] .app { --pawn-green: #63874c; --pawn-blue: #426893; }
-#board_table :is(.goal0, .goal1, .goal2, .goal3, .goal_center) {
-    box-shadow: var(--goal-mark-top, 0 0 transparent), var(--goal-mark-right, 0 0 transparent),
-        var(--goal-mark-bottom, 0 0 transparent), var(--goal-mark-left, 0 0 transparent);
+/* Four-player goal squares: the 2-player goal tints (his ask, 2026-12-07), White's light and Black's dark, with Green's
+   and Blue's mixed from their pawn color into the square color so they sit in the same family on every board.
+   A square that is two seats' goal is split corner to corner like a 2-player Center square; the hill is split four ways. */
+:is(.app, #map_editor_board) { --four-goal-0: var(--goal-light); --four-goal-2: var(--goal-dark);
+    --four-goal-1: color-mix(in oklab, var(--pawn-green) 70%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--pawn-blue) 70%, var(--cell)); }
+/* Each tint stays 40 away from the plain square and from the other, Customize's bar for goal rows (customize.js
+   readable). Paper's pale squares need less, and Felt's green squares need a lighter green. */
+:is(:root[data-theme="light"]:not([data-board]), :root[data-board="paper"]) :is(.app, #map_editor_board) {
+    --four-goal-1: color-mix(in oklab, var(--pawn-green) 50%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--pawn-blue) 50%, var(--cell)); }
+:root[data-board="felt"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #f0f7c8); }
+/* Card table's goals are green and Night's are blue, so Green's and Blue's tints move off them (each 40 or more apart). */
+:root[data-board="felt"][data-goals="moss"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #e8d040); }
+:root[data-board="slate"][data-goals="sky"] :is(.app, #map_editor_board) { --four-goal-3: color-mix(in oklab, var(--pawn-blue) 50%, #a0f0ff); }
+table.four_goals td[data-four-goals]:not(.barrier) { --g0: var(--four-goal-0); --g1: var(--four-goal-1); --g2: var(--four-goal-2); --g3: var(--four-goal-3); }
+table.four_goals td[data-four-goals="0"]:not(.barrier) { background: var(--g0); }
+table.four_goals td[data-four-goals="1"]:not(.barrier) { background: var(--g1); }
+table.four_goals td[data-four-goals="2"]:not(.barrier) { background: var(--g2); }
+table.four_goals td[data-four-goals="3"]:not(.barrier) { background: var(--g3); }
+table.four_goals td[data-four-goals="01"]:not(.barrier) { background: linear-gradient(135deg, var(--g0) 50%, var(--g1) 50%); }
+table.four_goals td[data-four-goals="03"]:not(.barrier) { background: linear-gradient(45deg, var(--g3) 50%, var(--g0) 50%); }
+table.four_goals td[data-four-goals="12"]:not(.barrier) { background: linear-gradient(45deg, var(--g2) 50%, var(--g1) 50%); }
+table.four_goals td[data-four-goals="23"]:not(.barrier) { background: linear-gradient(135deg, var(--g3) 50%, var(--g2) 50%); }
+table.four_goals td[data-four-goals="02"]:not(.barrier) { background: linear-gradient(135deg, var(--g0) 50%, var(--g2) 50%); }
+table.four_goals td[data-four-goals="13"]:not(.barrier) { background: linear-gradient(135deg, var(--g3) 50%, var(--g1) 50%); }
+table.four_goals td[data-four-goals="0123"]:not(.barrier) { background: conic-gradient(from -45deg, var(--g0) 0 90deg, var(--g1) 0 180deg, var(--g2) 0 270deg, var(--g3) 0); }
+table.four_goals td[data-four-goals="012"]:not(.barrier) { background: conic-gradient(from -60deg, var(--g0) 0 120deg, var(--g1) 0 240deg, var(--g2) 0); }
+table.four_goals td[data-four-goals="013"]:not(.barrier) { background: conic-gradient(from -60deg, var(--g0) 0 120deg, var(--g1) 0 240deg, var(--g3) 0); }
+table.four_goals td[data-four-goals="023"]:not(.barrier) { background: conic-gradient(from -60deg, var(--g0) 0 120deg, var(--g2) 0 240deg, var(--g3) 0); }
+table.four_goals td[data-four-goals="123"]:not(.barrier) { background: conic-gradient(from 0deg, var(--g1) 0 120deg, var(--g2) 0 240deg, var(--g3) 0); }
+@media (forced-colors: active) {
+    table.four_goals td[data-four-goals]:not(.barrier) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
-#board_table .goal0 { --goal-mark-top: inset 0 3px var(--pawn-light); }
-#board_table .goal1 { --goal-mark-right: inset -3px 0 var(--pawn-green); }
-#board_table .goal2 { --goal-mark-bottom: inset 0 -3px var(--pawn-dark); }
-#board_table .goal3 { --goal-mark-left: inset 3px 0 var(--pawn-blue); }
-#board_table .goal_center { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 div.horizontal_wall, div.vertical_wall {
     display: inline-block;
@@ -1224,7 +1252,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
         grid-template-areas: "board" "setup";
         grid-template-rows: none;
     }
-    .app:has(#map_list:not([hidden])) { grid-template-areas: "setup"; }
+    .app:has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) { grid-template-areas: "setup"; }
     /* The board gets the header's room. */
     :root { --board-table-side-length: min(92vw, calc(100svh - 270px), 720px); }
 }
@@ -1267,6 +1295,8 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     .app:not(.analyzing) .player_panel { height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface); }
     [data-theme="light"] .app:not(.analyzing) .player_panel { border: 1px solid var(--line); background: none; }
     .app:not(.analyzing) .player_panel.active { box-shadow: inset 3px 0 0 var(--accent); }
+    /* Four players: one full-width strip each, like 2 players (a 2x2 grid cut the names to "B..."). */
+    .four_players .player_row { grid-template-columns: minmax(0, 1fr); }
     .app:not(.analyzing) > #message_box { height: 40px; }
     .app:not(.analyzing):has(> #result_box:not(.hidden)) {
         grid-template-areas: "board opp" "board you" "board result" "board result" "board .";
@@ -1407,7 +1437,8 @@ html, button { touch-action: manipulation; }
 .player_clock.low { color: var(--accent); }
 #new_game_box[data-game-type="online"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
 #new_game_box[data-game-type^="local-"] :is(.ng_level, .ng_rules, #side_picker, #play_bot_picks),
-#new_game_box[data-game-type="local-four"] :is(.ng_map, #ng_settings) { display: none; }
+#new_game_box[data-game-type="local-four"]:not([data-labs="1"]) :is(.ng_map, #ng_settings),
+#new_game_box[data-game-type="local-four"] :is(#set_head, #map_custom) { display: none; }
 /* Custom maps: the board above shows the map; this panel names it, browses with arrows, dots or a swipe, picks My
    maps or Public, and opens the editor (his ask, 2026-12-05). */
 .map_custom { display: grid; gap: 6px; margin-top: 6px; }
@@ -1452,6 +1483,8 @@ html, button { touch-action: manipulation; }
 .ng_set_label { grid-area: 1 / 1 / 2 / 3; min-width: 0; height: 38px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .ng_set_value { grid-area: 1 / 3; justify-self: end; align-items: center; }
 .ng_typed { display: inline-flex; align-items: center; height: 38px; color: var(--muted); font-size: 13px; }
+.ng_typed [hidden] { display: none; }
+#ng_fences_each { margin-left: 2px; }
 .ng_num { width: 2.6ch; height: 26px; padding: 0; border: 0; border-bottom: 1px dotted transparent; border-radius: 0; background: none;
     color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .ng_num:hover { border-bottom-color: var(--muted); }
@@ -1484,8 +1517,10 @@ html, button { touch-action: manipulation; }
 .ng_hint:empty { display: none; }
 /* Bot level and Map: every choice in one row, with a highlight that slides to the picked one (his ask, 2026-12-05). */
 .slide_track { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--surface-2); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.slide_track[hidden] { display: none; }
 .slide_pill { position: absolute; top: 3px; bottom: 3px; left: calc(3px + var(--at, 0) * (100% - 6px) / var(--n)); width: calc((100% - 6px) / var(--n)); border-radius: 9px; background: var(--accent); box-shadow: var(--selected-shadow); pointer-events: none; }
 .slide_track button { position: relative; min-width: 0; height: 36px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.slide_track button[hidden] { display: none; }
 .slide_track button.selected { color: var(--accent-text); }
 .slide_track button:disabled { opacity: 0.35; cursor: not-allowed; }
 .slide_track button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 9px; }
@@ -1655,17 +1690,17 @@ body.competitive :is(#undo_button, #redo_button) { display: none; }
     }
     /* The panel starts at the board's top edge, and the map list fills the board's height with its own scroll, so
        the tabs, Back and New map stay in place whichever tab is open (his ask, 2026-12-04). */
-    .app:not(.analyzing):has(#map_list:not([hidden])) #map_list {
+    .app:not(.analyzing):has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) #map_list {
         display: flex;
         flex-direction: column;
         height: var(--board-table-side-length);
     }
-    .app:not(.analyzing):has(#map_list:not([hidden])) #map_rows { flex: 1 1 0; min-height: 0; max-height: none; }
+    .app:not(.analyzing):has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) #map_rows { flex: 1 1 0; min-height: 0; max-height: none; }
 }
 /* On a phone, About and the map list still need no board (the slot above would otherwise bring it back). */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app:not(.analyzing):has(> #about_box:not(.hidden)) > #board_table_container,
-    .app:not(.analyzing):has(#map_list:not([hidden])) > #board_table_container { display: none; }
+    .app:not(.analyzing):has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) > #board_table_container { display: none; }
 }
 
 /* ---------- Zen (his ask, 2026-12-04): while you play, just the board and the two scoreboards ----------
@@ -1767,3 +1802,83 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .first_hint[hidden] { display: none; }
 .first_hint { display: block; margin: 6px auto 0; max-width: 36em; padding: 0 16px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .map_tool_hint { min-height: 2.8em; margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+.ed_tool_panel { grid-area: tools; display: grid; gap: 6px; }
+.ed_tools.four_map_tools { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ed_tools[data-seat="0"] [data-tool="seat-start"] .ed_sw { background: var(--pawn-light); }
+.ed_tools[data-seat="1"] [data-tool="seat-start"] .ed_sw { background: var(--pawn-green); }
+.ed_tools[data-seat="2"] [data-tool="seat-start"] .ed_sw { background: var(--pawn-dark); }
+.ed_tools[data-seat="3"] [data-tool="seat-start"] .ed_sw { background: var(--pawn-blue); }
+.ed_tools[data-seat="0"] [data-tool="seat-goals"] .ed_sw { background: var(--four-goal-0); }
+.ed_tools[data-seat="1"] [data-tool="seat-goals"] .ed_sw { background: var(--four-goal-1); }
+.ed_tools[data-seat="2"] [data-tool="seat-goals"] .ed_sw { background: var(--four-goal-2); }
+.ed_tools[data-seat="3"] [data-tool="seat-goals"] .ed_sw { background: var(--four-goal-3); }
+.map_dialog[data-ed] .ed_tools button[hidden], .ed_tools button[hidden], .fence_slider[hidden], #map_players_row[hidden] { display: none; }
+#map_players { width: 132px; }
+#map_players_row { justify-content: space-between; }
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .map_dialog[data-ed="1"] .ed_tools.four_map_tools { grid-template-columns: 1fr 1fr; }
+}
+
+/* Labs four-player setup and the turn row. */
+#new_game_main :is(#ng_seats, .ng_four_options) .field_label:first-child { margin-top: 0; }
+#ng_seat_list { display: grid; gap: 4px; }
+.ng_seat { display: grid; grid-template-columns: 18px 1fr 132px; align-items: center; gap: 10px; font-weight: 600; }
+.ng_seat .slide_track button { height: 28px; }
+.ng_four_options { display: flex; gap: 8px; }
+.ng_four_options > div { flex: 1; min-width: 0; }
+#ng_seat_strength { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#ng_seat_strength .field_label { margin: 0; }
+#ng_strength_track { width: 132px; }
+.ng_four_options .slide_track button { height: 28px; }
+
+.four_odds { grid-area: odds; display: grid; gap: 6px; }
+.four_odds[hidden], .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) > .four_odds { display: none; }
+.four_odds_labels { display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+    font-weight: 600; font-variant-numeric: tabular-nums; }
+.four_odds .win_chance { padding: 0; border-radius: 0; background: none; }
+.four_odds_bar { height: 8px; border-radius: 4px;
+    background: linear-gradient(to right, var(--text) 0 var(--player-chance), var(--surface-2) var(--player-chance) 100%); }
+.four_seat_list .player_row.bottom { display: none; }
+.four_seat_list .player_panel.active .pawn.symbol { outline: none; }
+
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .app:not(.analyzing):has(> #new_game_box:not(.hidden) #ng_seats:not([hidden])) {
+        --board-table-side-length: min(80vw, max(90px, calc(100svh - 610px)), 240px);
+        row-gap: 6px;
+    }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] #ng_game_type { margin-bottom: 4px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] :is(#ng_game_type, #map_slider) button { height: 30px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] #map_label { margin: 4px 0 2px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] #map_rule { margin-top: 2px; font-size: 12px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] #ng_settings { margin-top: 2px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] :is(.ng_setting, .ng_set_label, .ng_typed, .ng_set_toggle, .ng_set_inline .fence_slider) { height: 28px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] #ng_local_actions { margin-top: 4px; gap: 5px; }
+    #new_game_box[data-game-type="local-four"][data-labs="1"] #ng_four_rules { font-size: 12px; }
+    .app.four_seat_list:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) {
+        --board-table-side-length: min(94vw, calc(100svh - 300px), 720px);
+        grid-template-columns: min(94vw, 720px);
+        grid-template-areas: "opp" "board" "odds" "msg" "controls";
+        grid-template-rows: auto auto auto auto 1fr;
+        row-gap: 8px;
+    }
+    .app.four_seat_list:not(.analyzing):has(> #result_box:not(.hidden)) {
+        grid-template-areas: "opp" "board" "odds" "result";
+        grid-template-rows: auto auto auto 1fr;
+    }
+    .four_seat_list #board_table_container { justify-self: center; }
+    .four_seat_list .player_row.top { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .four_seat_list .player_panel { padding-inline: 3px; border-bottom: 2px solid transparent; font-size: 13px; }
+    .four_seat_list .player_panel.active { border-color: var(--accent); }
+    .four_seat_list .player_panel .pawn.symbol { width: 16px; height: 16px; }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+    .app.four_seat_list:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) {
+        grid-template-areas: "board opp" "board odds" "board msg" "board controls" "board .";
+    }
+    .app.four_seat_list:not(.analyzing):has(> #result_box:not(.hidden)) {
+        grid-template-areas: "board opp" "board odds" "board result" "board result" "board .";
+    }
+    .app.four_seat_list:not(.analyzing) .player_panel { height: 44px; padding-inline: 10px; }
+    .app.four_seat_list:not(.analyzing) > #message_box { justify-content: center; height: 28px; }
+}

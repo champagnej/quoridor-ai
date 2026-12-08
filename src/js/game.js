@@ -214,7 +214,11 @@ class Game {
         if (!forClone) {
             const defaultWalls = Math.min(20, Math.round(10 * (Math.max(size, width) - 1) / 8));
             const starting = fences || {human: map?.walls?.bottom ?? defaultWalls, bot: map?.walls?.top ?? defaultWalls};
-            this.board = new Board(isHumanPlayerFirst, false, starting, size, width);
+            // A fence consumes its anchor in both orientations. Giving an unlimited seat every anchor
+            // keeps the referee and the search engines in sync without ever making stock the constraint.
+            const stock = count => count === 100 ? Math.max(100, (size - 1) * (width - 1)) : count;
+            this.board = new Board(isHumanPlayerFirst, false,
+                {human: stock(starting.human), bot: stock(starting.bot)}, size, width);
             if (this.type === "local-two") this.board.pawns.forEach(pawn => pawn.isHumanPlayer = true);
             this.winner = null;
             this._turn = 0;

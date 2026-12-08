@@ -19,6 +19,17 @@ const M = require("../src/js/maps.js");
 // SAMPLES also holds his featured public maps (12/5), checked on their own below.
 const STARTERS = [...M.RETIRED, M.SAMPLES.find(m => m.name === "Corner run")];
 
+test("an unlimited two-player seat can place more than 100 legal fences", () => {
+    const game = new Game(true, false, null, M.clean({size: 19, walls: {bottom: 100, top: 0}}));
+    assert.equal(game.doMove([null, null, [17, 17]]), true);
+    assert.equal(game.doMove([[0, 10], null, null]), true);
+    for (let i = 0; i < 101; i++) {
+        assert.equal(game.doMove([null, [Math.floor(i / 8), 2 * (i % 8)], null]), true, "fence " + (i + 2));
+        assert.equal(game.doMove([[0, 9 + (i % 2)], null, null]), true);
+    }
+    assert.ok(game.pawnOfTurn.numberOfLeftWalls > 0);
+});
+
 function rng(seed) { return () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296); }
 
 test("his featured maps come in his order", () => {

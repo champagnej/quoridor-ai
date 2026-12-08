@@ -27,11 +27,11 @@ function replay(record, Referee) {
     const map = recordMap(record);
     // A map game whose record has no fences used the map's fence counts.
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
-    const four = record.type === "local-four" || record.type === "local-hill";
+    const four = map?.players === 4 || record.type === "local-four" || record.type === "local-hill";
     Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
     const Tactics = record.puzzle ? (node ? require("./tactics.js") : root.QTactics) : null;
     const game = record.puzzle ? Tactics.restore(record.puzzle, Referee)
-        : four ? new Referee(record.type, record)
+        : four ? new Referee(record.type, {...record, map})
         : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
@@ -337,6 +337,18 @@ function deepen(game, weights, nodeLimit, report) {
     }
 }
 
+// The move Space may play on a side line of a tactic (his ask, 2026-12-07: "wait till you are fairly confident that the
+// move is the right continuation"): a solved position's move, or one the deepening search has picked three times in a
+// row. A search that ran out of memory first needs every round it did run, at least two, to agree. Otherwise null.
+// live: {result, rounds, same, done, failed}; same = how many rounds in a row picked result.bestMove. pass: the
+// position's one-off search, if it has one.
+function sureMove(live, pass) {
+    if (live?.result?.solved) return live.result.bestMove;
+    if (pass?.solved) return pass.bestMove;
+    if (!live?.result || live.failed) return null;
+    return live.same >= 3 || (live.done && live.rounds >= 2 && live.same === live.rounds) ? live.result.bestMove : null;
+}
+
 // Proven results for the late positions of a game (Labs, src/js/prover.js). From the last position back, each one
 // with few fences left gets a short proof search; only proofs are reported, so an unknown never reads as a result.
 // report({ply, human, moves, rules, atMost}): human = the winner is the human side, moves = its moves to win (null when
@@ -543,7 +555,12 @@ async function unpackGame(packed) {
 // "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
 function boardLabel(record) {
     if (record.type === "local-four" || record.type === "local-hill") {
-        return {board: "9×9", fences: "5 fences each"};
+        const map = record.map?.map;
+        if (!map) return {board: "9×9", fences: "5 fences each"};
+        const name = String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "");
+        const fences = [map.walls.bottom, map.walls.left, map.walls.top, map.walls.right].map(n => n === 100 ? "∞" : n);
+        return {board: name + " · " + (map.width ?? map.size) + "×" + map.size,
+            fences: fences.every(n => n === fences[0]) ? fences[0] + " fences each" : fences.join(" / ") + " fences"};
     }
     const map = recordMap(record), size = map ? map.size : 9, width = map ? map.width || map.size : 9;
     const name = map ? String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "") : "Standard";
@@ -554,7 +571,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

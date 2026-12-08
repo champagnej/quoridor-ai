@@ -38,7 +38,7 @@ function checkSettings(raw) {
     if (!Number.isInteger(head) || Math.abs(head) > 4) return null;
     let map = null;
     if (raw.map) {
-        if (JSON.stringify(raw.map).length > MAX_MAP) return null;
+        if (raw.map.players === 4 || JSON.stringify(raw.map).length > MAX_MAP) return null;
         try { map = QMaps.clean(raw.map); } catch (e) { return null; }
         if (!map || QMaps.problem(map) !== null) return null;
     }
