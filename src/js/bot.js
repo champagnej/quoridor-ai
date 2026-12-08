@@ -2249,18 +2249,58 @@ class Bot {
     // spare room while nothing could add a step to him, and it read 18-26% while 8 steps behind. And a side with a box
     // (State.boxCut at the root) is exposed at most what is left once the box is closed, plus boxPrice per box edge
     // still open, so a half-built box counts piece by piece instead of only when its last fence lands.
+    // Side p's region (State.regionSize) and tube (State.tubeCost: fences, steps) for the leaf. Both depend only on
+    // the fences down and p's square, so after the other side's pawn moves, and in transpositions, they are read from
+    // a small table instead of searched again (15x15 seeded-1 with 18 fences: these searches were 49% of the time).
+    // Entries are checked against the fence hash and the square; the table starts over for each new map.
+    sideSlot(s, p) {
+        const SIZE = 8192;
+        let c = this.sideTable;
+        if (!c || c.rules !== s.rules) {
+            c = this.sideTable = {rules: s.rules, hash: new Int32Array(SIZE), tag: new Int32Array(SIZE).fill(-1),
+                region: new Int32Array(SIZE), tube: new Uint8Array(SIZE), fences: new Float32Array(SIZE),
+                steps: new Int32Array(SIZE), out: [{fences: 0, steps: 0}, {fences: 0, steps: 0}]};
+        }
+        const tag = s.pos[p] * 2 + p, h = s.hash | 0;
+        let i = Math.imul(h ^ Math.imul(tag + 1, 0x85ebca6b), 0x9e3779b1);
+        i = (i ^ (i >>> 16)) & (SIZE - 1);
+        if (c.tag[i] !== tag || c.hash[i] !== h) {
+            c.tag[i] = tag; c.hash[i] = h; c.region[i] = -1; c.tube[i] = 0;
+        }
+        return i;
+    }
+
+    regionOf(s, p) {
+        const i = this.sideSlot(s, p), c = this.sideTable;
+        if (c.region[i] < 0) c.region[i] = s.regionSize(p);
+        return c.region[i];
+    }
+
+    tubeOf(s, p) {
+        const i = this.sideSlot(s, p), c = this.sideTable;
+        if (!c.tube[i]) {
+            const t = s.tubeCost(p, this.o.sealRaceLambda);
+            c.tube[i] = t ? 1 : 2;
+            if (t) { c.fences[i] = t.fences; c.steps[i] = t.steps; }
+        }
+        if (c.tube[i] === 2) return null;
+        const r = c.out[p];
+        r.fences = c.fences[i]; r.steps = c.steps[i];
+        return r;
+    }
+
     regionBalance(s, w0, w1, open0 = true, open1 = true) {
         const o = this.o;
         if (!(o.regionK > 0 || o.sealK > 0) || !(s.shape.cells > 81 || (w0 > 20 && w1 > 20))) return 0;
         const big = s.shape.cells >= o.bigMinCells;
-        const r0 = s.regionSize(0), r1 = s.regionSize(1);
+        const r0 = this.regionOf(s, 0), r1 = this.regionOf(s, 1);
         const multi = !big && (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1);
         const g = multi && o.pocketRace > 0 ? Math.max(0, Math.min(1, (Math.min(w0, w1) - o.pocketMinFences) / 10)) : 0;
         if (g > 0) {
             const d0 = s.dist(0), d1 = s.dist(1);
             const e0 = Math.min(o.regionRate * Math.max(0, r0 - d0), w1);
             const e1 = Math.min(o.regionRate * Math.max(0, r1 - d1), w0);
-            const t0 = s.tubeCost(0, o.sealRaceLambda), t1 = s.tubeCost(1, o.sealRaceLambda);
+            const t0 = this.tubeOf(s, 0), t1 = this.tubeOf(s, 1);
             const s0 = t0 ? Math.min(t0.fences, e0) : e0;
             const s1 = t1 ? Math.min(t1.fences, e1) : e1;
             let v = 0;
