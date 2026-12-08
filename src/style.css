@@ -276,7 +276,7 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 .app:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden)) #board_table_container { justify-self: center; }
 /* The map list needs the room on a phone; the board comes back with the settings. */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
-    .app:has(#map_list:not([hidden])) #board_table_container { display: none; }
+    .app:has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) #board_table_container { display: none; }
 }
 
 @media (min-aspect-ratio: 1/1) and (min-width: 600px) {
@@ -1224,7 +1224,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
         grid-template-areas: "board" "setup";
         grid-template-rows: none;
     }
-    .app:has(#map_list:not([hidden])) { grid-template-areas: "setup"; }
+    .app:has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) { grid-template-areas: "setup"; }
     /* The board gets the header's room. */
     :root { --board-table-side-length: min(92vw, calc(100svh - 270px), 720px); }
 }
@@ -1655,17 +1655,17 @@ body.competitive :is(#undo_button, #redo_button) { display: none; }
     }
     /* The panel starts at the board's top edge, and the map list fills the board's height with its own scroll, so
        the tabs, Back and New map stay in place whichever tab is open (his ask, 2026-12-04). */
-    .app:not(.analyzing):has(#map_list:not([hidden])) #map_list {
+    .app:not(.analyzing):has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) #map_list {
         display: flex;
         flex-direction: column;
         height: var(--board-table-side-length);
     }
-    .app:not(.analyzing):has(#map_list:not([hidden])) #map_rows { flex: 1 1 0; min-height: 0; max-height: none; }
+    .app:not(.analyzing):has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) #map_rows { flex: 1 1 0; min-height: 0; max-height: none; }
 }
 /* On a phone, About and the map list still need no board (the slot above would otherwise bring it back). */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
     .app:not(.analyzing):has(> #about_box:not(.hidden)) > #board_table_container,
-    .app:not(.analyzing):has(#map_list:not([hidden])) > #board_table_container { display: none; }
+    .app:not(.analyzing):has(:where(#new_game_box:not(.hidden)) #map_list:not([hidden])) > #board_table_container { display: none; }
 }
 
 /* ---------- Zen (his ask, 2026-12-04): while you play, just the board and the two scoreboards ----------

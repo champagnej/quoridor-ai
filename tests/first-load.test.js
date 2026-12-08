@@ -887,3 +887,45 @@ test("a linked device pulls the other one's tactics tries and maps, and a delete
         server.close();
     }
 });
+
+// The map list stays un-hidden inside the closed New game card, and its tall-window layout (no board, one grid cell)
+// used to apply to whatever came next: Tactics in a half-screen window showed no board and stacked text (12/7).
+test("leaving the map list for another page keeps that page's own layout in a tall window", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 850, height: 950, deviceScaleFactor: 1, mobile: false});
+        await load(b, `http://127.0.0.1:${server.address().port}/`);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close")?.click()`);
+        const go = async place => {
+            await b.evaluate(`document.querySelector('.rail [data-go="${place}"]').click()`);
+            await sleep(300);
+        };
+        const box = selector => b.evaluate(`(r => ({top: r.top, bottom: r.bottom, height: r.height}))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
+
+        await go("maps");
+        assert.equal(await b.evaluate(`document.getElementById("map_list").hidden`), false);
+        assert.equal((await box("#board_table_container")).height, 0, "the map list itself still has the screen to itself");
+        await go("tactics");
+        for (let i = 0; i < 40 && !await b.evaluate(`!!document.getElementById("tactics_goal").textContent`); i++) await sleep(100);
+        const [top, board, bottom, panel] = [await box(".player_row.top"), await box("#board_table_container"),
+            await box(".player_row.bottom"), await box("#tactics_panel")];
+        assert.ok(board.height > 400, "the puzzle board is drawn, got " + board.height);
+        assert.ok(top.bottom <= board.top && board.bottom <= bottom.top && bottom.bottom <= panel.top,
+            "players, board and puzzle text stack without overlapping: " + JSON.stringify({top, board, bottom, panel}));
+
+        for (const place of ["look", "about"]) {
+            await go("maps");
+            await go(place);
+            const shown = await b.evaluate(`getComputedStyle(document.querySelector(".app")).gridTemplateAreas`);
+            assert.notEqual(shown, '"setup"', place + " does not inherit the map list's layout");
+        }
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});

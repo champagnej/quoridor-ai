@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.33 (2026-12-07 8:43 PM)
+
+**Tactics in a half-screen window.** If you had opened Maps first, Tactics in a narrow or tall window showed no board and stacked its text. It now draws normally, and so do Theme and More after Maps.
+
 ## 1.0.32 (2026-12-07 3:48 PM)
 
 **Sync your phone and computer.** Copy your sync link in Settings and open it once on the other device. Tactics rating and tries, finished games and maps then stay in step. A game in progress stays on the device where you started it.
