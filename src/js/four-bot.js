@@ -6,7 +6,7 @@ const FourBot = (() => {
     const pass = [null, null, null];
     const turnOffset = (seat, turn) => (seat - turn + SEATS) % SEATS / SEATS;
     const defaults = {temperature: 2.2, noise: 0.15, exploration: 0.55, fenceValue: 0.5, fenceCost: 0.65,
-        teamDelay: 2};
+        teamDelay: 2, wallValue: 0.5, wallTemp: 0, rollout: 0};
     const teamDefaults = {teamDelay: 1, exploration: 0.42, fenceValue: 0.6, fenceCost: 0.85};
     const sameMove = (a, b) => a && b && a.every((point, i) =>
         point === b[i] || (point && b[i] && point[0] === b[i][0] && point[1] === b[i][1]));
@@ -187,9 +187,13 @@ const FourBot = (() => {
     function winChances(routes, settings) {
         if (routes.game.winner) return routes.steps.map((_, seat) => Number(seat === routes.game.winner.index));
         if (routes.game.draw) return routes.steps.map(() => 1 / SEATS);
-        const lead = Math.min(...routes.steps);
-        const weights = routes.steps.map((steps, seat) =>
-            Math.exp(-(steps - lead + turnOffset(seat, routes.turn)) / settings.temperature));
+        const pawns = routes.game.board.pawns;
+        const effective = routes.steps.map((steps, seat) =>
+            steps + turnOffset(seat, routes.turn) - settings.wallValue * pawns[seat].numberOfLeftWalls);
+        const lead = Math.min(...effective);
+        const walls = pawns.reduce((sum, pawn) => sum + pawn.numberOfLeftWalls, 0);
+        const temperature = settings.temperature + settings.wallTemp * walls;
+        const weights = effective.map(value => Math.exp(-(value - lead) / temperature));
         const sum = weights.reduce((total, weight) => total + weight, 0);
         return weights.map(weight => weight / sum);
     }
@@ -272,6 +276,20 @@ const FourBot = (() => {
         }
     }
 
+    // Leaf value: play a few rule moves ahead (fences included), then score the race.
+    function evaluate(node, team, settings) {
+        let routes = node.routes();
+        if (!settings.rollout || node.game.winner || node.game.draw) return winChances(routes, settings);
+        const game = Game.clone(node.game);
+        for (let ply = 0; ply < settings.rollout; ply++) {
+            const move = ruleChoice(routes, routes.walks(), team, settings);
+            if (!move || !game.doMove(move)) break;
+            if (game.winner || game.draw) break;
+            routes = new Routes(game);
+        }
+        return winChances(game.winner || game.draw ? {game, steps: routes.steps} : routes, settings);
+    }
+
     function search(game, {iterations = Infinity, ms = 950, random = Math.random, team, weights} = {}) {
         const settings = {...defaults, ...(team && teamDefaults), ...weights};
         const root = new Node(game), seat = game.pawnIndexOfTurn, routes = root.routes();
@@ -293,7 +311,7 @@ const FourBot = (() => {
                 line.push(node);
                 if (node.visits === 0) break;
             }
-            const value = node.value ??= winChances(node.routes(), settings);
+            const value = node.value ??= evaluate(node, team, settings);
             for (const visited of line) {
                 visited.visits++;
                 for (let i = 0; i < SEATS; i++) visited.total[i] += value[i];
