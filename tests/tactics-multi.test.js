@@ -1,7 +1,8 @@
 "use strict";
 
 // The Labs multi-move set (harness/exact9). Uniqueness is proved offline (harness/exact9/verify.js, minutes per
-// puzzle); here every stored line must be legal, long enough, use two fences, and end on the solver's goal.
+// puzzle); here every stored line must be legal, long enough, and end on the solver's goal. Puzzles where the
+// defender holds no fence use two solver fences; where it holds one, they carry the fence trap that makes it matter.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -10,7 +11,7 @@ const Tactics = require("../src/js/tactics.js");
 const puzzles = require("../src/data/puzzles-multi.json");
 const {Game} = loadReferee(path.resolve(__dirname, "../src/js"));
 
-test("every multi-move puzzle asks 3 to 5 moves, three needing thought, with two fences, and its line wins", () => {
+test("every multi-move puzzle asks 3 to 5 moves and its line wins", () => {
     assert.ok(puzzles.length >= 5);
     assert.equal(new Set(puzzles.map(p => p.id)).size, puzzles.length);
     assert.equal(new Set(puzzles.map(p => JSON.stringify(p.position.fences))).size, puzzles.length);
@@ -18,7 +19,7 @@ test("every multi-move puzzle asks 3 to 5 moves, three needing thought, with two
         const moves = Tactics.forcedCount(puzzle);
         assert.ok(moves >= 3 && moves <= 5, puzzle.id);
         const asked = puzzle.line.slice(0, 2 * moves - 1).filter((_, ply) => ply % 2 === 0);
-        assert.ok(asked.filter(move => !move[0]).length >= 2, puzzle.id);
+        if (!puzzle.opponentFences) assert.ok(asked.filter(move => !move[0]).length >= 2, puzzle.id);
         assert.deepEqual(puzzle.move, puzzle.line[0]);
         const {fences, left} = puzzle.position;
         assert.ok(fences.length + left[0] + left[1] <= 20, puzzle.id + " uses more than 20 fences");
@@ -33,4 +34,24 @@ test("every multi-move puzzle asks 3 to 5 moves, three needing thought, with two
             assert.equal(game.winner?.index, solver, puzzle.id);
         }
     }
+});
+
+test("where the defender holds a fence, so does the solver, and a stored fence punishes a tempting move", () => {
+    const opposed = puzzles.filter(p => p.position.left[0] && p.position.left[1]);
+    assert.ok(opposed.length >= 5);
+    const ideas = new Map();
+    for (const puzzle of opposed) {
+        const {trap, position} = puzzle, side = puzzle.side === "White" ? 0 : 1;
+        assert.equal(puzzle.fencesHeld, position.left[side], puzzle.id);
+        assert.equal(puzzle.opponentFences, position.left[1 - side], puzzle.id);
+        assert.ok(puzzle.thoughtMoves >= 2 && puzzle.idea, puzzle.id);
+        ideas.set(puzzle.ideaKind, (ideas.get(puzzle.ideaKind) || 0) + 1);
+        assert.ok(trap && !trap.reply[0], puzzle.id + " has no fence reply");
+        const game = Tactics.restore(puzzle, Game);
+        for (const move of puzzle.line.slice(0, 2 * (trap.turn - 1))) game.doMove(move, true);
+        assert.notDeepEqual(trap.move, puzzle.line[2 * (trap.turn - 1)], puzzle.id);
+        assert.ok(game.doMove(trap.move, true), puzzle.id + " trap move");
+        assert.ok(game.doMove(trap.reply, true), puzzle.id + " trap fence");
+    }
+    for (const [idea, count] of ideas) assert.ok(count <= 3, `${count} puzzles with the idea "${idea}"`);
 });

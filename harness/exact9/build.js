@@ -1,10 +1,11 @@
 "use strict";
 
 // Turn exact-solver finds into the Tactics puzzle format: lines rebuilt with the app's own src/js/best-line.js, the
-// fence trap checked again with it, bot grades, an idea name and a starting rating.
+// fence trap checked again with it, bot grades and an idea name.
 //   node harness/exact9/build.js out.json candidates.txt results.txt [...]
 // Reruns keep the puzzles already in out.json. IDEAS=ideas.json ({id: [ideaKind, idea]}) sets hand-written names,
-// ONLY=ids.txt builds only those ids, SKIP_GRADE=1 leaves out the bot grades (for a first look).
+// ONLY=ids.txt builds only those ids, SKIP_GRADE=1 leaves out the bot grades (for a first look), VERIFY=1 also runs
+// verify.js on each puzzle.
 //
 // A move "needs thought" when it is a fence, or a pawn move that does not shorten the solver's road. The asked part
 // ends on the last such move; at least two are required (MIN_THOUGHT raises that).
@@ -12,14 +13,7 @@
 // A fence trap (puzzle.trap) is a tempting wrong move that only a defender fence punishes: after it every pawn reply
 // still leaves the solver winning, and the stored fence makes the solver lose. Required when the defender holds one.
 //
-// RATING, a starting estimate only (nothing here is measured from players):
-//   900 + 100 per move that needs thought
-//       + 75 per fence in the asked part
-//       + 3 per tempting wrong fence on the first move (it lengthens their road and loses), up to 60 of them
-//       + 100 if a solver fence adds nothing to their road when placed (quiet)
-//       + 80 per bot level that misses it (0 Novice solves it ... 5 not even Expert)
-//       - 75 per fence that is simply the biggest block on the board
-//   clamped to 1000..2000. Only the last term subtracts, so with the rest equal more moves rate higher.
+// No `rating` is stored: the app rates every multi-move puzzle the same way (tactics.js puzzleRating).
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -85,7 +79,9 @@ const jumps = (state, move) => move < state.H0 && Math.abs(Math.floor(move / 9) 
 
 // Replay the position with exact values: one winning move at each asked turn, strongest replies, then the rest.
 function trace(start) {
-    const solver = start.wallsLeft[0] + start.wallsLeft[1] > 2 ? new FastLine() : new BestLine({keep: 90000});
+    const big = start.wallsLeft[0] + start.wallsLeft[1] > 2;
+    if (big) require("./verify.js").reset();
+    const solver = big ? new FastLine() : new BestLine({keep: 90000});
     const state = start.clone(), me = state.toMove, you = me ^ 1, line = [], turns = [];
     if (solver.value(state).result !== "win") return null;
     while (turns.length < 6 && state.winner === -1) {
@@ -190,21 +186,13 @@ function grade(puzzle) {
         if (name === "Expert") expertMs = Math.round(slowest.sort((a, b) => a - b)[2]);
         return solved >= 3;
     };
-    if (run("Novice", 2500)) return {tier: "Easy", botLevel: "Novice", difficulty: 1, levels, missed: 0};
-    if (run("Average", 7500)) return {tier: "Medium", botLevel: "Average", difficulty: 2, levels, missed: 1};
+    if (run("Novice", 2500)) return {tier: "Easy", botLevel: "Novice", difficulty: 1, levels};
+    if (run("Average", 7500)) return {tier: "Medium", botLevel: "Average", difficulty: 2, levels};
     const good = run("Good", 20000), strong = run("Strong", 60000), expert = run("Expert", "expert");
     const botLevel = good ? "Good" : strong ? "Strong" : expert ? "Expert" : "Expert+";
     const top = !expert || expertMs > 2000;
     return {tier: top ? "Expert" : "Hard", botLevel, difficulty: top ? 5 : botLevel === "Good" ? 3 : 4, levels,
-        expertMoveMs: expertMs, missed: good ? 2 : strong ? 3 : expert ? 4 : 5};
-}
-
-function rate(turns, missed) {
-    const fences = turns.filter(t => t.fence);
-    const raw = 900 + 100 * turns.filter(t => t.thought).length + 75 * fences.length +
-        3 * Math.min(turns[0].tempting, 60) + (fences.some(t => t.opp[1] === t.opp[0]) ? 100 : 0) + 80 * missed -
-        75 * fences.filter(t => t.greedy).length;
-    return Math.round(Math.max(1000, Math.min(2000, raw)) / 5) * 5;
+        expertMoveMs: expertMs};
 }
 
 // One finished puzzle from a position, or the reason it is not one.
@@ -228,8 +216,7 @@ function make(base, minThought, trapText) {
         losingMoves: turns[0].wrong, plies: found.plies, winIn: Math.ceil(found.plies / 2), verification: "proven",
         idea: ideaName, ideaKind, position: p};
     if (process.env.SKIP_GRADE) return puzzle;
-    const {missed, ...graded} = grade(puzzle);
-    return Object.assign(puzzle, graded, {rating: rate(turns, missed)});
+    return Object.assign(puzzle, grade(puzzle));
 }
 
 if (require.main === module) {
@@ -259,12 +246,19 @@ if (require.main === module) {
             if (puzzles.some(p => p.id === base.id || String(p.position.fences) === String(base.position.fences))) continue;
             const puzzle = make(base, minThought, trapText);
             if (typeof puzzle === "string") { console.log(base.id, "dropped:", puzzle); continue; }
+            // VERIFY=1 runs verify.js's proof right away, on the tables already solved for a three-fence puzzle.
+            if (process.env.VERIFY) {
+                const fresh = base.position.left[0] + base.position.left[1] <= 2;
+                const error = require("./verify.js").check(puzzle, fresh);
+                if (error) { console.log(base.id, "failed the proof:", error); continue; }
+                console.log(base.id, "verified");
+            }
             if (names[puzzle.id]) [puzzle.ideaKind, puzzle.idea] = names[puzzle.id];
             puzzles.push(puzzle);
             fs.writeFileSync(out, "[\n" + puzzles.map(p => JSON.stringify(p)).join(",\n") + "\n]\n");
-            console.log(puzzle.id, puzzle.thoughtMoves, puzzle.fencesInSolution, puzzle.ideaKind, puzzle.rating || "");
+            console.log(puzzle.id, puzzle.thoughtMoves, puzzle.fencesInSolution, puzzle.ideaKind, puzzle.tier || "");
         }
     }
 }
 
-module.exports = {make, rate, idea, trace, checkTrap};
+module.exports = {make, idea, trace, checkTrap};

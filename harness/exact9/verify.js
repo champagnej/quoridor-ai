@@ -165,8 +165,9 @@ function checkTrap(puzzle, start) {
 }
 
 // Returns null when the puzzle holds, else what is wrong with it.
-function check(puzzle) {
-    memo = new Map();
+// fresh: false keeps the solved tables, when build.js has just solved this same position with them.
+function check(puzzle, fresh = true) {
+    if (fresh) memo = new Map();
     const game = Tactics.restore(puzzle, Game);
     const start = Any.State.fromOriginal(game), side = start.toMove;
     if (value(start) !== 1) return "start position is not won";
@@ -241,4 +242,4 @@ if (require.main === module) {
     }
 }
 
-module.exports = {check, solve, winners};
+module.exports = {check, solve, winners, reset: () => { memo = new Map(); }};
