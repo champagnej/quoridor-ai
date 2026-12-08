@@ -122,6 +122,9 @@ class View {
         this.online = this.labs && typeof OnlineGames !== "undefined" ? new OnlineGames(this) : null;  // friend games (labs)
         this.setupType = "bot";
         this.playerStrips = ["top", "bottom"].map(side => document.querySelector(".player_panel." + side));
+        this.playerRows = ["top", "bottom"].map(side => document.querySelector(".player_row." + side));
+        this.fourOdds = document.getElementById("four_odds");
+        this.seatList = false;
         this.localStart = document.getElementById("play_local");
         this.progressBarIntervalId = null;
         this.aiLevel = null;
@@ -152,6 +155,7 @@ class View {
         
         this.htmlAboutBox = document.getElementById("about_box");
         this.htmlNewGameBox = document.getElementById("new_game_box");
+        if (this.labs) this.htmlNewGameBox.dataset.labs = "1";
         this.htmlResultBox = document.getElementById("result_box");
         this.resultShownAt = null;  // history length when the result card last opened, so it opens once per finish
 
@@ -238,6 +242,7 @@ class View {
         // Saved settings from before were yours and the bot's: an equal pair carries over, an odds pair goes back to even.
         this.standardFences = {human: 10, bot: 10};
         this.escapeFences = {human: View.UNLIMITED_FENCES, bot: View.UNLIMITED_FENCES};  // Escape starts unlimited (his pick)
+        this.fourFences = {standard: 5, center: 5, escape: QMaps.defaultWalls(12, 12, 4)};
         this.headStart = 0;  // > 0: White's extra moves, < 0: Black's
         try {
             const saved = (localStorage.getItem("quoridorColorFences") || "").split(",").map(Number);
@@ -246,6 +251,10 @@ class View {
             else if (old.length === 2 && old.every(View.validFences) && old[0] === old[1]) this.standardFences = {human: old[0], bot: old[0]};
             const escape = (localStorage.getItem("quoridorEscapeFences") || "").split(",").map(Number);
             if (escape.length === 2 && escape.every(View.validFences)) this.escapeFences = {human: escape[0], bot: escape[1]};
+            const fourSaved = JSON.parse(localStorage.getItem("quoridorFourFences") || "{}");
+            for (const key of Object.keys(this.fourFences)) {
+                if (View.validFences(fourSaved[key])) this.fourFences[key] = fourSaved[key];
+            }
             const head = Number(localStorage.getItem("quoridorColorHeadStart"));
             if (Number.isInteger(head) && Math.abs(head) <= 4) this.headStart = head;
         } catch (e) { /* storage blocked */ }
@@ -278,7 +287,6 @@ class View {
         });
         for (const row of document.querySelectorAll(".ng_setting")) View.wireSettingRow(row);
         this.mapEditor = new MapEditor(this);
-        this.mapEditor.load();
         // White and Black start a game at once. Challenge the bot is a mode you pick, then accept (his ask, 2026-12-05: "maybe
         // have it confirm before playing... if you click beat the bot, it locks it to Expert"). The taunt shows only
         // after the tap, since the challenge is a surprise.
@@ -322,6 +330,7 @@ class View {
         picker.hidden = false;
         this.modeIds = modes.map(([id]) => id);
         this.modeTrack = new SlideTrack(picker, modes.map(([, label]) => label), i => this.selectGameType(this.modeIds[i]));
+        this.modeTrack.live = true;
         this.modeTrack.set(0);
 
         this.flipSetting = document.getElementById("ng_flip");
@@ -330,12 +339,14 @@ class View {
         this.fourBotSeats = document.getElementById("ng_bot_seats");
         this.fourBotLevel = document.getElementById("ng_four_level");
         this.fourBotSeats.onchange = () => this.updateFourBotSettings();
+        if (this.labs) this.wireSeatList();
         try { this.flipSetting.checked = localStorage.getItem("quoridorFlipLocal") === "1"; } catch (e) { /* storage blocked */ }
         this.flipSetting.onchange = () => {
             try { localStorage.setItem("quoridorFlipLocal", this.flipSetting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
         };
         this.hillSetting.onchange = () => this.selectGameType("local-four");
         this.localStart.onclick = () => this.startLocalGame();
+        this.mapEditor.load();
 
         if (this.online) {
             // Online: the time setting, then a link for a friend. The board settings above are the game's.
@@ -436,11 +447,14 @@ class View {
         const saveCopy = document.getElementById("save_link_copy");
         saveCopy.onclick = async () => {
             const link = GameRecorder.saveLink();
+            // This device now syncs, and sends what it has so the other one finds it.
+            GameRecorder.setLinked();
+            this.controller.recorder?.flushAll();
             try {
                 await navigator.clipboard.writeText(link);
-                saveCopy.textContent = "Save link copied";
-                setTimeout(() => { saveCopy.textContent = "Copy save link"; }, 2000);
-            } catch (e) { prompt("Copy your save link", link); }
+                saveCopy.textContent = "Sync link copied";
+                setTimeout(() => { saveCopy.textContent = "Copy sync link"; }, 2000);
+            } catch (e) { prompt("Copy your sync link", link); }
         };
         // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
         this.customize = new Customize(this);
@@ -583,6 +597,7 @@ class View {
     }
 
     static localResult(game) {
+        if (game.draw) return "Draw";
         const name = View.seatName(game, game.winner.index);
         return game.fourBots && !game.winner.isHumanPlayer ? "Bots win (" + name + " finished first)!" : name + " wins!";
     }
@@ -590,9 +605,6 @@ class View {
     markGameGoals(game) {
         const table = this.htmlBoardTable, size = game?.size ?? 9, width = game?.width ?? size;
         const four = game?.board.pawns.length === 4;
-        for (const cell of table.querySelectorAll(".goal0, .goal1, .goal2, .goal3, .goal_center")) {
-            cell.classList.remove("goal0", "goal1", "goal2", "goal3", "goal_center");
-        }
         const humanIsLight = game?.board.pawns[0].isHumanSide;
         table.classList.toggle("human_light", !four && (!game || !!humanIsLight));
         table.classList.toggle("human_dark", !four && !!game && !humanIsLight);
@@ -601,10 +613,32 @@ class View {
             for (const p of game.board.pawns) if (p.goals) goals[p.isHumanSide ? "bottom" : "top"] = p.goals;
         }
         View.markSquares(table, game?.barriers ?? [], goals);
-        if (four) {
-            for (const pawn of game.board.pawns) for (const [r, c] of pawn.goals) {
-                table.rows[r * 2].cells[c * 2].classList.add(game.type === "local-hill" ? "goal_center" : "goal" + pawn.index);
+        View.markFourGoals(table, four ? game.board.pawns.map(pawn => pawn.goals) : []);
+    }
+
+    // Seats whose goal is each square, keyed "row,col".
+    static fourGoalSeats(goals) {
+        const seatsBySquare = new Map();
+        for (const [seat, squares] of goals.entries()) {
+            for (const [r, c] of squares) {
+                const key = r + "," + c, list = seatsBySquare.get(key) ?? [];
+                if (!list.includes(seat)) list.push(seat);
+                seatsBySquare.set(key, list);
             }
+        }
+        return seatsBySquare;
+    }
+
+    // Four-player goal squares are tinted like the 2-player goal rows (his ask, 2026-12-07: "why are the board goal
+    // squares not consistent with the 2 player one?"): White's goal in the same light tint and Black's in the same dark
+    // tint as 2 players, Green's and Blue's in their colors. A square that is two seats' goal is split corner to corner,
+    // like a 2-player Center square, and the hill's center square is split four ways.
+    static markFourGoals(table, goals) {
+        table.classList.toggle("four_goals", goals.length > 0);
+        for (const cell of table.querySelectorAll("[data-four-goals]")) delete cell.dataset.fourGoals;
+        for (const [key, seats] of View.fourGoalSeats(goals)) {
+            const [r, c] = key.split(",").map(Number);
+            table.rows[r * 2].cells[c * 2].dataset.fourGoals = seats.sort((a, b) => a - b).join("");
         }
     }
 
@@ -619,23 +653,43 @@ class View {
         table.classList.toggle("flipped", flipped);
         table.closest(".app").classList.toggle("four_players", four);
         const strips = [...this.playerStrips, document.getElementById("player_green"), document.getElementById("player_blue")];
+        const seatList = !!(this.labs && four && !this.analysis?.positions);
+        table.closest(".app").classList.toggle("four_seat_list", seatList);
+        const order = seatList ? [strips[1], strips[2], strips[0], strips[3]] : strips;
+        if (this.seatList !== seatList) {
+            const [topRow, bottomRow] = this.playerRows;
+            const chance = document.getElementById("win_chance");
+            if (seatList) {
+                topRow.append(...order);
+                this.fourOdds.querySelector(".four_odds_labels").append(chance);
+            } else {
+                topRow.append(strips[0], strips[3]);
+                bottomRow.append(strips[1], strips[2]);
+                strips[1].insertBefore(chance, strips[1].querySelector(".walls_left"));
+                this.fourOdds.hidden = true;
+            }
+            this.seatList = seatList;
+        }
         strips[2].hidden = strips[3].hidden = !four;
         const originalTop = game && !game.board.pawns[0].isHumanSide ? 0 : 1;
         const top = flipped ? 1 - originalTop : originalTop;
         this.htmlWallNum = [];
-        (four ? [2, 0, 1, 3] : [top, 1 - top]).forEach((index, i) => {
-            const strip = strips[i], name = strip.querySelector(".player_name");
+        (seatList ? [0, 1, 2, 3] : four ? [2, 0, 1, 3] : [top, 1 - top]).forEach((index, i) => {
+            const strip = order[i], name = strip.querySelector(".player_name");
             for (const el of strip.querySelectorAll(".pawn.symbol, .wall_num")) {
                 el.classList.remove("pawn0", "pawn1", "pawn2", "pawn3");
                 el.classList.add("pawn" + View.pawnColor(game, index));
             }
             if (online) strip.dataset.seat = index;
             else delete strip.dataset.seat;
-            name.textContent = online ? online.label(index) : local ? View.seatName(game, index) : tactics ? View.pawnName("local-two", index)
+            const seatBot = seatList && !game.board.pawns[index].isHumanPlayer;
+            name.textContent = seatBot ? "Bot" : online ? online.label(index) : local ? View.seatName(game, index) : tactics ? View.pawnName("local-two", index)
                 : i === 0 ? (game ? this.gameLevel + " AI" : "AI") : this.sharedName || GameRecorder.player() || "You";
             name.classList.toggle("shared", local || tactics || !!this.sharedName);
-            name.title = i === 1 && !local && !tactics && !this.sharedName ? "Change your name" : "";
-            const active = !!game && game.winner === null && game.pawnIndexOfTurn === index;
+            if (seatBot) name.setAttribute("aria-label", View.seatName(game, index));
+            else name.removeAttribute("aria-label");
+            name.title = seatBot ? View.seatName(game, index) : i === 1 && !local && !tactics && !this.sharedName ? "Change your name" : "";
+            const active = !!game && game.winner === null && !game.draw && game.pawnIndexOfTurn === index;
             strip.classList.toggle("active", active);
             if (local && active) strip.setAttribute("aria-current", "true");
             else strip.removeAttribute("aria-current");
@@ -743,7 +797,7 @@ class View {
     // around (side 2) to put your piece at the bottom of the screen (his call, 2026-12-05: "white goes first").
     startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, botPick = null, options = {}) {
         const local = !!options.type;
-        const four = local && options.type !== "local-two";
+        const four = options.type === "local-four" || options.type === "local-hill";
         const side = isHumanPlayerFirst ? 1 : 2;
         // An online game keeps going on the server: leaving it is not resigning it.
         if (this.controller.online) this.controller.online.detach();
@@ -771,8 +825,9 @@ class View {
         this.setCompetitive(!local && !botPick && this.competitive);
         // An online game brings its own board (options.board: the server's fences, map and head start).
         const board = options.board;
+        const fourMap = this.labs ? (this.fourMap ?? this.mapEditor.fourModeMap()) : null;
         this.controller.startNewGame(isHumanPlayerFirst, numOfMCTSSimulations, four ? null : board ? board.fences : {...this.fences},
-            four ? null : board ? board.map : this.mapEditor.map, side,
+            four ? fourMap : board ? board.map : this.mapEditor.map, side,
             four ? 0 : board ? board.headStart : View.humanHeadStart(this.headStart, side), options);
         if (this.gameCompetitive && this.controller.recorder?.rec) {
             this.controller.recorder.rec.competitive = true;
@@ -800,34 +855,78 @@ class View {
         document.getElementById("ng_online").hidden = !online;
         if (online) this.online.refreshList();
         document.getElementById("ng_flip_setting").hidden = type !== "local-two";
-        document.getElementById("ng_hill_setting").hidden = !four;
-        this.fourBotSettings.hidden = !four;
+        document.getElementById("ng_hill_setting").hidden = !four || this.labs;
+        this.fourBotSettings.hidden = !four || this.labs;
+        this.mapEditor.syncSetup();
         this.updateFourBotSettings();
         this.localStart.disabled = !four && !this.mapStartable;
         this.previewMap();
     }
 
+    selectFourMap(map) {
+        if (!this.labs) return;
+        this.fourMap = map ?? null;
+        this.selectGameType("local-four");
+    }
+
+    wireSeatList() {
+        const list = document.getElementById("ng_seat_list");
+        const bots = this.fourBotSeats.value.split(",").map(Number);
+        this.seatTracks = FourPlayerGame.sides.map((_, seat) => {
+            const name = View.pawnName("local-four", seat);
+            const row = document.createElement("div"), pawn = document.createElement("div");
+            const label = document.createElement("span"), track = document.createElement("div");
+            row.className = "ng_seat";
+            pawn.className = "pawn symbol pawn" + [0, 2, 1, 3][seat];
+            label.textContent = name;
+            track.setAttribute("aria-label", name + " seat");
+            row.append(pawn, label, track);
+            list.append(row);
+            const picker = new SlideTrack(track, ["Player", "Bot"], () => this.updateFourBotSettings());
+            picker.set(Number(bots.includes(seat)));
+            return picker;
+        });
+        this.fourStrengthTrack = new SlideTrack(document.getElementById("ng_strength_track"), ["Easy", "Hard"], i => {
+            this.fourBotLevel.value = i ? "hard" : "easy";
+        });
+        this.fourStrengthTrack.set(Number(this.fourBotLevel.value === "hard"));
+    }
+
+    fourSeatBots() {
+        return this.seatTracks ? this.seatTracks.flatMap((track, seat) => track.at ? [seat] : [])
+            : this.fourBotSeats.value ? this.fourBotSeats.value.split(",").map(Number) : [];
+    }
+
     updateFourBotSettings() {
-        const bots = !!this.fourBotSeats.value;
-        this.fourBotLevel.hidden = this.fourBotLevel.previousElementSibling.hidden = !bots;
+        const count = this.fourSeatBots().length, four = this.setupType === "local-four";
+        this.fourBotLevel.hidden = this.fourBotLevel.previousElementSibling.hidden = count === 0;
+        document.getElementById("ng_seats").hidden = !four || !this.labs;
+        document.getElementById("ng_four_options").hidden = !four || !this.labs || count === 0;
+        document.getElementById("ng_seat_strength").hidden = count === 0;
         const rules = document.getElementById("ng_four_rules");
-        rules.hidden = this.setupType !== "local-four";
+        rules.hidden = !four;
+        if (this.labs) {
+            rules.textContent = count === 2 ? "The bots win if either finishes first."
+                : count === 3 ? "The bots win if any of them finishes first." : "";
+            return;
+        }
         const goal = this.hillSetting.checked ? "First to the center wins. 5 fences each."
             : "Race to the opposite edge. 5 fences each.";
-        rules.textContent = bots ? goal + " The bots win if either finishes first." : goal;
+        rules.textContent = count === 2 ? goal + " The bots win if either finishes first."
+            : count === 3 ? goal + " The bots win if any of them finishes first." : goal;
     }
 
     startLocalGame() {
         const four = this.setupType === "local-four";
-        const type = four && this.hillSetting.checked ? "local-hill" : this.setupType;
-        const fourBots = four && this.fourBotSeats.value ?
-            {seats: this.fourBotSeats.value.split(",").map(Number), level: this.fourBotLevel.value} : null;
+        const type = four && !this.labs && this.hillSetting.checked ? "local-hill" : this.setupType;
+        const seats = four ? this.fourSeatBots() : [];
+        const fourBots = seats.length ? {seats, level: this.fourBotLevel.value} : null;
         this.startNewGame(true, null, null, {type, flipEachTurn: !four && this.flipSetting.checked, fourBots});
     }
 
     playSelectedMap() {
-        if (this.setupType === "local-four") this.selectGameType(this.labs ? "local-two" : "bot");
-        if (this.setupType === "local-two") this.startLocalGame();
+        this.mapEditor.closeList();
+        if (this.setupType.startsWith("local-")) this.startLocalGame();
         else this.startNewGame(this.humanFirst ?? true, this.numOfMCTSSimulations);
     }
 
@@ -911,10 +1010,28 @@ class View {
         this.resultShownAt = null;
         const four = record.type === "local-four" || record.type === "local-hill";
         if (four) {
+            const savedMap = record.map?.map?.players === 4 ? record.map.map : null;
+            this.fourMap = savedMap;
+            if (this.labs) {
+                if (!savedMap) {
+                    this.mapEditor.fourMode = record.type === "local-hill" ? "center" : "standard";
+                } else {
+                    const mode = this.mapEditor.matchFourMode(savedMap);
+                    if (mode) {
+                        this.fourMap = null;
+                        this.mapEditor.fourMode = mode;
+                        const w = savedMap.width ?? savedMap.size, h = savedMap.size;
+                        this.mapEditor.fourModes[mode] = {w, h, split: w !== h};
+                        this.fourFences[mode] = savedMap.walls.bottom;
+                    }
+                }
+            }
             this.hillSetting.checked = record.type === "local-hill";
             const bots = FourPlayerGame.botSeats(record.fourBots);
             this.fourBotSeats.value = bots ? bots.seats.slice().sort().join(",") : "";
             this.fourBotLevel.value = bots?.level ?? "hard";
+            this.seatTracks?.forEach((track, seat) => track.set(Number(!!bots?.seats.includes(seat))));
+            this.fourStrengthTrack?.set(Number(this.fourBotLevel.value === "hard"));
         }
         this.selectGameType(four ? "local-four" : record.type ?? "bot");
         this.gameLevel = this.analysis ? this.analysis.levelName(record) : this.gameLevel;
@@ -941,8 +1058,7 @@ class View {
 
     static humanHeadStart(colorHead, side) { return side === 2 ? -colorHead : colorHead; }
 
-    // Unlimited is a start of 100 that counts down like any other, so ∞ follows the side's starting count: a side
-    // that started at 30 shows 30, 29, ..., and one that started unlimited stays ∞ after it places fences.
+    // The stored value 100 represents unlimited fences.
     static fenceLabel(n, start = n) { return start >= View.UNLIMITED_FENCES ? "∞" : String(n); }
 
     static validFences(n) {
@@ -1036,7 +1152,20 @@ class View {
         slider.setAttribute("aria-valuetext", unlimited ? "unlimited" : label);
     }
 
+    scaleFourFences(key, oldH, oldW, newH, newW) {
+        if (this.fourFences[key] !== QMaps.defaultWalls(oldH, oldW, 4)) return;
+        this.fourFences[key] = QMaps.defaultWalls(newH, newW, 4);
+        try { localStorage.setItem("quoridorFourFences", JSON.stringify(this.fourFences)); } catch (e) { /* storage blocked */ }
+        this.renderFencePicker();
+    }
+
     setFences(who, count, render = true) {
+        if (this.mapEditor.isFourSetup()) {
+            this.fourFences[this.mapEditor.fourMode] = count;
+            try { localStorage.setItem("quoridorFourFences", JSON.stringify(this.fourFences)); } catch (e) { /* storage blocked */ }
+            if (render) this.renderFencePicker();
+            return;
+        }
         if (who === "both") this.fences.human = this.fences.bot = count;
         else this.fences[who] = count;
         if (!this.mapEditor.customMap) {
@@ -1047,6 +1176,30 @@ class View {
     }
 
     renderFencePicker() {
+        const four = this.mapEditor?.isFourSetup();
+        const sameLabel = this.fencesSameBox?.closest("label");
+        const sep = document.getElementById("ng_fences_sep");
+        const each = document.getElementById("ng_fences_each");
+        const blackInput = document.getElementById("ng_fences_b");
+        if (four) {
+            const count = this.fourFences[this.mapEditor.fourMode];
+            View.renderFenceStepper(document.getElementById("fences_both"), count);
+            document.getElementById("fences_both").hidden = false;
+            for (const who of ["human", "bot"]) document.getElementById("fences_" + who).hidden = true;
+            if (sameLabel) sameLabel.hidden = true;
+            document.getElementById("set_fences").classList.remove("split");
+            View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(count));
+            if (sep) sep.hidden = true;
+            if (blackInput) blackInput.hidden = true;
+            if (each) each.hidden = false;
+            document.getElementById("ng_fences_typed").title = "";
+            this.previewMap();
+            return;
+        }
+        if (sameLabel) sameLabel.hidden = false;
+        if (sep) sep.hidden = false;
+        if (blackInput) blackInput.hidden = false;
+        if (each) each.hidden = true;
         const {human: white, bot: black} = this.fences;
         for (const who of ["human", "bot"]) View.renderFenceStepper(document.getElementById("fences_" + who), this.fences[who]);
         if (white !== black) this.fencesSame = false;
@@ -1201,21 +1354,27 @@ class View {
         if (hover === undefined && this.levelOptions?.perfect_level) (this.solveCard ||= new SolveCard(this)).refresh();
         // A game still being played keeps its board (the bot may move while the card is open).
         const game = this._game;
-        if (game && (game.winner === null && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;
+        if (game && (game.winner === null && !game.draw && !this.gameClosed() || this.htmlNewGameBox.classList.contains("hidden"))) return;
         const table = this.htmlBoardTable;
         table.classList.remove("flipped");
         this.htmlPawns.forEach(pawn => pawn.classList.add("hidden"));
-        if (hover === undefined && this.setupType === "local-four" && this.mapEditor.list.hidden) {
-            const preview = new FourPlayerGame(this.hillSetting.checked ? "local-hill" : "local-four");
-            View.buildBoard(table, preview.size);
+        const inFour = this.setupType === "local-four" && this.mapEditor.list.hidden;
+        const setupFour = hover === undefined && inFour;
+        const shown = hover === undefined
+            ? setupFour ? (this.labs ? this.fourMap ?? this.mapEditor.fourModeMap() : null) : this.mapEditor.map
+            : hover;
+        const map = shown ? QMaps.clean(shown) : null;
+        if (setupFour || this.labs && (map?.players === 4 || inFour && map === null)) {
+            const type = setupFour && !this.labs && this.hillSetting.checked ? "local-hill" : "local-four";
+            const preview = new FourPlayerGame(type, {map});
+            View.buildBoard(table, preview.size, preview.width);
             this._removePreviousRender();
             for (const wall of table.querySelectorAll(".horizontal_wall, .vertical_wall")) wall.remove();
             this.markGameGoals(preview);
+            for (const [t, r, c] of preview.mapFences) View.addWall(table, t, r, c, true);
             this._renderPawnPositions(preview);
             return;
         }
-        const shown = hover === undefined ? this.mapEditor.map : hover;
-        const map = shown ? QMaps.clean(shown) : null;
         const fences = hover === undefined ? this.fences : map ? {human: map.walls.bottom, bot: map.walls.top} : this.standardFences;
         const size = map?.size ?? 9, width = map?.width ?? size;
         View.buildBoard(table, size, width);
@@ -1223,9 +1382,7 @@ class View {
         for (const el of table.querySelectorAll(".horizontal_wall, .vertical_wall")) el.remove();
         table.classList.add("human_light");
         table.classList.remove("human_dark");
-        for (const cell of table.querySelectorAll(".goal0, .goal1, .goal2, .goal3, .goal_center")) {
-            cell.classList.remove("goal0", "goal1", "goal2", "goal3", "goal_center");
-        }
+        View.markFourGoals(table, []);
         View.markSquares(table, map?.barriers ?? [], map?.goals ?? QMaps.defaultGoals(size, width));
         for (const [t, r, c] of map?.fences ?? []) View.addWall(table, t, r, c, true);
         const mid = Math.floor(width / 2), starts = [map?.bottom ?? [size - 1, mid], map?.top ?? [0, mid]];
@@ -1249,9 +1406,9 @@ class View {
 
     // One fence count per player: pips for up to 20 fences left, the number past that (a typed 30) and ∞ for a side
     // that started unlimited. start is that side's starting count.
-    static renderFenceCount(num, left, start = left) {
+    static renderFenceCount(num, left, start = left, compact = false) {
         const unlimited = start >= View.UNLIMITED_FENCES;
-        num.textContent = View.fenceLabel(left, start) + (left === 1 && !unlimited ? " fence" : " fences");
+        num.textContent = View.fenceLabel(left, start) + (compact ? "" : left === 1 && !unlimited ? " fence" : " fences");
         const box = num.parentElement;
         box.dataset.left = unlimited ? "unlimited" : left > 20 ? "many" : left;
         box.setAttribute("aria-label", (unlimited ? "Unlimited" : left) + (left === 1 ? " fence left" : " fences left"));
@@ -1317,11 +1474,11 @@ class View {
 
     // A game on the board that hasn't ended, even before its first move.
     gameOn() {
-        return this.game !== null && this.game !== undefined && this.game.winner === null && !this.gameClosed();
+        return this.game !== null && this.game !== undefined && this.game.winner === null && !this.game.draw && !this.gameClosed();
     }
 
     gameInProgress() {
-        return this.game !== null && this.game.winner === null && !this.gameClosed()
+        return this.game !== null && this.game.winner === null && !this.game.draw && !this.gameClosed()
             && this.controller.gameHistory.length > 1;
     }
 
@@ -1514,7 +1671,7 @@ class View {
     showFirstHint(canFence) {
         this.firstHintCanFence = canFence;
         const hint = document.getElementById("first_hint");
-        const show = canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
+        const show = !this.seatList && canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
         hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
             + " your pawn to see where it can go" + (canFence ? ", or the line between two squares to place a fence." : ".")
             + (this.instantMove || !canFence ? "" : " A fence waits for Confirm, or a second tap.")
@@ -1571,9 +1728,9 @@ class View {
         this.renderRail();
         this.renderBoard();
         this._renderWinChance();
-        if (this.game.winner !== null) {
+        if (this.game.winner !== null || this.game.draw) {
             this.showFirstHint(null);
-            const humanWon = this.game.winner.isHumanPlayer;
+            const humanWon = this.game.winner?.isHumanPlayer;
             this.printMessage(this.isLocalGame() ? View.localResult(this.game)
                 : this.controller.resigned ? "You resigned" : this.controller.botResigned ? this.gameLevel + " AI resigned"
                     : humanWon ? "You win!" : this.gameLevel + " AI wins");
@@ -1620,7 +1777,7 @@ class View {
 
         // A resigned game is over for good: no undo, redo or second resign.
         const resigned = this.gameClosed();
-        this.button.resign.disabled = resigned || this.game.winner !== null || this.aiDevelopMode;
+        this.button.resign.disabled = resigned || this.game.winner !== null || this.game.draw || this.aiDevelopMode;
         const label = this.controller.canAbort() ? "Abort" : "Resign";
         if (this.button.resign.dataset.label !== label) {
             this.disarmResign();
@@ -1663,6 +1820,7 @@ class View {
         const el = document.getElementById("win_chance");
         const team = this.game.fourBots?.seats;
         if (this.isLocalGame()) {
+            this.fourOdds.hidden = !this.seatList || !team;
             el.classList.toggle("hidden", !team);
             if (this.speedWorker) this.speedWorker.terminate();
             this.speedWorker = null;
@@ -1674,8 +1832,14 @@ class View {
                 const estimate = latest === undefined && !this.game.winner ? FourBot.estimate(this.game) : null;
                 const chance = this.game.winner ? Number(team.includes(this.game.winner.index))
                     : latest ?? team.reduce((sum, seat) => sum + estimate[seat], 0);
-                el.textContent = "Bots " + Math.round(chance * 100) + "%";
-                el.title = "Estimated chance either bot finishes first";
+                const bots = Math.max(0, Math.min(100, Math.round(chance * 100)));
+                el.textContent = "Bots " + bots + "%";
+                el.title = "Estimated chance a bot finishes first";
+                if (this.seatList) {
+                    const players = 100 - bots;
+                    document.getElementById("players_chance").textContent = "Players " + players + "%";
+                    this.fourOdds.style.setProperty("--player-chance", players + "%");
+                }
             }
             return;
         }
@@ -1732,7 +1896,7 @@ class View {
             const left = this.game ? this.game.board.pawns[i].numberOfLeftWalls : 10;
             // The game's first position (Analysis has its own) says whether this side started unlimited.
             const first = this.tactics?.opened ? null : (this.analysis?.positions ?? this.controller.gameHistory)?.[0];
-            View.renderFenceCount(wallNum, left, first?.board.pawns[i]?.numberOfLeftWalls ?? left);
+            View.renderFenceCount(wallNum, left, first?.board.pawns[i]?.numberOfLeftWalls ?? left, this.seatList);
         }
     }
 
@@ -1755,7 +1919,7 @@ class View {
     // Your pawn while it's your move in a live game, else null.
     livePawn() {
         const game = this.game;
-        if (!game || game.winner !== null || this.analysis?.positions ||
+        if (!game || game.winner !== null || game.draw || this.analysis?.positions ||
             (!this.tactics?.accepting && !game.pawnOfTurn.isHumanPlayer)) return null;
         const pawn = this.htmlPawns[game.pawnIndexOfTurn];
         return this.htmlBoardTable.contains(pawn) && this.htmlBoardTable.querySelector("td.pawn_move") ? pawn : null;
@@ -1775,6 +1939,8 @@ class View {
             this.button.confirm.disabled = true;
             this.button.cancel.disabled = true;
             this.pickPawn(true);
+            // This tap is the pawn's. A phone can hand its click to the fence line beside the pawn (his report, 2026-12-07).
+            this.skipClick = e.pointerType === "touch";
         } else if (this.pawnPicked() && !cell?.classList.contains("pawn_move")) {
             this.pickPawn(false);
             this.skipClick = true;
@@ -1848,7 +2014,7 @@ class View {
     // closer, centred where the finger is. If that fence can't go there, the tap tries the other fence covering the same
     // spot, and if neither can, it says why instead of doing nothing.
     snapToGroove(e) {
-        if (this.pointerType !== "touch" || !e.isTrusted || !this.game || this.game.winner !== null) return;
+        if (this.pointerType !== "touch" || !e.isTrusted || !this.game || this.game.winner !== null || this.game.draw) return;
         if (this.tactics?.opened && !this.tactics.accepting) return;
         const table = this.htmlBoardTable, cell = e.target.closest?.("td");
         if (!cell || !table.contains(cell)) return;
@@ -1905,6 +2071,7 @@ class View {
                 this.button.confirm.click();
                 return;
             }
+            this.pickPawn(false);  // a move's dots or a fence, never both
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.horizontalWallShadow(x, true);
@@ -1923,19 +2090,22 @@ class View {
                 this.button.confirm.click();
                 return;
             }
+            this.pickPawn(false);
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.verticalWallShadow(x, true);
             this.button.confirm.disabled = false;
             this.button.cancel.disabled = false;
         };
-        // Only fences that leave both pawns a way to their goal can be picked (his ask, 2026-12-01), so an
+        // Only fences that leave every pawn a way to its goal can be picked (his ask, 2026-12-01), so an
         // impossible fence shows no shadow and cannot be selected.
         const game = this.game;
+        const legal = game.legalFenceTargets;
         let canFence = false;
         for (let i = 0; i < game.size - 1; i++) {
             for (let j = 0; j < game.width - 1; j++) {
-                if (game.validNextWalls.horizontal[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j)) {
+                if (legal?.horizontal[i][j] ?? (game.validNextWalls.horizontal[i][j] &&
+                    game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(i, j))) {
                     let element = View.wallCell(this.htmlBoardTable, "h", i, j);
                     if (this.isHoverPossible) {
                         element.setAttribute("onmouseenter", "controller.view.instantMove && View.horizontalWallShadow(this, true)");
@@ -1944,7 +2114,8 @@ class View {
                     element.onclick = onclickNextHorizontalWall.bind(this);
                     canFence = true;
                 }
-                if (game.validNextWalls.vertical[i][j] === true && game.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(i, j)) {
+                if (legal?.vertical[i][j] ?? (game.validNextWalls.vertical[i][j] &&
+                    game.testIfExistPathsToGoalLinesAfterPlaceVerticalWall(i, j))) {
                     let element = View.wallCell(this.htmlBoardTable, "v", i, j);
                     if (this.isHoverPossible) {
                         element.setAttribute("onmouseenter", "controller.view.instantMove && View.verticalWallShadow(this, true)");

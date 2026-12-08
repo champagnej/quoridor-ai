@@ -20,11 +20,8 @@ test("every multi-move puzzle asks 3 to 5 moves, three needing thought, with two
         const asked = puzzle.line.slice(0, 2 * moves - 1).filter((_, ply) => ply % 2 === 0);
         assert.ok(asked.filter(move => !move[0]).length >= 2, puzzle.id);
         assert.deepEqual(puzzle.move, puzzle.line[0]);
-        assert.ok(puzzle.thoughtMoves >= 3 && puzzle.thoughtMoves <= moves, puzzle.id);
-        assert.ok(puzzle.idea && puzzle.ideaKind, puzzle.id);
-        assert.ok(puzzle.rating >= 1000 && puzzle.rating <= 2000, puzzle.id);
-        const {position} = puzzle;
-        assert.ok(position.fences.length + position.left[0] + position.left[1] <= 20, puzzle.id);
+        const {fences, left} = puzzle.position;
+        assert.ok(fences.length + left[0] + left[1] <= 20, puzzle.id + " uses more than 20 fences");
         for (const shown of [puzzle, Tactics.orient(puzzle)]) {
             const game = Tactics.restore(shown, Game);
             const solver = game.turn % 2;

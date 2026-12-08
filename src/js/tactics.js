@@ -57,7 +57,8 @@
 
     // Count the solver's moves so the step-through matches "Win in N".
     function stepText(puzzle, ply, notation) {
-        const total = puzzle.winIn || Math.ceil(puzzle.line.length / 2);
+        // The shown line, which can be shorter than winIn: a lost side no longer stalls by walking backwards.
+        const total = Math.ceil(puzzle.line.length / 2);
         if (!ply) return `Move 0 of ${total}`;
         const other = puzzle.side === "White" ? "Black" : "White";
         const mover = ply % 2 ? puzzle.side : other;
@@ -168,15 +169,51 @@
     }
 
     function mergeAttempts(existing = [], incoming = []) {
-        const out = [], seen = new Set();
+        const out = [], seen = new Map();
         for (const a of [...existing, ...incoming]) {
             if (!a || typeof a.puzzle !== "string" || typeof a.time !== "string") continue;
             const key = attemptKey(a);
-            if (seen.has(key)) continue;
-            seen.add(key);
+            if (seen.has(key)) {
+                // Two copies of one try differ only by the vote fields: the newest vote and the first showing win.
+                const i = seen.get(key);
+                if (String(a.voteAt || "") > String(out[i].voteAt || "")) out[i] = {...out[i], vote: a.vote, voteAt: a.voteAt};
+                if (a.asked && !(out[i].asked <= a.asked)) out[i] = {...out[i], asked: a.asked};
+                continue;
+            }
+            seen.set(key, out.length);
             out.push(a);
         }
         return out.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    }
+
+    // A good/bad vote on a puzzle is stored on one of its tries, so the tries backup carries it. The newest tap wins
+    // across retries, tabs and devices, and null is a vote taken back.
+    function puzzleVote(attempts, id) {
+        let newest = null;
+        for (const a of attempts) if (a?.puzzle === id && a.voteAt && !(newest?.voteAt > a.voteAt)) newest = a;
+        return newest?.vote ?? null;
+    }
+
+    const lastTry = (attempts, id) => attempts.reduce((last, a) =>
+        a?.puzzle === id && (!last || String(a.time) >= String(last.time)) ? a : last, null);
+
+    // `asked` marks that the vote buttons were shown, so "saw them, no tap" differs from "never saw them".
+    // Returns true the first time.
+    function markAsked(attempts, id, now = new Date()) {
+        const last = lastTry(attempts, id);
+        if (!last || attempts.some(a => a?.puzzle === id && a.asked)) return false;
+        last.asked = now.toISOString();
+        return true;
+    }
+
+    // Tapping the current vote again takes it back. A puzzle with no logged try has nowhere to keep a vote.
+    function setVote(attempts, id, vote, now = new Date()) {
+        const last = lastTry(attempts, id);
+        if (!last) return false;
+        markAsked(attempts, id, now);
+        last.vote = puzzleVote(attempts, id) === vote ? null : vote;
+        last.voteAt = now.toISOString();
+        return true;
     }
 
     function summarizeAttempts(attempts = []) {
@@ -215,27 +252,82 @@
         return parts.join(" · ");
     }
 
-    // A starting estimate from the win length and how hidden the key move is. It is not measured from players.
+    // Where a puzzle's rating starts: the data's own `rating`, else an estimate from the win length and how hidden
+    // the key move is. The estimate is not measured from players.
     function puzzleRating(puzzle) {
+        if (puzzle.rating) return puzzle.rating;
         // A multi-move puzzle is as long as the moves it asks for, not the walk to the goal after them.
         const winIn = puzzle.forcedMoves || puzzle.winIn || Math.ceil((puzzle.line?.length || 5) / 2);
         return Math.min(2400, 700 + 100 * winIn + 200 * ((puzzle.difficulty || 1) - 1));
     }
 
-    // Elo from the attempt log. Only the first try at each puzzle counts, and puzzle ratings stay fixed.
-    // An attempt keeps the rating it was played against (`pr`), so a changed or removed puzzle leaves history alone.
-    function playerRating(attempts = [], puzzles = []) {
-        const ratings = new Map(puzzles.map(p => [p.id, puzzleRating(p)]));
-        const seen = new Set();
-        let rating = 1200;
-        for (const a of attempts) {
-            if (!a || seen.has(a.puzzle)) continue;
-            seen.add(a.puzzle);
-            const against = a.pr || ratings.get(a.puzzle);
-            if (!against) continue;
-            rating += 32 * ((a.firstTry ? 1 : 0) - 1 / (1 + 10 ** ((against - rating) / 400)));
+    // Through 1.0.19 the board did not make clear which side was the solver's, so a miss from then says nothing about
+    // the puzzle.
+    const unfairMiss = a => !a.firstTry && !!a.app && a.app.localeCompare("1.0.19", undefined, {numeric: true}) <= 0;
+
+    // Elo replayed from the attempt log, oldest first, whatever order tabs or devices stored it in. Only the first
+    // try at each puzzle counts, and the puzzle moves by the exact opposite of the player (except an `unfairMiss`, which
+    // moves only the player). An attempt keeps the
+    // starting rating it was played against (`pr`), so a changed or removed puzzle leaves the player's history alone.
+    // A removed puzzle with no `pr` counts as 1200. An attempt with no time (one still open) is the newest.
+    function replayRatings(attempts = [], puzzles = []) {
+        const starts = new Map(puzzles.map(p => [p.id, puzzleRating(p)]));
+        const time = a => a.time || "9999";
+        const changes = new Map(), puzzleChanges = new Map();
+        let player = 1200, last = null;
+        for (const a of attempts.filter(Boolean).sort((a, b) => time(a).localeCompare(time(b)))) {
+            if (changes.has(a.puzzle)) continue;
+            const against = a.pr || starts.get(a.puzzle) || 1200;
+            const change = Math.round(32 * ((a.firstTry ? 1 : 0) - 1 / (1 + 10 ** ((against - player) / 400))));
+            player += change;
+            changes.set(a.puzzle, change);
+            if (!unfairMiss(a)) puzzleChanges.set(a.puzzle, -change);
+            last = {puzzle: a.puzzle, change};
         }
-        return rating;
+        return {player, last, puzzle: p => puzzleRating(p) + (puzzleChanges.get(p.id) || 0)};
+    }
+
+    // Puzzle links, #puzzle=<id>. The id names the source game and move (src/data/puzzles*.json), not a place in a list.
+    function linkedId(hash) {
+        const match = /^#puzzle=([^&]+)$/.exec(hash || "");
+        try { return match ? decodeURIComponent(match[1]) : null; } catch (error) { return null; }
+    }
+
+    function isTried(progress, id) {
+        return !!progress.results[id] || progress.attempts.some(a => a.puzzle === id);
+    }
+
+    // The ply to reach in a shown answer before moving on: two of the solver's winning moves, from the missed one.
+    function seenPly(puzzle, from = 0) {
+        return Math.min(from + 3, puzzle.line.length);
+    }
+
+    // The player may move on once they solved the puzzle or stepped that far into the answer ("seen").
+    function isDone(progress, id) {
+        return progress.results[id] === "solved" || progress.results[id] === "seen";
+    }
+
+    // The next puzzle at the player's level: untried and closest to their rating, at random among near ties. With all
+    // tried, it takes the ten closest, misses first, then the longest unseen.
+    function pickPuzzle(puzzles, progress, current = null, random = Math.random) {
+        const ratings = replayRatings(progress.attempts, puzzles);
+        const gap = p => Math.abs(ratings.puzzle(p) - ratings.player);
+        const others = puzzles.filter(p => p.id !== current);
+        const untried = others.filter(p => !isTried(progress, p.id));
+        if (untried.length) {
+            const best = Math.min(...untried.map(gap));
+            const near = untried.filter(p => gap(p) <= best + 25);
+            return near[Math.floor(random() * near.length)];
+        }
+        const seen = p => {
+            const last = progress.attempts.filter(a => a.puzzle === p.id)
+                .reduce((x, a) => !x || String(a.time) > String(x.time) ? a : x, null);
+            // A retry is never a "first try", so a miss is judged on the latest try itself.
+            const missed = !!last && (!last.solved || !!last.wrongMoves?.length || !!last.usedHint || !!last.usedAnalyze);
+            return {missed, time: String(last?.time || "")};
+        };
+        return others.sort((a, b) => gap(a) - gap(b)).slice(0, 10).map(p => ({p, ...seen(p)}))
+            .sort((a, b) => b.missed - a.missed || a.time.localeCompare(b.time))[0]?.p ?? puzzles[0];
     }
 
     function exportResults(attempts = [], app = null, now = new Date()) {
@@ -288,14 +380,19 @@
         dailyPuzzle,
         exportResults,
         formatDuration,
+        isDone,
+        isTried,
+        linkedId,
         loadProgress,
         makeAttempt,
         mergeAttempts,
         needsFlip,
         orient,
-        playerRating,
+        pickPuzzle,
         puzzleRating,
-        recordAttempt,
+        recordAttempt, puzzleVote, markAsked, setVote,
+        replayRatings,
+        seenPly,
         restore,
         stepText,
         summarizeAttempts,

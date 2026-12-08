@@ -1,7 +1,7 @@
 "use strict";
 
 // Candidate positions for the exact solver, taken from stored 9x9 games.
-//   node harness/exact9/candidates.js <gamesDir> <solverWalls> <otherWalls> <limit> > candidates.txt
+//   node harness/exact9/candidates.js <gamesDir> <solverWalls> <otherWalls> <limit> [fencesOnBoard] > candidates.txt
 // The board and pawns are from the game. Fences in hand are set to the given counts (the exact solver needs few),
 // never more than 20 in the whole game, and only positions where the side to move is behind in a plain race are kept, so walking alone loses.
 const fs = require("node:fs");
@@ -11,7 +11,9 @@ const Classic = require(path.join(root, "src/js/engine.js"));
 const Any = require(path.join(root, "src/js/engine-any.js"));
 const {Game} = require(path.join(root, "harness/map-start.js")).loadReferee(path.join(root, "src/js"));
 
-const [dir, mine = "2", theirs = "0", limit = "2000"] = process.argv.slice(2);
+const [dir, mine = "2", theirs = "0", limit = "2000", board = "8"] = process.argv.slice(2);
+// More fences already down leaves fewer free slots, which keeps a solve with a defender fence affordable.
+const MIN_BOARD = +board;
 
 let seed = 20261207;
 const rand = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
@@ -46,8 +48,8 @@ for (const {id, moves} of games) {
             for (let f = 0; f < s.fences.length; f++) if (s.fences[f] === 2) fences.push(f);
             // Fences must be able to make up the gap: twice the best single detour covers it.
             let gain = 0;
-            if (behind >= 1 && behind <= 6 && s.dist(side) >= 3 && fences.length >= 8 &&
-                fences.length + +mine + +theirs <= 20) {
+            if (behind >= 1 && behind <= 6 && s.dist(side) >= 3 && fences.length >= MIN_BOARD &&
+                fences.length <= 20 - mine - theirs) {
                 s.markPaths();
                 const d = [0, 0], now = s.dist(side ^ 1);
                 for (let f = 0; f < s.fences.length; f++) {

@@ -76,7 +76,7 @@ class Controller {
         if (this.game === null || this.resigned || this.botResigned) return;
         this.prepareWorker();
         // Keep a worker ready for undo from the result.
-        if (this.game.winner !== null) return;
+        if (this.game.winner !== null || this.game.draw) return;
         this.continueTurn();
         this.ponder();
     }
@@ -116,9 +116,10 @@ class Controller {
         // QMaps.rotate does for a map's own counts (his asks, 2026-12-05: an asymmetric map balanced by giving one side
         // more fences; New game's counts are White's and Black's too).
         if (fences && side === 2) fences = {human: fences.bot, bot: fences.human};
-        if (this.map && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
-        const four = options.type === "local-four" || options.type === "local-hill";
-        this.game = four ? new FourPlayerGame(options.type, options)
+        const four = this.map?.players === 4 || options.type === "local-four" || options.type === "local-hill";
+        if (this.map && !four && !fences) fences = {human: this.map.walls.bottom, bot: this.map.walls.top};
+        const type = this.map?.players === 4 ? "local-four" : options.type;
+        this.game = four ? new FourPlayerGame(type, {...options, map: this.map})
             : new Game(isHumanPlayerFirst, false, fences, this.map, headStart, options);
         this.prepareWorker();
         this.gameHistory = [];
@@ -130,7 +131,7 @@ class Controller {
         }
         this.gameHistory.push(this.game.constructor.clone(this.game));
         if (this.recorder) this.recorder.start(numOfMCTSSimulations, isHumanPlayerFirst, this.view.gameLevel, fences, map, side,
-            headStart, four ? {...options, fourBots: this.game.fourBots} : options);
+            headStart, four ? {...options, type, fourBots: this.game.fourBots} : options);
         this.view.game = this.game;
         this.view.render();
         if (this.aiDevelopMode) {
@@ -149,7 +150,7 @@ class Controller {
     }
 
     continueTurn() {
-        if (this.aiDevelopMode || this.game.winner !== null) return;
+        if (this.aiDevelopMode || this.game.winner !== null || this.game.draw) return;
         if (!this.game.pawnOfTurn.isHumanPlayer) this.aiDo();
         else if (this.game.mustPass) this.doMove([null, null, null]);
     }
@@ -162,7 +163,7 @@ class Controller {
 
     // remote: a move the online server sent (it is already checked and recorded there), not one played on this board.
     doMove(move, stats, remote = false) {
-        if (!this.game || this.game.winner !== null) return;
+        if (!this.game || this.game.winner !== null || this.game.draw) return;
         if (this.online && !remote && !this.online.canMove()) return;
         const local = this.isLocalGame(), pawn = this.game.pawnOfTurn;
         const by = local ? "player" + (pawn.index + 1) : pawn.isHumanPlayer ? "human" : "bot";
@@ -177,7 +178,7 @@ class Controller {
                 const pawns = this.game.board.pawns;
                 const humanIndex = pawns[0].isHumanPlayer ? 0 : 1;
                 this.recorder.move(by, move, stats, this.game.winner ? this.game.winner.index : null, humanIndex,
-                    this.game.winMargin?.());
+                    this.game.winMargin?.(), this.game.draw);
             }
             if (by === "bot" && this.giveUp === null && this.game.winner === null && this.botIsLost()) {
                 this.giveUp = "offered";
@@ -237,12 +238,12 @@ class Controller {
         do {
             this.game = this.gameHistoryTrashCan.pop();
             this.gameHistory.push(this.game.constructor.clone(this.game));
-        } while (this.game.winner === null && this.gameHistoryTrashCan.length > 0 &&
+        } while (this.game.winner === null && !this.game.draw && this.gameHistoryTrashCan.length > 0 &&
             (!this.game.pawnOfTurn.isHumanPlayer || this.game.mustPass));
         if (this.giveUp === "offered") this.giveUp = null;
         if (this.recorder) {
             const winner = this.game.winner;
-            const result = !winner ? null : this.isLocalGame() ? "player" + (winner.index + 1)
+            const result = this.game.draw ? "draw" : !winner ? null : this.isLocalGame() ? "player" + (winner.index + 1)
                 : winner.isHumanPlayer ? "human" : "bot";
             this.recorder.setLength(this.gameHistory.length - 1, result);
         }
@@ -269,7 +270,7 @@ class Controller {
     // so i don't accidentally start a game, realize it's the wrong type, then have to resign"). Against the bot only,
     // and only before your third move (canAbort). The game is dropped, not lost, and New game opens.
     canAbort() {
-        if (this.aiDevelopMode || !this.recorder?.rec || this.game === null || this.game.winner !== null) return false;
+        if (this.aiDevelopMode || !this.recorder?.rec || this.game === null || this.game.winner !== null || this.game.draw) return false;
         if (this.online) return this.online.isWaiting();  // only a game nobody has joined yet
         if (this.isLocalGame()) return true;
         return this.recorder.rec.moves.filter(m => m.by === "human").length < Controller.ABORT_BEFORE;

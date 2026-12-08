@@ -27,11 +27,11 @@ function replay(record, Referee) {
     const map = recordMap(record);
     // A map game whose record has no fences used the map's fence counts.
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
-    const four = record.type === "local-four" || record.type === "local-hill";
+    const four = map?.players === 4 || record.type === "local-four" || record.type === "local-hill";
     Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
     const Tactics = record.puzzle ? (node ? require("./tactics.js") : root.QTactics) : null;
     const game = record.puzzle ? Tactics.restore(record.puzzle, Referee)
-        : four ? new Referee(record.type, record)
+        : four ? new Referee(record.type, {...record, map})
         : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
@@ -105,6 +105,44 @@ function analysisBot(game, searches, weights) {
     return {bot, Q, random};
 }
 
+// Exact distances for positions small enough to solve (best-line.js): no fences in hand on any board, one on 9x9, a
+// few on the smallest boards. Bigger positions return null and stay with the search, which claims nothing exact.
+// The solved layers are kept, so the later positions of a game cost nothing after an earlier one.
+const EXACT_LINE_COST = 8e6;
+let bestLines = null;
+function exactState(game) {
+    const Best = node ? require("./best-line.js") : root.QBestLine;
+    if (!Best || game.winner !== null || game.board.pawns.length !== 2) return null;
+    const Any = node ? require("./engine-any.js") : root.QEngineAny;
+    const state = Any.State.fromOriginal(game);
+    if (state.winner !== -1 || state.extra[0] || state.extra[1] || Best.cost(state) > EXACT_LINE_COST) return null;
+    bestLines ??= new Best.BestLine({keep: 8000});
+    return {state, Any, solver: bestLines};
+}
+
+// The shown lines when the position is solved: both sides play their strongest move (the winner the fastest win, the
+// loser the longest defence that does not walk away from its goal). The strongest first move leads; the search's other first moves keep their place with
+// the same best play after them.
+function strongestLines(game, searched, depth) {
+    const exact = exactState(game);
+    if (!exact) return null;
+    const {state, Any, solver} = exact, value = solver.value(state);
+    if (value.result === "draw") return null;
+    const best = solver.best(state), win = value.result === "win";
+    const orig = code => Any.toOriginalMove(code, game.size, game.width);
+    const follow = code => {
+        const child = state.clone();
+        child.play(code);
+        const after = solver.value(child);
+        const winRate = child.winner !== -1 ? Number(child.winner === state.toMove)
+            : after.result === "draw" ? 0.5 : Number(after.result === "loss");
+        return {moves: [code, ...solver.line(child, depth - 1)].map(orig), visits: 0, winRate};
+    };
+    const others = searched.map(line => Any.fromOriginalMove(line.moves[0], game.size, game.width))
+        .filter(code => code !== best).slice(0, 2);
+    return {bestMove: orig(best), winRate: Number(win), lines: [best, ...others].map(follow)};
+}
+
 // One fresh search of one position: the best move, win chances and top lines.
 function score({bot, Q, random}, game, seed, depth = 6) {
     const state = Q.State.fromOriginal(game);
@@ -135,6 +173,11 @@ function score({bot, Q, random}, game, seed, depth = 6) {
         if (exact.moverWins && !wins(bestMove)) bestMove = exact.wins[0];
         for (const line of lines) line.winRate = Number(wins(line.moves[0]));
         if (exact.moverWins && !lines.some(line => wins(line.moves[0]))) lines.unshift({moves: [bestMove], visits: 0, winRate: 1});
+    }
+    const strongest = state.winner === -1 ? strongestLines(game, lines, depth) : null;
+    if (strongest) {
+        ({bestMove, winRate, lines} = strongest);
+        solved = true;
     }
     const humanChance = game.pawnOfTurn.isHumanSide ? winRate : 1 - winRate;
     // Lines show your chance too, like the summary above them, whoever is to move.
@@ -294,10 +337,23 @@ function deepen(game, weights, nodeLimit, report) {
     }
 }
 
+// The move Space may play on a side line of a tactic (his ask, 2026-12-07: "wait till you are fairly confident that the
+// move is the right continuation"): a solved position's move, or one the deepening search has picked three times in a
+// row. A search that ran out of memory first needs every round it did run, at least two, to agree. Otherwise null.
+// live: {result, rounds, same, done, failed}; same = how many rounds in a row picked result.bestMove. pass: the
+// position's one-off search, if it has one.
+function sureMove(live, pass) {
+    if (live?.result?.solved) return live.result.bestMove;
+    if (pass?.solved) return pass.bestMove;
+    if (!live?.result || live.failed) return null;
+    return live.same >= 3 || (live.done && live.rounds >= 2 && live.same === live.rounds) ? live.result.bestMove : null;
+}
+
 // Proven results for the late positions of a game (Labs, src/js/prover.js). From the last position back, each one
 // with few fences left gets a short proof search; only proofs are reported, so an unknown never reads as a result.
-// report({ply, human, moves, rules}): human = the winner is the human side, moves = its moves to win (null when only
-// the winner is known).
+// report({ply, human, moves, rules, atMost}): human = the winner is the human side, moves = its moves to win (null when
+// only the winner is known). Solvable positions give the exact count (best-line.js); the prover's count is only an
+// upper limit, marked atMost.
 const PROVE_FENCES = 8, PROVE_MS = 1500, PROVE_BUDGET_MS = 40000;
 function proveLate(positions, report, {fences = PROVE_FENCES, ms = PROVE_MS, budget = PROVE_BUDGET_MS} = {}) {
     const Any = node ? require("./engine-any.js") : root.QEngineAny;
@@ -308,10 +364,15 @@ function proveLate(positions, report, {fences = PROVE_FENCES, ms = PROVE_MS, bud
         if (game.winner !== null || game.board.pawns.length !== 2) continue;
         const state = Any.State.fromOriginal(game);
         if (state.extra[0] || state.extra[1] || state.wallsLeft[0] + state.wallsLeft[1] > fences) continue;
-        const v = new Prover(state, {ms: Math.min(ms, end - performance.now())}).verdict(7);
+        const solvable = exactState(game);
+        let v;
+        if (solvable) {
+            const {result, plies} = solvable.solver.value(solvable.state);
+            v = result === "draw" ? null : {winner: result === "win" ? state.toMove : state.toMove ^ 1, plies, rules: []};
+        } else v = new Prover(state, {ms: Math.min(ms, end - performance.now())}).verdict(7);
         if (!v) continue;
         report({ply, human: game.board.pawns[v.winner].isHumanSide, moves: movesToWin(v.plies, v.winner === state.toMove),
-            rules: v.rules});
+            rules: v.rules, atMost: !solvable});
     }
 }
 
@@ -494,7 +555,12 @@ async function unpackGame(packed) {
 // "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
 function boardLabel(record) {
     if (record.type === "local-four" || record.type === "local-hill") {
-        return {board: "9×9", fences: "5 fences each"};
+        const map = record.map?.map;
+        if (!map) return {board: "9×9", fences: "5 fences each"};
+        const name = String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "");
+        const fences = [map.walls.bottom, map.walls.left, map.walls.top, map.walls.right].map(n => n === 100 ? "∞" : n);
+        return {board: name + " · " + (map.width ?? map.size) + "×" + map.size,
+            fences: fences.every(n => n === fences[0]) ? fences[0] + " fences each" : fences.join(" / ") + " fences"};
     }
     const map = recordMap(record), size = map ? map.size : 9, width = map ? map.width || map.size : 9;
     const name = map ? String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "") : "Standard";
@@ -505,7 +571,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);
