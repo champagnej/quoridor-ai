@@ -421,13 +421,16 @@ td.pawn_move { cursor: pointer; }
 /* Four-player goal squares: the 2-player goal tints (his ask, 2026-12-07), White's light and Black's dark, with Green's
    and Blue's mixed from their pawn color into the square color so they sit in the same family on every board.
    A square that is two seats' goal is split corner to corner like a 2-player Center square; the hill is split four ways. */
-.app { --four-goal-0: var(--goal-light); --four-goal-2: var(--goal-dark);
+:is(.app, #map_editor_board) { --four-goal-0: var(--goal-light); --four-goal-2: var(--goal-dark);
     --four-goal-1: color-mix(in oklab, var(--pawn-green) 70%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--pawn-blue) 70%, var(--cell)); }
 /* Each tint stays 40 away from the plain square and from the other, Customize's bar for goal rows (customize.js
    readable). Paper's pale squares need less, and Felt's green squares need a lighter green. */
-:is(:root[data-theme="light"]:not([data-board]), :root[data-board="paper"]) .app {
+:is(:root[data-theme="light"]:not([data-board]), :root[data-board="paper"]) :is(.app, #map_editor_board) {
     --four-goal-1: color-mix(in oklab, var(--pawn-green) 50%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--pawn-blue) 50%, var(--cell)); }
-:root[data-board="felt"] .app { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #f0f7c8); }
+:root[data-board="felt"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #f0f7c8); }
+/* Card table's goals are green and Night's are blue, so Green's and Blue's tints move off them (each 40 or more apart). */
+:root[data-board="felt"][data-goals="moss"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #e8d040); }
+:root[data-board="slate"][data-goals="sky"] :is(.app, #map_editor_board) { --four-goal-3: color-mix(in oklab, var(--pawn-blue) 50%, #a0f0ff); }
 table.four_goals td[data-four-goals]:not(.barrier) { --g0: var(--four-goal-0); --g1: var(--four-goal-1); --g2: var(--four-goal-2); --g3: var(--four-goal-3); }
 table.four_goals td[data-four-goals="0"]:not(.barrier) { background: var(--g0); }
 table.four_goals td[data-four-goals="1"]:not(.barrier) { background: var(--g1); }

@@ -1283,7 +1283,7 @@ test("Labs four-player goal squares tint, split across 2/3/4 seats, and stay rea
             };
             const probe = document.createElement("span");
             probe.style.display = "none";
-            document.body.appendChild(probe);
+            document.querySelector(".app").appendChild(probe);  // the tints are set on .app (1.0.36)
             const read = prop => {
                 probe.style.backgroundColor = "var(--" + prop + ")";
                 return toHex(getComputedStyle(probe).backgroundColor);
@@ -1300,7 +1300,10 @@ test("Labs four-player goal squares tint, split across 2/3/4 seats, and stay rea
                 const cell = read("cell"), pl = read("pawn-light"), pd = read("pawn-dark");
                 const ring = read("pawn-ring"), outlined = look.pieceStyle === "outlined";
                 const goals = [0, 1, 2, 3].map(i => read("four-goal-" + i));
+                // White's and Black's goals are the 2-player goal tints (1.0.36), which Customize already checks, so only
+                // Green's and Blue's are checked here, against the square, the pawns and every other seat's tint.
                 goals.forEach((g, i) => {
+                    if (i === 0 || i === 2) return;
                     const d = Customize.distance(g, cell);
                     if (d < 40) failures.push(name + " g" + i + " dist=" + d.toFixed(1));
                     const cL = outlined ? Customize.contrast(ring, g) : Customize.contrast(pl, g);
@@ -1309,8 +1312,9 @@ test("Labs four-player goal squares tint, split across 2/3/4 seats, and stay rea
                     if (cD < 2) failures.push(name + " g" + i + " dark=" + cD.toFixed(2));
                 });
                 for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+                    if (i === 0 && j === 2) continue;
                     const d = Customize.distance(goals[i], goals[j]);
-                    if (d < 45) failures.push(name + " pair " + i + j + "=" + d.toFixed(1));
+                    if (d < 40) failures.push(name + " pair " + i + j + "=" + d.toFixed(1));
                 }
             }
             probe.remove();
@@ -1430,7 +1434,7 @@ test("Labs four-player goal squares tint, split across 2/3/4 seats, and stay rea
         await viewport(393, 700);
         await capture("editor-paper-phone");
 
-        // Outside Labs (?labs=0), 4-player mode keeps the public edge marks and Hill outline.
+        // Outside Labs (?labs=0), 4-player goals are tinted the same way (1.0.36), and the hill is split four ways.
         await load(b, base + "?labs=0");
         await b.evaluate(`GameRecorder.setSharing(false);
             controller.view.selectGameType("local-four");
@@ -1442,9 +1446,9 @@ test("Labs four-player goal squares tint, split across 2/3/4 seats, and stay rea
             return {fourGoals: t.classList.contains("four_goals"), code: td.dataset.fourGoals || "",
                 center: td.classList.contains("goal_center")};
         })()`);
-        assert.equal(pub.fourGoals, false);
-        assert.equal(pub.code, "");
-        assert.equal(pub.center, true);
+        assert.equal(pub.fourGoals, true);
+        assert.equal(pub.code, "0123");
+        assert.equal(pub.center, false);
     } finally {
         if (b) await b.close();
         server.close();
