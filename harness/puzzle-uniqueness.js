@@ -10,6 +10,9 @@ const srcDir = path.resolve(__dirname, "../src/js");
 const Any = require(path.join(srcDir, "engine-any.js"));
 const Classic = require(path.join(srcDir, "engine.js"));
 const Tactics = require(path.join(srcDir, "tactics.js"));
+// These two helpers lived in the branch's tactics.js. The app keeps the live file, so the harness defines them itself.
+Tactics.sameMove = (a, b) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+Tactics.hasFencesInHand = puzzle => (puzzle?.position?.left?.[0] || 0) + (puzzle?.position?.left?.[1] || 0) > 0;
 const Simple = require(path.join(srcDir, "simple-solvers.js"));
 const Exact = require(path.join(srcDir, "exact.js"));
 const {Prover, playOut, raceTable, betterDefense, describe, movesToWin} = require(path.join(srcDir, "prover.js"));
