@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const {loadReferee} = require("../harness/map-start.js");
 const Any = require("../src/js/engine-any.js");
-const {Prover, playOut, raceTable, immuneRoute, movesToWin, ALL_RULES} = require("../src/js/prover.js");
+const {Prover, playOut, raceTable, immuneRoute, walkProof, movesToWin, ALL_RULES} = require("../src/js/prover.js");
 const {Solver, WIN, LOSS} = require("../harness/advisor/exact.js");
 const {position, random} = require("../harness/prover-gate.js");
 const {Game} = loadReferee(path.resolve(__dirname, "../src/js"));
@@ -81,6 +81,64 @@ test("a proven puzzle has one winning move, every other move refuted, and a line
         }
     }
     assert.ok(found >= 1);
+});
+
+function exactWinner(state, maxNodes = 1.5e5) {
+    const solver = new Solver(state, 18);
+    solver.maxNodes = maxNodes;
+    try {
+        const v = solver.solve(0);
+        return v === WIN ? state.toMove : v === LOSS ? state.toMove ^ 1 : -1;
+    } catch (error) {
+        if (!/node limit/.test(error.message)) throw error;
+        return -1;
+    }
+}
+
+test("rule D (the walk race) agrees with brute force while the other side still holds fences", () => {
+    assert.equal(ALL_RULES.D, true);
+    let checked = 0;
+    for (let i = 0; i < 400 && checked < 40; i++) {
+        const {state} = position(random(0xd00d ^ Math.imul(i + 1, 0x85ebca6b)), i);
+        for (const w of [0, 1]) {
+            if (!state.wallsLeft[w ^ 1]) continue;
+            const r = walkProof(state, w, 5000);
+            if (!r) continue;
+            const exact = exactWinner(state);
+            if (exact < 0) continue;
+            checked++;
+            assert.equal(exact, w, `position ${i}`);
+            if (state.toMove === w) assert.ok(state.canPlay(r.move), `position ${i}: first step is legal`);
+        }
+    }
+    assert.ok(checked >= 20, `only ${checked} walk proofs checked`);
+});
+
+test("a rule D proof plays out to the win against the other side's best-looking replies", () => {
+    let played = 0;
+    for (let i = 0; i < 400 && played < 10; i++) {
+        const {state} = position(random(0xface ^ Math.imul(i + 1, 0x9e3779b1)), i);
+        const w = state.toMove;
+        if (!state.wallsLeft[w ^ 1] || !walkProof(state, w, 5000)) continue;
+        played++;
+        assert.ok(playOut(state, w, {line: [], route: null}), `position ${i}`);
+    }
+    assert.ok(played >= 5);
+});
+
+test("skipping fences outside a null-move proof's zone never changes a verdict", () => {
+    let both = 0, skipped = 0;
+    for (let i = 0; i < 60; i++) {
+        const {state} = position(random(0x2047 ^ Math.imul(i + 1, 0x85ebca6b)), i);
+        const on = new Prover(state, {ms: 400}), off = new Prover(state, {ms: 400, zones: false});
+        const a = on.verdict(5), b = off.verdict(5);
+        skipped += on.skipped;
+        const exact = a || b ? exactWinner(state) : -1;
+        if (a && exact >= 0) assert.equal(a.winner, exact, `position ${i}, zones on`);
+        if (a && b) { both++; assert.equal(a.winner, b.winner, `position ${i}`); }
+    }
+    assert.ok(both >= 20, `only ${both} positions proved both ways`);
+    assert.ok(skipped > 0, "the zones never skipped a fence");
 });
 
 test("wins count the winner's own moves", () => {

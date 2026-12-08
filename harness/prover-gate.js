@@ -172,7 +172,7 @@ async function main() {
     os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
     const start = performance.now();
     const stats = {positions: 0, exactSolved: 0, exactLimit: 0, exactCycle: 0, proven: 0, checked: 0, agree: 0,
-        disagree: 0, unverifiable: 0, depthOk: 0, depthBad: 0, depthTimeout: 0, byRule: {A: 0, B: 0, C: 0},
+        disagree: 0, unverifiable: 0, depthOk: 0, depthBad: 0, depthTimeout: 0, byRule: {A: 0, B: 0, C: 0, D: 0},
         provenByKind: [0, 0, 0, 0], byKind: [0, 0, 0, 0], provenMs: 0};
     const bad = [];
     const report = r => {
