@@ -203,7 +203,9 @@
 :root[data-accent="sky"]   { --accent: #9fc3e6; --accent-text: #0b1724; }
 :root[data-accent="ink"]   { --accent: #1c1b19; --accent-text: #fdfcf9; }
 
-html { box-sizing: border-box; }
+/* The scrollbar's space is always kept, so a page that scrolls and one that doesn't sit in the same place. Without it,
+   switching pages by dragging a slider moved the slider under the mouse and the two pages flickered (his catch, 12/7). */
+html { box-sizing: border-box; scrollbar-gutter: stable; }
 *, *:before, *:after { box-sizing: inherit; }
 html, body { margin: 0; background: var(--bg); }
 body {

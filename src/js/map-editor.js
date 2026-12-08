@@ -43,7 +43,7 @@ class SlideTrack {
         };
         el.onpointermove = e => {
             if (!this.drag) return;
-            this.show(this.indexAt(e));
+            this.show(this.indexAt(e, true));
             // A track that switches what is on screen does it as you pass each choice (his ask, 2026-12-07).
             if (this.live && this.shown !== this.at) {
                 this.drag.picked = true;
@@ -64,10 +64,13 @@ class SlideTrack {
         };
     }
 
-    // The nearest choice under the pointer that isn't blocked.
-    indexAt(e) {
+    // The nearest choice under the pointer that isn't blocked. While dragging, the choice held now keeps a little past
+    // its own edges, so a pointer resting on the line between two does not flip back and forth.
+    indexAt(e, dragging = false) {
         const box = this.el.getBoundingClientRect(), n = this.buttons.length;
-        const want = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - box.left) / box.width * n)));
+        const x = (e.clientX - box.left) / box.width * n;
+        if (dragging && Math.abs(x - this.shown - 0.5) < 0.7) return this.shown;
+        const want = Math.max(0, Math.min(n - 1, Math.floor(x)));
         let best = this.shown ?? this.at;
         for (let i = 0; i < n; i++) if (!this.blocked.has(i) && Math.abs(i - want) < Math.abs(best - want)) best = i;
         return this.blocked.has(want) ? best : want;

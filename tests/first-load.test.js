@@ -960,6 +960,27 @@ test("dragging the game type slider switches the page before it is let go", {ski
         await mouse("mouseReleased", 0);
         assert.equal(await shown(), ids[0]);
         assert.deepEqual(await b.evaluate("window.picks"), [1, 2, 0]);
+
+        // Resting on the line between two choices must not flip between them (his catch, 12/7).
+        const line = (spots[0].x + spots[1].x) / 2;
+        const move = x => b.send("Input.dispatchMouseEvent", {type: "mouseMoved", x, y: spots[0].y, button: "left", buttons: 1});
+        await mouse("mousePressed", 0);
+        for (const dx of [-4, 4, -4, 10, -10]) await move(line + dx);
+        assert.deepEqual(await b.evaluate("window.picks"), [1, 2, 0], "small moves around the line switch nothing");
+        await move(spots[1].x);
+        for (const dx of [-4, 4, -10]) await move(line + dx);
+        assert.deepEqual(await b.evaluate("window.picks"), [1, 2, 0, 1], "and coming back to the line stays put");
+        await mouse("mouseReleased", 1);
+
+        // The slider sits in the same place on a page that scrolls and one that does not.
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 850, height: 950, deviceScaleFactor: 1, mobile: false});
+        const places = [];
+        for (const id of ids) {
+            await b.evaluate(`controller.view.selectGameType(${JSON.stringify(id)})`);
+            await sleep(200);
+            places.push(await b.evaluate("Math.round(controller.view.modeTrack.el.getBoundingClientRect().left)"));
+        }
+        assert.equal(new Set(places).size, 1, "slider left edge per page: " + places);
     } finally {
         if (b) await b.close();
         server.close();
