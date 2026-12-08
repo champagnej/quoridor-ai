@@ -322,6 +322,7 @@ class View {
         picker.hidden = false;
         this.modeIds = modes.map(([id]) => id);
         this.modeTrack = new SlideTrack(picker, modes.map(([, label]) => label), i => this.selectGameType(this.modeIds[i]));
+        this.modeTrack.live = true;
         this.modeTrack.set(0);
 
         this.flipSetting = document.getElementById("ng_flip");

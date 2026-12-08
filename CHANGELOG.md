@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.34 (2026-12-07 8:54 PM)
+
+**Sliders switch as you drag.** Dragging across Vs bot, 2 players, 4 players and Online now changes the page under your finger or mouse, not only when you let go. The More tabs, My maps and Public, and the How to play pages do the same.
+
 ## 1.0.33 (2026-12-07 8:43 PM)
 
 **Tactics in a half-screen window.** If you had opened Maps first, Tactics in a narrow or tall window showed no board and stacked its text. It now draws normally, and so do Theme and More after Maps.

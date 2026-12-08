@@ -41,11 +41,20 @@ class SlideTrack {
             this.show(this.indexAt(e));
             try { el.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
         };
-        el.onpointermove = e => { if (this.drag) this.show(this.indexAt(e)); };
+        el.onpointermove = e => {
+            if (!this.drag) return;
+            this.show(this.indexAt(e));
+            // A track that switches what is on screen does it as you pass each choice (his ask, 2026-12-07).
+            if (this.live && this.shown !== this.at) {
+                this.drag.picked = true;
+                this.pick(this.shown);
+            }
+        };
         el.onpointerup = () => {
             if (!this.drag) return;
+            const done = this.drag.picked && this.shown === this.at;
             this.drag = null;
-            this.pick(this.shown);
+            if (!done) this.pick(this.shown);
         };
         el.onpointercancel = () => {
             if (!this.drag) return;
@@ -176,6 +185,7 @@ class MapEditor {
         try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
         this.source = new SlideTrack(document.getElementById("map_source"), ["My maps", "Public"], i => this.showSource(i ? "public" : "mine"));
+        this.source.live = true;
         // Every way in lands on the Maps page: Map editor (with the shown map picked out), a tap on the shown map, and the
         // empty My maps card, which opens it ready to draw a new map (his asks, 2026-12-05).
         document.getElementById("map_open").onclick = () => this.openPage({map: this.customMap});
@@ -197,6 +207,7 @@ class MapEditor {
         document.getElementById("map_list_new").onclick = () => this.edit();
         // My maps and Public, on the same sliding control as the rest (his ask, 2026-12-05).
         this.tabs = new SlideTrack(document.getElementById("map_tabs"), ["My maps", "Public"], i => this.showList(i ? "public" : "mine"));
+        this.tabs.live = true;
         this.main = document.getElementById("new_game_main");
         document.getElementById("map_list_close").onclick = () => this.closeList(true);
         const rows = document.getElementById("map_rows"), restore = () => { if (MapEditor.canHover()) this.view.previewMap(); };

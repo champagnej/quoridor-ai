@@ -929,3 +929,39 @@ test("leaving the map list for another page keeps that page's own layout in a ta
         server.close();
     }
 });
+
+// His ask, 2026-12-07: "if you click and drag this slider, it only updates the page when you let go".
+test("dragging the game type slider switches the page before it is let go", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await load(b, `http://127.0.0.1:${server.address().port}/?labs=1`);
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close")?.click();
+            window.picks = []; const pick = controller.view.modeTrack.onPick;
+            controller.view.modeTrack.onPick = i => { window.picks.push(i); pick(i); }`);
+        const spots = await b.evaluate(`controller.view.modeTrack.buttons.map(el => { const r = el.getBoundingClientRect();
+            return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })`);
+        const mouse = (type, i) => b.send("Input.dispatchMouseEvent", {type, ...spots[i], button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1});
+        const shown = () => b.evaluate(`document.getElementById("new_game_box").dataset.gameType`);
+        const ids = await b.evaluate(`controller.view.modeIds`);
+        await mouse("mousePressed", 0);
+        await mouse("mouseMoved", 1);
+        assert.equal(await shown(), ids[1], "the page follows the drag");
+        await mouse("mouseMoved", 2);
+        assert.equal(await shown(), ids[2]);
+        await mouse("mouseReleased", 2);
+        assert.deepEqual(await b.evaluate("window.picks"), [1, 2], "letting go does not pick a second time");
+        // A plain tap still picks once.
+        await mouse("mousePressed", 0);
+        await mouse("mouseReleased", 0);
+        assert.equal(await shown(), ids[0]);
+        assert.deepEqual(await b.evaluate("window.picks"), [1, 2, 0]);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
