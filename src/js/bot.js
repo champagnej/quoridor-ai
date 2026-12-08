@@ -86,6 +86,7 @@ const DEFAULTS = {
     pocketRate: 1.5,      // ...steps the first side to seal a pocket adds per turn of seal lead
     pocketK: 1,           // ...weight of the pocket race balance in steps
     pocketPrior: 1.5,     // ...prior credit for fences that close own tube sides or cut the opponent's tube (and penalty for closing theirs)
+    pocketMargin: 1,      // ...below the root, a side that can step onto its goal may still fence first to win by more (0 = the win is the only move)
     lockedRace: 1,        // 18x18 and 19x19: when no single fence or setup can lengthen either route, the fences in hand change
                           // nothing, so the leaf scores it as a pure race (raceScale, as with no fences left). o6fm 143-239:
                           // 8 behind with nothing to change read 1.6% a leaf, 2.6% at the root (0 = off)
@@ -1549,7 +1550,7 @@ class Bot {
         for (let i = 0; i < np; i++) {
             const c = pb[i];
             if (wins[c] & pawnBit) {
-                const pocketMargin = s.generic && s.shape.cells < this.o.bigMinCells && this.o.scoreWeight > 0 &&
+                const pocketMargin = this.o.pocketMargin > 0 && s.generic && s.shape.cells < this.o.bigMinCells && this.o.scoreWeight > 0 &&
                     s.wallsLeft[t] > 0 && s.turn > this.searchRootTurn &&
                     (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1) &&
                     Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences;
