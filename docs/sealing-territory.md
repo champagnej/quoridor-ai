@@ -379,6 +379,14 @@ other side), `tree.js` (visits and prior of one reply inside the bot's tree).
    attacker's searches. A scripted pocket plan (`harness/pocket-spar.js`) lost 27/30 to today's bot and 30/30 to the
    new one. The old mistake labels (`results/bot-mistakes.json`) came from the old score at high search, and the new
    bot picks other moves there, so that score fell from 0.20 to 0.00 of 4. Treat those labels as unchecked.
+   **Not shippable yet: it is weaker on unlimited-fence maps whose goal is a far row.** Same match, 20 games a map
+   (12/8): Standard 11 with 100 fences 4/20, Standard 7 with 100 fences 8/20, Control the center 9 with 100 fences
+   8/20, Circle with 100 fences 19/20. On 11x11 with 100 fences, turning off one part at a time gave 4/20
+   (`pocketMargin` 0), 8/20 (`pocketRace` 0) and 7/20 (`pocketPrior` 0); all three off gave 12/20. So the pocket
+   parts together cost it there, and the next step is a gate that follows from the position (for example how cheap
+   a sealed route is next to the race), measured on both kinds of map. Standard 11 with its usual 13 fences, where
+   the pocket parts are off, was 8/20, within noise. Speed at equal searches against today's bot (12/8, after the
+   leaf cache): Escape 8x8 and 10x10 no slower, 19x19 +2%, 13x13 -3%, 15x15 seeded-1 (18 fences) -29%.
 
 ## 8. Files
 
