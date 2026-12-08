@@ -24,7 +24,8 @@ const dir = path.resolve(__dirname, "../src/js");
 const Any = require(path.join(dir, "engine-any.js"));
 const Classic = require(path.join(dir, "engine.js"));
 const Analysis = require(path.join(dir, "analysis.js"));
-const {Prover, playOut, movesToWin} = require(path.join(dir, "prover.js"));
+const {Prover, movesToWin} = require(path.join(dir, "prover.js"));
+const {BestLine, cost} = require(path.join(dir, "best-line.js"));
 const {Bot} = require(path.join(dir, "bot.js"));
 const {Net} = require(path.join(dir, "neteval.js"));
 const {snapshot} = require("./find-puzzles.js");
@@ -34,6 +35,7 @@ require(path.join(dir, "net-weights.js"));
 
 const LOOKS = [200, 800, 3200, 12800];
 const stat = {examined: 0, unique: 0, trivia: 0};
+const MAX_COST = 2e8;   // positions the exact solve may take (best-line.js cost)
 const PER_GAME = 2, MAX_FENCES = 12, SCAN_BACK = 30, GAP = 0.15;
 
 function seeded(seed) {
@@ -136,19 +138,29 @@ function examine(game, record, ply, kind, ms) {
     if (quick.move === key) found = LOOKS[0];
     else for (let k = 1; k < LOOKS.length && !found; k++) if (look(game, LOOKS[k], seed).move === key) found = LOOKS[k];
     const difficulty = found ? LOOKS.indexOf(found) + 1 : LOOKS.length + 1;
-    const full = playOut(state, state.toMove, result);
-    if (!full) return null;
+    // The shown line, the win length and the refutations come from exact distances (best-line.js): both sides play
+    // their strongest move. The prover's own count is only an upper limit, so a position too big to solve is dropped.
+    if (cost(state) > MAX_COST) return null;
+    const solver = new BestLine({keep: 12000}), exact = solver.value(state);
+    const winners = solver.moveValues(state).filter(m => m.result === "win");
+    if (winners.length !== 1 || winners[0].move !== result.move) return null;
+    const full = solver.line(state);
+    const punish = move => {
+        const child = state.clone();
+        child.play(move);
+        return orig(solver.best(child));
+    };
     const round = v => v === null || v === undefined ? null : Math.round(v * 1000) / 1000;
     // The candidate pool: the key move and the wrong moves the quick search liked, each with its shallow value and
     // its proven result (a loss carries the reply that refutes it).
     const candidates = [key, tempting, ...liked.filter(m => m !== tempting).slice(0, 3)].filter(Boolean).map(m => ({
         move: JSON.parse(m), shallow: round(shallow(m)), visits: quick.values.get(m)?.n ?? 0, prior: round(quick.priors.get(m)),
-        proven: m === key ? "win" : "loss", reply: m === key ? null : orig(losses.get(m).reply)}));
+        proven: m === key ? "win" : "loss", reply: m === key ? null : punish(losses.get(m).move)}));
     const refutes = candidates.filter(c => c.proven === "loss").map(c => [c.move, c.reply]);
     return {id: `${record.id}:${ply}`, board: {rows, cols, map: record.map?.map?.name ?? null},
         source: {game: record.id, ply, kind}, side: state.toMove === 0 ? "White" : "Black",
         move: orig(result.move), line: full.map(orig), losingMoves: result.losses.length,
-        plies: result.plies, winIn: movesToWin(result.plies, true), visibility, difficulty, found,
+        plies: exact.plies, winIn: movesToWin(exact.plies, true), visibility, difficulty, found,
         prior: round(prior), quick: quick.move ? JSON.parse(quick.move) : null,
         values: {key: {shallow: round(shallow(key)), deep: 1}, tempt: {shallow: round(shallow(tempting)), deep: 0}},
         tempt: refutes.length ? {move: refutes[0][0], reply: refutes[0][1]} : null, refutes, candidates,

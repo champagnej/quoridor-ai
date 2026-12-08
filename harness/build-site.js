@@ -7,7 +7,8 @@
 * Copies src/ as the newest version, and each published tag from v0.9.1 on (the new bot) into v/<version>/, so any
 * old version can still be played. It writes versions.json (newest first) for the version list in About.
 *
-* Old copies get two changes. They register no service worker, because every version's service worker deletes all
+* Old copies get three changes. They never trim saved games: they share the newest version's localStorage, and every
+* version before 1.0.15 deleted games past 200 on each save. The build fails if a copy still could. They register no service worker, because every version's service worker deletes all
 * caches but its own, so an old one would wipe the newest version's offline copy (their sw.js is also swapped for one
 * that removes itself, in case). And each gets a small link back to the newest version. Tags must be fetched (actions/checkout with fetch-depth: 0).
 */
@@ -28,7 +29,17 @@ self.addEventListener("activate", () => self.registration.unregister());
 `;
 
 if (require.main === module) buildSite(path.resolve(process.argv[2] || path.join(root, "_site")));
-module.exports = { changelogEntries, changelogPage };
+module.exports = { changelogEntries, changelogPage, keepSavedGames };
+
+// Removes the old "keep 200 games" trim from an archived file, then throws if anything there could still drop saved
+// games. The one deletion allowed is 1.0.15's: games already sent to the server, only when storage is full.
+function keepSavedGames(code, name) {
+    const out = code.replace(/while \(ids\.length > 200\) delete all\[ids\.shift\(\)\];/g, "/* archived: keeps every saved game */");
+    const rest = out.replace(/for \(const id of uploaded\) \{\s*delete all\[id\];\s*if \(write\(\)\) return true;/g, "");
+    const trim = rest.match(/\bdelete\s+all\s*\[.*|\bdelete\s+[\w.]+\[[\w.]+\.(?:shift|pop)\(\)\].*|removeItem\(\s*["']quoridorGames["'].*/);
+    if (trim) throw new Error(name + ": archived copy can still delete saved games: " + trim[0].trim());
+    return out;
+}
 
 function buildSite(out) {
     fs.rmSync(out, { recursive: true, force: true });
@@ -48,6 +59,11 @@ function buildSite(out) {
             fs.writeFileSync(dest, execFileSync("git", ["show", tag + ":" + f], { cwd: root, maxBuffer: 64 << 20 }));
         }
         fs.writeFileSync(path.join(dir, "sw.js"), SELF_REMOVING_SW);
+        for (const f of fs.readdirSync(dir, { recursive: true })) {
+            if (!/\.(js|html)$/.test(f)) continue;
+            const file = path.join(dir, f), code = fs.readFileSync(file, "utf8"), kept = keepSavedGames(code, tag + " " + f);
+            if (kept !== code) fs.writeFileSync(file, kept);
+        }
         const index = path.join(dir, "index.html");
         const link = `<a href="../../" style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:6px 10px;border-radius:8px;` +
             `background:#222;color:#fff;font:13px sans-serif;text-decoration:none;opacity:.85">v${v} (old) · back to newest</a>`;

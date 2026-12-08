@@ -7,6 +7,130 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.32 (2026-12-07 3:48 PM)
+
+**Sync your phone and computer.** Copy your sync link in Settings and open it once on the other device. Tactics rating and tries, finished games and maps then stay in step. A game in progress stays on the device where you started it.
+
+## 1.0.31 (2026-12-07 3:14 PM)
+
+- **Labs Tactics: 5 new puzzles.** Three you have to calculate out, and two from the middle of a game. The middlegame
+  answers are the engine's best moves, not a proof.
+
+## 1.0.30 (2026-12-07 3:03 PM)
+
+- **A losing side keeps running for its goal.** In puzzle answers and Analysis it no longer walks backwards to drag
+  the game out by a turn.
+
+## 1.0.29 (2026-12-07 2:55 PM)
+
+- **No more move dots and a fence at once.** On phones, a tap on your pawn only picks the pawn, and showing a fence
+  puts the pawn down.
+
+## 1.0.28 (2026-12-07 2:35 PM)
+
+- **Map editor: no more "goal square is on a barrier".** A barrier placed on a goal replaces it, and a goal placed on
+  a barrier replaces the barrier. Undo brings both back.
+
+## 1.0.27 (2026-12-07 2:31 PM)
+
+- **Tactics: your pawn shines instead of wearing a blue ring.** It has a soft glow in its own color and a spot of
+  gloss, and the other pawn stays flat.
+
+## 1.0.26 (2026-12-07 2:11 PM)
+
+- **Tactics: keep trying.** After a wrong move the board stays open, so just play your next idea.
+- Analyze shows up only after you solve a puzzle or give up. It holds the whole solution to step through, and a
+  **Back to puzzle** button takes you back.
+- The step arrows stay put, quick taps no longer zoom the page, and Analysis keeps a bigger board on phones.
+
+## 1.0.25 (2026-12-07 2:03 PM)
+
+- **Tactics: say if a puzzle was good or bad.** Two thumbs show up once you solve it or see the answer. They are
+  optional, and tapping the same one again takes it back.
+- Your votes are saved with your tries, and your rating does not change.
+
+## 1.0.24 (2026-12-07 2:00 PM)
+
+- **Tactics: every puzzle has its own link.** Copy the address bar to share the puzzle on screen. It opens unsolved,
+  and Next brings you back to the one you left.
+- **Tactics: one main button.** It says Give up until the puzzle is done, then Next puzzle.
+
+## 1.0.23 (2026-12-07 1:22 PM)
+
+- **Tactics: a puzzle you come back to always starts fresh.** Before 1.0.22, once every Labs puzzle was tried, each
+  Next opened a used puzzle already solved, with no move to make. 1.0.22 fixed that, and now it also holds for puzzles
+  solved before the tries log began.
+- **Tactics: the Daily puzzle button no longer opens on the answer** when you've already solved today's puzzle.
+
+## 1.0.22 (2026-12-07 12:56 PM)
+
+- **Winning lines play the strongest moves for both sides.** The winner takes the fastest win and the other side
+  holds out longest, in Tactics and in Analysis when the position is small enough to solve. Four small puzzles turned
+  out to be win in 5, not 6.
+- **Puzzles match your level.** Opening Tactics or tapping Next gives a puzzle you have not tried, near your rating.
+  Tactics no longer opens on the Daily puzzle, and its button still works.
+- **See the answer before moving on.** Next unlocks when you solve the puzzle, or after Show answer and two taps
+  of the arrow.
+
+## 1.0.21 (2026-12-07)
+
+- **Labs: 44 multi-move tactics.** Up from 10. Three of the first set had more than 20 fences between the board and
+  your hand, which no real game has, so they are gone.
+
+## 1.0.20 (2026-12-07 12:31 PM)
+
+- **Tactics shows which side is yours.** Your pawn wears a thick blue ring, so one look at the board is enough.
+- **Puzzle ratings move.** When you solve a puzzle on the first try, its rating drops by what yours gains, and a
+  miss raises it. Misses from before the ring don't move the puzzle, and your own rating is unchanged.
+
+## 1.0.19 (2026-12-07 12:18 PM)
+
+- **Labs: multi-move tactics.** With `?labs=1`, Tactics serves 9 × 9 puzzles that ask for 3 to 5 moves with two
+  fences among them. An exact solver checked that each of your moves is the only one that wins, and the replies are
+  the longest defence. The normal puzzles are unchanged.
+
+## 1.0.18 (2026-12-07 12:08 PM)
+
+- **Tactics has a rating.** You start at 1200. It goes up when you solve a puzzle on the first try and down when you
+  miss, and your past puzzle tries count. Each puzzle's rating is a starting estimate from how long and hidden the win is. It is
+  not measured from players yet.
+
+## 1.0.17 (2026-12-07 11:49 AM)
+
+- **Tactics keeps your results.** Each puzzle try is saved with its solve time, with a summary line and a button to
+  copy them. If you send your games, puzzle results are sent too, and a save link brings them to another device.
+
+## 1.0.16 (2026-12-07 11:18 AM)
+
+- **Playing an old version no longer deletes your saved games.** Old versions share this device's saved games, and
+  they still removed everything past 200. Now they keep them all too.
+
+## 1.0.15 (2026-12-07 11:10 AM)
+
+- **Your saved games are no longer deleted after 200.** This device keeps them all. Only if its storage fills up are
+  the oldest games already sent to the server removed to make room.
+- **New game early on no longer counts as a resignation.** While the button still says Abort, starting a new game
+  drops the old one with no result.
+
+## 1.0.14 (2026-12-06 9:23 PM)
+
+- **Tactics: you always move up.** The board turns so the side to move starts at the bottom, and a line under the
+  title says "Black to move, reach the top" (or White).
+- **Tactics: open any puzzle in Analysis.** Analyze, next to Show answer, opens the position with the moves played so
+  far. Back to tactics returns to the same step.
+- **Tactics: the step counter counts your moves,** for example "Move 2 of 8 · Black e7", so it matches "Win in 8".
+
+## 1.0.13 (2026-12-06 8:11 PM)
+
+- **The rows under Map follow your finger.** While you hold and drag the Map row, Size, Fences and the rule line
+  now change with it, the way the board already did, instead of waiting until you let go.
+
+## 1.0.12 (2026-12-06 8:04 PM)
+
+- **Turn move confirmation off on a phone.** More > Settings > Confirm moves. It's on by default, as before. With it
+  off, a tap plays the move at once, which helps in fast games. It works in every mode, Tactics included, and only
+  shows on touch screens.
+
 ## 1.0.11 (2026-12-06 7:56 PM)
 
 - **Black's goal row stands out on the default board.** It was a shade away from the plain squares, so in a puzzle

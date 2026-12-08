@@ -116,8 +116,7 @@ class MapEditor {
                 for (const item of stored.saved) {
                     let ok = false;
                     try { ok = !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
-                    if (ok) this.saved.push(item.private ? {id: item.id, map: QMaps.clean(item.map), private: true}
-                        : {id: item.id, map: QMaps.clean(item.map)});
+                    if (ok) this.saved.push(MapEditor.entry(item));
                     else this.unreadable.push(item);
                 }
             }
@@ -168,8 +167,11 @@ class MapEditor {
         this.slider = new SlideTrack(document.getElementById("map_slider"), [...modes.map(m => m.label), "Custom"], at => {
             if (at < custom) this.select(modes[at].id);
             else if (!this.customMap) this.openCustom();
-        }, at => this.view.previewMap(at === this.slider.at ? undefined
-            : at < custom ? this.modeMap(modes[at].key) : this.customMap || this.firstCustom()));
+        }, at => {
+            this.previewRows(at);
+            this.view.previewMap(at === this.slider.at ? undefined
+                : at < custom ? this.modeMap(modes[at].key) : this.customMap || this.firstCustom());
+        });
         // The Custom maps panel.
         try { this.tab = localStorage.getItem("quoridorMapTab"); } catch (e) { this.tab = null; }
         if (this.tab !== "mine" && this.tab !== "public") this.tab = null;
@@ -213,6 +215,7 @@ class MapEditor {
             const id = this.editing, item = this.saved.find(m => m.id === id);
             if (!item) return;
             this.saved = this.saved.filter(m => m.id !== id);
+            MapEditor.setGone([...MapEditor.gone(), id]);  // so a linked device drops it too
             if (this.choice === id) this.select(null);
             else this.persist();
             this.editor.close();
@@ -625,6 +628,37 @@ class MapEditor {
         window.addEventListener("hashchange", () => this.importLink());
     }
 
+    static entry({id, map, private: hidden, at}) {
+        return {id, map: QMaps.clean(map), ...(hidden && {private: true}), ...(at && {at})};
+    }
+
+    static gone() {
+        try { return JSON.parse(localStorage.getItem("quoridorMapsGone") || "[]"); } catch (e) { return []; }
+    }
+
+    static setGone(ids) {
+        try { localStorage.setItem("quoridorMapsGone", JSON.stringify([...new Set(ids)])); } catch (e) { /* storage blocked */ }
+    }
+
+    // Maps from a linked device. The newer copy of a map wins, and a delete on either device holds.
+    merge(items, gone) {
+        const deleted = new Set([...MapEditor.gone(), ...gone]), before = JSON.stringify(this.saved);
+        for (const item of items) {
+            let ok = false;
+            try { ok = !!item.id && !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
+            if (!ok) continue;
+            const i = this.saved.findIndex(m => m.id === item.id);
+            if (i < 0) this.saved.push(MapEditor.entry(item));
+            else if ((item.at || 0) > (this.saved[i].at || 0)) this.saved[i] = MapEditor.entry(item);
+        }
+        this.saved = this.saved.filter(m => !deleted.has(m.id));
+        MapEditor.setGone(deleted);
+        if (JSON.stringify(this.saved) === before) return;
+        if (deleted.has(this.choice)) this.select(null);
+        else this.persist();
+        if (!this.list.hidden && !this.editor.open) this.showList(this.tab);
+    }
+
     // His maps must not get lost (2026-12-03). They live in this browser, so ask it to keep this site's storage
     // when space runs low, and send a backup copy with the games (recorder.js backupMaps).
     persist() {
@@ -633,9 +667,8 @@ class MapEditor {
                 modes: this.modes, publicPick: this.choice === "public" ? this.publicPick : undefined}));
         } catch (e) { /* storage blocked */ }
         this.publish();
-        if (!this.saved.length) return;
-        navigator.storage?.persist?.().catch(() => {});
         this.view.controller?.recorder?.backupMaps();
+        if (this.saved.length) navigator.storage?.persist?.().catch(() => {});
     }
 
     // Maps are public unless switched to private in the editor (his ask, 2026-12-04: "make my maps public for now",
@@ -756,6 +789,25 @@ class MapEditor {
         this.sizeFold.replaceChildren(...this.sizeControls(mode));
     }
 
+    // While the Map row is held, the rows under it follow the choice under the finger, like the board does (his ask,
+    // 2026-12-06: "the part below it doesn't update until you let go... make it update while you're holding it").
+    // Text only: letting go runs select(), which sets the real values; going back to the picked one restores them.
+    previewRows(at) {
+        const modes = MapEditor.MODES, picked = at === this.slider.at;
+        const map = at < modes.length ? null : picked ? this.customMap : this.customMap || this.firstCustom();
+        const key = at < modes.length ? modes[at].key : null;
+        const rule = document.getElementById("map_rule");
+        this.sizeRow.hidden = at >= modes.length;
+        rule.textContent = key && key !== "standard" ? modes[at].rule : "";
+        if (key) this.showSize(picked ? this.modes[this.sizeKey ?? key] : this.modes[key]);
+        const view = this.view;
+        const fences = picked ? view.fences : map ? {human: map.walls?.bottom, bot: map.walls?.top}
+            : key === "escape" ? view.escapeFences : key ? view.standardFences : view.fences;
+        if (fences?.human === undefined) return;  // an empty My maps: keep what is shown
+        View.showTyped(document.getElementById("ng_fences_w"), View.fenceLabel(fences.human));
+        View.showTyped(document.getElementById("ng_fences_b"), View.fenceLabel(fences.bot));
+    }
+
     showSize(size) {
         View.showTyped(document.getElementById("ng_size_w"), String(size.w));
         View.showTyped(document.getElementById("ng_size_h"), String(size.h));
@@ -818,6 +870,7 @@ class MapEditor {
             e.stopPropagation();
             if (item.private) delete item.private;
             else item.private = true;
+            item.at = Date.now();  // so a linked device takes the change, and a private map stays private there
             show();
             this.persist();
         };
@@ -1100,13 +1153,21 @@ class MapEditor {
                 if (i >= 0 && !stroke.adding) list.splice(i, 1);
                 else if (i < 0 && stroke.adding) list.push(square);
             };
-            if (tool === "bottom" || tool === "top") this.draft[tool] = square;
-            else if (tool === "barriers") toggle(this.draft.barriers);
-            else if (tool === "bottom-goals") toggle(this.draft.goals.bottom);
-            else if (tool === "top-goals") toggle(this.draft.goals.top);
-            else if (tool === "erase") {
-                this.draft.barriers = this.draft.barriers.filter(pos => !atSquare(pos));
+            const clearBarrier = () => { this.draft.barriers = this.draft.barriers.filter(pos => !atSquare(pos)); };
+            const clearGoals = () => {
                 for (const side of ["bottom", "top"]) this.draft.goals[side] = this.draft.goals[side].filter(pos => !atSquare(pos));
+            };
+            if (tool === "bottom" || tool === "top") this.draft[tool] = square;
+            // A square is blocked or a goal, never both: whichever is placed last wins (his ask, 2026-12-07).
+            else if (tool === "barriers") {
+                toggle(this.draft.barriers);
+                if (stroke.adding) clearGoals();
+            } else if (tool === "bottom-goals" || tool === "top-goals") {
+                toggle(this.draft.goals[tool === "top-goals" ? "top" : "bottom"]);
+                if (stroke.adding) clearBarrier();
+            } else if (tool === "erase") {
+                clearBarrier();
+                clearGoals();
             } else return;
         } else {
             if (!cell.classList.contains("wall_slot") || (tool !== "fence" && tool !== "erase")) return;
@@ -1331,6 +1392,7 @@ class MapEditor {
         const id = item ? item.id : this.keep(map), kept = this.saved.find(entry => entry.id === id);
         if (this.isPublic) delete kept.private;
         else kept.private = true;
+        kept.at = Date.now();  // the newer edit wins between linked devices
         const onPage = !this.list.hidden;
         this.select(id);
         this.tab = "mine";  // the list next opens where the new map is

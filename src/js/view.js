@@ -401,7 +401,7 @@ class View {
         // field saves, Esc cancels, and an empty name goes back to "You". A shared game's sender isn't editable.
         const nameSpan = document.querySelector(".player_panel.bottom .player_name");
         nameSpan.addEventListener("click", () => {
-            if (this.isLocalGame() || this.sharedName || nameSpan.hidden) return;
+            if (this.isLocalGame() || this.sharedName || nameSpan.hidden || nameSpan.classList.contains("shared")) return;
             const field = document.createElement("input");
             Object.assign(field, {type: "text", className: "player_name_edit", value: GameRecorder.player() || "",
                 placeholder: "Your name", maxLength: 30, autocomplete: "nickname", enterKeyHint: "done"});
@@ -436,11 +436,14 @@ class View {
         const saveCopy = document.getElementById("save_link_copy");
         saveCopy.onclick = async () => {
             const link = GameRecorder.saveLink();
+            // This device now syncs, and sends what it has so the other one finds it.
+            GameRecorder.setLinked();
+            this.controller.recorder?.flushAll();
             try {
                 await navigator.clipboard.writeText(link);
-                saveCopy.textContent = "Save link copied";
-                setTimeout(() => { saveCopy.textContent = "Copy save link"; }, 2000);
-            } catch (e) { prompt("Copy your save link", link); }
+                saveCopy.textContent = "Sync link copied";
+                setTimeout(() => { saveCopy.textContent = "Copy sync link"; }, 2000);
+            } catch (e) { prompt("Copy your sync link", link); }
         };
         // Dark or light mode and the board's look live on the Customize page (his ask, 2026-12-04).
         this.customize = new Customize(this);
@@ -505,7 +508,11 @@ class View {
             this.mapEditor.leave();
             // The rail stays in Analysis too, and any place in it leaves Analysis first.
             if (this.analysis?.positions) {
-                document.getElementById("analysis_exit").click();
+                if (go === "tactics" && this.analysis.onReturn) {
+                    this.analysis.close(true);
+                    return;
+                }
+                this.analysis.close(false);
                 if (go === "play") return;
             }
             this.htmlAboutBox.classList.add("hidden");
@@ -544,12 +551,10 @@ class View {
             this.button.aiDo.classList.remove("hidden");
         }
 
-        const htmlConfirmButtonStyle = window.getComputedStyle(this.button.confirm);
-        // decide whether it is touch device or not, this display attribute is under css media query.
-        this.isHoverPossible = (htmlConfirmButtonStyle.display === "none");
+        this.isHoverPossible = window.matchMedia("(hover: hover)").matches;
         this.pointerType = null;  // "mouse", "pen" or "touch": the last press, set in index.html
 
-        // set UI for touch device
+        this.initMoveConfirmation();
         if (!this.isHoverPossible) {
             this.setUIForTouchDevice();
         }
@@ -608,6 +613,7 @@ class View {
 
     renderPlayers() {
         const game = this.game, four = game?.board.pawns.length === 4, local = this.isLocalGame();
+        const tactics = this.analysis?.record?.type === "tactics";
         const table = this.htmlBoardTable;
         const online = this.controller.online?.s ? this.controller.online : null;
         // Black online sees the board turned around, so your pawn is at the bottom.
@@ -628,10 +634,10 @@ class View {
             }
             if (online) strip.dataset.seat = index;
             else delete strip.dataset.seat;
-            name.textContent = online ? online.label(index) : local ? View.seatName(game, index) : i === 0 ? (game ? this.gameLevel + " AI" : "AI")
-                : this.sharedName || GameRecorder.player() || "You";
-            name.classList.toggle("shared", local || !!this.sharedName);
-            name.title = i === 1 && !local && !this.sharedName ? "Change your name" : "";
+            name.textContent = online ? online.label(index) : local ? View.seatName(game, index) : tactics ? View.pawnName("local-two", index)
+                : i === 0 ? (game ? this.gameLevel + " AI" : "AI") : this.sharedName || GameRecorder.player() || "You";
+            name.classList.toggle("shared", local || tactics || !!this.sharedName);
+            name.title = i === 1 && !local && !tactics && !this.sharedName ? "Change your name" : "";
             const active = !!game && game.winner === null && game.pawnIndexOfTurn === index;
             strip.classList.toggle("active", active);
             if (local && active) strip.setAttribute("aria-current", "true");
@@ -645,13 +651,26 @@ class View {
         return this._game;
     }
     
-    // A mouse or pen moves at once. A finger tap, or any tap on a screen that can't hover, previews and waits for
-    // Confirm.
+    initMoveConfirmation() {
+        const setting = this.confirmMovesSetting = document.getElementById("confirm_moves");
+        setting.parentElement.hidden = this.isHoverPossible && !navigator.maxTouchPoints;
+        try { setting.checked = localStorage.getItem("quoridorConfirmMoves") !== "0"; } catch (e) { /* storage blocked */ }
+        document.body.classList.toggle("no_move_confirm", !setting.checked);
+        setting.onchange = () => {
+            try { localStorage.setItem("quoridorConfirmMoves", setting.checked ? "1" : "0"); } catch (e) { /* storage blocked */ }
+            document.body.classList.toggle("no_move_confirm", !setting.checked);
+            this.button.cancel.click();
+            this.showFirstHint(this.firstHintCanFence ?? null);
+        };
+    }
+
+    // A finger tap previews a fence when confirmation is enabled. A mouse or pen on a hover device moves at once.
     get instantMove() {
-        return this.tactics?.accepting || (this.isHoverPossible && this.pointerType !== "touch");
+        return !this.confirmMovesSetting.checked || (this.isHoverPossible && this.pointerType !== "touch");
     }
 
     setUIForTouchDevice() {
+        this.confirmMovesSetting.parentElement.hidden = false;
         const onclickConfirmButton = function(e) {
             this.button.confirm.disabled = true;
             this.button.cancel.disabled = true;
@@ -732,7 +751,7 @@ class View {
         // An online game keeps going on the server: leaving it is not resigning it.
         if (this.controller.online) this.controller.online.detach();
         if (this.gameInProgress()) {
-            if (this.controller.isLocalGame()) this.controller.abort();
+            if (this.controller.isLocalGame() || this.controller.canAbort()) this.controller.abort();
             else this.controller.resign();
         }
         this.welcomed?.();
@@ -1336,7 +1355,7 @@ class View {
 
     // The Maps page, a page of the New game card, over whatever was showing (a game keeps going under it).
     showMapsPage() {
-        if (this.analysis?.positions) document.getElementById("analysis_exit").click();
+        if (this.analysis?.positions) this.analysis.close(false);
         this.htmlAboutBox.classList.add("hidden");
         this.customize.box.classList.add("hidden");
         this.htmlResultBox.classList.add("hidden");
@@ -1496,6 +1515,7 @@ class View {
     // During the first two games, how to move (first-visitor review: a stranger didn't know fences were placed by tapping
     // the lines). Hidden on the bot's turn so the line doesn't jump.
     showFirstHint(canFence) {
+        this.firstHintCanFence = canFence;
         const hint = document.getElementById("first_hint");
         const show = canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
         hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
@@ -1758,6 +1778,8 @@ class View {
             this.button.confirm.disabled = true;
             this.button.cancel.disabled = true;
             this.pickPawn(true);
+            // This tap is the pawn's. A phone can hand its click to the fence line beside the pawn (his report, 2026-12-07).
+            this.skipClick = e.pointerType === "touch";
         } else if (this.pawnPicked() && !cell?.classList.contains("pawn_move")) {
             this.pickPawn(false);
             this.skipClick = true;
@@ -1888,6 +1910,7 @@ class View {
                 this.button.confirm.click();
                 return;
             }
+            this.pickPawn(false);  // a move's dots or a fence, never both
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.horizontalWallShadow(x, true);
@@ -1906,6 +1929,7 @@ class View {
                 this.button.confirm.click();
                 return;
             }
+            this.pickPawn(false);
             View.cancelPawnClick();
             View.cancelWallShadows();
             View.verticalWallShadow(x, true);
