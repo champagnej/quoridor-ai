@@ -1957,3 +1957,11 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     .app:has(#first_hint:not([hidden])) .confirm_row:has(#confirm_button:disabled) { display: none; }
     .app:has(#confirm_button:not(:disabled)) .first_hint { display: none; }
 }
+/* Tactics on a short phone: after the answer, Next puzzle and Analyze sat under the tab bar. The board gives up a few
+   rows of pixels and the text sits a little tighter, so the board stays one size before and after the answer. */
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+    .app.tactics:not(.analyzing) { --board-table-side-length: min(92vw, calc(100svh - 356px)); }
+    .app.tactics:not(.analyzing) .player_panel { height: 28px; }
+    .app.tactics #tactics_status { margin: 4px 0 6px; }
+    .app.tactics #tactics_line { margin-bottom: 6px; }
+}
