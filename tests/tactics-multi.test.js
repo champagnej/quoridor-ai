@@ -47,11 +47,14 @@ test("where the defender holds a fence, so does the solver, and a stored fence p
         assert.ok(puzzle.thoughtMoves >= 2 && puzzle.idea, puzzle.id);
         ideas.set(puzzle.ideaKind, (ideas.get(puzzle.ideaKind) || 0) + 1);
         assert.ok(trap && !trap.reply[0], puzzle.id + " has no fence reply");
-        const game = Tactics.restore(puzzle, Game);
-        for (const move of puzzle.line.slice(0, 2 * (trap.turn - 1))) game.doMove(move, true);
-        assert.notDeepEqual(trap.move, puzzle.line[2 * (trap.turn - 1)], puzzle.id);
-        assert.ok(game.doMove(trap.move, true), puzzle.id + " trap move");
-        assert.ok(game.doMove(trap.reply, true), puzzle.id + " trap fence");
+        // The page shows the trap on the turned board when the solver is Black, so check it there too.
+        for (const shown of [puzzle, Tactics.orient(puzzle)]) {
+            const game = Tactics.restore(shown, Game);
+            for (const move of shown.line.slice(0, 2 * (trap.turn - 1))) game.doMove(move, true);
+            assert.notDeepEqual(shown.trap.move, shown.line[2 * (trap.turn - 1)], puzzle.id);
+            assert.ok(game.doMove(shown.trap.move, true), puzzle.id + " trap move");
+            assert.ok(game.doMove(shown.trap.reply, true), puzzle.id + " trap fence");
+        }
     }
     for (const [idea, count] of ideas) assert.ok(count <= 3, `${count} puzzles with the idea "${idea}"`);
 });
