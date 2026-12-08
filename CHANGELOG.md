@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.39 (2026-12-08 12:38 PM)
+
+**A stronger bot on Escape.** On maps where a few fences can seal off a route, such as Escape and Race to the edge, the bot now races to seal its own route and watches for yours. The standard 9x9 bot is unchanged.
+
 ## 1.0.38
 
 **Labs: 4 players on every map.** With `?labs=1`, the 4 players tab has the same Map slider as 2 players: Standard, Center, Escape and Custom. Center and Escape work with four pawns, each seat can be a person or a bot, and the map editor can make four-seat maps (pick a seat, then place its start and goal squares). Four-seat maps save, back up and sync like other maps. Older versions of the app never see them, so they can't break there.
