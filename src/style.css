@@ -1982,3 +1982,10 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     .app.analyzing:has(#analysis_panel) #analysis_panel:not([hidden]) { overflow: auto; padding-top: 0; }
     .app.analyzing:has(#analysis_panel) .an_panes { flex: none; overflow: visible; }
 }
+/* 320 px phones: "Move 3 of 22" wrapped to four lines and ran into the text above it. */
+@media (max-width: 359px) {
+    #tactics_line { gap: 4px; }
+    #tactics_back, #tactics_forward { width: 36px; }
+    #tactics_vote button { width: 28px; padding: 8px 4px; }
+    #tactics_step { font-size: 12px; }
+}
