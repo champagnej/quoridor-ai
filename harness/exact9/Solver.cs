@@ -3,7 +3,9 @@
 // when few fences are left in hand (2 or 3 in total). No search heuristics and no depth limit.
 //
 // Build:  csc /optimize+ /out:solver.exe Solver.cs
-// Run:    solver.exe [minFences minMoves maxMoves limitSeconds scan|exact sides(1|2) minThought] < candidates.txt > puzzles.txt
+// Run:    solver.exe [minFences minMoves maxMoves limitSeconds scan|back|exact sides(1|2) minThought] < candidates.txt > puzzles.txt
+//         Every output position has a fence trap (see FindTrap) when the defender holds a fence. back keeps only
+//         puzzles that start with a step away from the goal, with the pawns close.
 //         scan moves the pawns near the game's squares; exact traces only the position given.
 // Input line:  id p0 p1 side walls0 walls1 goalRow0 goalRow1 f,f,f   (fence ids: 0-63 horizontal, 64-127 vertical)
 // Move codes:  0-80 pawn target cell, 81 + fence id.
@@ -101,7 +103,7 @@ class Solver {
     readonly B g0, g1;
     readonly ConcurrentDictionary<Key, Table> tables = new ConcurrentDictionary<Key, Table>();
     readonly ConcurrentDictionary<Key, byte[]> dists = new ConcurrentDictionary<Key, byte[]>();
-    public const int Threads = 8;
+    public const int Threads = 3;
     public readonly Stopwatch clock = Stopwatch.StartNew();
     public long limitMs = 600000;
     public const int MaxTables = 110000;   // about 2 GB at most
@@ -474,13 +476,20 @@ class Solver {
         return n;
     }
 
-    // The best defence, ranked as src/js/best-line.js does it: longest to lose, then the best path count (the
-    // winner's road minus its own), then the fewest fastest answers, then the fewest winning answers, then a step.
+    // The best defence, ranked as src/js/best-line.js does it: never a move that lengthens its own road while
+    // another exists, then longest to lose, then the best path count (the winner's road minus its own), then the
+    // fewest fastest answers, then the fewest winning answers, then a step.
     public int Defend(Pos s) {
         int def = s.side, solver = 1 - def;
         List<int> longest = new List<int>();
-        int most = -1;
-        foreach (int m in Legal(s)) {
+        int most = -1, here = OwnDistance(s, def);
+        List<int> all = Legal(s), onward = new List<int>();
+        foreach (int m in all) {
+            Pos c = s.Clone();
+            c.Play(m);
+            if (OwnDistance(c, def) <= here) onward.Add(m);
+        }
+        foreach (int m in onward.Count > 0 ? onward : all) {
             if (m < 81 && (def == 0 ? g0 : g1).Has(m)) return -1;   // would mean the position is not lost
             Pos c = s.Clone();
             c.Play(m);
@@ -529,12 +538,14 @@ class Solver {
 
 class Program {
     static int sides = 2, minThought = 2;
+    static bool back = false;
     static void Main(string[] args) {
         int minFences = args.Length > 0 ? int.Parse(args[0]) : 2;
         int minMoves = args.Length > 1 ? int.Parse(args[1]) : 3;
         int maxMoves = args.Length > 2 ? int.Parse(args[2]) : 5;
         long limit = args.Length > 3 ? long.Parse(args[3]) * 1000 : 600000;
         bool exact = args.Length > 4 && args[4] == "exact";
+        back = args.Length > 4 && args[4] == "back";
         if (args.Length > 5) sides = int.Parse(args[5]);
         if (args.Length > 6) minThought = int.Parse(args[6]);
         try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { }
@@ -555,7 +566,11 @@ class Program {
                 }
             try {
                 if (!exact) Scan(solver, a[0], s, minFences, minMoves, maxMoves);
-                else Console.WriteLine(Trace(solver, a[0], s, minFences, minMoves, maxMoves) ?? a[0] + " skip none");
+                else {
+                    Info info;
+                    string row = Trace(solver, a[0], s, minFences, minMoves, maxMoves, out info);
+                    Console.WriteLine(row == null ? a[0] + " skip none" : row + " " + info);
+                }
             }
             catch (TimeoutException) { Console.WriteLine(a[0] + " skip timeout"); }
             Console.Out.Flush();
@@ -580,7 +595,9 @@ class Program {
                     if (p0 == p1 || d0[p0] >= 999 || d1[p1] >= 999) continue;
                     int near = Apart(p0, game.p[0]) + Apart(p1, game.p[1]);
                     int my = me == 0 ? d0[p0] : d1[p1], opp = me == 0 ? d1[p1] : d0[p0];
-                    if (my < 4 || opp < 3 || my - opp < 1 || my - opp > 12) continue;
+                    if (back) { if (my < 3 || opp < 3 || my - opp < -2 || my - opp > 12 || Apart(p0, p1) > 3) continue; }
+                    // Against a held fence being ahead in steps does not win by itself, so those squares count too.
+                    else if (my < 4 || opp < 3 || my - opp < (theirs > 0 ? -3 : 1) || my - opp > 12) continue;
                     pairs.Add(new int[] { near, p0, p1 });
                 }
             pairs.Sort((x, y) => x[0] != y[0] ? x[0] - y[0] : x[1] != y[1] ? x[1] - y[1] : x[2] - y[2]);
@@ -589,26 +606,29 @@ class Program {
             bool measured = false;
             Stopwatch search = Stopwatch.StartNew();
             foreach (int[] pair in pairs) {
-                if (looked > 1500 || search.ElapsedMilliseconds > 15000 || tried >= 80) break;
+                if (looked > (back ? 6000 : 2500) || search.ElapsedMilliseconds > 15000 || tried >= 80) break;
                 s.p[0] = pair[1]; s.p[1] = pair[2];
                 if (solver.Value(s) != 1) continue;
                 looked++;
                 if (!solver.OnlyOne(s)) continue;
+                if (back && !StepsBack(solver, s)) continue;
                 if (!measured) {
                     solver.Prefill(s.h, s.v, s.board, s.walls[0], s.walls[1], true);
                     measured = true;
                     search.Restart();
                 }
-                string row = Trace(solver, id, s, minFences, minMoves, maxMoves);
+                Info info;
+                string row = Trace(solver, id, s, minFences, minMoves, maxMoves, out info);
                 if (row == null) continue;
                 tried++;
                 string[] r = row.Split(' ');
                 // Prefer more moves that need thought, then more fences, then more tempting wrong fences.
-                int score = int.Parse(r[r.Length - 1]) * 200 + int.Parse(r[3]) * 150 + int.Parse(r[2]) * 40 +
-                    Math.Min(Tempting(solver, s), 40) * 4 - pair[0];
+                int score = int.Parse(r[r.Length - 1]) * 200 + int.Parse(r[3]) * 100 + int.Parse(r[2]) * 40 +
+                    Math.Min(Tempting(solver, s), 40) * 4 + info.kind * 120 + (info.odd ? 150 : 0) +
+                    (info.backStep && info.costlyJump ? 700 : info.theirJump ? 100 : 0) + Math.Min(info.plies, 40) * 4 - pair[0];
                 // The position goes in place of the trailing thought count.
                 rows.Add(new KeyValuePair<int, string>(score, row.Substring(0, row.LastIndexOf(' ')) + " " + s.p[0] + " " +
-                    s.p[1] + " " + s.side + " " + s.walls[0] + " " + s.walls[1]));
+                    s.p[1] + " " + s.side + " " + s.walls[0] + " " + s.walls[1] + " " + info + " " + score));
             }
             rows.Sort((x, y) => y.Key - x.Key);
             HashSet<string> firsts = new HashSet<string>();
@@ -652,9 +672,77 @@ class Program {
         return bestGain > 0 && moveGain == bestGain && moveNet == bestNet;
     }
 
+    // What makes a found line worth keeping.
+    class Info {
+        public int kind, turn, wrong, refute, plies;   // the fence trap
+        public bool odd, backStep, costlyJump, theirJump;
+        public override string ToString() {
+            return kind + ":" + turn + ":" + wrong + ":" + refute + " " + (odd ? 1 : 0) + (backStep ? 1 : 0) +
+                (costlyJump ? 1 : 0) + (theirJump ? 1 : 0) + " " + plies;
+        }
+    }
+
+    // Is the only winning move a step away from the goal?
+    static bool StepsBack(Solver solver, Solver.Pos s) {
+        foreach (int m in solver.Legal(s)) {
+            if (!solver.Wins(s, m)) continue;
+            if (m >= 81) return false;
+            Solver.Pos c = s.Clone();
+            c.Play(m);
+            return solver.OwnDistance(c, s.side) > solver.OwnDistance(s, s.side);
+        }
+        return false;
+    }
+
+    // A fence trap: a tempting wrong move that only a defender fence punishes. After it every pawn reply still leaves
+    // the solver winning, and some fence reply makes the solver lose. kind 3: the right move too soon (it is a later
+    // move of the solution), 2: the plain step forward or the biggest block, 1: another fence that adds 2 or more.
+    static bool FindTrap(Solver solver, Solver.Pos s, int key, List<int> later, out int kind, out int wrong, out int refute) {
+        kind = 0; wrong = -1; refute = -1;
+        int me = s.side, them = 1 - me;
+        if (s.walls[them] == 0) return false;
+        int mine = solver.OwnDistance(s, me), theirs = solver.OwnDistance(s, them), bestGain = 0, bestNet = -999;
+        List<int> legal = solver.Legal(s);
+        int[] gain = new int[legal.Count], net = new int[legal.Count];
+        for (int i = 0; i < legal.Count; i++) {
+            Solver.Pos c = s.Clone();
+            c.Play(legal[i]);
+            gain[i] = solver.OwnDistance(c, them) - theirs;
+            net[i] = gain[i] - (solver.OwnDistance(c, me) - mine);
+            if (legal[i] >= 81 && (gain[i] > bestGain || gain[i] == bestGain && net[i] > bestNet)) { bestGain = gain[i]; bestNet = net[i]; }
+        }
+        for (int i = 0; i < legal.Count; i++) {
+            int m = legal[i], k = 0;
+            if (m == key) continue;
+            if (later.Contains(m)) k = 3;
+            else if (m < 81) { if (net[i] > 0) k = 2; }
+            else if (bestGain > 0 && gain[i] == bestGain && net[i] == bestNet) k = 2;
+            else if (gain[i] >= 2 && net[i] >= 1) k = 1;
+            if (k <= kind || solver.Wins(s, m)) continue;
+            Solver.Pos after = s.Clone();
+            after.Play(m);
+            int fence = -1, quickest = 999;
+            bool pawn = false;
+            foreach (int r in solver.Legal(after)) {
+                if (r < 81 && solver.OwnDistance(after, them) > 0 && r / 9 == solver.GoalRow(them)) { pawn = true; break; }
+                Solver.Pos a = after.Clone();
+                a.Play(r);
+                int value = solver.Value(a);
+                if (value == 1) continue;
+                if (r < 81) { pawn = true; break; }
+                if (value != -1) continue;
+                int plies = solver.Plies(a);
+                if (plies < quickest) { quickest = plies; fence = r; }
+            }
+            if (!pawn && fence >= 0) { kind = k; wrong = m; refute = fence; }
+        }
+        return kind > 0;
+    }
+
     // A puzzle: at each of the solver's turns exactly one legal move keeps a forced win. The counted part ends at the
     // last move that needs thought (a fence, or a step that does not shorten the solver's road).
-    static string Trace(Solver solver, string id, Solver.Pos start, int minFences, int minMoves, int maxMoves) {
+    static string Trace(Solver solver, string id, Solver.Pos start, int minFences, int minMoves, int maxMoves, out Info info) {
+        info = new Info();
         Solver.Pos s = start.Clone();
         int me = s.side;
         if (solver.Value(s) != 1) return null;
@@ -706,7 +794,32 @@ class Program {
             full.Add(best);
             p.Play(best);
         }
-        if (solver.OwnDistance(p, me) != 0 || full.Count != solver.Plies(start)) return null;
+        if (solver.OwnDistance(p, me) != 0) return null;
+        info.plies = solver.Plies(start);
+        // The traps at the asked turns, and the shape of the line.
+        Solver.Pos at = start.Clone();
+        for (int i = 0; i < full.Count; i++) {
+            int move = full[i];
+            Solver.Pos after = at.Clone();
+            after.Play(move);
+            if (i % 2 == 0 && i / 2 < counted) {
+                List<int> later = new List<int>();
+                for (int j = i + 2; j < 2 * counted - 1; j += 2) later.Add(full[j]);
+                int kind, wrong, refute;
+                if (FindTrap(solver, at, move, later, out kind, out wrong, out refute) && kind > info.kind) {
+                    info.kind = kind; info.turn = i / 2; info.wrong = wrong; info.refute = refute;
+                }
+                if (move < 81 && solver.OwnDistance(after, me) > solver.OwnDistance(at, me)) info.backStep = true;
+                if (i == 0) info.odd = move < 81 ? solver.OwnDistance(after, me) >= solver.OwnDistance(at, me)
+                    : solver.OwnDistance(after, 1 - me) == solver.OwnDistance(at, 1 - me);
+            }
+            if (i % 2 == 1 && move < 81 && Apart(move, at.p[1 - me]) > 1) {
+                info.theirJump = true;
+                if (solver.OwnDistance(after, 1 - me) >= solver.OwnDistance(at, 1 - me)) info.costlyJump = true;
+            }
+            at = after;
+        }
+        if (start.walls[1 - me] > 0 && info.kind == 0) return null;
         StringBuilder sb = new StringBuilder(id);
         sb.Append(" ok ").Append(counted).Append(' ').Append(fencesCounted).Append(' ').Append(legalFirst - 1).Append(' ');
         sb.Append(string.Join(",", full)).Append(' ').Append(solver.clock.ElapsedMilliseconds).Append(' ').Append(thought);
