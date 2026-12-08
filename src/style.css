@@ -1981,6 +1981,9 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     .app.analyzing:has(#analysis_panel) .player_panel { height: 32px; }
     .app.analyzing:has(#analysis_panel) #analysis_panel:not([hidden]) { overflow: auto; padding-top: 0; }
     .app.analyzing:has(#analysis_panel) .an_panes { flex: none; overflow: visible; }
+    /* Four players: four full-width strips pushed Undo, Redo and Abort below the screen. The strips slim down. */
+    .app.four_players:not(.analyzing) .player_panel { height: 32px; }
+    .app.four_players:not(.analyzing) > #message_box { height: 28px; }
 }
 /* 320 px phones: "Move 3 of 22" wrapped to four lines and ran into the text above it. */
 @media (max-width: 359px) {
