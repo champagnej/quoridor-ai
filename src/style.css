@@ -1884,13 +1884,10 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 }
 
 /* ---------- phone layout fixes (mobile audit, 2026-12-07) ---------- */
-/* Analysis: the column was as wide as the board, so a short phone squeezed the panel to 140 px and cut off the win
-   chance. The panel now keeps the page's width and the board has a floor. */
+/* Analysis: the column was as wide as the board, so a tall phone's smaller board squeezed the panel and wrapped its
+   lines. The panel keeps the page's width. The board's size is set above (300 px floor on short phones). */
 @media (max-width: 599px), (max-aspect-ratio: 1/1) {
-    .app.analyzing:has(#analysis_panel) {
-        --board-table-side-length: min(92vw, max(min(200px, 100svh - 420px), 100svh - 500px));
-        grid-template-columns: max(var(--board-width), min(92vw, 480px));
-    }
+    .app.analyzing:has(#analysis_panel) { grid-template-columns: max(var(--board-width), min(92vw, 480px)); }
     .app.analyzing > #board_table_container { justify-self: center; }
     .analyzing .analysis_header .text_button { margin-top: 0; }
     .analyzing #analysis_lines button { min-height: 30px; }
