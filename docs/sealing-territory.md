@@ -388,6 +388,21 @@ other side), `tree.js` (visits and prior of one reply inside the bot's tree).
    the pocket parts are off, was 8/20, within noise. Speed at equal searches against today's bot (12/8, after the
    leaf cache): Escape 8x8 and 10x10 no slower, 19x19 +2%, 13x13 -3%, 15x15 seeded-1 (18 fences) -29%.
 
+20. **The fade (Opus check, 12/8, `pocketTubeMax` 7).** All three pocket parts now fade out as the cheaper side's
+   seal (`State.tubeCost` fences) grows from 5 to 7. The seal race models a race a few fences long. Escape 8×8 and
+   10×10 and Race to the edge start at 3.5-4.5, so they keep full weight. 11×11 with 100 fences starts at 7.5, so it
+   keeps the region and seal terms that were tuned there until a seal comes within reach. Results at 16,000 searches
+   against today's bot, fresh seeds (bases 41 and 43, 12/8): Escape 8×8 38/40, Escape 10×10 38/40, Race to the edge
+   37/40, so 113/120 (95% 88-97%), SPRT LLR 3.50, a pass. 11×11 with 100 fences, on the same seeds as the bot
+   without the fade: 23/40 (42-71%) against 13/40 (20-48%) without it. 7×7 with 100 fences 10/20 (8/20 without),
+   Circle with 100 fences 16/20. Control the center 9 has one goal square, so the pocket parts never run there
+   (14/20 on fresh seeds). Speed to Expert's 32,000-search floor on his smb3 positions and the Escape 10×10 start:
+   from 21% faster to 12% slower than today's bot, no trend. The 9×9 standard game uses `engine.js` and its net, so
+   none of this runs there; 48 of 48 test moves matched today's bot.
+   **Against a person:** one game by Opus with the pocket plan (Escape 8×8, unlimited fences, the bot moving first as
+   in smb3) lost by 4 (`results/escape-opus-pocket-1208.json`). The bot left his smb3 line at move 3, sealed its own 5-step corridor along rank 2 by move 6
+   (he3, hc3, ha3), then walled the a-file while Opus walked to it. Bot-vs-bot can't say how Jason does against it.
+
 ## 8. Files
 
 - Seal race (0.17.74): `State.tubeCost` in `src/js/engine-any.js`; in `src/js/bot.js` `_sealCost`, `_markTubesAfterAttacks`,

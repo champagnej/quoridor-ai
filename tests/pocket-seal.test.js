@@ -113,3 +113,16 @@ test("smb3 (his 10-step Escape 8x8 win, 12/7): after his d6 and hc6 the bot read
     bot.chooseMove(smb3[8].clone());
     assert.ok(bot.lastStats.winRate < 0.45, `expected a losing read at smb3 ply 8, got ${(100 * bot.lastStats.winRate).toFixed(1)}%`);
 });
+
+test("the pocket parts fade out when the nearest seal is far off (11x11 with 100 fences) and stay on for Escape", () => {
+    const start = map => Any.State.fromOriginal(new Game(true, false, null, map));
+    const bot = seededBot();
+    assert.equal(bot.pocketNear(g1l0[0]), 1);
+    assert.equal(bot.pocketNear(kti6[0]), 1);
+    // 11x11 far-row goals with 100 fences each: the cheaper seal is 7.5 fences, past pocketTubeMax.
+    const std11 = { ...require("../harness/map-set/any/11-standard.json"), walls: { bottom: 100, top: 100 } };
+    const s = start(std11);
+    assert.ok(s.tubeCost(0, 3).fences >= 7, "11x11 start seal " + s.tubeCost(0, 3).fences);
+    assert.equal(bot.pocketNear(s), 0);
+    assert.equal(seededBot({ pocketTubeMax: 0 }).pocketNear(s), 1);
+});

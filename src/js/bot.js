@@ -87,6 +87,8 @@ const DEFAULTS = {
     pocketK: 1,           // ...weight of the pocket race balance in steps
     pocketPrior: 1.5,     // ...prior credit for fences that close own tube sides or cut the opponent's tube (and penalty for closing theirs)
     pocketMargin: 1,      // ...below the root, a side that can step onto its goal may still fence first to win by more (0 = the win is the only move)
+    pocketTubeMax: 7,     // ...all three pocket parts fade out as the cheaper side's seal (State.tubeCost fences) grows from 5 to this many
+                          // fences, where the seal race is too far off to model (11x11 with 100 fences starts at 7.5: 13/40 with them on) (0 = no fade)
     lockedRace: 1,        // 18x18 and 19x19: when no single fence or setup can lengthen either route, the fences in hand change
                           // nothing, so the leaf scores it as a pure race (raceScale, as with no fences left). o6fm 143-239:
                           // 8 behind with nothing to change read 1.6% a leaf, 2.6% at the root (0 = off)
@@ -1553,7 +1555,7 @@ class Bot {
                 const pocketMargin = this.o.pocketMargin > 0 && s.generic && s.shape.cells < this.o.bigMinCells && this.o.scoreWeight > 0 &&
                     s.wallsLeft[t] > 0 && s.turn > this.searchRootTurn &&
                     (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1) &&
-                    Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences;
+                    Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences && this.pocketNear(s) > 0;
                 if (!pocketMargin) {
                     const first = this._allocChildren(pool, nodeId, 1);
                     pool.nMove[first] = c;
@@ -1719,7 +1721,7 @@ class Bot {
             let ownSide = null, opSide = null, opPath = null;
             const pocketP = this.o.pocketPrior > 0 && s.shape.cells < this.o.bigMinCells &&
                 (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1) &&
-                Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences ? this.o.pocketPrior : 0;
+                Math.min(s.wallsLeft[0], s.wallsLeft[1]) > this.o.pocketMinFences ? this.o.pocketPrior * this.pocketNear(s) : 0;
             if (pocketP > 0) {
                 const nf = s.fences.length;
                 ownSide = this.ownSideBuf && this.ownSideBuf.length === nf ? this.ownSideBuf : (this.ownSideBuf = new Uint8Array(nf));
@@ -2271,6 +2273,17 @@ class Bot {
         return i;
     }
 
+    // How near a pocket seal is, 0 to 1: 1 while the cheaper side's tube (State.tubeCost) needs at most pocketTubeMax - 2
+    // fences to seal, fading to 0 at pocketTubeMax. The seal race models a race a few fences long; on 11x11 with 100
+    // fences (7.5 at the start) it replaced the region and seal terms and the bot won 13/40 against today's (12/8).
+    pocketNear(s) {
+        const max = this.o.pocketTubeMax;
+        if (!(max > 0)) return 1;
+        const t0 = this.tubeOf(s, 0), f0 = t0 ? t0.fences : 0;
+        const t1 = this.tubeOf(s, 1), f1 = t1 ? t1.fences : 0;
+        return Math.max(0, Math.min(1, (max - Math.min(f0, f1)) / 2));
+    }
+
     regionOf(s, p) {
         const i = this.sideSlot(s, p), c = this.sideTable;
         if (c.region[i] < 0) c.region[i] = s.regionSize(p);
@@ -2296,7 +2309,8 @@ class Bot {
         const big = s.shape.cells >= o.bigMinCells;
         const r0 = this.regionOf(s, 0), r1 = this.regionOf(s, 1);
         const multi = !big && (s.rules.goals[0].length > 1 || s.rules.goals[1].length > 1);
-        const g = multi && o.pocketRace > 0 ? Math.max(0, Math.min(1, (Math.min(w0, w1) - o.pocketMinFences) / 10)) : 0;
+        let g = multi && o.pocketRace > 0 ? Math.max(0, Math.min(1, (Math.min(w0, w1) - o.pocketMinFences) / 10)) : 0;
+        if (g > 0) g *= this.pocketNear(s);
         if (g > 0) {
             const d0 = s.dist(0), d1 = s.dist(1);
             const e0 = Math.min(o.regionRate * Math.max(0, r0 - d0), w1);
