@@ -77,6 +77,23 @@ test("only the newest game can stay unfinished, and only with moves", () => {
     assert.equal(GameRecorder.savedGames().e.aborted, true);
 });
 
+test("switching Labs preserves the most recent Perfect game for Continue", () => {
+    storage.clear();
+    const make = (id, level) => ({id, started: id, level, moves: [{by: "human"}], result: null});
+    const old = make("2026-12-04", "perfect");
+    const perfect = make("2026-12-05", "perfect");
+    const ordinary = make("2026-12-06", "expert");
+    storage.set("quoridorGames", JSON.stringify({old, perfect, ordinary}));
+    assert.equal(GameRecorder.closeStale(false), 0);
+    assert.equal(GameRecorder.canOpen(perfect, false), false);
+    assert.equal(GameRecorder.canOpen(perfect, true), true);
+    assert.equal(GameRecorder.closeStale(true), 1);
+    const after = GameRecorder.savedGames();
+    assert.equal(after.old.aborted, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(after.perfect)), perfect);
+    assert.equal(after.ordinary.aborted, undefined);
+});
+
 test("starting a new game during the abort window aborts instead of resigning", () => {
     storage.clear();
     const box = () => ({classList: {add() {}, remove() {}}});

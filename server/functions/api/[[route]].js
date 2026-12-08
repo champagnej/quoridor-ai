@@ -12,6 +12,7 @@ import {handleOnline} from "../../lib/online.mjs";
 // (about 5 KB each on 12/5, so about 500 MB, roughly D1's free database size, unchecked), 50,000 archived map versions.
 const MAX_BODY = 300000, MAX_GAMES = 100000;
 const MAPS_PER_GUEST = 300, MAX_MAP = 20000, MAX_MAPS = 5000, LIST_MAPS = 300, MAX_ARCHIVE = 50000;
+const FOUR_SEATS = "json_extract(body, '$.players') IS 4";
 
 function cors(req) {
     const o = req.headers.get("Origin") || "";
@@ -24,10 +25,11 @@ const reply = (req, status, obj) => new Response(JSON.stringify(obj), {status, h
 
 export async function onRequest(ctx) {
     const req = ctx.request, env = ctx.env;
-    const path = new URL(req.url).pathname;
+    const {pathname: path, searchParams} = new URL(req.url);
+    const includeFour = searchParams.get("seats") === "4";
     if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: cors(req)});
-    if (path === "/api/ping") return reply(req, 200, {collectsGames: true});
-    if (path === "/api/maps") return maps(req, env);
+    if (path === "/api/ping") return reply(req, 200, {collectsGames: true, onlineGames: true});
+    if (path === "/api/maps") return maps(req, env, includeFour);
     // Online play (labs): friend links, live games with clocks, correspondence games. See lib/online.mjs.
     if (path.startsWith("/api/online/")) {
         // A database error still gets a readable reply with the CORS headers, so the app shows it instead of a network failure.
@@ -38,10 +40,16 @@ export async function onRequest(ctx) {
     // want to deal with the hassle of making an account"): GET /api/games?guest=<id> gives back that guest's newest
     // 200 records, the maps backup included. The long random guest id is the only key, so the app keeps it private.
     if (path === "/api/games" && req.method === "GET") {
-        const guest = new URL(req.url).searchParams.get("guest") || "";
+        const guest = searchParams.get("guest") || "";
         if (!/^[a-z0-9]{16,40}$/.test(guest)) return reply(req, 400, {error: "not a guest id"});
         const rows = await env.DB.prepare("SELECT body FROM games WHERE guest = ? ORDER BY id DESC LIMIT 200").bind(guest).all();
-        return reply(req, 200, {games: rows.results.map(r => JSON.parse(r.body))});
+        const games = rows.results.map(r => JSON.parse(r.body));
+        if (includeFour) return reply(req, 200, {games});
+        const compatible = games.filter(g => !String(g.id).startsWith("maps-backup-four"));
+        for (const g of compatible) {
+            if (g.kind === "maps" && Array.isArray(g.maps)) g.maps = g.maps.filter(item => item?.map?.players !== 4);
+        }
+        return reply(req, 200, {games: compatible});
     }
     if (path !== "/api/games" || req.method !== "POST") return reply(req, 404, {error: "not found"});
 
@@ -72,9 +80,10 @@ export async function onRequest(ctx) {
     return reply(req, 200, {ok: true});
 }
 
-async function maps(req, env) {
+async function maps(req, env, includeFour) {
     if (req.method === "GET") {
-        const rows = await env.DB.prepare("SELECT body, updated FROM maps ORDER BY updated DESC LIMIT ?").bind(LIST_MAPS).all();
+        const where = includeFour ? "" : " WHERE NOT (" + FOUR_SEATS + ")";
+        const rows = await env.DB.prepare("SELECT body, updated FROM maps" + where + " ORDER BY updated DESC LIMIT ?").bind(LIST_MAPS).all();
         return reply(req, 200, {maps: rows.results.map(r => ({map: JSON.parse(r.body), updated: r.updated}))});
     }
     if (req.method !== "POST") return reply(req, 404, {error: "not found"});
@@ -92,6 +101,7 @@ async function maps(req, env) {
             typeof m.name !== "string" || m.name.length > 60 || !Number.isInteger(m.size) || body.length > MAX_MAP) {
             return reply(req, 400, {error: "not a map"});
         }
+        if (m.players === 4 && !includeFour) return reply(req, 400, {error: "four-seat maps require seats=4"});
         list.push({id: item.id, body, private: item.private === true});
     }
     // Every version of every map is archived first, public or private, so nothing a player made is ever lost.
@@ -103,18 +113,22 @@ async function maps(req, env) {
             env.DB.prepare("INSERT OR IGNORE INTO map_archive (guest, id, hash, body, private, received) VALUES (?, ?, ?, ?, ?, ?)")
                 .bind(g.guest, id, await sha256(body), body, hidden ? 1 : 0, now))));
     }
-    const shown = list.filter(item => !item.private);
     // A map keeps its time while it stays the same, so the list shows newly changed maps first.
     const old = await env.DB.prepare("SELECT id, body, updated FROM maps WHERE guest = ?").bind(g.guest).all();
     const before = new Map(old.results.map(r => [r.id, r]));
-    const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM maps WHERE guest != ?").bind(g.guest).first();
+    const shown = list.filter(item => !item.private &&
+        (includeFour || !before.has(item.id) || JSON.parse(before.get(item.id).body).players !== 4));
+    const untouched = includeFour ? "" : " OR " + FOUR_SEATS;
+    const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM maps WHERE guest != ?" + untouched).bind(g.guest).first();
     if (others.n + shown.length > MAX_MAPS) return reply(req, 507, {error: "full"});
     // The public list is replaced as a set. Only this table loses rows, and map_archive above still has them.
     await env.DB.batch([
-        env.DB.prepare("DELETE FROM maps WHERE guest = ?").bind(g.guest),
+        env.DB.prepare("DELETE FROM maps WHERE guest = ?" + (includeFour ? "" : " AND NOT (" + FOUR_SEATS + ")")).bind(g.guest),
         ...shown.map(({id, body}) => {
             const was = before.get(id);
-            return env.DB.prepare("INSERT OR REPLACE INTO maps (guest, id, body, updated) VALUES (?, ?, ?, ?)")
+            const update = includeFour ? "" : " WHERE NOT (" + FOUR_SEATS + ")";
+            return env.DB.prepare("INSERT INTO maps (guest, id, body, updated) VALUES (?, ?, ?, ?)" +
+                " ON CONFLICT(guest, id) DO UPDATE SET body = excluded.body, updated = excluded.updated" + update)
                 .bind(g.guest, id, body, was && was.body === body ? was.updated : now);
         }),
     ]);

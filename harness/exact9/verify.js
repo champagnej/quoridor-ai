@@ -1,0 +1,188 @@
+"use strict";
+
+// Second opinion on exact-solver puzzles, sharing no code with Solver.cs: the app's own move generator, legality
+// check and race table, with a plain backward pass for the positions that still hold fences.
+//   node harness/exact9/verify.js puzzles.json [index step]
+// For every counted solver turn: exactly one legal move keeps a forced win, and it is the stored move.
+// For the whole line: every reply holds out longest (among equals, leaves the fewest winning answers), every solver
+// move wins fastest, and the line is exactly as long as best play from the start position.
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const root = path.resolve(__dirname, "../..");
+const Any = require(path.join(root, "src/js/engine-any.js"));
+const Tactics = require(path.join(root, "src/js/tactics.js"));
+const {raceTable} = require(path.join(root, "src/js/prover.js"));
+const {Game} = require(path.join(root, "harness/map-start.js")).loadReferee(path.join(root, "src/js"));
+
+const sameMove = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let memo = new Map();
+const key = s => s.fences.map(f => f === 2 ? 1 : 0).join("") + s.wallsLeft[0] + "," + s.wallsLeft[1];
+
+// val[(p0 * 81 + p1) * 2 + side]: 1 the side to move wins, -1 it loses, 0 neither can force it.
+// dist: plies to the end with best play, for the positions that are won or lost.
+function solve(state) {
+    const k = key(state);
+    let table = memo.get(k);
+    if (table) return table;
+    if (!state.wallsLeft[0] && !state.wallsLeft[1]) {
+        const {val, dist} = raceTable(state);
+        table = {val, dist};
+        memo.set(k, table);
+        return table;
+    }
+    const s = state.clone();
+    s.winner = -1;
+    const n = 81 * 81 * 2;
+    const val = new Int8Array(n), dist = new Uint16Array(n).fill(999);
+    const extWin = new Uint8Array(n), extOpen = new Uint8Array(n), extCount = new Uint16Array(n);
+    const extMin = new Uint16Array(n).fill(999), extMax = new Uint16Array(n);
+    // Fence moves go to layouts one fence deeper, which are solved first.
+    for (const side of [0, 1]) {
+        if (!s.wallsLeft[side]) continue;
+        for (let id = 0; id < s.fences.length; id++) {
+            if (s.fences[id]) continue;
+            const c = s.clone();
+            c.turn = side;
+            c.play(c.H0 + id);
+            const child = solve(c);
+            const reach = [c.distanceMap(0), c.distanceMap(1)];
+            for (let p0 = 0; p0 < 81; p0++) {
+                if (reach[0][p0] >= 32767) continue;
+                for (let p1 = 0; p1 < 81; p1++) {
+                    if (reach[1][p1] >= 32767) continue;
+                    const i = (p0 * 81 + p1) * 2 + side, j = (p0 * 81 + p1) * 2 + (side ^ 1), v = child.val[j];
+                    extCount[i]++;
+                    if (v === -1) {
+                        extWin[i] = 1;
+                        extMin[i] = Math.min(extMin[i], child.dist[j]);
+                    } else if (v !== 1) extOpen[i] = 1;
+                    else extMax[i] = Math.max(extMax[i], child.dist[j]);
+                }
+            }
+        }
+    }
+    const kids = new Array(n), buf = new Int16Array(8), live = [];
+    for (let p0 = 0; p0 < 81; p0++) for (let p1 = 0; p1 < 81; p1++) for (let t = 0; t < 2; t++) {
+        const i = (p0 * 81 + p1) * 2 + t;
+        if (p0 === p1 || s.isGoal(0, p0) || s.isGoal(1, p1)) continue;
+        s.pos[0] = p0; s.pos[1] = p1; s.turn = t;
+        const count = s.pawnMoves(buf);
+        if (!count && !extCount[i]) continue;
+        const list = [];
+        let goal = false;
+        for (let m = 0; m < count; m++) {
+            if (s.isGoal(t, buf[m])) goal = true;
+            else list.push(t === 0 ? (buf[m] * 81 + p1) * 2 + 1 : (p0 * 81 + buf[m]) * 2);
+        }
+        kids[i] = list;
+        if (goal) { val[i] = 1; dist[i] = 1; live.push(i); continue; }
+        if (extWin[i]) { val[i] = 1; live.push(i); continue; }
+        live.push(i);
+    }
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const i of live) {
+            if (val[i]) continue;
+            let won = false, allWin = !extOpen[i];
+            for (const j of kids[i]) {
+                if (val[j] === -1) { won = true; break; }
+                if (val[j] !== 1) allWin = false;
+            }
+            if (won) { val[i] = 1; changed = true; }
+            else if (allWin) { val[i] = -1; changed = true; }
+        }
+    }
+    // Shorten the distances until none changes: the winner takes the quickest loss for the other side, the loser the
+    // slowest win.
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const i of live) {
+            if (!val[i] || dist[i] === 1) continue;
+            let best;
+            if (val[i] === 1) {
+                best = extMin[i];
+                for (const j of kids[i]) if (val[j] === -1) best = Math.min(best, dist[j]);
+            } else {
+                best = extMax[i];
+                for (const j of kids[i]) best = Math.max(best, dist[j]);
+            }
+            if (best < 998 && best + 1 < dist[i]) { dist[i] = best + 1; changed = true; }
+        }
+    }
+    table = {val, dist};
+    memo.set(k, table);
+    return table;
+}
+
+function legal(s) {
+    const out = [], buf = new Int16Array(8), n = s.pawnMoves(buf);
+    for (let i = 0; i < n; i++) out.push(buf[i]);
+    if (s.wallsLeft[s.toMove]) for (let id = 0; id < s.fences.length; id++) {
+        if (s.canPlay(s.H0 + id)) out.push(s.H0 + id);
+    }
+    return out;
+}
+
+const at = s => (s.pos[0] * 81 + s.pos[1]) * 2 + s.toMove;
+const after = (state, move) => { const c = state.clone(); c.play(move); return c; };
+const value = state => solve(state).val[at(state)];
+const plies = state => solve(state).dist[at(state)];
+
+function winners(state) {
+    return legal(state).filter(move => move < state.H0 && state.isGoal(state.toMove, move) ||
+        value(after(state, move)) === -1);
+}
+
+// Returns null when the puzzle holds, else what is wrong with it.
+function check(puzzle) {
+    memo = new Map();
+    const game = Tactics.restore(puzzle, Game);
+    const start = Any.State.fromOriginal(game), side = start.toMove;
+    if (value(start) !== 1) return "start position is not won";
+    const length = plies(start);
+    if (puzzle.line.length !== length) return `line has ${puzzle.line.length} plies, best play takes ${length}`;
+    let last = 0, fences = 0, used = 0;
+    for (let ply = 0; ply < puzzle.line.length; ply++) {
+        const state = Any.State.fromOriginal(game), turn = ply / 2 + 1 | 0;
+        const stored = puzzle.line[ply];
+        const move = legal(state).find(m => sameMove(Any.toOriginalMove(m, 9, 9), stored));
+        if (move === undefined) return `ply ${ply + 1}: illegal`;
+        if (state.toMove === side) {
+            if (ply / 2 < puzzle.forcedMoves) {
+                const wins = winners(state);
+                if (wins.length !== 1) return `move ${turn}: ${wins.length} winning moves`;
+                if (wins[0] !== move) return `move ${turn}: stored move is not it`;
+                if (move >= state.H0) used++;
+            } else if (!(move < state.H0 && state.isGoal(side, move))) {
+                const next = after(state, move);
+                if (value(next) !== -1 || plies(next) !== plies(state) - 1) return `move ${turn}: not the quickest win`;
+            }
+        } else {
+            const replies = legal(state).map(m => ({m, plies: plies(after(state, m))}));
+            const most = Math.max(...replies.map(r => r.plies));
+            const longest = replies.filter(r => r.plies === most);
+            if (!longest.some(r => r.m === move)) return `reply ${turn}: does not hold out longest`;
+            const answers = longest.map(r => winners(after(state, r.m)).length);
+            if (answers[longest.findIndex(r => r.m === move)] !== Math.min(...answers)) {
+                return `reply ${turn}: an equally long reply is harder to answer`;
+            }
+        }
+        if (!game.doMove(stored, true)) return `ply ${ply + 1}: referee refuses`;
+    }
+    if (game.winner?.index !== side) return "line does not reach the goal";
+    if (used < 2 || used !== puzzle.fencesInSolution) return `fences in solution: ${used}`;
+    return null;
+}
+
+if (require.main === module) {
+    try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (error) { /* ignore */ }
+    const [file, index = "0", step = "1"] = process.argv.slice(2);
+    const list = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (let i = +index; i < list.length; i += +step) {
+        const started = Date.now(), error = check(list[i]);
+        console.log(JSON.stringify({id: list[i].id, ok: !error, error, s: Math.round((Date.now() - started) / 1000)}));
+    }
+}
+
+module.exports = {check, solve, winners};

@@ -21,6 +21,7 @@ class FakeD1 {
             run() { const r = stmt.run(...(this.args || [])); return Promise.resolve({meta: {changes: r.changes}}); },
         };
     }
+    batch(statements) { return Promise.all(statements.map(statement => statement.run())); }
 }
 
 const A = "a".repeat(20), B = "b".repeat(20), C = "c".repeat(20);
@@ -52,6 +53,55 @@ async function startGame(call, time = "5+3", seat = 0, s = settings) {
 test("the generated rules file matches game.js and maps.js", () => {
     const file = fs.readFileSync(path.join(__dirname, "../server/lib/rules.gen.mjs"), "utf8").replace(/\r\n/g, "\n");
     assert.equal(file, build(), "run: node server/build-rules.js");
+    // Cloudflare bundles the server, and a require it can't follow fails the deploy (1.0.38's first try).
+    assert.doesNotMatch(file, /\brequire\(/);
+});
+
+test("a four-player map cannot start a two-seat online game", async () => {
+    const {call} = await setup();
+    const created = await call("create", {guest: A, time: "5+3", settings: {...settings, map: {players: 4, size: 7}}});
+    assert.equal(created.status, 400);
+});
+
+async function mapApi(t) {
+    const {onRequest} = await import("../server/functions/api/[[route]].js");
+    const DB = new FakeD1();
+    DB.db.exec(fs.readFileSync(path.join(__dirname, "../server/schema.sql"), "utf8"));
+    t.after(() => DB.db.close());
+    return async (route, body) => {
+        const request = new Request("https://example.test/api/" + route, body
+            ? {method: "POST", body: JSON.stringify(body)} : undefined);
+        const response = await onRequest({request, env: {DB}});
+        assert.equal(response.status, 200);
+        return response.json();
+    };
+}
+
+test("four-seat public maps require opt-in and survive an archived client's publication", async t => {
+    const api = await mapApi(t);
+    const two = {id: "old", map: {name: "Two", size: 9}};
+    const four = {id: "upgraded", map: {name: "Four", size: 9, players: 4}};
+    await api("maps?seats=4", {guest: A, maps: [two, four, {...four, id: "private", private: true}]});
+    const names = async route => (await api(route)).maps.map(({map}) => map.name).sort();
+    assert.deepEqual(await names("maps"), ["Two"]);
+    assert.deepEqual(await names("maps?seats=2"), ["Two"]);
+    assert.deepEqual(await names("maps?seats=4"), ["Four", "Two"]);
+    await api("maps", {guest: A, maps: [two, {...two, id: "upgraded"}]});
+    assert.deepEqual(await names("maps?seats=4"), ["Four", "Two"]);
+    await api("maps?seats=4", {guest: A, maps: [two]});
+    assert.deepEqual(await names("maps?seats=4"), ["Two"]);
+});
+
+test("older save links receive only the two-seat part of a mixed map backup", async t => {
+    const api = await mapApi(t);
+    const two = {id: "two", map: {name: "Two", size: 9}};
+    const four = {id: "four", map: {name: "Four", size: 9, players: 4}};
+    const backup = {id: "maps-backup", guest: A, seq: 1, kind: "maps", moves: [], maps: [two, four]};
+    const separate = {id: "maps-backup-four", guest: A, seq: 1, kind: "maps", moves: [], mapsFour: [four]};
+    await api("games", backup);
+    await api("games", separate);
+    assert.deepEqual((await api("games?guest=" + A)).games, [{...backup, maps: [two]}]);
+    assert.deepEqual((await api("games?guest=" + A + "&seats=4")).games, [separate, backup]);
 });
 
 test("a friend link: create waits, the friend joins the other seat, names show, guest ids never leave", async () => {

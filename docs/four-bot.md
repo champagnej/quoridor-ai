@@ -1,0 +1,33 @@
+# Four-player bot team
+
+On the local app, open `/index.html?labs=1` and choose **New game → 4 players**. Pick any two bot seats and choose **Easy** or **Hard** for both. Select **King of the Hill** for a race to the center. Start the game and move the two human pawns when their turns come up. **Bots %** is the estimated chance that either bot finishes first. The first pawn to reach its goal ends the game. Choose **None (4 humans)** for the original local game.
+
+Easy follows the race order, using a quarter step per seat to break ties. It takes a win immediately and can spend a fence to help its partner catch the leading human. Hard searches for about 950 ms per turn in a worker. At both bot seats it selects moves that improve their combined win chance. It models the other seats with the individual rule player and some noise. The leaf evaluation uses a softmax of the four distances to goal. A pawn with neither a legal step nor a legal fence passes automatically.
+
+## Held-out matches
+
+Standard 9×9 board, five fences per seat, seed 49601, and 128 searches per MCTS move for both sides. The team was seated in each of the six possible pairs 67 times. The solo entries rotated 100 games per seat. Intervals are 95% Wilson intervals over games, with a win counted only when the tested side finishes first. There were no draws.
+
+- **Hard team vs. two rule players** — 400/402 wins (99.5%, 95% interval 98.2–99.9%). At least 65 wins in every seat pair.
+- **Hard team vs. two individual MCTS players** — 302/402 wins (75.1%, 95% interval 70.7–79.1%). Wins by bot seats were White + Green 49, White + Black 54, White + Blue 38, Green + Black 58, Green + Blue 53, and Black + Blue 50, out of 67 each.
+- **One individual MCTS bot vs. three rule players** — 329/400 wins (82.3%, 95% interval 78.2–85.7%). The target was 35%.
+- **One rule player vs. three random-legal players** — 400/400 wins (100%, 95% interval 99.0–100%).
+
+These are fixed-search-budget games. Hard in the app uses a time budget. The human playtest is pending.
+
+A separate 512-search check against two individual MCTS players yielded 49/60 wins (81.7%, 95% interval 70.1–89.4%), with 10 games per seat pair and seed 61001. The King of the Hill self-play batch below yielded 54/60 team wins.
+
+```sh
+node harness/four-match.js --mode team --baseline rule --games 402 --iterations 128 --seed 49601 --threads 2
+node harness/four-match.js --mode team --baseline mcts --games 402 --iterations 128 --seed 49601 --threads 2
+node harness/four-match.js --mode mcts --baseline rule --games 400 --iterations 128 --seed 49601 --threads 2
+node harness/four-match.js --mode rule --baseline random --games 400 --seed 49601 --threads 2
+```
+
+## Self-play tuning and game records
+
+The Easy variants played 120 games each against two individual rule players, with seed 4171 and four randomized legal opening pawn moves. A one-step minimum delay for team fences won 114 games. The original two-step minimum won 54. The individual rule player still requires a two-step delay.
+
+Three Hard settings each played 60 tuning games against individual MCTS at 64 searches per move on seed 4171. The original settings won 47. Dropping the softmax temperature to 1.25 while also changing the fence and exploration settings won 37. The selected settings kept the 2.2 temperature, used a one-step minimum delay for the team rule, and used 0.42 for exploration, 0.60 for fence delay, and 0.85 for fence cost. They won 47 games with a mean length of 81.6 plies versus 85.7 for the original. The 402-game checks used a fresh seed.
+
+`harness/four-games.jsonl` holds 240 seeded self-play games with four randomized legal opening pawn moves. It includes 120 standard games against individual MCTS, 60 standard games against the rule baseline, and 60 King of the Hill games against individual MCTS. Each line has the seat assignments, winner, app-format move list, and the MCTS win estimates at searched turns. The records are generated locally from seeds 59001, 59121, and 59181 respectively, using 128 searches per move. The harness appends records when given `--output`.

@@ -21,7 +21,7 @@
 const fs = require("fs"), path = require("path"), os = require("os");
 const { loadMap, loadReferee, startingGame } = require("./map-start.js");
 const {isLegal} = require("./match.js");
-const {rng, randomOpening} = require("./opening.js");
+const {opening} = require("./match-opening.js");
 const [repo, first, count, out] = process.argv.slice(2);
 const dir = path.resolve(repo, "src", "js");
 try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* ignore */ }
@@ -68,7 +68,7 @@ const scale = (o, K) => { const r = Object.assign({}, o); for (const k of ["time
 const noMove = new Int16Array(8);
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 for (let i = +first; i < +first + +count; i++) {
-    const opened = randomOpening(openingStart, H0, wallCount, rng(1000 + i));
+    const opened = opening(openingStart, Q, i);
     for (const newFirst of [0, 1]) {
         const s = opened.state.clone(), game = Game.clone(base);
         for (const t of [0, 1]) game.board.pawns[t].numberOfLeftWalls = openingStart.wallsLeft[t];

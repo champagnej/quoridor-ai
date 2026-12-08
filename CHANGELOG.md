@@ -4,6 +4,191 @@ The version shows in the app's About box. Every version stays in git history, an
 (for example `v0.11.5`), so you can check out or compare any of them. The live site only serves the newest.
 Each heading has the release's date and time (Central), from its tag's commit (his ask, 2026-12-05); a version
 with no tag keeps the date only.
+Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
+The published changelog folds the patches leading to that release under its summary.
+
+## 1.0.38
+
+**Labs: 4 players on every map.** With `?labs=1`, the 4 players tab has the same Map slider as 2 players: Standard, Center, Escape and Custom. Center and Escape work with four pawns, each seat can be a person or a bot, and the map editor can make four-seat maps (pick a seat, then place its start and goal squares). Four-seat maps save, back up and sync like other maps. Older versions of the app never see them, so they can't break there.
+
+## 1.0.37 (2026-12-07 9:30 PM)
+
+**Space walks a tactic.** When you analyze a Tactics puzzle, Space plays the next move of its line. On your own try, Space plays the engine's best reply once it is sure, and says it is waiting until then.
+
+## 1.0.36 (2026-12-07 9:15 PM)
+
+**4 players looks like 2 players.** Goal squares are tinted the same way in both: White's goal in the same light tint and Black's in the same dark tint, with Green's and Blue's goals in their own colors. A corner that is two players' goal is split in half, and the hill's center square is split four ways. The player strips show fence bars, and on a computer they stack one per row, so names aren't cut short.
+
+## 1.0.35 (2026-12-07 9:02 PM)
+
+**No more flicker between two choices.** Dragging a slider and resting between two choices could flip the page back and forth. The page no longer shifts sideways when a scrollbar appears, and you now drag a little past the line before it switches.
+
+## 1.0.34 (2026-12-07 8:54 PM)
+
+**Sliders switch as you drag.** Dragging across Vs bot, 2 players, 4 players and Online now changes the page under your finger or mouse, not only when you let go. The More tabs, My maps and Public, and the How to play pages do the same.
+
+## 1.0.33 (2026-12-07 8:43 PM)
+
+**Tactics in a half-screen window.** If you had opened Maps first, Tactics in a narrow or tall window showed no board and stacked its text. It now draws normally, and so do Theme and More after Maps.
+
+## 1.0.32 (2026-12-07 3:48 PM)
+
+**Sync your phone and computer.** Copy your sync link in Settings and open it once on the other device. Tactics rating and tries, finished games and maps then stay in step. A game in progress stays on the device where you started it.
+
+## 1.0.31 (2026-12-07 3:14 PM)
+
+- **Labs Tactics: 5 new puzzles.** Three you have to calculate out, and two from the middle of a game. The middlegame
+  answers are the engine's best moves, not a proof.
+
+## 1.0.30 (2026-12-07 3:03 PM)
+
+- **A losing side keeps running for its goal.** In puzzle answers and Analysis it no longer walks backwards to drag
+  the game out by a turn.
+
+## 1.0.29 (2026-12-07 2:55 PM)
+
+- **No more move dots and a fence at once.** On phones, a tap on your pawn only picks the pawn, and showing a fence
+  puts the pawn down.
+
+## 1.0.28 (2026-12-07 2:35 PM)
+
+- **Map editor: no more "goal square is on a barrier".** A barrier placed on a goal replaces it, and a goal placed on
+  a barrier replaces the barrier. Undo brings both back.
+
+## 1.0.27 (2026-12-07 2:31 PM)
+
+- **Tactics: your pawn shines instead of wearing a blue ring.** It has a soft glow in its own color and a spot of
+  gloss, and the other pawn stays flat.
+
+## 1.0.26 (2026-12-07 2:11 PM)
+
+- **Tactics: keep trying.** After a wrong move the board stays open, so just play your next idea.
+- Analyze shows up only after you solve a puzzle or give up. It holds the whole solution to step through, and a
+  **Back to puzzle** button takes you back.
+- The step arrows stay put, quick taps no longer zoom the page, and Analysis keeps a bigger board on phones.
+
+## 1.0.25 (2026-12-07 2:03 PM)
+
+- **Tactics: say if a puzzle was good or bad.** Two thumbs show up once you solve it or see the answer. They are
+  optional, and tapping the same one again takes it back.
+- Your votes are saved with your tries, and your rating does not change.
+
+## 1.0.24 (2026-12-07 2:00 PM)
+
+- **Tactics: every puzzle has its own link.** Copy the address bar to share the puzzle on screen. It opens unsolved,
+  and Next brings you back to the one you left.
+- **Tactics: one main button.** It says Give up until the puzzle is done, then Next puzzle.
+
+## 1.0.23 (2026-12-07 1:22 PM)
+
+- **Tactics: a puzzle you come back to always starts fresh.** Before 1.0.22, once every Labs puzzle was tried, each
+  Next opened a used puzzle already solved, with no move to make. 1.0.22 fixed that, and now it also holds for puzzles
+  solved before the tries log began.
+- **Tactics: the Daily puzzle button no longer opens on the answer** when you've already solved today's puzzle.
+
+## 1.0.22 (2026-12-07 12:56 PM)
+
+- **Winning lines play the strongest moves for both sides.** The winner takes the fastest win and the other side
+  holds out longest, in Tactics and in Analysis when the position is small enough to solve. Four small puzzles turned
+  out to be win in 5, not 6.
+- **Puzzles match your level.** Opening Tactics or tapping Next gives a puzzle you have not tried, near your rating.
+  Tactics no longer opens on the Daily puzzle, and its button still works.
+- **See the answer before moving on.** Next unlocks when you solve the puzzle, or after Show answer and two taps
+  of the arrow.
+
+## 1.0.21 (2026-12-07)
+
+- **Labs: 44 multi-move tactics.** Up from 10. Three of the first set had more than 20 fences between the board and
+  your hand, which no real game has, so they are gone.
+
+## 1.0.20 (2026-12-07 12:31 PM)
+
+- **Tactics shows which side is yours.** Your pawn wears a thick blue ring, so one look at the board is enough.
+- **Puzzle ratings move.** When you solve a puzzle on the first try, its rating drops by what yours gains, and a
+  miss raises it. Misses from before the ring don't move the puzzle, and your own rating is unchanged.
+
+## 1.0.19 (2026-12-07 12:18 PM)
+
+- **Labs: multi-move tactics.** With `?labs=1`, Tactics serves 9 × 9 puzzles that ask for 3 to 5 moves with two
+  fences among them. An exact solver checked that each of your moves is the only one that wins, and the replies are
+  the longest defence. The normal puzzles are unchanged.
+
+## 1.0.18 (2026-12-07 12:08 PM)
+
+- **Tactics has a rating.** You start at 1200. It goes up when you solve a puzzle on the first try and down when you
+  miss, and your past puzzle tries count. Each puzzle's rating is a starting estimate from how long and hidden the win is. It is
+  not measured from players yet.
+
+## 1.0.17 (2026-12-07 11:49 AM)
+
+- **Tactics keeps your results.** Each puzzle try is saved with its solve time, with a summary line and a button to
+  copy them. If you send your games, puzzle results are sent too, and a save link brings them to another device.
+
+## 1.0.16 (2026-12-07 11:18 AM)
+
+- **Playing an old version no longer deletes your saved games.** Old versions share this device's saved games, and
+  they still removed everything past 200. Now they keep them all too.
+
+## 1.0.15 (2026-12-07 11:10 AM)
+
+- **Your saved games are no longer deleted after 200.** This device keeps them all. Only if its storage fills up are
+  the oldest games already sent to the server removed to make room.
+- **New game early on no longer counts as a resignation.** While the button still says Abort, starting a new game
+  drops the old one with no result.
+
+## 1.0.14 (2026-12-06 9:23 PM)
+
+- **Tactics: you always move up.** The board turns so the side to move starts at the bottom, and a line under the
+  title says "Black to move, reach the top" (or White).
+- **Tactics: open any puzzle in Analysis.** Analyze, next to Show answer, opens the position with the moves played so
+  far. Back to tactics returns to the same step.
+- **Tactics: the step counter counts your moves,** for example "Move 2 of 8 · Black e7", so it matches "Win in 8".
+
+## 1.0.13 (2026-12-06 8:11 PM)
+
+- **The rows under Map follow your finger.** While you hold and drag the Map row, Size, Fences and the rule line
+  now change with it, the way the board already did, instead of waiting until you let go.
+
+## 1.0.12 (2026-12-06 8:04 PM)
+
+- **Turn move confirmation off on a phone.** More > Settings > Confirm moves. It's on by default, as before. With it
+  off, a tap plays the move at once, which helps in fast games. It works in every mode, Tactics included, and only
+  shows on touch screens.
+
+## 1.0.11 (2026-12-06 7:56 PM)
+
+- **Black's goal row stands out on the default board.** It was a shade away from the plain squares, so in a puzzle
+  it was hard to tell which way Black was heading. It's now a darker brown, like the black pawn. A fix for this on
+  12/5 only worked after you picked a goal color in Customize, so most people never saw it.
+
+## 1.0.10 (2026-12-06 4:49 PM)
+
+- **Tactics is open to everyone.** 308 puzzles where exactly one move wins, each proven by the solver. Pick Tactics in
+  the menu. The puzzle set downloads the first time you open it, so the app starts as fast as before.
+- **4 players, with bots in any seat.** Choose Player or Bot for each seat. Two bot seats play as a team, and in
+  testing the bot pair won 75% of games against two plain search bots.
+- **An update never swaps the app out from under a game.** Each version keeps its own saved files now.
+- **Fixes from a full review.** A deadlocked map no longer shows a proven win. The solved-map card counts plies
+  correctly and keeps its verdict when you change the head start. Online play and the Perfect level stay in Labs.
+- **The changelog page sums up each full update.** 1.0 now opens with 20 lines on what it added, and the patches
+  that led to it fold underneath.
+
+## 1.0.9 (2026-12-06 8:48 AM)
+
+- **No more phantom mistakes in game review.** A move could get "?" or "??" when the search had barely looked at
+  it. Now a flagged move is checked with a full search of the position after it. In a review of a real game, 7 of
+  45 flags were phantoms, and all 7 are gone. The real blunder and mistakes in that game are still marked.
+
+## 1.0.8 (2026-12-06 7:25 AM)
+
+- **"Proven" now means proven in waiting games.** The waiting-game solver could call a won position lost. A check
+  against brute force found 71 wrong claims in 307. It now claims only what holds against every reply: 0 wrong in
+  over 10,000 checked. Where its tables can't tell, a capped exact search decides, and a search that runs out claims
+  nothing.
+- **Your 11x5 game still finds where you lost.** Analysis says "Lost by you at 39 (va11), hc2 or vc3 kept it" in
+  about 4 seconds. It no longer lists the earlier swings at moves 31-34, which are too big to prove exactly.
+- **Expert no longer follows a wrong win in a waiting game.** It still plays proven wins, such as hc2 at move 38 in
+  that game.
 
 ## 1.0.7 (2026-12-06 12:40 AM)
 
@@ -54,6 +239,29 @@ with no tag keeps the date only.
   ready to share. Expert won all 13 even games against Jason on the classic 9×9 board. A new player can learn the
   game from How to play. Maps are easy to make, edit and share. It works on phones and computers.
 - **Next up for 1.1.0: a bot that wins on any map you design.**
+
+### What 1.0 adds (summary through 0.17.119)
+
+- **Bot levels on every map.** Play any level from Novice to Expert on standard boards and custom maps.
+- **Expert on the classic board.** Expert won all 13 even games against Jason on 9×9.
+- **Bot search on slower phones.** Strong and Expert start thinking while you decide your next move.
+- **Fences on big boards.** The bot weighs how far spare fences can stretch each route and how many fences it takes to seal a corridor.
+- **Live win chance and lead.** See the bot's estimate of your win chance alongside how many moves you're ahead or behind.
+- **Custom map designs.** Set the width and height from 5 to 19 and place barriers, fences, starting squares and goals.
+- **Map editor.** Drag to paint, use Undo or Redo and play-test your map before saving.
+- **Public and private maps.** Browse seven featured maps, share a map by link or save a private copy.
+- **Game review.** Replay saved games with a win chance graph, mistake marks and an accuracy score for each side.
+- **Best moves and variations.** Step through the bot's lines or try your own, with an Infinite option for a deeper search.
+- **Standard, Center and Escape.** Race to the far edge in Standard, the center square in Center, or any edge from the middle in Escape.
+- **Custom starting odds.** Give either side extra opening moves and set each side's fences from 0 to 99 or unlimited.
+- **Casual and Competitive rules.** Competitive disables Undo and Redo and shows the win chance after the game ends.
+- **Challenge the bot.** Expert picks the side it wants on your setup.
+- **How to play.** Two pages cover six illustrated rules and show how to move a pawn and place a fence.
+- **Touch and mouse controls.** Select your pawn, then tap a legal square or drag the pawn there.
+- **Phone and desktop navigation.** Switch pages with the bottom bar on a phone or the side rail on a computer.
+- **Five themes.** Pick Walnut, Maple, Card table, Night or Paper and fine-tune the board, pieces and accent color.
+- **Share and export games.** Send a link that opens the whole game at your current move or export games to a file.
+- **Private save link.** Open your games and maps on another device without an account.
 
 ## 0.17.119 (2026-12-05 8:36 PM)
 

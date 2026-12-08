@@ -36,7 +36,6 @@ class SolveCard {
         this.worker = null;
         this.show("");
         if (game) this.ask(game, true);
-        else if (v.levelId === "perfect_level") v.selectLevel("expert_level");
     }
 
     ask(game, check) {
@@ -58,8 +57,6 @@ class SolveCard {
                     this.ask(game, false);
                 }, " for perfect play (" + SolveCard.megabytes(data.bytes) + ")");
             } else {
-                // Perfect can't play this map, so the picked level goes back to Expert rather than pretending (also above).
-                if (this.view.levelId === "perfect_level") this.view.selectLevel("expert_level");
                 this.show(data.bytes ? "Too big to solve here (" + SolveCard.megabytes(data.bytes) + ")" : "Too big to solve here");
             }
         };
@@ -67,12 +64,12 @@ class SolveCard {
         worker.postMessage({game, check});
     }
 
-    // "White wins in 12 moves with perfect play": mover is the side to move at the start (0 = White).
+    // "White wins in 12 plies with perfect play": mover is the side to move at the start (0 = White).
     static verdict(result, mover) {
         if (!result) return "Solved: perfect play is ready";
         if (result.result === "draw") return "Perfect play is a draw: neither side can force a win";
         const winner = (result.result === "win") === (mover === 0) ? "White" : "Black";
-        return winner + " wins in " + result.plies + " moves with perfect play";
+        return winner + " wins in " + result.plies + (result.plies === 1 ? " ply" : " plies") + " with perfect play";
     }
 
     static megabytes(bytes) { return Math.max(1, Math.round(bytes / 1048576)) + " MB"; }
@@ -93,6 +90,7 @@ class SolveCard {
     setSolved(on) {
         if (this.solved === on) return;
         this.solved = on;
-        this.view.renderLevel();
+        if (!on && this.view.levelId === "perfect_level") this.view.selectLevel("expert_level");
+        else this.view.renderLevel();
     }
 }

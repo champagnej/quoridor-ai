@@ -119,7 +119,7 @@ function main() {
         }
         const results = [];
         // The harness chose the opening, so only the bot's own moves count toward accuracy.
-        analysis.analyze(positions, analysis.QUICK_SEARCHES, self.QNetWeights, result => { results[result.ply] = result; }, false, firstPly);
+        analysis.analyze(positions, analysis.QUICK_SEARCHES, self.QNetWeights, result => { results[result.ply] = result; }, false, null, firstPly);
         const sides = analysis.report([], record.moves, analysis.losses(results, record.moves));
         const key = hash(row.openingId ?? id);
         // Use a separate hash byte to order and mix opponents before forming ten-game batches.

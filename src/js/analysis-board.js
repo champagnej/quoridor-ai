@@ -23,6 +23,9 @@ class AnalysisBoard {
         this.live = null;
 
         this.exit.onclick = () => this.close();
+        // The top bar is hidden, so a caller to return to (a Tactics puzzle) gets its own button in the panel.
+        this.backToCaller = document.getElementById("analysis_back");
+        this.backToCaller.onclick = () => this.close();
         // The step dots show only once he picks the pawn to move, by a click or a drag, like lichess and chess.com
         // (his ask, 2026-12-04: "only when you click the player, or click/drag the player").
         this.drag = null;
@@ -56,6 +59,16 @@ class AnalysisBoard {
             while (node.children.length) node = node.children[0];
             this.select(node);
         };
+        // Space walks a tactic (his ask, 2026-12-07). It is taken on both keydown and keyup, so it never scrolls the page
+        // or presses whichever button has focus.
+        const spaceHere = e => e.code === "Space" && this.positions && this.record.type === "tactics" &&
+            !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !document.querySelector("dialog[open]");
+        document.addEventListener("keydown", e => {
+            if (!spaceHere(e)) return;
+            e.preventDefault();
+            if (!e.repeat) this.space();
+        }, true);
+        document.addEventListener("keyup", e => { if (spaceHere(e)) e.preventDefault(); }, true);
         document.addEventListener("keydown", e => {
             if (!this.positions || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -100,8 +113,8 @@ class AnalysisBoard {
                 return;
             }
         }
-        if (this.positions) this.close();
-        if (GameRecorder.isLocal(record) && !this.view.labs) return;
+        if (this.positions) this.close(false);
+        if (!GameRecorder.canOpen(record, this.view.labs)) return;
         this.open(record, this.aboutButton);
         if (this.positions) this.jump(link.ply);
         if (record.shared) View.printNote(record.player ? "A game from " + record.player : "A shared game", "link_message_box");
@@ -111,7 +124,7 @@ class AnalysisBoard {
     // the game. Packing is async, so the clipboard gets a promise (ClipboardItem) to keep Safari's tap permission.
     async copyPositionLink() {
         const ply = this.ply, record = this.record;
-        const make = async () => location.origin + location.pathname + (GameRecorder.isLocal(record) ? "?labs=1" : "") + "#g="
+        const make = async () => location.origin + location.pathname + (GameRecorder.requiresLabs(record) ? "?labs=1" : "") + "#g="
             + await QAnalysis.packGame(record, GameRecorder.player()) + "&ply=" + ply;
         try {
             if (typeof ClipboardItem !== "undefined" && navigator.clipboard && navigator.clipboard.write) {
@@ -130,6 +143,7 @@ class AnalysisBoard {
 
     levelName(record) {
         if (record.online) return "Online: " + record.online.names.map(n => n || "Friend").join(" vs ");
+        if (record.type === "tactics") return "Tactics";
         if (record.type === "local-two") return "2 players";
         if (record.type === "local-four") return "4 players";
         if (record.type === "local-hill") return "King of the Hill";
@@ -140,7 +154,7 @@ class AnalysisBoard {
     showSavedGames() {
         const list = document.getElementById("saved_games_list");
         list.replaceChildren();
-        const games = Object.values(GameRecorder.savedGames()).filter(record => this.view.labs || !GameRecorder.isLocal(record))
+        const games = Object.values(GameRecorder.savedGames()).filter(record => GameRecorder.canOpen(record, this.view.labs))
             .sort((a, b) => b.started.localeCompare(a.started));
         for (const record of games) {
             const button = document.createElement("button");
@@ -150,7 +164,7 @@ class AnalysisBoard {
             const localWinner = GameRecorder.isLocal(record) && record.result?.startsWith("player");
             const result = localWinner ? View.pawnName(record.type, Number(record.result.slice(-1)) - 1) + " wins"
                 : record.aborted ? "Aborted" : record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
-                : record.result === "bot" ? "Loss" : "Unfinished";
+                : record.result === "bot" ? "Loss" : record.result === "draw" ? "Draw" : "Unfinished";
             const first = [when, this.levelName(record), result];
             if (record.headStart) first.push(GameRecorder.isLocal(record)
                 ? View.colorHeadStartLabel(record.humanFirst ? record.headStart : -record.headStart)
@@ -190,8 +204,8 @@ class AnalysisBoard {
         }
     }
 
-    open(record, returnFocus) {
-        if (GameRecorder.isLocal(record) && !this.view.labs) return;
+    open(record, returnFocus, options = {}) {
+        if (!GameRecorder.canOpen(record, this.view.labs)) return;
         // No help during an online game: analysis opens once it is over.
         if (record.online && !record.result && !record.aborted) {
             View.printNote("Analysis opens when the online game is over.");
@@ -212,6 +226,7 @@ class AnalysisBoard {
         this.chances = [];
         this.marks = [];
         this.turns = null;
+        this.proofs = [];
         this.ply = null;
         // The game and every side line he plays form one tree, like lichess (his ask, 2026-12-04: "it's hard for me
         // to explore my own variations"). this.main[ply] is the game's own position after ply moves.
@@ -224,10 +239,14 @@ class AnalysisBoard {
         });
         this.node = null;
         this.returnFocus = returnFocus;
+        this.onReturn = options.onReturn || null;
+        this.exit.textContent = options.backLabel || "Back to play";
+        this.backToCaller.textContent = options.backLabel || "";
+        this.backToCaller.hidden = !this.onReturn;
         const view = this.view;
         this.playLevel = view.gameLevel;
-        this.newGameWasOpen = !view.htmlNewGameBox.classList.contains("hidden");
-        this.resultWasOpen = !view.htmlResultBox.classList.contains("hidden");
+        this.newGameWasOpen = options.newGameWasOpen ?? !view.htmlNewGameBox.classList.contains("hidden");
+        this.resultWasOpen = options.resultWasOpen ?? !view.htmlResultBox.classList.contains("hidden");
         view.controller.pauseForAnalysis();
         View.removePreviousFadeInoutBox();
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
@@ -245,9 +264,9 @@ class AnalysisBoard {
         this.progress.classList.remove("done");
         this.proven = null;
         this.provenMarks = null;
-        this.jump(0);
+        this.jump(options.ply ?? 0);
         this.exit.focus();
-        if (view.labs) this.loadProven(record);
+        if (view.labs && typeof QSolveMap !== "undefined") this.loadProven(record);
 
         if (!this.canAnalyze) return;
         try {
@@ -258,19 +277,27 @@ class AnalysisBoard {
                 if (data.turns) {
                     this.turns = data;
                     this.renderReport();
+                } else if (data.proven) {
+                    this.proofs[data.ply] = data;
+                    if (this.node?.main && (this.node.ply === data.ply || this.node.ply === data.ply + 1)) this.renderCurrent();
                 } else this.receive(data);
             };
-            worker.onerror = () => {
+            worker.onerror = e => {
+                e.preventDefault();
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
             };
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, moves: this.moves});
+                headStart: record.headStart, puzzle: record.puzzle, moves: this.moves, proven: !!this.view.labs});
         } catch (e) {
             this.progress.textContent = "Analysis could not start.";
         }
     }
 
-    close() {
+    close(returnToCaller = true) {
+        const onReturn = returnToCaller ? this.onReturn : null;
+        this.onReturn = null;
+        this.spaceWait = this.spaceUnsure = null;
+        this.exit.textContent = "Back to play";
         this.stopLive();
         if (this.leadWork) this.leadWork.worker.terminate();
         this.leadWork = null;
@@ -280,6 +307,7 @@ class AnalysisBoard {
         if (this.sideWork) this.sideWork.terminate();
         this.sideWork = null;
         this.positions = null;
+        this.record = null;
         this.node = null;
         this.view.moveHandler = null;
         this.pawnUp(null);
@@ -292,13 +320,18 @@ class AnalysisBoard {
         const view = this.view;
         view.gameLevel = this.playLevel;
         view.sharedName = null;
+        if (onReturn) {
+            onReturn();
+            this.returnFocus?.focus();
+            return;
+        }
         view.game = view.controller.game;
         if (view.game) view.render();
         else view.renderBoard();
-        if (this.newGameWasOpen) view.showNewGameBox();
+        if (!view.game || this.newGameWasOpen) view.showNewGameBox();
         else if (this.resultWasOpen) view.htmlResultBox.classList.remove("hidden");
         view.controller.resumeAfterAnalysis();
-        this.returnFocus.focus();
+        if (returnToCaller) this.returnFocus?.focus();
     }
 
     // The game's moves in a grid, and under each move the side lines that replace it, in one row each; a side line's
@@ -331,7 +364,7 @@ class AnalysisBoard {
             const node = this.main[i + 1];
             const button = moveButton(node, (i + 1) + ". " + QAnalysis.notation(move, size));
             const game = this.positions[i];
-            button.title = GameRecorder.isLocal(this.record) ? View.pawnName(game.type, game.pawnIndexOfTurn) : this.sideName(by);
+            button.title = GameRecorder.isLocal(this.record) ? View.seatName(game, game.pawnIndexOfTurn) : this.sideName(by);
             const mark = document.createElement("span");
             mark.className = "analysis_mark " + by;
             mark.textContent = this.marks?.[i] || "";
@@ -359,8 +392,37 @@ class AnalysisBoard {
         if (next) this.select(next);
     }
 
+    // The puzzle's own line steps like Forward. Off it, Space plays the engine's move once it is sure (QAnalysis.sureMove);
+    // until then the position is searched deeper, Keep thinking on or off, and the move plays when it is.
+    space() {
+        const node = this.node, next = node.children[0];
+        if (node.main && next?.main) return this.select(next);
+        if (!this.canAnalyze || node.game.winner !== null) return;
+        this.spaceWait = node;
+        this.spaceUnsure = null;
+        this.updateLive();
+        this.trySpace();
+        if (this.spaceWait === node || this.spaceUnsure === node) this.renderCurrent();
+    }
+
+    trySpace() {
+        const node = this.spaceWait;
+        if (!node || node !== this.node) return;
+        const live = this.live?.key === this.liveKey() ? this.live : null;
+        const move = QAnalysis.sureMove(live, node.main ? this.deep[node.ply] : node.result);
+        if (move) {
+            this.spaceWait = null;
+            this.play(move);
+        } else if (!live || live.done) {
+            this.spaceWait = null;
+            this.spaceUnsure = node;
+            this.renderCurrent();
+        }
+    }
+
     select(node) {
         if (node === this.node) return;
+        this.spaceWait = this.spaceUnsure = null;
         this.node = node;
         this.ply = node.mainPly;
         this.renderMoveList();
@@ -462,12 +524,15 @@ class AnalysisBoard {
             worker.onmessage = ({data}) => {
                 node.result = data;
                 if (this.sideWork === worker) this.sideWork = null;
-                if (this.node === node) this.renderCurrent();
+                if (this.node === node) {
+                    this.renderCurrent();
+                    this.trySpace();
+                }
             };
-            worker.onerror = () => { if (this.sideWork === worker) this.sideWork = null; };
+            worker.onerror = e => { e.preventDefault(); if (this.sideWork === worker) this.sideWork = null; };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, moves: this.pathMoves(node), single: true});
+                headStart: record.headStart, puzzle: record.puzzle, moves: this.pathMoves(node), single: true});
         } catch (e) {
             this.sideWork = null;
         }
@@ -481,31 +546,38 @@ class AnalysisBoard {
 
     updateLive() {
         const node = this.node, shown = node?.game;
-        if (!this.infinite.checked || !this.canAnalyze || !shown || shown.winner !== null) return this.stopLive();
+        if ((!this.infinite.checked && this.spaceWait !== node) || !this.canAnalyze || !shown || shown.winner !== null) return this.stopLive();
         const key = this.liveKey();
         if (this.live?.key === key) return;
         this.stopLive();
         const moves = this.pathMoves(node);
         // A phone has less memory for the search tree: about 140 MB here, 300 MB where the browser reports 8 GB.
         const nodeLimit = (navigator.deviceMemory || 4) >= 8 ? 8e6 : 3.5e6;
-        const live = this.live = {key, result: null, done: false, worker: null};
+        const live = this.live = {key, result: null, done: false, worker: null, rounds: 0, same: 0};
         try {
             const worker = live.worker = new Worker("js/analysis-worker.js");
             worker.onmessage = ({data}) => {
                 if (this.live !== live) return;
                 if (data.done) live.done = true;
-                else live.result = data;
+                else {
+                    live.same = JSON.stringify(live.result?.bestMove) === JSON.stringify(data.bestMove) ? live.same + 1 : 1;
+                    live.rounds++;
+                    live.result = data;
+                }
                 this.renderCurrent();
+                this.trySpace();
             };
-            worker.onerror = () => {
+            worker.onerror = e => {
+                e.preventDefault();
                 if (this.live !== live) return;
                 live.done = true;
                 live.failed = true;
                 this.renderCurrent();
+                this.trySpace();
             };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, moves, live: true, nodeLimit});
+                headStart: record.headStart, puzzle: record.puzzle, moves, live: true, nodeLimit});
         } catch (e) {
             live.done = live.failed = true;
         }
@@ -529,17 +601,21 @@ class AnalysisBoard {
                 this.leadWork = null;
                 this.renderCurrent();
             };
-            worker.onerror = () => { if (this.leadWork === work) this.leadWork = null; };
+            worker.onerror = e => { e.preventDefault(); if (this.leadWork === work) this.leadWork = null; };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, moves, lead: true});
+                headStart: record.headStart, puzzle: record.puzzle, moves, lead: true});
         } catch (e) {
             this.leadWork = null;
         }
     }
 
+    usesColorNames() {
+        return this.record.type === "local-two" || this.record.type === "tactics";
+    }
+
     leadText(chance) {
-        const long = this.record.type !== "local-two";
+        const long = !this.usesColorNames();
         const result = this.leads?.get(this.liveKey());
         if (result) return QAnalysis.leadWords(result.lead, chance, long);
         const race = View.raceLead(this.view.game);
@@ -547,7 +623,7 @@ class AnalysisBoard {
     }
 
     sideName(by, possessive = false) {
-        if (this.record.type === "local-two") {
+        if (this.usesColorNames()) {
             const white = (by === "human") === !!this.record.humanFirst;
             return white ? "White" : "Black";
         }
@@ -654,12 +730,12 @@ class AnalysisBoard {
         if (last) {
             const size = this.positions[0].size, line = document.createElement("div");
             line.className = "analysis_turn link";
-            const who = this.record.type === "local-two" ? this.sideName(last.by) : last.by === "human" ? "you" : "the bot";
+            const who = this.usesColorNames() ? this.sideName(last.by) : last.by === "human" ? "you" : "the bot";
             const count = this.turns.swings.length;
             line.textContent = "Lost by " + who + " at " + last.ply + ". " + QAnalysis.notation(last.move, size) +
                 (last.wins.length ? " · " + last.wins.slice(0, 3).map(m => QAnalysis.notation(m, size)).join(" or ") + " kept it" : "") +
                 (count > 1 ? " · the lead changed " + count + " times" : "");
-            line.title = "Proven by solving the waiting game exactly. Every change: " +
+            line.title = "Proven by solving the game exactly from these positions. Every change: " +
                 this.turns.swings.map(t => t.ply + ". " + QAnalysis.notation(t.move, size)).join(", ");
             line.onclick = () => this.jump(last.ply - 1);
             el.hidden = false;
@@ -700,7 +776,8 @@ class AnalysisBoard {
     // "Proven: White wins in 9 (b3) · 2 of 14 moves keep it · played c2 loses in 6".
     provenText(node) {
         const game = node.game;
-        if (!this.proven || game.winner !== null) return "";
+        if (!this.proven) return this.proofText(node);
+        if (game.winner !== null) return "";
         const state = QEngineAny.State.fromOriginal(game), list = this.proven.moveValues(state);
         if (!list || !list.length) return "";
         const size = game.size, name = code => QAnalysis.notation(QEngineAny.toOriginalMove(code, size, game.width), size);
@@ -732,14 +809,15 @@ class AnalysisBoard {
         this.renderLive();
         const pick = lines?.length && JSON.stringify(lines[0].moves[0]) !== JSON.stringify(move) ? "Bot pick " : "Best move ";
         document.getElementById("analysis_best").textContent = node.game.winner !== null
-            ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…");
+            ? "Game over" : pick + (move ? QAnalysis.notation(move, this.view.game.size) : "…") +
+                (this.spaceWait === node ? " · Space is waiting…" : this.spaceUnsure === node ? " · not sure enough to play" : "");
         // The summary and the graph show the same settled chance; only a side line off the game uses its own number.
         const chance = node.main ? this.chances[node.ply] : (live || pass)?.humanChance;
         const name = this.sideName("human", true), lead = chance === undefined ? "" : this.leadText(chance);
         const percent = chance === undefined ? "…" : Math.round(chance * 100) + "%";
-        document.getElementById("analysis_chance").textContent = this.record.type === "local-two"
+        document.getElementById("analysis_chance").textContent = (this.usesColorNames()
             ? name + " win chance " + percent + (lead ? " · " + lead : "")
-            : (lead ? lead + " · win chance " : name + " win chance ") + percent;
+            : (lead ? lead + " · win chance " : name + " win chance ") + percent);
         const x = this.graphX(this.ply);
         const cursor = document.getElementById("analysis_cursor");
         cursor.setAttribute("d", "M" + x + " 6V50");
@@ -750,6 +828,22 @@ class AnalysisBoard {
             point.setAttribute("cx", x);
             point.setAttribute("cy", this.graphY(settled));
         }
+    }
+
+    // Labs, any map: what the prover showed for this game position (analysis.js proveLate), under the win chance,
+    // which always stays. Only proofs arrive here, so the word "proven" never stands on a guess.
+    proofText(node) {
+        const p = node.main ? this.proofs?.[node.ply] : null;
+        if (!p) return "";
+        const who = by => this.usesColorNames() ? this.sideName(by) : by === "human" ? "you" : "the bot";
+        const winner = who(p.human ? "human" : "bot");
+        const wins = winner + (winner === "you" ? " win" : " wins") + (p.moves ? (p.atMost && p.moves > 1 ? " within " : " in ") + p.moves + (p.moves === 1 ? " move" : " moves") : "");
+        // The move into this position threw away a proven win: it lost the game.
+        const before = this.proofs[node.ply - 1], move = this.moves[node.ply - 1];
+        if (before && move && before.human === (move.by === "human") && p.human !== before.human) {
+            return "This move lost the game: proven, " + wins;
+        }
+        return "Proven: " + wins;
     }
 
     turnPawn() {

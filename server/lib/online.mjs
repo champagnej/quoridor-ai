@@ -38,7 +38,7 @@ function checkSettings(raw) {
     if (!Number.isInteger(head) || Math.abs(head) > 4) return null;
     let map = null;
     if (raw.map) {
-        if (JSON.stringify(raw.map).length > MAX_MAP) return null;
+        if (raw.map.players === 4 || JSON.stringify(raw.map).length > MAX_MAP) return null;
         try { map = QMaps.clean(raw.map); } catch (e) { return null; }
         if (!map || QMaps.problem(map) !== null) return null;
     }
@@ -68,8 +68,11 @@ function present(row, guest, now) {
     };
     if (row.kind === "live") {
         out.clocks = [row.clock_w, row.clock_b];
-        // The mover's time as of now. Before each side's first move the clocks stand still.
-        if (row.status === "playing" && out.moves.length >= freePlies(row)) out.clocks[row.turn] = Math.max(0, out.clocks[row.turn] - (now - row.turn_started));
+        out.openingDeadline = null;
+        if (row.status === "playing") {
+            if (out.moves.length < freePlies(row)) out.openingDeadline = row.turn_started + FIRST_MOVE_MS;
+            else out.clocks[row.turn] = Math.max(0, out.clocks[row.turn] - (now - row.turn_started));
+        }
     }
     return out;
 }

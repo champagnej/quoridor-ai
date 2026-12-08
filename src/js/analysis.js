@@ -8,7 +8,9 @@ const INACCURACY = 10, MISTAKE = 20, BLUNDER = 35;
 
 function notation(move, rows = 9) {
     const [pawn, horizontal, vertical] = move;
-    const [row, col] = pawn || horizontal || vertical;
+    const point = pawn || horizontal || vertical;
+    if (!point) return "Pass";
+    const [row, col] = point;
     // A fence uses the square at its top-left anchor.
     return (pawn ? "" : horizontal ? "h" : "v") + "abcdefghijklmnopqrs"[col] + (rows - row);
 }
@@ -25,9 +27,11 @@ function replay(record, Referee) {
     const map = recordMap(record);
     // A map game whose record has no fences used the map's fence counts.
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
-    const four = record.type === "local-four" || record.type === "local-hill";
+    const four = map?.players === 4 || record.type === "local-four" || record.type === "local-hill";
     Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
-    const game = four ? new Referee(record.type)
+    const Tactics = record.puzzle ? (node ? require("./tactics.js") : root.QTactics) : null;
+    const game = record.puzzle ? Tactics.restore(record.puzzle, Referee)
+        : four ? new Referee(record.type, {...record, map})
         : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
@@ -41,7 +45,7 @@ function replay(record, Referee) {
 
 // Scores use the bottom side's perspective, independent of who controls either pawn.
 function sideMoves(record, positions) {
-    if (record.type !== "local-two") return record.moves;
+    if (record.type !== "local-two" && record.type !== "tactics") return record.moves;
     return record.moves.map((move, ply) => ({...move, by: positions[ply].pawnOfTurn.isHumanSide ? "human" : "bot"}));
 }
 
@@ -53,21 +57,26 @@ function mistakeMark(before, after, by) {
     return "";
 }
 
-// How much each move gave away (his words, 2026-12-04: "a blunder means another move played is significantly better").
-// It compares the played move with the best move from the same search of the same position, so a lost position
-// doesn't pin its loss on whichever move came last. The played move's chance is its own line when the search kept
-// one, else the search of the position after it. results[i] is the search of position i; moves[i] is played from it.
+const sameMove = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const lostPoints = (best, played, by) => Math.max(0, (by === "human" ? best - played : played - best) * 100);
+
+// Each chance is already measured for the human, even after the turn changes.
+function moveLoss(before, after, {by, move}) {
+    if (sameMove(before.bestMove, move)) return 0;
+    if (before.solved) {
+        const exact = before.lines?.find(line => sameMove(line.moves[0], move));
+        if (exact) return lostPoints(before.humanChance, exact.humanChance, by);
+    }
+    if (!after || !!before.solved !== !!after.solved) return undefined;
+    return lostPoints(before.humanChance, after.humanChance, by);
+}
+
+// A whole-game pass supplies the grade from its own depth, even while the graph mixes quick and deep scores.
 function losses(results, moves) {
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    return moves.map(({by, move}, i) => {
-        const result = results[i];
-        if (!result) return undefined;
-        const line = result.lines?.find(l => same(l.moves[0], move));
-        const played = same(result.bestMove, move) ? result.humanChance : line ? line.humanChance : results[i + 1]?.humanChance;
-        // An exact verdict after the move against a search guess before it compares two different depths, so skip it.
-        if (!line && !same(result.bestMove, move) && results[i + 1]?.solved && !result.solved) return undefined;
-        if (played === undefined) return undefined;
-        return Math.max(0, (by === "human" ? result.humanChance - played : played - result.humanChance) * 100);
+    return moves.map((move, i) => {
+        const before = results[i];
+        if (!before) return undefined;
+        return "moveLoss" in before ? before.moveLoss : moveLoss(before, results[i + 1], move);
     });
 }
 
@@ -94,6 +103,44 @@ function analysisBot(game, searches, weights) {
     };
     const bot = new Bot({net: generic ? null : new Net(weights), maxIters: searches, timeMs: Infinity, openingMoves: 0, reuse: 0, rand});
     return {bot, Q, random};
+}
+
+// Exact distances for positions small enough to solve (best-line.js): no fences in hand on any board, one on 9x9, a
+// few on the smallest boards. Bigger positions return null and stay with the search, which claims nothing exact.
+// The solved layers are kept, so the later positions of a game cost nothing after an earlier one.
+const EXACT_LINE_COST = 8e6;
+let bestLines = null;
+function exactState(game) {
+    const Best = node ? require("./best-line.js") : root.QBestLine;
+    if (!Best || game.winner !== null || game.board.pawns.length !== 2) return null;
+    const Any = node ? require("./engine-any.js") : root.QEngineAny;
+    const state = Any.State.fromOriginal(game);
+    if (state.winner !== -1 || state.extra[0] || state.extra[1] || Best.cost(state) > EXACT_LINE_COST) return null;
+    bestLines ??= new Best.BestLine({keep: 8000});
+    return {state, Any, solver: bestLines};
+}
+
+// The shown lines when the position is solved: both sides play their strongest move (the winner the fastest win, the
+// loser the longest defence that does not walk away from its goal). The strongest first move leads; the search's other first moves keep their place with
+// the same best play after them.
+function strongestLines(game, searched, depth) {
+    const exact = exactState(game);
+    if (!exact) return null;
+    const {state, Any, solver} = exact, value = solver.value(state);
+    if (value.result === "draw") return null;
+    const best = solver.best(state), win = value.result === "win";
+    const orig = code => Any.toOriginalMove(code, game.size, game.width);
+    const follow = code => {
+        const child = state.clone();
+        child.play(code);
+        const after = solver.value(child);
+        const winRate = child.winner !== -1 ? Number(child.winner === state.toMove)
+            : after.result === "draw" ? 0.5 : Number(after.result === "loss");
+        return {moves: [code, ...solver.line(child, depth - 1)].map(orig), visits: 0, winRate};
+    };
+    const others = searched.map(line => Any.fromOriginalMove(line.moves[0], game.size, game.width))
+        .filter(code => code !== best).slice(0, 2);
+    return {bestMove: orig(best), winRate: Number(win), lines: [best, ...others].map(follow)};
 }
 
 // One fresh search of one position: the best move, win chances and top lines.
@@ -127,27 +174,55 @@ function score({bot, Q, random}, game, seed, depth = 6) {
         for (const line of lines) line.winRate = Number(wins(line.moves[0]));
         if (exact.moverWins && !lines.some(line => wins(line.moves[0]))) lines.unshift({moves: [bestMove], visits: 0, winRate: 1});
     }
+    const strongest = state.winner === -1 ? strongestLines(game, lines, depth) : null;
+    if (strongest) {
+        ({bestMove, winRate, lines} = strongest);
+        solved = true;
+    }
     const humanChance = game.pawnOfTurn.isHumanSide ? winRate : 1 - winRate;
     // Lines show your chance too, like the summary above them, whoever is to move.
     for (const line of lines) line.humanChance = game.pawnOfTurn.isHumanSide ? line.winRate : 1 - line.winRate;
     return {bestMove, winRate, humanChance, lines, solved};
 }
 
-// Exact verdicts for locked positions (waiting.js), kept per position since both passes ask for the same ones.
+// Exact verdicts for locked positions (waiting.js), kept per position since both passes ask for the same ones. When
+// the waiting tables prove nothing, an exact search (exact.js) gets EXACT_LIMITS per position. Its claims are exact
+// too; one that hits its cap claims nothing. deep = false asks the tables only.
+const EXACT_LIMITS = {maxNodes: 400000, timeMs: 1500};
 const lockedCache = new WeakMap();
-function locked(game) {
+function locked(game, deep = true, limits = EXACT_LIMITS) {
     const W = node ? require("./waiting.js") : root.QWaiting;
     if (!W) return null;
-    if (!lockedCache.has(game)) lockedCache.set(game, W.solveLocked(game));
+    if (!lockedCache.has(game)) lockedCache.set(game, W.solveLocked(game, deep ? limits : undefined));
     return lockedCache.get(game);
+}
+
+// Exact verdicts for a whole game, from the end back (the late positions are the quick ones). The exact search stops
+// after EXACT_MISSES positions in a row it couldn't finish, or at EXACT_TOTAL_MS: earlier positions are bigger still.
+const EXACT_MISSES = 1, EXACT_TOTAL_MS = 3500;
+function lockedAll(positions) {
+    const W = node ? require("./waiting.js") : root.QWaiting, Any = node ? require("./engine-any.js") : root.QEngineAny;
+    if (!W) return;
+    const t0 = Date.now();
+    let misses = 0;
+    for (let i = positions.length - 1; i >= 0; i--) {
+        const game = positions[i];
+        if (game.winner || lockedCache.has(game)) continue;
+        const left = EXACT_TOTAL_MS - (Date.now() - t0);
+        const deep = misses < EXACT_MISSES && left > 0 && W.isLocked(Any.State.fromOriginal(game));
+        if (!locked(game, deep, {...EXACT_LIMITS, timeMs: Math.min(EXACT_LIMITS.timeMs, left)}) && deep) misses++;
+        else if (deep) misses = 0;
+    }
 }
 
 // Where the game turned (his words, 2026-12-04: "if we know the result, couldn't it use that information somehow to
 // come up with a better picture of where i messed up?" and "the analysis in general should be able to find the move
-// where i lost it more quickly"). Every locked position has an exact verdict in milliseconds, so each move that
-// changed who wins is read off directly, with the moves that would have kept it. His 11x5 game turned seven times
-// from move 31 to 39; the last turn is where the loser lost it. Unlocked stretches have no verdict and no swings yet.
+// where i lost it more quickly"). Locked positions get exact verdicts (the waiting tables, or an exact search under a
+// cap), so each move that changed who wins is read off directly, with the moves that would have kept it. His 11x5
+// game turned seven times from move 31 to 39; the last turn is where the loser lost it. Positions with no verdict
+// (unlocked, or too big to search: his game before move 34) give no swings.
 function turningPoints(positions, moves) {
+    lockedAll(positions);
     const humanWins = positions.map(game => {
         if (game.winner) return game.winner.isHumanSide;
         const exact = locked(game);
@@ -205,17 +280,42 @@ function misses(results, moves) {
     });
 }
 
-// backward goes from the last position to the first, like analysis usually does (his words, 2026-12-04: "analysis
-// typically works backwards starting from the end"), so each settled chance is final when it arrives.
-function analyze(positions, searches, weights, report, backward = false, firstPly = 0) {
+const MIN_REPLY_SHARE = 0.1;
+
+function reviewedLoss(before, after, afterReply, played, reply, searchBest) {
+    const loss = moveLoss(before, after, played);
+    if (!lossMark(loss) || before.solved || !before.bestMove) return loss;
+
+    // Hold the grade if a sparsely searched reply was played and its own search refutes the claimed drop.
+    const replyLine = after.lines.find(line => sameMove(line.moves[0], after.bestMove));
+    if (replyLine?.share < MIN_REPLY_SHARE && reply && afterReply && sameMove(after.bestMove, reply.move)
+        && lostPoints(after.humanChance, afterReply.humanChance, reply.by) > JUMP * 100) return undefined;
+
+    // Verify a potential error by giving the played move and the suggested move the same search budget.
+    const best = searchBest(before.bestMove);
+    return best ? lostPoints(best.humanChance, after.humanChance, played.by) : undefined;
+}
+
+// Reviewing moves runs backward so the searches after the move and reply are ready with the current result.
+// firstPly skips the plies before it, for checks that only need the later positions.
+function analyze(positions, searches, weights, report, backward = false, moves = null, firstPly = 0) {
     if (firstPly >= positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
     const order = Array.from({length: positions.length - firstPly}, (_, i) => i + firstPly);
-    if (backward) order.reverse();
+    if (backward || moves) order.reverse();
+    let after, afterReply;
     // Seed each ply so the quick pass and the headless replay start from the same search, in either order.
     for (const ply of order) {
-        const {bestMove, winRate, humanChance, lines, solved} = score(bot, positions[ply], ply + 1);
-        report({ply, bestMove, winRate, humanChance, lines, solved});
+        const game = positions[ply], result = score(bot, game, ply + 1);
+        if (moves?.[ply]) {
+            result.moveLoss = reviewedLoss(result, after, afterReply, moves[ply], moves[ply + 1], move => {
+                const alternative = game.constructor.clone(game);
+                return alternative.doMove(move, true) ? score(bot, alternative, ply + 2) : undefined;
+            });
+        }
+        report({ply, ...result});
+        afterReply = after;
+        after = result;
     }
 }
 
@@ -235,6 +335,45 @@ function deepen(game, weights, nodeLimit, report) {
         if (pool && !result.solved) nodesPerSearch = Math.max(1, pool.nodeCount / searches);
         report({searches, depth: result.lines[0]?.moves.length || 0, ...result});
         if (result.solved) break;
+    }
+}
+
+// The move Space may play on a side line of a tactic (his ask, 2026-12-07: "wait till you are fairly confident that the
+// move is the right continuation"): a solved position's move, or one the deepening search has picked three times in a
+// row. A search that ran out of memory first needs every round it did run, at least two, to agree. Otherwise null.
+// live: {result, rounds, same, done, failed}; same = how many rounds in a row picked result.bestMove. pass: the
+// position's one-off search, if it has one.
+function sureMove(live, pass) {
+    if (live?.result?.solved) return live.result.bestMove;
+    if (pass?.solved) return pass.bestMove;
+    if (!live?.result || live.failed) return null;
+    return live.same >= 3 || (live.done && live.rounds >= 2 && live.same === live.rounds) ? live.result.bestMove : null;
+}
+
+// Proven results for the late positions of a game (Labs, src/js/prover.js). From the last position back, each one
+// with few fences left gets a short proof search; only proofs are reported, so an unknown never reads as a result.
+// report({ply, human, moves, rules, atMost}): human = the winner is the human side, moves = its moves to win (null when
+// only the winner is known). Solvable positions give the exact count (best-line.js); the prover's count is only an
+// upper limit, marked atMost.
+const PROVE_FENCES = 8, PROVE_MS = 1500, PROVE_BUDGET_MS = 40000;
+function proveLate(positions, report, {fences = PROVE_FENCES, ms = PROVE_MS, budget = PROVE_BUDGET_MS} = {}) {
+    const Any = node ? require("./engine-any.js") : root.QEngineAny;
+    const {Prover, movesToWin} = node ? require("./prover.js") : root.QProver;
+    const end = performance.now() + budget;
+    for (let ply = positions.length - 1; ply >= 0 && performance.now() < end; ply--) {
+        const game = positions[ply];
+        if (game.winner !== null || game.board.pawns.length !== 2) continue;
+        const state = Any.State.fromOriginal(game);
+        if (state.extra[0] || state.extra[1] || state.wallsLeft[0] + state.wallsLeft[1] > fences) continue;
+        const solvable = exactState(game);
+        let v;
+        if (solvable) {
+            const {result, plies} = solvable.solver.value(solvable.state);
+            v = result === "draw" ? null : {winner: result === "win" ? state.toMove : state.toMove ^ 1, plies, rules: []};
+        } else v = new Prover(state, {ms: Math.min(ms, end - performance.now())}).verdict(7);
+        if (!v) continue;
+        report({ply, human: game.board.pawns[v.winner].isHumanSide, moves: movesToWin(v.plies, v.winner === state.toMove),
+            rules: v.rules, atMost: !solvable});
     }
 }
 
@@ -357,7 +496,9 @@ function findGame(games, code) {
 const MOVE_KINDS = "phv";
 function packMoves(moves) {
     return moves.map(({by, move}) => {
-        const k = move.findIndex(x => x), [r, c] = move[k];
+        const k = move.findIndex(x => x);
+        if (k < 0) return "s00";
+        const [r, c] = move[k];
         const kind = by === "bot" ? MOVE_KINDS[k].toUpperCase() : MOVE_KINDS[k];
         return kind + r.toString(36) + c.toString(36);
     }).join("");
@@ -366,6 +507,10 @@ function unpackMoves(text) {
     const moves = [];
     for (let i = 0; i + 3 <= text.length; i += 3) {
         const kind = text[i], k = MOVE_KINDS.indexOf(kind.toLowerCase());
+        if (text.slice(i, i + 3) === "s00") {
+            moves.push({by: "human", move: [null, null, null]});
+            continue;
+        }
         if (k < 0) throw new Error("bad move " + text.slice(i, i + 3));
         const move = [null, null, null];
         move[k] = [parseInt(text[i + 1], 36), parseInt(text[i + 2], 36)];
@@ -388,6 +533,7 @@ async function packGame(record, player = null) {
         data.mode = record.type;
         data.flip = !!record.flipEachTurn;
         data.by = record.moves.map(m => m.by.slice(-1)).join("");
+        if (record.fourBots) data.fb = record.fourBots;
     }
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     if (typeof CompressionStream === "undefined") return "0" + toBase64url(bytes);
@@ -403,14 +549,19 @@ async function unpackGame(packed) {
     if (d.mode?.startsWith("local-")) moves.forEach((m, i) => { m.by = "player" + d.by[i]; });
     return {id: "shared-" + String(d.t || "game").replace(/[:.]/g, "-"), started: d.t, level: d.l, levelName: d.n,
         fences: d.f, headStart: d.h, humanFirst: d.hf, result: d.r, resigned: !!d.rs, map: d.m, player: d.p,
-        type: d.mode, flipEachTurn: !!d.flip, moves, shared: true};
+        type: d.mode, flipEachTurn: !!d.flip, ...(d.fb && {fourBots: d.fb}), moves, shared: true};
 }
 
 // A saved game's board and fences for the Games list (his ask, 2026-12-05: "how do i see which one is called"):
 // "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
 function boardLabel(record) {
     if (record.type === "local-four" || record.type === "local-hill") {
-        return {board: "9×9", fences: "5 fences each"};
+        const map = record.map?.map;
+        if (!map) return {board: "9×9", fences: "5 fences each"};
+        const name = String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "");
+        const fences = [map.walls.bottom, map.walls.left, map.walls.top, map.walls.right].map(n => n === 100 ? "∞" : n);
+        return {board: name + " · " + (map.width ?? map.size) + "×" + map.size,
+            fences: fences.every(n => n === fences[0]) ? fences[0] + " fences each" : fences.join(" / ") + " fences"};
     }
     const map = recordMap(record), size = map ? map.size : 9, width = map ? map.width || map.size : 9;
     const name = map ? String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "") : "Standard";
@@ -421,7 +572,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, leadSide, leadWords, analyze, deepen, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

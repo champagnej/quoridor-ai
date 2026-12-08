@@ -271,4 +271,4 @@ function scan() {
 }
 
 if (require.main === module) scan();
-module.exports = {prove, snapshot};
+module.exports = {prove, snapshot, Proof};

@@ -39,16 +39,16 @@ function fenceCouldDelay(game) {
     return false;
 }
 
-function play({map = null, fences, headStart = 0, seed}) {
+function play({map = null, fences, headStart = 0, seed, maxIters = 4000}) {
     const game = new Game(true, false, fences, map && M.clean(map), headStart);
     const engine = Any.usesGeneric(game) ? Any : Q;
     // Expert's score settings at a test-sized search; one bot for the whole game, like the worker.
-    const bot = new Bot({maxIters: 4000, timeMs: Infinity, marginPlay: 1, scoreWeight: 0.2, scoreScale: 4,
+    const bot = new Bot({maxIters, timeMs: Infinity, marginPlay: 1, scoreWeight: 0.2, scoreScale: 4,
         openingMoves: 0, rand: mulberry32(seed)});
     let placed = 0, couldDelay = false;
     for (let ply = 0; ply < 400 && game.winner === null; ply++) {
         if (game.pawnOfTurn.isHumanPlayer) { assert.ok(game.doMove(runnerStep(game), true)); continue; }
-        if (game.pawnOfTurn.numberOfLeftWalls > 0 && fenceCouldDelay(game)) couldDelay = true;
+        if (!couldDelay && game.pawnOfTurn.numberOfLeftWalls > 0 && fenceCouldDelay(game)) couldDelay = true;
         const code = bot.chooseMove(engine.State.fromOriginal(game));
         const move = engine.toOriginalMove(code, game.size, game.width);
         assert.ok(game.doMove(move, true), "bot move must be legal: " + JSON.stringify(move));
@@ -59,7 +59,7 @@ function play({map = null, fences, headStart = 0, seed}) {
 }
 
 const cases = [
-    ["his 19x19 center map, unlimited fences vs 10", {seed: 1, fences: {human: 100, bot: 10},
+    ["his 19x19 center map, unlimited fences vs 10", {seed: 1, maxIters: 768, fences: {human: 100, bot: 10},
         map: {size: 19, goals: {bottom: [[9, 9]], top: [[9, 9]]}, bottom: [18, 9], top: [0, 9]}}],
     ["9x9 with a 2-move head start, unlimited fences vs 5", {seed: 2, fences: {human: 100, bot: 5}, headStart: 2}],
     ["5x5, runner first, unlimited fences vs 3", {seed: 3, fences: {human: 100, bot: 3}, map: {size: 5}}],
@@ -83,8 +83,12 @@ test("one step from losing on his 19x19 center map, the bot fences instead of st
         assert.ok(game.doMove([[18 - i, 9], null, null], true));
         if (i < 8) assert.ok(game.doMove([[i, 9], null, null], true));
     }
-    const bot = new Bot({maxIters: 30000, timeMs: Infinity, marginPlay: 1, scoreWeight: 0.2, scoreScale: 4,
+    const {row, col} = game.pawnOfNotTurn.position;
+    assert.equal(game.distancesToGoal(game.pawnOfNotTurn)[row][col], 1);
+    const bot = new Bot({maxIters: 4096, timeMs: Infinity, marginPlay: 1, scoreWeight: 0.2, scoreScale: 4,
         openingMoves: 0, rand: mulberry32(7)});
     const move = Any.toOriginalMove(bot.chooseMove(Any.State.fromOriginal(game)), 19, 19);
     assert.ok(move[1] || move[2], "expected a fence, got " + JSON.stringify(move));
+    assert.ok(game.doMove(move, true), "the fence must be legal");
+    assert.ok(game.distancesToGoal(game.pawnOfTurn)[row][col] > 1, "the fence must prevent the immediate win");
 });

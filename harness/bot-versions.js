@@ -5,7 +5,7 @@
 // endgame, worker.js with the level settings), hashed with line endings normalized.
 //   node harness/bot-versions.js     rebuilds harness/bot-versions.json from the git tags plus the working tree
 const {execSync} = require("child_process"), crypto = require("crypto"), fs = require("fs"), path = require("path");
-const FILES = ["bot.js", "engine.js", "engine-any.js", "waiting.js", "endgame.js", "neteval.js", "net-weights.js", "worker.js"];
+const FILES = ["bot.js", "engine.js", "engine-any.js", "waiting.js", "exact.js", "endgame.js", "neteval.js", "net-weights.js", "worker.js"];
 const root = path.resolve(__dirname, "..");
 
 function hash(read) {

@@ -67,4 +67,31 @@ function makeBot(spec, seed, opening) {
     throw new Error("unknown bot kind: " + spec);
 }
 
-module.exports = { makeBot, original, Q };
+// Load a browser revision in its own scope. Each bot keeps its own engine, level options and net.
+function loadWorkerBot(read, spec, scale) {
+    const vm = require("vm");
+    const worker = read("worker.js");
+    const imports = Array.from(worker.matchAll(/importScripts\(['"]([^'"]+)['"]\);/g), m => m[1])
+        .filter(file => file !== "game.js");
+    const source = imports.map(file => read(file)).join("\n") + "\n" + worker + "\nreturn LEVELS;";
+    const self = {};
+    const levels = vm.compileFunction(source, ["self", "importScripts", "onmessage"])(self, () => {});
+    const {kind, opts} = parseSpec(spec);
+    if (kind !== "new" && !Object.hasOwn(levels, kind)) throw new Error("unknown worker bot: " + spec);
+    const config = {...(kind === "new" ? {timeMs: 450} : levels[kind]), ...opts};
+    for (const key of ["timeMs", "coldTimeMs", "maxTimeMs", "bigMaxTimeMs", "ponderMs", "marginMaxMs"]) {
+        if (config[key] !== undefined) config[key] /= scale;
+    }
+    config.marginMaxMs ??= 300 / scale;
+    const {QBot, QEngine, QEngineAny, QNet, QNetWeights} = self;
+    return {
+        engineFor(game) { return QEngineAny.usesGeneric(game) ? QEngineAny : QEngine; },
+        ponderMs: Math.min(config.ponderMs || 0, 3400 / scale),
+        make(engine) {
+            const net = engine === QEngine && config.netMix !== 0 ? new QNet.Net(QNetWeights) : null;
+            return new QBot.Bot({...config, net});
+        },
+    };
+}
+
+module.exports = { makeBot, original, Q, loadWorkerBot };

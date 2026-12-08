@@ -20,7 +20,7 @@ function fakeD1() {
 }
 
 // One browser: its own storage, its own page. server is shared.
-async function browser(server, name, storage = new Map()) {
+async function browser(server, name, storage = new Map(), now = Date.now) {
     const {handleOnline} = await import("../server/lib/online.mjs");
     const notes = [];
     const context = vm.createContext({
@@ -31,10 +31,10 @@ async function browser(server, name, storage = new Map()) {
         View: {printNote: text => notes.push(text)},
         setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
         fetch: async (url, opts) => {
-            if (url.endsWith("ping")) return {ok: true, json: async () => ({collectsGames: true})};
+            if (url.endsWith("ping")) return {ok: true, json: async () => ({collectsGames: true, onlineGames: true})};
             const op = url.split("/online/")[1];
             let out;
-            await handleOnline({method: "POST", text: async () => opts.body}, {DB: server}, op, (status, obj) => { out = {status, obj}; });
+            await handleOnline({method: "POST", text: async () => opts.body}, {DB: server}, op, (status, obj) => { out = {status, obj}; }, now());
             return {ok: out.status < 300, status: out.status, json: async () => JSON.parse(JSON.stringify(out.obj))};
         },
     });
@@ -163,4 +163,104 @@ test("a move the server refuses is taken back by the refresh", async () => {
     for (let i = 0; i < 20 && white.online.pending; i++) await new Promise(r => setImmediate(r));
     assert.equal(white.controller.game.winner?.index, white.online.s.seat, "White learns the game was over");
     assert.equal(white.online.s.status, "finished");
+
+    const id = white.online.s.id, recordId = white.controller.recorder.rec.id;
+    const records = () => Object.values(white.GameRecorder.savedGames()).filter(r => r.online?.id === id);
+    assert.equal(records().length, 2);
+    assert.equal(records().filter(r => r.aborted).length, 1);
+    await white.online.join(id);
+    await white.online.join(id);
+    assert.equal(white.controller.recorder.rec.id, recordId);
+    assert.equal(records().length, 2);
+});
+
+for (const change of ["move", "resign"]) {
+    test(`a pending online poll cannot apply a remote ${change} to a continued local game`, async () => {
+        const server = fakeD1();
+        const ann = await browser(server, "Ann"), bo = await browser(server, "Bo");
+        ann.controller.startNewGame(true, null, null, null, 1, 0, {type: "local-two"});
+        ann.controller.doMove(step(7, 4));
+        const local = plain(ann.controller.recorder.rec);
+        const call = ann.online.api.bind(ann.online);
+        ann.online.api = (op, body) => call(op, op === "create" ? {...body, seat: 0} : body);
+        await ann.online.create("3d");
+        await bo.online.join(ann.online.s.id);
+        await ann.online.poll();
+        ann.controller.doMove(step(7, 4));
+        for (let i = 0; i < 20 && ann.online.pending; i++) await new Promise(r => setImmediate(r));
+        if (change === "resign") await bo.online.resign();
+        else {
+            await bo.online.poll();
+            bo.controller.doMove(step(1, 4));
+            for (let i = 0; i < 20 && bo.online.pending; i++) await new Promise(r => setImmediate(r));
+        }
+        let release;
+        const gate = new Promise(resolve => { release = resolve; });
+        ann.online.api = async (...args) => { const reply = await call(...args); await gate; return reply; };
+        const poll = ann.online.poll();
+        ann.view.showSavedGame(local);
+        release();
+        await poll;
+        const saved = ann.GameRecorder.savedGames()[local.id];
+        assert.deepEqual(plain(saved.moves), local.moves);
+        assert.equal(saved.result, local.result);
+        assert.equal(saved.online, null);
+        assert.equal(ann.online.s, null);
+        assert.equal(ann.online.timer, null);
+    });
+}
+
+test("the client shows the server's opening deadline through a head start and then runs the main clock", async () => {
+    const server = fakeD1();
+    const now = () => 1_000_000;
+    const ann = await browser(server, "Ann", undefined, now), bo = await browser(server, "Bo", undefined, now);
+    const call = ann.online.api.bind(ann.online);
+    ann.online.api = (op, body) => call(op, op === "create" ? {...body, seat: 0} : body);
+    ann.view.headStart = 2;
+    await ann.online.create("3+2");
+    await bo.online.join(ann.online.s.id);
+    await ann.online.poll();
+    const offset = ms => {
+        const now = ann.online.receivedAt + ms;
+        ann.context.Date = class extends Date { static now() { return now; } };
+    };
+    offset(0);
+    assert.equal(ann.online.clockText(0), "1:00 to move");
+    assert.equal(ann.online.clockText(1), "3:00");
+    ann.context.Date = Date;
+
+    for (const move of [step(7, 4), step(6, 4)]) {
+        ann.controller.doMove(move);
+        for (let i = 0; i < 20 && ann.online.pending; i++) await new Promise(r => setImmediate(r));
+    }
+    assert.equal(ann.online.s.turn, 0);
+    offset(30000);
+    assert.equal(ann.online.remaining(0), 180000);
+    assert.equal(ann.online.clockText(0), "0:30 to move");
+    ann.context.Date = Date;
+    ann.controller.doMove(step(5, 4));
+    for (let i = 0; i < 20 && ann.online.pending; i++) await new Promise(r => setImmediate(r));
+    await bo.online.poll();
+    bo.controller.doMove(step(1, 4));
+    for (let i = 0; i < 20 && bo.online.pending; i++) await new Promise(r => setImmediate(r));
+    await ann.online.poll();
+
+    offset(30000);
+    assert.equal(ann.online.s.openingDeadline, null);
+    assert.equal(ann.online.clockText(0), "2:30");
+});
+
+test("Online explains when the local server only collects games", async () => {
+    const {online, notes, context} = await browser(fakeD1(), "Ann");
+    const requests = [];
+    context.fetch = async url => {
+        requests.push(url);
+        return {ok: url === "api/ping", status: url === "api/ping" ? 200 : 404,
+            json: async () => ({collectsGames: true})};
+    };
+    await online.create("3+2");
+    await online.join("abcdefghjk");
+    assert.deepEqual(requests, ["api/ping"]);
+    assert.equal(notes.length, 2);
+    assert.ok(notes.every(note => note === "This local server does not support online games."));
 });

@@ -35,10 +35,17 @@ for (;;) {  // pages of 200, so one answer stays small
         const g = JSON.parse(r.body);
         g.received = r.received;
         if (r.received > newest) newest = r.received;
-        // A player's saved maps come as one record (recorder.js backupMaps): games/maps/<guest>.json, not a game.
+        // Saved maps use their own backups in games/maps/ (recorder.js backupMaps).
         if (g.kind === "maps") {
             fs.mkdirSync(path.join(ROOT, "games", "maps"), {recursive: true});
-            fs.writeFileSync(path.join(ROOT, "games", "maps", `${r.guest.slice(0, 8)}.json`), JSON.stringify(g, null, 1));
+            const suffix = String(g.id).startsWith("maps-backup-four") ? "-four" : "";
+            fs.writeFileSync(path.join(ROOT, "games", "maps", `${r.guest.slice(0, 8)}${suffix}.json`), JSON.stringify(g, null, 1));
+            continue;
+        }
+        // Tactics attempt logs come through POST /api/games (recorder.js backupTactics): games/tactics/<id>--<guest>.json.
+        if (g.kind === "tactics") {
+            fs.mkdirSync(path.join(ROOT, "games", "tactics"), {recursive: true});
+            fs.writeFileSync(path.join(ROOT, "games", "tactics", `${r.id}--${r.guest.slice(0, 8)}.json`), JSON.stringify(g, null, 1));
             continue;
         }
         fs.writeFileSync(path.join(OUT, `${r.id}--${r.guest.slice(0, 8)}.json`), JSON.stringify(g));

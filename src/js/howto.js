@@ -57,7 +57,7 @@ class HowTo {
             ["Fences", "give each side its own count, from none to unlimited."],
             ["Head start", "one side gets extra moves at the start."],
             // The controls a fresh tester couldn't place (2026-12-05), explained here rather than on the screens themselves.
-            ["Casual or Competitive", "Casual lets you take back moves and shows the bot's read of the game. Competitive turns both off until the game ends."],
+            ["Casual or Competitive", "Casual lets you take back moves. Competitive locks in each move. The bot's estimate is shown in both modes."],
             ["Abort or Resign", "until you've made 3 moves, Abort drops the game with no result. After that the same button reads Resign."],
             ["Zen", "hides everything but the board while you play. Press Z, or Leave Zen, to come back."],
         ];
@@ -91,6 +91,7 @@ class HowTo {
             <div class="ht_pager" aria-label="How to play page"></div>`;
         this.pages = Array.from(this.section.querySelectorAll(".ht_page"));
         this.pager = new SlideTrack(this.section.querySelector(".ht_pager"), ["1", "2"], i => this.show(i));
+        this.pager.live = true;
         this.pager.set(this.page);
         let swipe = null;
         this.section.addEventListener("pointerdown", e => {

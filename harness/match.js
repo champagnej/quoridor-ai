@@ -90,15 +90,17 @@ function playGame(index, specA, specB, seed, opening) {
     };
 }
 
-const inRange = (x, max) => Array.isArray(x) && x.length === 2 && x.every(k => Number.isInteger(k) && k >= 0 && k <= max);
+const inRange = (x, row, col) => Array.isArray(x) && x.length === 2 &&
+    x.every((k, i) => Number.isInteger(k) && k >= 0 && k <= (i === 0 ? row : col));
 
 function isLegal(game, move) {
     if (!Array.isArray(move) || move.length !== 3) return false;
     const [p, h, v] = move;
     if ([p, h, v].filter(Boolean).length !== 1) return false;
-    if (p && !inRange(p, 8)) return false;
-    if (h && !inRange(h, 7)) return false;
-    if (v && !inRange(v, 7)) return false;
+    const rows = game.size ?? 9, cols = game.width ?? rows;
+    if (p && !inRange(p, rows - 1, cols - 1)) return false;
+    if (h && !inRange(h, rows - 2, cols - 2)) return false;
+    if (v && !inRange(v, rows - 2, cols - 2)) return false;
     if (p) return game.validNextPositions[p[0]] && game.validNextPositions[p[0]][p[1]] === true;
     if (game.pawnOfTurn.numberOfLeftWalls <= 0) return false;
     if (h) return game.validNextWalls.horizontal[h[0]][h[1]] === true && game.testIfExistPathsToGoalLinesAfterPlaceHorizontalWall(h[0], h[1]);
@@ -143,7 +145,7 @@ if (isMainThread && require.main === module) {
     if (args.out) fs.mkdirSync(path.dirname(args.out), { recursive: true });
     // Snapshot the bot code so later edits cannot leak into games still to be played.
     const snap = fs.mkdtempSync(path.join(os.tmpdir(), "qbot-"));
-    for (const f of ["engine.js", "engine-any.js", "endgame.js", "waiting.js", "bot.js", "neteval.js", "worker.js", "net-weights.js"]) fs.copyFileSync(path.join(__dirname, "..", "src", "js", f), path.join(snap, f));
+    for (const f of ["engine.js", "engine-any.js", "endgame.js", "waiting.js", "exact.js", "bot.js", "neteval.js", "worker.js", "net-weights.js"]) fs.copyFileSync(path.join(__dirname, "..", "src", "js", f), path.join(snap, f));
     process.env.QBOT_DIR = snap;
     const started = Date.now();
     let running = 0;

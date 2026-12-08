@@ -116,6 +116,7 @@ const DEFAULTS = {
     openingMoves: 1,      // step straight forward at once for this many of our first moves, while no wall is down
     marginPlay: 0,        // 1 = once the opponent is out of walls and the win is certain, win by the most steps
     waitingPlay: 0,       // 1 = play a won locked waiting game (zugzwang) exactly, from waiting.js
+    waitingNodes: 300000, // ...with an exact search (exact.js) of up to this many positions when its tables can't tell
     marginMaxWalls: 4,    // walls one margin search may plan ahead
     marginMaxMs: 300,     // time for the margin search; it keeps the deepest answer it finished
 };
@@ -558,9 +559,12 @@ class Bot {
         // A locked waiting game, where no fence can lengthen either route: solved exactly (waiting.js), so Strong and
         // Expert stop throwing won zugzwang games (his 11x5 game, 2026-12-04: Expert gave the win back three times,
         // and at 80,000 searches it still missed the only winning fence). A lost one is left to the search.
+        // When the tables prove nothing, an exact search gets half the move's time (and waitingNodes); its wins are
+        // exact too, and a search that runs out claims nothing.
         let waiting = null;
         if (rootState.generic && o.waitingPlay && W) {
-            waiting = W.solveState(rootState);
+            const ms = Number.isFinite(o.timeMs) ? o.timeMs / 2 : Infinity;
+            waiting = W.solveDeep(rootState, {maxNodes: o.waitingNodes, timeMs: ms, first: true});
             if (waiting?.moverWins && waiting.wins.length) {
                 this.prevRoot = null; this.prevRootId = -1; this.ponderState = null;
                 this.lastStats = { iters: 0, ms: now() - t0, winRate: 1, solved: true };
