@@ -27,11 +27,11 @@ function replay(record, Referee) {
     const map = recordMap(record);
     // A map game whose record has no fences used the map's fence counts.
     const fences = record.fences || (map && map.walls ? {human: map.walls.bottom, bot: map.walls.top} : null);
-    const four = record.type === "local-four" || record.type === "local-hill";
+    const four = map?.players === 4 || record.type === "local-four" || record.type === "local-hill";
     Referee = four ? (node ? require("./game-four.js") : FourPlayerGame) : Referee ?? Game;
     const Tactics = record.puzzle ? (node ? require("./tactics.js") : root.QTactics) : null;
     const game = record.puzzle ? Tactics.restore(record.puzzle, Referee)
-        : four ? new Referee(record.type, record)
+        : four ? new Referee(record.type, {...record, map})
         : new Referee(record.humanFirst, false, fences, map, record.headStart, record);
     const positions = [Referee.clone(game)];
     for (const {move} of record.moves) {
@@ -555,7 +555,12 @@ async function unpackGame(packed) {
 // "Center 9×9", plus the fences when they aren't the board's own, like "∞ fences" or "12/8 fences" (yours/the bot's).
 function boardLabel(record) {
     if (record.type === "local-four" || record.type === "local-hill") {
-        return {board: "9×9", fences: "5 fences each"};
+        const map = record.map?.map;
+        if (!map) return {board: "9×9", fences: "5 fences each"};
+        const name = String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "");
+        const fences = [map.walls.bottom, map.walls.left, map.walls.top, map.walls.right].map(n => n === 100 ? "∞" : n);
+        return {board: name + " · " + (map.width ?? map.size) + "×" + map.size,
+            fences: fences.every(n => n === fences[0]) ? fences[0] + " fences each" : fences.join(" / ") + " fences"};
     }
     const map = recordMap(record), size = map ? map.size : 9, width = map ? map.width || map.size : 9;
     const name = map ? String(map.name || "Map").replace(/^Control the center\b/, "Center").replace(/\s+\d+(×\d+)?$/, "") : "Standard";

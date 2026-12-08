@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "1.0.37";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "1.0.38";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "1.0.8";
@@ -59,7 +59,7 @@ class GameRecorder {
         if (Date.now() - (this.syncedAt || 0) < 20000) return;
         this.syncing = true;
         try {
-            const r = await fetch(this.base + "games?guest=" + GameRecorder.guest(), {cache: "no-store"});
+            const r = await fetch(this.base + "games?guest=" + GameRecorder.guest() + "&seats=4", {cache: "no-store"});
             if (r.ok) {
                 GameRecorder.mergeRecords((await r.json()).games, this.rec?.id);
                 this.syncedAt = Date.now();
@@ -77,7 +77,7 @@ class GameRecorder {
         let changed = false;
         for (const g of records || []) {
             if (!g) continue;
-            if (g.kind === "maps") { maps.push(...g.maps || []); gone.push(...g.gone || []); continue; }
+            if (g.kind === "maps") { maps.push(...g.maps || [], ...g.mapsFour || []); gone.push(...g.gone || []); continue; }
             if (g.kind === "tactics") { attempts.push(...g.attempts || []); continue; }
             if (typeof g.id !== "string" || !Array.isArray(g.moves) || g.id === playing || !GameRecorder.finished(g)) continue;
             const mine = all[g.id];
@@ -170,7 +170,7 @@ class GameRecorder {
         if (!confirm("Sync this device? Your tactics, games and maps from both will show here and stay in step.")) return false;
         let data;
         try {
-            const r = await fetch(REMOTE_GAMES + "games?guest=" + id, {cache: "no-store"});
+            const r = await fetch(REMOTE_GAMES + "games?guest=" + id + "&seats=4", {cache: "no-store"});
             if (!r.ok) throw new Error(r.status);
             data = await r.json();
         } catch (e) {
@@ -184,10 +184,11 @@ class GameRecorder {
             const was = GameRecorder.guest();
             localStorage.setItem("quoridorGuest", id);  // first, so the merged maps publish under the shared id
             localStorage.removeItem("quoridorMapsPublished");
+            localStorage.removeItem("quoridorMapsPublishedFour");
             GameRecorder.setLinked();
             // This device's own public maps come down, or each would be listed twice.
             if (GameRecorder.sharing() && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
-                await fetch(REMOTE_GAMES + "maps", {method: "POST", headers: {"Content-Type": "application/json"},
+                await fetch(REMOTE_GAMES + "maps?seats=4", {method: "POST",  // seats=4: four-seat ones come down too headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({guest: was, maps: []})}).catch(() => {});
             }
             GameRecorder.mergeRecords(data.games);
@@ -216,6 +217,15 @@ class GameRecorder {
         stored.attempts = QTactics.mergeAttempts(stored.attempts, attempts);
         localStorage.setItem(QTactics.STORAGE_KEY, JSON.stringify(stored));
         GameRecorder.view()?.tactics?.refresh();
+    }
+
+    static mapStore(four = false) {
+        const stored = JSON.parse(localStorage.getItem(four ? "quoridorMapsFour" : "quoridorMaps") || "{}");
+        return {...stored, saved: Array.isArray(stored?.saved) ? stored.saved : []};
+    }
+
+    static writeMapStore(four, stored) {
+        localStorage.setItem(four ? "quoridorMapsFour" : "quoridorMaps", JSON.stringify(stored));
     }
 
     // "Send my games" in About: on unless the player turned it off.
@@ -268,13 +278,14 @@ class GameRecorder {
         this.save();
     }
 
-    move(by, move, stats, winnerIndex, humanIndex, margin) {
+    move(by, move, stats, winnerIndex, humanIndex, margin, draw = false) {
         if (!this.rec) return;
         const m = {by, move};
         if (stats) m.stats = stats;
         this.rec.moves.push(m);
         this.rec.trash = [];
-        if (winnerIndex !== null && winnerIndex !== undefined) {
+        if (draw) this.rec.result = "draw";
+        else if (winnerIndex !== null && winnerIndex !== undefined) {
             this.rec.result = GameRecorder.isLocal(this.rec) ? "player" + (winnerIndex + 1)
                 : winnerIndex === humanIndex ? "human" : "bot";
             this.rec.margin = margin;  // steps the loser still needed when the game ended
@@ -285,7 +296,9 @@ class GameRecorder {
     static isLocal(record) { return !!record.type?.startsWith("local-"); }
 
     static requiresLabs(record) {
-        return !!record.online || record.level === "perfect" || record.type === "local-two";
+        const seats = record.fourBots?.seats;
+        return !!record.online || record.level === "perfect" || record.type === "local-two" || record.map?.map?.players === 4
+            || Array.isArray(seats) && seats.length !== 2;
     }
 
     static canOpen(record, labs) { return labs || !GameRecorder.requiresLabs(record); }
@@ -436,18 +449,22 @@ class GameRecorder {
 
     // A backup copy of the saved maps, stored like a game under a fixed id so the newest copy wins
     // (his ask, 2026-12-03: "make sure my maps don't get deleted"). harness/pull-games.js writes it to games/maps/.
+    // Four-seat maps go in their own record ("maps-backup-four-<device>", field mapsFour), so older versions of the
+    // app, which only read the maps field, never see a map they can't open. The server also hides that record from them.
     backupMaps() {
         if (!this.upload || (this.base !== "api/" && !GameRecorder.sharing())) return;
-        let maps, gone;
+        let two, four, gone;
         try {
-            maps = JSON.parse(localStorage.getItem("quoridorMaps") || "{}").saved || [];
+            two = GameRecorder.mapStore().saved.filter(item => item?.map?.players !== 4);
+            four = GameRecorder.mapStore(true).saved.filter(item => item?.map?.players === 4);
             gone = JSON.parse(localStorage.getItem("quoridorMapsGone") || "[]");
         } catch (e) { return; }
-        if (!maps.length && !gone.length) return;
         // One record per device, so linked devices don't overwrite each other's.
-        const body = JSON.stringify({id: "maps-backup-" + GameRecorder.device(), kind: "maps", seq: Date.now(), app: APP_VERSION,
-            moves: [], guest: GameRecorder.guest(), player: GameRecorder.player() || undefined, maps, gone});
-        fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"}, body}).catch(() => {});
+        const post = (id, fields) => fetch(this.base + "games", {method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({id, kind: "maps", seq: Date.now(), app: APP_VERSION, moves: [], guest: GameRecorder.guest(),
+                player: GameRecorder.player() || undefined, ...fields})}).catch(() => {});
+        if (two.length || gone.length) post("maps-backup-" + GameRecorder.device(), {maps: two, gone});
+        if (four.length) post("maps-backup-four-" + GameRecorder.device(), {mapsFour: four});
     }
 
     // A backup copy of tactics attempts, stored through POST /api/games (like maps-backup) so no server change is needed.

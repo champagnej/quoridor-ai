@@ -147,12 +147,13 @@ test("the fence that finishes his tunnel costs more than it gains", () => {
 });
 
 test("8 steps behind is not a win just because his route can still be cut", () => {
-    // His 13x13 "Control the center" game, 100 fences each. By ply 6 the bot's route was 14 steps and his was 6,
+    // His 13x13 "Control the center" game, unlimited fences. By ply 6 the bot's route was 14 steps and his was 6,
     // and the shipped Expert read 92%.
     const record = require("../harness/map-set/positions/2026-12-04T22-51-59-820Z-omn2--b4ed7ad4.json");
     const {replay} = require("../src/js/analysis.js");
     const state = Any.State.fromOriginal(replay(record, Game)[6]);
-    assert.deepEqual([state.dist(0), state.dist(1), ...state.wallsLeft], [14, 6, 97, 97]);
+    assert.deepEqual([state.dist(0), state.dist(1)], [14, 6]);
+    assert.deepEqual([...state.wallsLeft], [12 * 12 - 3, 12 * 12 - 3]);
     assert.ok(new Bot({rolloutPlies: 0}).evaluate(state, false, 0) < 0.2);
 });
 

@@ -16,7 +16,8 @@ function setup() {
         location: {search: ""}, URLSearchParams, TextEncoder, TextDecoder, atob, btoa
     });
     context.self = context;
-    for (const file of ["game.js", "game-four.js", "ai.js", "maps.js", "recorder.js", "analysis.js", "controller.js", "pages.js"]) {
+    for (const file of ["game.js", "game-four.js", "ai.js", "maps.js", "recorder.js", "analysis.js",
+        "analysis-board.js", "controller.js", "pages.js"]) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js", file), "utf8"), context);
     }
     const {GameRecorder, Controller, QAnalysis, QMaps, labsOn} =
@@ -112,6 +113,25 @@ test("Labs follows the query and keeps its setting on subsequent loads", () => {
     assert.equal(storage.has("quoridorLabs"), false);
 });
 
+test("four-seat maps back up in their own record, apart from the maps older versions read", () => {
+    const {context, GameRecorder, QMaps, storage} = setup();
+    const two = {id: "two", map: plain(QMaps.clean({name: "Two"}))};
+    const four = {id: "four", map: plain(QMaps.clean({name: "Four", players: 4})), private: true};
+    storage.set("quoridorMaps", JSON.stringify({saved: [two]}));
+    storage.set("quoridorMapsFour", JSON.stringify({saved: [four]}));
+    storage.set("quoridorMapsGone", JSON.stringify(["old"]));
+    storage.set("quoridorDevice", "dev12345");
+    const sent = [];
+    context.fetch = (_, {body}) => { sent.push(JSON.parse(body)); return Promise.resolve({ok: true}); };
+    storage.set("quoridorGuest", "b".repeat(20));
+    const recorder = Object.assign(Object.create(GameRecorder.prototype), {upload: true, base: "api/"});
+    recorder.backupMaps();
+    assert.deepEqual(sent.map(({id, maps, mapsFour, gone}) => ({id, maps, mapsFour, gone})), [
+        {id: "maps-backup-dev12345", maps: [two], mapsFour: undefined, gone: ["old"]},
+        {id: "maps-backup-four-dev12345", maps: undefined, mapsFour: [four], gone: undefined}
+    ]);
+});
+
 test("the four-player bot worker hands off to its partner, saves settings, and survives undo and resume", async () => {
     const {controller, QAnalysis} = setup();
     controller.view.labs = true;
@@ -151,4 +171,55 @@ test("the four-player bot worker hands off to its partner, saves settings, and s
     record.moves.push(pass);
     const withPass = await QAnalysis.unpackGame(await QAnalysis.packGame(record));
     assert.deepEqual(plain(withPass.moves.at(-1)), pass);
+});
+
+test("a saved custom map sets the player count and survives a game link and Continue", async () => {
+    const {controller, GameRecorder, QAnalysis, QMaps} = setup();
+    const map = QMaps.clean({name: "Short crossing", players: 4, size: 5, width: 7,
+        bottom: [4, 1], left: [2, 0], right: [2, 6], goals: {bottom: [[3, 1]]},
+        barriers: [[1, 1]], fences: [["v", 0, 3]], walls: {bottom: 0, left: 1, top: 2, right: 3}});
+    controller.startNewGame(true, null, null, map);
+    assert.equal(controller.game.type, "local-four");
+    assert.equal(controller.game.board.pawns.length, 4);
+    controller.doMove(step(3, 1));
+    const record = controller.recorder.rec;
+    assert.equal(record.result, "player1");
+    assert.equal(GameRecorder.canOpen(record, false), false);
+    assert.equal(GameRecorder.canOpen(record, true), true);
+    const unwrapped = await QAnalysis.unpackGame(await QAnalysis.packGame(record));
+    assert.deepEqual(plain(unwrapped.map.map), plain(map));
+    assert.equal(QAnalysis.boardLabel(unwrapped).fences, "0 / 1 / 2 / 3 fences");
+    controller.resumeGame(unwrapped);
+    assert.equal(controller.game.width, 7);
+    assert.equal(controller.game.winner.index, 0);
+    assert.equal(controller.game.board.walls.vertical[0][3], true);
+});
+
+test("a complete round of forced passes saves a draw and stops taking turns", () => {
+    const {controller, QAnalysis, QMaps, context} = setup();
+    const map = QMaps.clean({players: 4, size: 5, bottom: [2, 2], left: [2, 1], top: [1, 1], right: [1, 2],
+        walls: {bottom: 0, left: 0, top: 0, right: 0},
+        goals: {bottom: [[1, 1]], left: [[1, 2]], top: [[2, 2]], right: [[2, 1]]},
+        barriers: [[0, 1], [0, 2], [1, 0], [1, 3], [2, 0], [2, 3], [3, 1], [3, 2]]});
+    controller.startNewGame(true, null, null, map);
+    assert.equal(controller.game.turn, 4);
+    assert.equal(controller.game.draw, true);
+    assert.equal(controller.recorder.rec.result, "draw");
+    assert.equal(controller.game.doMove([null, null, null]), false);
+    assert.equal(QAnalysis.replay(controller.recorder.rec).at(-1).draw, true);
+
+    const createElement = tag => ({
+        tag, children: [],
+        append(...children) { this.children.push(...children); },
+        appendChild(child) { this.append(child); },
+        replaceChildren() { this.children = []; },
+        setAttribute() {},
+        getAttribute() { return ""; }
+    });
+    const list = createElement("div");
+    context.document = {getElementById: () => list, createElement};
+    vm.runInContext('Object.assign(Object.create(AnalysisBoard.prototype), {view: {labs: true}}).showSavedGames()', context);
+    assert.equal(list.children.length, 1);
+    assert.equal(list.children[0].tag, "button", "a draw has no Continue button");
+    assert.match(list.children[0].children[0].textContent, /Draw$/);
 });

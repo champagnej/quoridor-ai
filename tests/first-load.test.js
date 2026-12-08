@@ -1039,3 +1039,414 @@ test("Space walks a tactic's line and plays a sure reply on a side line, in Tact
         server.close();
     }
 });
+
+test("four-seat maps migrate with Labs off and the seat picker only shows on a Labs four-seat map",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await load(b, base + "?labs=1");
+        const legacy = await b.evaluate(`(() => {
+            GameRecorder.setSharing(false);
+            const two = {id: "two", map: QMaps.clean({name: "Two"})};
+            const four = {id: "four", private: true, map: QMaps.clean({name: "Four", players: 4,
+                left: [3, 0], right: [5, 8], goals: {left: [[6, 8]], right: [[2, 0]]},
+                walls: {left: 7, right: 2}})};
+            const stored = {saved: [two, four]};
+            localStorage.setItem("quoridorMaps", JSON.stringify(stored));
+            return stored;
+        })()`);
+        await load(b, base + "?labs=0");
+        assert.deepEqual(await b.evaluate('JSON.parse(localStorage.getItem("quoridorMaps")).saved'), [legacy.saved[0]]);
+        assert.deepEqual(await b.evaluate('JSON.parse(localStorage.getItem("quoridorMapsFour")).saved'), [legacy.saved[1]]);
+        const pickerDisplay = 'getComputedStyle(document.getElementById("map_tool_seat")).display';
+        await b.evaluate("controller.view.mapEditor.edit()");
+        assert.equal(await b.evaluate(pickerDisplay), "none");
+        assert.equal(await b.evaluate("controller.view.mapEditor.publicMapsUrl().endsWith('/maps')"), true);
+
+        // An archived client rewrites the storage key it knows. The four-seat map is still available after reloading.
+        await b.evaluate(`(() => {
+            const key = "quoridorMaps", stored = JSON.parse(localStorage.getItem(key));
+            stored.saved[0].map.name = "Edited by an archived client";
+            localStorage.setItem(key, JSON.stringify(stored));
+        })()`);
+        await load(b, base + "?labs=1");
+        assert.equal(await b.evaluate("controller.view.mapEditor.publicMapsUrl().endsWith('/maps?seats=4')"), true);
+        assert.deepEqual(await b.evaluate('controller.view.mapEditor.saved.find(m => m.id === "four")'), legacy.saved[1]);
+        await b.evaluate(`(() => {
+            const ed = controller.view.mapEditor;
+            ed.edit("four", ed.saved.find(m => m.id === "four").map);
+        })()`);
+        assert.equal(await b.evaluate(pickerDisplay), "grid");
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
+
+test("Labs four-seat maps open from the editor, run the bot worker, and fit their controls",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/index.html`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        const viewport = async (width, height) => {
+            const mobile = width < 600;
+            await b.send("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile});
+            await b.send("Emulation.setTouchEmulationEnabled", {enabled: mobile});
+            await b.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+        };
+        const capture = async name => {
+            if (!process.env.QUORIDOR_FOURMAP_SCREENS) return;
+            const dir = path.join(__dirname, "../docs/screens/fourmap");
+            fs.mkdirSync(dir, {recursive: true});
+            const {data} = await b.send("Page.captureScreenshot", {format: "png"});
+            fs.writeFileSync(path.join(dir, name + ".png"), Buffer.from(data, "base64"));
+        };
+        const fit = async (selectors, width, height) => {
+            const bounds = await b.evaluate(`[...document.querySelectorAll(${JSON.stringify(selectors)})]
+                .map(el => ({...el.getBoundingClientRect().toJSON(), id: el.id || el.className}))`);
+            assert.ok(bounds.length > 0);
+            for (const rect of bounds) {
+                assert.ok(rect.width > 0 && rect.left >= 0 && rect.right <= width && rect.bottom <= height,
+                    `${rect.id} does not fit ${width} by ${height}: ${JSON.stringify(rect)}`);
+            }
+        };
+        await viewport(393, 700);
+        await load(b, base + "?labs=1");
+        await b.evaluate(`GameRecorder.setSharing(false);
+            document.getElementById("welcome_close").click();
+            document.querySelector('[data-go="maps"]').click();
+            document.getElementById("map_list_new").click();
+            document.getElementById("map_settings_button").click();
+            controller.view.mapEditor.playerCount.buttons[1].click();
+            document.getElementById("map_sheet_done").click();`);
+        assert.equal(await b.evaluate('document.querySelectorAll("#map_editor_board .pawn").length'), 4);
+        assert.equal(await b.evaluate('document.getElementById("map_check").textContent'), "Ready to play");
+        await b.evaluate(`(() => {
+            const editor = controller.view.mapEditor;
+            editor.name.value = "Crossing";
+            editor.stepSize("height", -1);
+            editor.stepSize("width", 1);
+            for (const [tool, row, col] of [["barriers", 6, 8], ["barriers", 8, 10], ["barriers", 10, 8],
+                ["fence", 9, 4], ["fence", 4, 13]]) {
+                editor.selectTool(tool);
+                editor.stroke = {last: null};
+                editor.editBoard({slot: editor.board.rows[row].cells[col]});
+            }
+            editor.stroke = null;
+            editor.seatPicker.buttons[1].click();
+            editor.stroke = {last: null};
+            editor.editBoard({slot: editor.board.rows[8].cells[2]});
+            editor.stroke = null;
+            document.getElementById("map_save").click();
+            document.querySelector('button[aria-label="Play Crossing"]').click();
+        })()`);
+        assert.equal(await b.evaluate("controller.view.setupType"), "local-four");
+        assert.deepEqual(await b.evaluate('[...document.querySelectorAll("#map_slider button:not([hidden])")].map(el => el.textContent)'),
+            ["Standard", "Center", "Escape"]);
+        assert.equal(await b.evaluate('document.getElementById("ng_hill_setting").hidden'), true);
+        assert.equal(await b.evaluate('document.getElementById("ng_seat_goal")'), null);
+        assert.equal(await b.evaluate('getComputedStyle(document.getElementById("set_head")).display'), "none");
+        assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".ng_seat")].map(el => el.querySelector("span").textContent)'),
+            ["White", "Green", "Black", "Blue"]);
+        assert.equal(await b.evaluate("controller.view.fourMap.left[1]"), 1);
+        assert.ok(await b.evaluate('document.getElementById("ng_four_bots").hidden'));
+        await b.evaluate(`controller.view.seatTracks[1].buttons[0].click();`);
+        assert.deepEqual(await b.evaluate("controller.view.fourSeatBots()"), [3]);
+        await b.evaluate(`controller.view.seatTracks[1].buttons[1].click();`);
+        // Built-in 4-player modes: Standard, Center, Escape with Size and Fences rows (Custom stays 2-player).
+        await b.evaluate(`controller.view.mapEditor.slider.pick(0)`);
+        assert.equal(await b.evaluate("controller.view.fourMap"), null);
+        assert.deepEqual(await b.evaluate('[document.getElementById("ng_size_w").value, document.getElementById("ng_size_h").value, document.getElementById("ng_fences_w").value]'),
+            ["9", "9", "5"]);
+        await b.evaluate(`controller.view.mapEditor.setSize("w", 13)`);
+        assert.deepEqual(await b.evaluate('[document.getElementById("ng_size_w").value, document.getElementById("ng_fences_w").value]'), ["13", "8"]);
+        await b.evaluate(`controller.view.mapEditor.setSize("w", 9)`);
+        assert.equal(await b.evaluate('document.getElementById("ng_fences_w").value'), "5");
+        await fit("#board_table, #play_local, #ng_seat_list, #map_slider", 393, 624);
+
+        await b.evaluate(`controller.view.mapEditor.slider.pick(1)`);
+        assert.equal(await b.evaluate('document.getElementById("board_table").rows[8].cells[8].dataset.fourGoals'), "0123");
+        await fit("#board_table, #play_local, #ng_seat_list, #map_slider", 393, 624);
+
+        await b.evaluate(`controller.view.mapEditor.slider.pick(2)`);
+        assert.deepEqual(await b.evaluate('[document.getElementById("ng_size_w").value, document.getElementById("ng_size_h").value, document.getElementById("ng_fences_w").value]'),
+            ["12", "12", "7"]);
+        assert.equal(await b.evaluate('document.getElementById("board_table").rows[0].cells[0].dataset.fourGoals'), "0123");
+        await fit("#board_table, #play_local, #ng_seat_list, #map_slider", 393, 624);
+        await b.evaluate(`document.getElementById("play_local").click()`);
+        assert.deepEqual(await b.evaluate('[controller.game.size, controller.game.width, controller.game.board.pawns.map(p => [p.position.row, p.position.col])]'),
+            [12, 12, [[6, 6], [6, 5], [5, 5], [5, 6]]]);
+        await b.evaluate(`controller.doMove([[7, 6], null, null])`);
+        for (let i = 0; i < 50 && await b.evaluate("controller.game.turn < 2"); i++) await sleep(100);
+        assert.equal(await b.evaluate("controller.game.turn"), 2);
+        await b.evaluate(`controller.abort()`);
+
+        // Switching back to 2-player restores Custom and 2-player fences.
+        await b.evaluate(`controller.view.selectGameType("bot")`);
+        assert.deepEqual(await b.evaluate('[...document.querySelectorAll("#map_slider button:not([hidden])")].map(el => el.textContent)'),
+            ["Standard", "Center", "Escape", "Custom"]);
+        assert.deepEqual(await b.evaluate('[document.getElementById("ng_fences_w").value, document.getElementById("ng_fences_b").value]'), ["10", "10"]);
+
+        // Re-open custom Crossing map from Maps page and verify fit + play.
+        await b.evaluate(`document.querySelector('[data-go="maps"]').click();
+            document.querySelector('button[aria-label="Play Crossing"]').click();`);
+        await fit("#board_table, #play_local, #ng_seat_list, #map_slider", 393, 624);
+        await viewport(393, 852);
+        await capture("setup-phone");
+        await viewport(1440, 900);
+        await fit("#board_table, #play_local, #ng_seat_list, #map_slider", 1440, 900);
+        await capture("setup-desktop");
+        await viewport(393, 700);
+        await b.evaluate(`document.getElementById("play_local").click();`);
+        const turnRow = '[...document.querySelectorAll(".four_seat_list .player_row.top .player_name")].map(el => el.textContent)';
+        assert.deepEqual(await b.evaluate(turnRow), ["White", "Bot", "Black", "Bot"]);
+        assert.deepEqual(await b.evaluate("[controller.game.size, controller.game.width, controller.game.mapFences.length]"), [8, 10, 2]);
+        assert.ok(await b.evaluate('!document.getElementById("four_odds").hidden'));
+        const percent = id => b.evaluate(`Number(document.getElementById("${id}").textContent.match(/\\d+/)[0])`);
+        assert.equal(await percent("players_chance") + await percent("win_chance"), 100);
+
+        await b.evaluate("controller.doMove([[6, 5], null, null])");
+        for (let i = 0; i < 50 && await b.evaluate("controller.game.turn < 2"); i++) await sleep(100);
+        assert.equal(await b.evaluate("controller.game.turn"), 2);
+        assert.ok(await b.evaluate("controller.recorder.rec.moves[1].stats.teamChance >= 0"));
+        await fit(".player_row.top, #board_table, #four_odds, .controls", 393, 624);
+        await viewport(393, 852);
+        await capture("game-phone");
+        await viewport(1440, 900);
+        await fit(".player_row.top, #board_table, #four_odds, .main_row", 1440, 900);
+        await capture("game-desktop");
+        assert.equal(await b.evaluate("window.pageError ?? null"), null);
+
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate("controller.game"), null);
+        await b.evaluate(`document.querySelector('[data-go="maps"]').click();`);
+        assert.equal(await b.evaluate('!!document.querySelector(\'button[aria-label="Play Crossing"]\')'), false);
+        assert.ok(await b.evaluate("controller.view.mapEditor.saved.some(item => item.map.players === 4)"));
+        await load(b, base + "?labs=1");
+        assert.equal(await b.evaluate("controller.game.turn"), 2);
+        assert.ok(await b.evaluate("!GameRecorder.sharing()"));
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});
+
+test("Labs four-player goal squares tint, split across 2/3/4 seats, and stay readable on every theme",
+    {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/index.html`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        const viewport = async (width, height) => {
+            const mobile = width < 600;
+            await b.send("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile});
+            await b.send("Emulation.setTouchEmulationEnabled", {enabled: mobile});
+            await b.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+        };
+        const capture = async name => {
+            if (!process.env.QUORIDOR_FOUR_GOALS_SCREENS) return;
+            const dir = path.join(__dirname, "../docs/screens/four-goals");
+            fs.mkdirSync(dir, {recursive: true});
+            const {data} = await b.send("Page.captureScreenshot", {format: "png"});
+            fs.writeFileSync(path.join(dir, name + ".png"), Buffer.from(data, "base64"));
+        };
+
+        await viewport(1280, 800);
+        await load(b, base + "?labs=1");
+        await b.evaluate(`GameRecorder.setSharing(false); document.getElementById("welcome_close").click();`);
+
+        // Verify all 5 presets plus Stone board using Customize's exact readability math on Chrome-resolved colors.
+        const themeCheck = await b.evaluate(`(() => {
+            const toHex = cssColor => {
+                const canvas = document.createElement("canvas");
+                canvas.width = canvas.height = 1;
+                const ctx = canvas.getContext("2d");
+                ctx.fillStyle = cssColor;
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+                return "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");
+            };
+            const probe = document.createElement("span");
+            probe.style.display = "none";
+            document.body.appendChild(probe);
+            const read = prop => {
+                probe.style.backgroundColor = "var(--" + prop + ")";
+                return toHex(getComputedStyle(probe).backgroundColor);
+            };
+            const looks = [
+                ...Customize.PRESETS.map(p => ({name: p.name, look: p.look})),
+                {name: "Stone dark", look: {theme: "dark", pieceStyle: "raised", board: "stone", pieces: "ivory", goals: "honey", fences: "amber", accent: "amber"}},
+                {name: "Stone light", look: {theme: "light", pieceStyle: "outlined", board: "stone", pieces: "ink", goals: "cream", fences: "terracotta", accent: "ink"}},
+            ];
+            const failures = [];
+            const root = document.documentElement;
+            for (const {name, look} of looks) {
+                for (const k of Customize.LOOK_KEYS) root.dataset[k] = look[k];
+                const cell = read("cell"), pl = read("pawn-light"), pd = read("pawn-dark");
+                const ring = read("pawn-ring"), outlined = look.pieceStyle === "outlined";
+                const goals = [0, 1, 2, 3].map(i => read("four-goal-" + i));
+                goals.forEach((g, i) => {
+                    const d = Customize.distance(g, cell);
+                    if (d < 40) failures.push(name + " g" + i + " dist=" + d.toFixed(1));
+                    const cL = outlined ? Customize.contrast(ring, g) : Customize.contrast(pl, g);
+                    if (cL < (outlined ? 3 : 1.2)) failures.push(name + " g" + i + " light=" + cL.toFixed(2));
+                    const cD = Customize.contrast(pd, g);
+                    if (cD < 2) failures.push(name + " g" + i + " dark=" + cD.toFixed(2));
+                });
+                for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+                    const d = Customize.distance(goals[i], goals[j]);
+                    if (d < 45) failures.push(name + " pair " + i + j + "=" + d.toFixed(1));
+                }
+            }
+            probe.remove();
+            return failures;
+        })()`);
+        assert.deepEqual(themeCheck, [], "all themes pass 4-player goal readability: " + themeCheck.join(", "));
+
+        // Standard 4-player game on Card table (Felt): solid edges, mitered diagonal corners, win % visible.
+        await b.evaluate(`(() => {
+            const c = controller.view.customize;
+            c.applyPreset(Customize.PRESETS.find(p => p.key === "cardtable"));
+            controller.view.selectGameType("local-four");
+            controller.view.mapEditor.slider.pick(0);
+            document.getElementById("play_local").click();
+        })()`);
+        const std = await b.evaluate(`(() => {
+            const t = document.getElementById("board_table");
+            const info = (r, c) => {
+                const td = t.rows[r * 2].cells[c * 2], s = getComputedStyle(td);
+                return {code: td.dataset.fourGoals || "", bg: s.backgroundColor, img: s.backgroundImage, shadow: s.boxShadow};
+            };
+            return {
+                fourGoals: t.classList.contains("four_goals"),
+                plain: info(4, 4), top: info(0, 4), right: info(4, 8), bottom: info(8, 4), left: info(4, 0),
+                tl: info(0, 0), tr: info(0, 8), br: info(8, 8), bl: info(8, 0),
+                odds: document.getElementById("win_chance").textContent,
+                oddsHidden: document.getElementById("four_odds").hidden,
+            };
+        })()`);
+        assert.equal(std.fourGoals, true);
+        assert.equal(std.oddsHidden, false);
+        assert.match(std.odds, /^Bots \d+%$/);
+        for (const [k, cell] of [["0", std.top], ["1", std.right], ["2", std.bottom], ["3", std.left]]) {
+            assert.equal(cell.code, k);
+            assert.notEqual(cell.bg, std.plain.bg);
+            assert.equal(cell.img, "none");
+            assert.equal(cell.shadow, "none");
+        }
+        for (const [k, cell] of [["03", std.tl], ["01", std.tr], ["12", std.br], ["23", std.bl]]) {
+            assert.equal(cell.code, k);
+            assert.match(cell.img, /^linear-gradient\(/);
+        }
+        await capture("standard-felt-desktop");
+        await viewport(393, 700);
+        await capture("standard-felt-phone");
+
+        // Center (King of the Hill) on Walnut: 4-wedge conic gradient at center, win % visible.
+        await viewport(1280, 800);
+        await b.evaluate(`(() => {
+            const c = controller.view.customize;
+            c.applyPreset(Customize.PRESETS.find(p => p.key === "walnut"));
+            controller.view.showNewGameBox();
+            controller.view.selectGameType("local-four");
+            controller.view.mapEditor.slider.pick(1);
+            document.getElementById("play_local").click();
+        })()`);
+        const hill = await b.evaluate(`(() => {
+            const td = document.getElementById("board_table").rows[8].cells[8], s = getComputedStyle(td);
+            return {code: td.dataset.fourGoals, img: s.backgroundImage, outline: s.outlineStyle,
+                odds: document.getElementById("win_chance").textContent, oddsHidden: document.getElementById("four_odds").hidden};
+        })()`);
+        assert.equal(hill.code, "0123");
+        assert.match(hill.img, /^conic-gradient\(/);
+        assert.equal(hill.outline, "none");
+        assert.equal(hill.oddsHidden, false);
+        assert.match(hill.odds, /^Bots \d+%$/);
+        await capture("hill-walnut-desktop");
+        await viewport(393, 700);
+        await capture("hill-walnut-phone");
+
+        // Custom 4-player map with 1-, 2-, 3-, and 4-seat overlaps in editor preview and live game (Paper theme).
+        await viewport(1280, 800);
+        const editorCheck = await b.evaluate(`(() => {
+            const c = controller.view.customize;
+            c.applyPreset(Customize.PRESETS.find(p => p.key === "paper"));
+            const map = QMaps.clean({
+                name: "Shared goals", players: 4, size: 7,
+                bottom: [6, 3], left: [3, 0], top: [0, 3], right: [3, 6],
+                goals: {
+                    bottom: [[0, 3], [0, 0], [2, 3], [3, 3]],
+                    left: [[3, 6], [2, 3], [3, 3]],
+                    top: [[6, 3], [2, 3], [3, 3]],
+                    right: [[3, 0], [0, 0], [3, 3]],
+                },
+            });
+            const ed = controller.view.mapEditor;
+            ed.edit(null, map);
+            const info = (r, c) => {
+                const td = ed.board.rows[r * 2].cells[c * 2], s = getComputedStyle(td);
+                return {code: td.dataset.fourGoals, img: s.backgroundImage};
+            };
+            const thumb = MapEditor.thumbnail(map, 56);
+            const visibleTools = [...document.querySelectorAll("#map_tools button")]
+                .filter(btn => getComputedStyle(btn).display !== "none").map(btn => btn.dataset.tool);
+            const hiddenToolsNone = [...document.querySelectorAll("#map_tools button[hidden]")]
+                .every(btn => getComputedStyle(btn).display === "none");
+            return {
+                fourGoals: ed.board.classList.contains("four_goals"),
+                one: info(0, 3), two: info(0, 0), three: info(2, 3), four: info(3, 3),
+                thumbOk: thumb.width > 0 && thumb.height > 0,
+                visibleTools, hiddenToolsNone,
+            };
+        })()`);
+        assert.equal(editorCheck.fourGoals, true);
+        assert.equal(editorCheck.thumbOk, true);
+        assert.equal(editorCheck.hiddenToolsNone, true);
+        assert.deepEqual(editorCheck.visibleTools, ["fence", "barriers", "seat-start", "seat-goals", "erase"]);
+        assert.equal(editorCheck.one.code, "0");
+        assert.equal(editorCheck.one.img, "none");
+        assert.equal(editorCheck.two.code, "03");
+        assert.match(editorCheck.two.img, /^linear-gradient\(/);
+        assert.equal(editorCheck.three.code, "012");
+        assert.match(editorCheck.three.img, /^conic-gradient\(/);
+        assert.equal(editorCheck.four.code, "0123");
+        assert.match(editorCheck.four.img, /^conic-gradient\(/);
+        await capture("editor-paper-desktop");
+        await viewport(393, 700);
+        await capture("editor-paper-phone");
+
+        // Outside Labs (?labs=0), 4-player mode keeps the public edge marks and Hill outline.
+        await load(b, base + "?labs=0");
+        await b.evaluate(`GameRecorder.setSharing(false);
+            controller.view.selectGameType("local-four");
+            document.getElementById("ng_hill").checked = true;
+            document.getElementById("ng_hill").dispatchEvent(new Event("change"));
+            document.getElementById("play_local").click();`);
+        const pub = await b.evaluate(`(() => {
+            const t = document.getElementById("board_table"), td = t.rows[8].cells[8];
+            return {fourGoals: t.classList.contains("four_goals"), code: td.dataset.fourGoals || "",
+                center: td.classList.contains("goal_center")};
+        })()`);
+        assert.equal(pub.fourGoals, false);
+        assert.equal(pub.code, "");
+        assert.equal(pub.center, true);
+    } finally {
+        if (b) await b.close();
+        server.close();
+    }
+});

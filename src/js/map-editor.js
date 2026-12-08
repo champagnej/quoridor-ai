@@ -9,6 +9,7 @@ class SlideTrack {
         this.onPick = onPick;
         this.onShow = onShow;  // called with the choice under a drag, before it is let go
         this.at = 0;
+        this.count = labels.length;
         this.blocked = new Set();
         el.classList.add("slide_track");
         el.setAttribute("role", "radiogroup");
@@ -28,7 +29,7 @@ class SlideTrack {
                 const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
                 if (!step) return;
                 e.preventDefault();
-                for (let j = this.at + step; j >= 0 && j < labels.length; j += step) {
+                for (let j = this.at + step; j >= 0 && j < this.count; j += step) {
                     if (!this.blocked.has(j)) { this.pick(j); this.buttons[j].focus(); break; }
                 }
             };
@@ -36,7 +37,7 @@ class SlideTrack {
             return b;
         });
         el.onpointerdown = e => {
-            if (e.button !== 0 || this.blocked.size >= labels.length - 1) return;
+            if (e.button !== 0 || this.blocked.size >= this.count - 1) return;
             this.drag = {from: this.at};
             this.show(this.indexAt(e));
             try { el.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ }
@@ -64,10 +65,16 @@ class SlideTrack {
         };
     }
 
+    setCount(count) {
+        this.count = count;
+        this.el.style.setProperty("--n", count);
+        this.buttons.forEach((b, j) => { b.hidden = j >= count; });
+    }
+
     // The nearest choice under the pointer that isn't blocked. While dragging, the choice held now keeps a little past
     // its own edges, so a pointer resting on the line between two does not flip back and forth.
     indexAt(e, dragging = false) {
-        const box = this.el.getBoundingClientRect(), n = this.buttons.length;
+        const box = this.el.getBoundingClientRect(), n = this.count;
         const x = (e.clientX - box.left) / box.width * n;
         if (dragging && Math.abs(x - this.shown - 0.5) < 0.7) return this.shown;
         const want = Math.max(0, Math.min(n - 1, Math.floor(x)));
@@ -122,23 +129,28 @@ class MapEditor {
         // etc.. and then you can change the width/height of each"). Each mode keeps its own size; nothing is saved
         // as a map. Standard at 9x9 is the classic board on the classic engine.
         this.modes = {standard: {w: 9, h: 9}, center: {w: 9, h: 9}, escape: {w: 18, h: 18}};
+        this.fourMode = "standard";
+        this.fourModes = {standard: {w: 9, h: 9}, center: {w: 9, h: 9}, escape: {w: 12, h: 12}};
         try {
-            const stored = JSON.parse(localStorage.getItem("quoridorMaps") || "{}");
-            if (Array.isArray(stored.saved)) {
-                for (const item of stored.saved) {
-                    let ok = false;
-                    try { ok = !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
-                    if (ok) this.saved.push(MapEditor.entry(item));
-                    else this.unreadable.push(item);
-                }
+            const stored = GameRecorder.mapStore(), four = GameRecorder.mapStore(true);
+            const items = new Map([...stored.saved, ...four.saved].map(item => [item?.id, item]));
+            for (const item of items.values()) {
+                let ok = false;
+                try { ok = !QMaps.problem(item.map); } catch (e) { /* unreadable */ }
+                if (ok) this.saved.push(MapEditor.entry(item));
+                else this.unreadable.push(item);
             }
             this.choice = stored.choice || null;
-            if (stored.publicPick && !QMaps.problem(stored.publicPick)) this.publicPick = QMaps.clean(stored.publicPick);
-            for (const key of Object.keys(this.modes)) {
-                const size = stored.modes?.[key];
-                const sizes = MapEditor.MODES.find(m => m.key === key).sizes;
-                if (sizes.includes(size?.w) && sizes.includes(size?.h))
-                    this.modes[key] = {w: size.w, h: size.h, split: !!size.split || size.w !== size.h};
+            const publicPick = stored.publicPick ?? four.publicPick;
+            if (publicPick && !QMaps.problem(publicPick)) this.publicPick = QMaps.clean(publicPick);
+            if (MapEditor.MODES.some(m => m.key === stored.fourMode)) this.fourMode = stored.fourMode;
+            for (const [target, source] of [[this.modes, stored.modes], [this.fourModes, stored.fourModes]]) {
+                for (const key of Object.keys(target)) {
+                    const size = source?.[key];
+                    const sizes = MapEditor.MODES.find(m => m.key === key).sizes;
+                    if (sizes.includes(size?.w) && sizes.includes(size?.h))
+                        target[key] = {w: size.w, h: size.h, split: !!size.split || size.w !== size.h};
+                }
             }
         } catch (e) { /* storage blocked */ }
 
@@ -148,6 +160,21 @@ class MapEditor {
         this.check = document.getElementById("map_check");
         this.tools = Array.from(document.querySelectorAll("#map_tools button"));
         this.saveButton = document.getElementById("map_save");
+        this.playerCount = new SlideTrack(document.getElementById("map_players"), ["2", "4"], i => {
+            const players = i ? 4 : 2;
+            if ((this.draft.players ?? 2) === players) return;
+            this.remember();
+            this.draft = QMaps.withPlayers(this.draft, players);
+            this.selectTool("fence");
+            this.renderDraft();
+        });
+        document.getElementById("map_players_row").hidden = !view.labs;
+        this.seatPicker = new SlideTrack(document.getElementById("map_tool_seat"),
+            FourPlayerGame.sides.map((_, i) => View.pawnName("local-four", i)),
+            i => {
+                document.getElementById("map_tools").dataset.seat = String(i);
+                if (!this.board.dataset.tool.startsWith("seat-")) this.selectTool("seat-start");
+            });
         this.playButton = document.getElementById("map_play");
         this.shareButton = document.getElementById("map_share");
 
@@ -177,11 +204,16 @@ class MapEditor {
         // (his ask, 2026-12-05: "i like how it drags from standard/center, but make it reflect in the maps").
         const modes = MapEditor.MODES, custom = modes.length;
         this.slider = new SlideTrack(document.getElementById("map_slider"), [...modes.map(m => m.label), "Custom"], at => {
+            if (this.isFourSetup()) {
+                if (at < custom) this.selectFourMode(modes[at].key);
+                return;
+            }
             if (at < custom) this.select(modes[at].id);
             else if (!this.customMap) this.openCustom();
         }, at => {
             this.previewRows(at);
             this.view.previewMap(at === this.slider.at ? undefined
+                : this.isFourSetup() ? (at < custom ? this.fourModeMap(modes[at].key) : undefined)
                 : at < custom ? this.modeMap(modes[at].key) : this.customMap || this.firstCustom());
         });
         // The Custom maps panel.
@@ -228,6 +260,7 @@ class MapEditor {
         this.disarmDelete = View.pressTwice(this.deleteButton, "Tap again to delete for good", () => {
             const id = this.editing, item = this.saved.find(m => m.id === id);
             if (!item) return;
+            if (this.view.fourMap === item.map) this.view.selectFourMap(null);
             this.saved = this.saved.filter(m => m.id !== id);
             MapEditor.setGone([...MapEditor.gone(), id]);  // so a linked device drops it too
             if (this.choice === id) this.select(null);
@@ -274,7 +307,9 @@ class MapEditor {
 
         this.steppers = {
             bottom: document.getElementById("map_fences_bottom"),
-            top: document.getElementById("map_fences_top")
+            top: document.getElementById("map_fences_top"),
+            left: document.getElementById("map_fences_left"),
+            right: document.getElementById("map_fences_right")
         };
         for (const [side, box] of Object.entries(this.steppers)) {
             View.wireFenceSlider(box, n => this.setFences(side, n));
@@ -282,9 +317,79 @@ class MapEditor {
         }
     }
 
+    isFourSetup() {
+        return this.view.labs && this.view.setupType === "local-four";
+    }
+
+    activeModes() {
+        return this.isFourSetup() ? this.fourModes : this.modes;
+    }
+
+    fourModeMap(key = this.fourMode) {
+        const {w, h} = this.fourModes[key];
+        return QMaps.fourModeMap(key, w, h, this.view.fourFences[key]);
+    }
+
+    selectFourMode(key) {
+        if (!this.fourModes[key]) return;
+        this.fourMode = key;
+        this.view.fourMap = null;
+        this.syncSetup();
+        this.view.updateFourBotSettings();
+        this.view.previewMap();
+        this.persist();
+    }
+
+    matchFourMode(map) {
+        const w = map.width ?? map.size, h = map.size, walls = map.walls?.bottom;
+        for (const {key, sizes} of MapEditor.MODES) {
+            if (!sizes.includes(w) || !sizes.includes(h)) continue;
+            const built = QMaps.fourModeMap(key, w, h, walls);
+            if (built && QMaps.findIdentical([built], map) === 0) return key;
+        }
+        return null;
+    }
+
+    syncSetup() {
+        const fencesRow = document.getElementById("set_fences");
+        if (this.isFourSetup()) {
+            this.slider.setCount(MapEditor.MODES.length);
+            this.slider.set(MapEditor.MODES.findIndex(m => m.key === this.fourMode));
+            document.getElementById("map_custom").hidden = true;
+            if (this.view.fourMap) {
+                this.renderSize(null);
+                document.getElementById("map_rule").textContent = "Custom map: " + this.view.fourMap.name;
+                fencesRow.hidden = true;
+            } else {
+                fencesRow.hidden = false;
+                this.renderSize(this.fourMode);
+                this.view.renderFencePicker();
+            }
+            return;
+        }
+        this.slider.setCount(MapEditor.MODES.length + 1);
+        fencesRow.hidden = false;
+        const saved = this.customMap, empty = this.choice === MapEditor.EMPTY;
+        const picked = saved || empty ? "custom" : this.modeKey();
+        this.renderSlider(this.modeIndex());
+        this.renderSize(picked === "custom" ? null : picked);
+        this.renderCustom();
+        this.view.renderFencePicker();
+    }
+
+    // Four-player setup has its own map choice, so switching tabs keeps the two-player settings.
+    fourPlayerMaps() {
+        const maps = this.saved.map(item => item.map).filter(map => map.players === 4);
+        for (const map of this.publicMaps ?? []) {
+            if (map.players === 4 && QMaps.findIdentical(maps, map) < 0) maps.push(map);
+        }
+        return maps;
+    }
+
     // A map saved in My maps, if that is what's picked.
     get savedMap() {
-        return this.saved.find(item => item.id === this.choice)?.map || null;
+        const map = this.saved.find(item => item.id === this.choice)?.map;
+        return map?.players !== 4 ? map ?? null : null;
     }
 
     // The board a game mode makes at its current size, or null for the classic 9x9 Standard.
@@ -298,7 +403,8 @@ class MapEditor {
 
     // The picked custom map: one of My maps, or a public map being shown.
     get customMap() {
-        return this.savedMap || (this.choice === "public" ? this.publicPick || null : null);
+        if (this.choice === "public" && this.publicPick?.players !== 4) return this.publicPick ?? null;
+        return this.savedMap;
     }
 
     // The map a new game is played on: a custom map, or the picked game mode at its size (null = classic 9x9).
@@ -317,9 +423,9 @@ class MapEditor {
 
     // Custom maps for the panel: My maps, or the built-in maps then everyone's public ones.
     customList(tab = this.tab) {
-        if (tab === "mine") return this.saved.map(({id, map}) => ({id, map}));
+        if (tab === "mine") return this.saved.filter(item => item.map.players !== 4).map(({id, map}) => ({id, map}));
         if (!this.publicMaps) this.loadPublic();
-        return (this.publicMaps || QMaps.SAMPLES.map(map => QMaps.clean(map))).map(map => ({map}));
+        return (this.publicMaps || QMaps.SAMPLES).filter(map => map.players !== 4).map(map => ({map}));
     }
 
     async loadPublic() {
@@ -328,7 +434,7 @@ class MapEditor {
         const shown = QMaps.SAMPLES.map(map => QMaps.clean(map));
         this.publicFailed = false;
         try {
-            const r = await fetch(REMOTE_GAMES + "maps", {cache: "no-store"});
+            const r = await fetch(this.publicMapsUrl(), {cache: "no-store"});
             for (const {map} of (await r.json()).maps || []) {
                 let clean;
                 try { clean = QMaps.clean(map); if (QMaps.problem(clean)) continue; } catch (e) { continue; }
@@ -359,20 +465,20 @@ class MapEditor {
 
     // The map Custom maps would show first: the last one played from My maps, else the list's first.
     firstCustom() {
-        if (this.tab === "public" && this.publicPick) return this.publicPick;
-        const last = this.saved.find(item => item.id === this.lastCustom);
+        if (this.tab === "public" && this.publicPick && this.publicPick.players !== 4) return this.publicPick;
+        const last = this.saved.find(item => item.id === this.lastCustom && item.map.players !== 4);
         if (last) return last.map;
-        const list = this.customList(this.tab ?? (this.saved.length ? "mine" : "public"));
+        const list = this.customList(this.tab ?? (this.saved.some(({map}) => map.players !== 4) ? "mine" : "public"));
         if (!list.length) return undefined;  // an empty My maps: the board keeps showing the picked map
         return list[0]?.map || QMaps.clean(QMaps.SAMPLES[0]);
     }
 
     openCustom() {
-        if (this.tab === "public" && this.publicPick) this.select("public");  // the public map last shown
-        else if (this.saved.some(item => item.id === this.lastCustom) && this.tab !== "public") {
+        if (this.tab === "public" && this.publicPick && this.publicPick.players !== 4) this.select("public");  // the public map last shown
+        else if (this.saved.some(item => item.id === this.lastCustom && item.map.players !== 4) && this.tab !== "public") {
             this.tab = "mine";
             this.select(this.lastCustom);
-        } else this.showSource(this.tab ?? (this.saved.length ? "mine" : "public"));
+        } else this.showSource(this.tab ?? (this.saved.some(({map}) => map.players !== 4) ? "mine" : "public"));
     }
 
     showSource(tab) {
@@ -637,7 +743,7 @@ class MapEditor {
     }
 
     load() {
-        this.select(this.choice);
+        this.select(this.choice, false);
         this.importLink();
         window.addEventListener("hashchange", () => this.importLink());
     }
@@ -677,8 +783,20 @@ class MapEditor {
     // when space runs low, and send a backup copy with the games (recorder.js backupMaps).
     persist() {
         try {
-            localStorage.setItem("quoridorMaps", JSON.stringify({saved: [...this.saved, ...this.unreadable], choice: this.choice === MapEditor.EMPTY ? null : this.choice,
-                modes: this.modes, publicPick: this.choice === "public" ? this.publicPick : undefined}));
+            const maps = [...this.saved, ...this.unreadable];
+            const savedFour = maps.filter(item => item?.map?.players === 4);
+            const saved = maps.filter(item => item?.map?.players !== 4);
+            const fourPick = this.publicPick?.players === 4 ? this.publicPick : undefined;
+            const publicPick = this.choice === "public" && !fourPick ? this.publicPick : undefined;
+            const previous = GameRecorder.mapStore(true);
+            const staged = new Map([...previous.saved, ...savedFour].map(item => [item.id, item]));
+            // Copy four-seat maps out first. Keep previous four-seat copies until two-seat saves succeed.
+            if (staged.size || fourPick || previous.publicPick) {
+                GameRecorder.writeMapStore(true, {saved: [...staged.values()], publicPick: fourPick});
+            }
+            GameRecorder.writeMapStore(false, {saved, choice: this.choice === MapEditor.EMPTY ? null : this.choice,
+                modes: this.modes, fourMode: this.fourMode, fourModes: this.fourModes, publicPick});
+            if (staged.size !== savedFour.length) GameRecorder.writeMapStore(true, {saved: savedFour, publicPick: fourPick});
         } catch (e) { /* storage blocked */ }
         this.publish();
         this.view.controller?.recorder?.backupMaps();
@@ -697,11 +815,11 @@ class MapEditor {
         const maps = this.saved.map(({id, map, private: hidden}) => hidden ? {id, map, private: true} : {id, map});
         const body = JSON.stringify({guest: GameRecorder.guest(), maps});
         let sent = null;
-        try { sent = localStorage.getItem("quoridorMapsPublished"); } catch (e) { /* storage blocked */ }
+        try { sent = localStorage.getItem("quoridorMapsPublishedFour"); } catch (e) { /* storage blocked */ }
         if (body === sent || body === this.publishing || sent === null && !maps.length) return;
         this.publishing = body;
-        fetch(REMOTE_GAMES + "maps", {method: "POST", headers: {"Content-Type": "application/json"}, body})
-            .then(r => { if (r.ok) localStorage.setItem("quoridorMapsPublished", body); })
+        fetch(REMOTE_GAMES + "maps?seats=4", {method: "POST", headers: {"Content-Type": "application/json"}, body})
+            .then(r => { if (r.ok) localStorage.setItem("quoridorMapsPublishedFour", body); })
             .catch(() => {})
             .finally(() => { if (this.publishing === body) this.publishing = null; });
     }
@@ -713,7 +831,7 @@ class MapEditor {
         status.textContent = "Loading public maps…";
         let maps = [], failed = false;
         try {
-            const r = await fetch(REMOTE_GAMES + "maps", {cache: "no-store"});
+            const r = await fetch(this.publicMapsUrl(), {cache: "no-store"});
             maps = (await r.json()).maps || [];
         } catch (e) {
             failed = true;
@@ -731,9 +849,9 @@ class MapEditor {
         if (!shown.length) status.textContent = "No public maps yet.";
         // Playing one keeps a private copy in My maps, so it plays offline and isn't published twice.
         for (const map of shown) {
+            if (map.players === 4 && !this.view.labs) continue;
             const mine = this.saved[QMaps.findIdentical(this.saved.map(item => item.map), map)];
             const row = this.row(map, () => {
-                if (this.view.setupType === "local-four") this.view.selectGameType("local-two");
                 if (mine) this.select(mine.id);
                 else {
                     const id = this.keep(map);
@@ -750,13 +868,24 @@ class MapEditor {
         }
     }
 
+    publicMapsUrl() {
+        return REMOTE_GAMES + (this.view.labs ? "maps?seats=4" : "maps");
+    }
+
     // A map has two pieces, White (its bottom start, as drawn) and Black, and White always moves first (his calls,
     // 2026-12-05: "neither player has a 'side'", "white goes first i believe"). Playing Black turns the map around. A side 1/2 picker
     // was cut on 12/03 as one control too many (his call). Old games played from side 2 still replay.
-    select(id) {
+    select(id, switchMode = true) {
+        const pickedMap = id === "public" ? this.publicPick : this.saved.find(item => item.id === id)?.map;
+        if (pickedMap?.players === 4 && this.view.labs) {
+            this.view.selectFourMap(pickedMap);
+            this.persist();
+            return;
+        }
         this.choice = id;
         const saved = this.customMap;
-        const empty = id === MapEditor.EMPTY && !this.saved.length;
+        const empty = id === MapEditor.EMPTY;
+        if (switchMode && this.view.setupType === "local-four") this.view.selectGameType(this.view.labs ? "local-two" : "bot");
         if (!saved && !empty && !MapEditor.MODES.some(m => m.id && m.id === id)) this.choice = null;
         this.view.setStartable(!empty);
         // Standard | Center | Custom maps on New game itself (his ask, 2026-12-05: "merge 'Game modes' to the maps bar"),
@@ -796,7 +925,7 @@ class MapEditor {
             this.sizeRow.closeSetting?.();
             return;
         }
-        const mode = MapEditor.MODES.find(m => m.key === key), size = this.modes[key];
+        const mode = MapEditor.MODES.find(m => m.key === key), size = this.activeModes()[key];
         this.sizeKey = key;
         this.sizeRow.classList.toggle("split", !!size.split);
         this.showSize(size);
@@ -828,10 +957,12 @@ class MapEditor {
     }
 
     setSize(dim, n) {
-        const size = this.modes[this.sizeKey];
+        const size = this.activeModes()[this.sizeKey];
         if (!size) return;
+        const oldW = size.w, oldH = size.h;
         if (size.split) size[dim] = n;
         else size.w = size.h = n;
+        if (this.isFourSetup()) this.view.scaleFourFences(this.sizeKey, oldH, oldW, size.h, size.w);
         this.persist();
         this.renderSize(this.sizeKey);
         this.view.previewMap();
@@ -844,16 +975,16 @@ class MapEditor {
         const rows = document.getElementById("map_rows");
         rows.replaceChildren();
         this.list.querySelector(".map_status").textContent = "";
-        if (tab === "mine" && !this.saved.length) {
+        const visible = this.saved.filter(item => this.view.labs || item.map.players !== 4);
+        if (tab === "mine" && !visible.length) {
             const note = document.createElement("p");
             note.className = "map_list_empty";
             note.textContent = "Maps you save show up here. Tap New map to make one.";
             rows.appendChild(note);
         }
         if (tab === "public") this.showPublic(rows);
-        else for (const {id, map} of this.saved) {
+        else for (const {id, map} of visible) {
             const play = () => {
-                if (this.view.setupType === "local-four") this.view.selectGameType("local-two");
                 this.select(id);
                 this.closeList();
             };
@@ -909,7 +1040,7 @@ class MapEditor {
         name.className = "map_list_name";
         const title = document.createElement("span");
         title.className = "map_list_title";
-        title.textContent = map.name;
+        title.textContent = map.name + (map.players === 4 ? " · 4 players" : "");
         name.appendChild(title);
         if (note) {
             const sub = typeof note === "string" ? document.createElement("small") : note;
@@ -964,7 +1095,7 @@ class MapEditor {
     // disconnect the 2 if you want"). Unticking Square gives width and height a slider each. The board beside New
     // game shows the size as it changes.
     sizeControls(mode) {
-        const size = this.modes[mode.key], parts = [];
+        const size = this.activeModes()[mode.key], parts = [];
         const sliders = size.split ? [["w", "Width"], ["h", "Height"]] : [["wh", "Size"]];
         for (const [dim, label] of sliders) {
             const box = document.createElement("div"), name = document.createElement("span");
@@ -978,9 +1109,11 @@ class MapEditor {
             const show = () => this.showSize(size);
             show();
             View.smoothRange(input, n => {
+                const oldW = size.w, oldH = size.h;
                 if (dim === "wh") size.w = size.h = n;
                 else size[dim] = n;
                 show();
+                if (this.isFourSetup()) this.view.scaleFourFences(mode.key, oldH, oldW, size.h, size.w);
                 this.view.previewMap();
             });
             input.addEventListener("change", () => this.persist());
@@ -993,8 +1126,10 @@ class MapEditor {
         tick.type = "checkbox";
         tick.checked = !size.split;
         tick.onchange = () => {
+            const oldW = size.w, oldH = size.h;
             size.split = !tick.checked;
             if (!size.split) size.h = size.w;
+            if (this.isFourSetup()) this.view.scaleFourFences(mode.key, oldH, oldW, size.h, size.w);
             this.persist();
             this.renderSize(mode.key);
             this.view.previewMap();
@@ -1017,11 +1152,14 @@ class MapEditor {
 
     // back: the page's own Back button, which returns to a game in progress if there is one.
     closeList(back = false) {
+        const wasOpen = !this.list.hidden;
         this.chosen = null;
         this.list.hidden = true;
         this.main.hidden = false;
-        this.renderSlider(this.modeIndex());  // Back without a pick
+        if (this.isFourSetup()) this.syncSetup();
+        else this.renderSlider(this.modeIndex());  // Back without a pick
         if (back && this.view.gameOn()) this.view.showGame();
+        else if (wasOpen) this.view.previewMap();
     }
 
     // A small picture of a map for the list, so you can see it before you play (his ask, 2026-12-03).
@@ -1044,12 +1182,63 @@ class MapEditor {
         const key = ([r, c]) => r * width + c;
         const barriers = new Set(m.barriers.map(key));
         const mine = new Set(m.goals.bottom.map(key)), theirs = new Set(m.goals.top.map(key));
+        const four = m.players === 4;
+        const sides = four ? FourPlayerGame.sides : ["bottom", "top"];
+        const fills = four ? ["--pawn-light", "--pawn-green", "--pawn-dark", "--pawn-blue"] : ["--pawn-light", "--pawn-dark"];
         for (let r = 0; r < size; r++) {
             for (let c = 0; c < width; c++) {
                 const k = r * width + c;
-                ctx.fillStyle = color(barriers.has(k) ? "--barrier" : mine.has(k) ? "--goal-light"
-                    : theirs.has(k) ? "--goal-dark" : "--cell");
+                ctx.fillStyle = color(barriers.has(k) ? "--barrier" : !four && mine.has(k) ? "--goal-light"
+                    : !four && theirs.has(k) ? "--goal-dark" : "--cell");
                 ctx.fillRect(c * step + gap / 2, r * step + gap / 2, cell, cell);
+            }
+        }
+        if (four) {
+            const probe = document.createElement("span");
+            probe.style.display = "none";
+            (document.querySelector(".app") ?? document.body).appendChild(probe);  // the tints are set on .app
+            const goalFills = [0, 1, 2, 3].map(i => {
+                probe.style.backgroundColor = `var(--four-goal-${i})`;
+                return getComputedStyle(probe).backgroundColor;
+            });
+            probe.remove();
+            const pairs = {"01": [0, 1, false], "02": [0, 2, false], "03": [0, 3, true], "12": [1, 2, true], "13": [3, 1, false], "23": [3, 2, false]};
+            for (const [pos, seats] of View.fourGoalSeats(sides.map(side => m.goals[side]))) {
+                const [r, c] = pos.split(",").map(Number);
+                if (barriers.has(r * width + c)) continue;
+                seats.sort((a, b) => a - b);
+                const x = c * step + gap / 2, y = r * step + gap / 2;
+                if (seats.length === 1) {
+                    ctx.fillStyle = goalFills[seats[0]];
+                    ctx.fillRect(x, y, cell, cell);
+                } else if (seats.length === 2) {
+                    const [first, second, backslash] = pairs[seats.join("")];
+                    ctx.fillStyle = goalFills[first];
+                    ctx.fillRect(x, y, cell, cell);
+                    ctx.fillStyle = goalFills[second];
+                    ctx.beginPath();
+                    if (backslash) { ctx.moveTo(x, y); ctx.lineTo(x, y + cell); ctx.lineTo(x + cell, y + cell); }
+                    else { ctx.moveTo(x + cell, y); ctx.lineTo(x + cell, y + cell); ctx.lineTo(x, y + cell); }
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    const startDeg = seats.length === 4 ? -45 : seats.join("") === "123" ? 0 : -60;
+                    const sweep = (2 * Math.PI) / seats.length, cx = x + cell / 2, cy = y + cell / 2;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(x, y, cell, cell);
+                    ctx.clip();
+                    seats.forEach((seat, idx) => {
+                        const a0 = (startDeg - 90) * Math.PI / 180 + idx * sweep;
+                        ctx.beginPath();
+                        ctx.moveTo(cx, cy);
+                        ctx.arc(cx, cy, cell, a0, a0 + sweep);
+                        ctx.closePath();
+                        ctx.fillStyle = goalFills[seat];
+                        ctx.fill();
+                    });
+                    ctx.restore();
+                }
             }
         }
         ctx.fillStyle = color("--map-wall");
@@ -1057,9 +1246,9 @@ class MapEditor {
             if (t === "h") ctx.fillRect(c * step + gap / 2, (r + 1) * step - gap / 2, 2 * step - gap, gap);
             else ctx.fillRect((c + 1) * step - gap / 2, r * step + gap / 2, gap, 2 * step - gap);
         }
-        for (const [side_, fill] of [["bottom", "--pawn-light"], ["top", "--pawn-dark"]]) {
-            const [r, c] = m[side_];
-            ctx.fillStyle = color(fill);
+        for (const [i, side] of sides.entries()) {
+            const [r, c] = m[side];
+            ctx.fillStyle = color(fills[i]);
             ctx.beginPath();
             ctx.arc((c + 0.5) * step, (r + 0.5) * step, cell * 0.38, 0, 2 * Math.PI);
             ctx.fill();
@@ -1081,6 +1270,7 @@ class MapEditor {
         this.showTitle();
         this.closePanels();
         this.editor.querySelector(".map_status").textContent = "";
+        this.seatPicker.set(0);
         this.selectTool("fence");
         this.renderDraft();
         this.disarmDelete();
@@ -1108,7 +1298,9 @@ class MapEditor {
         this.board.dataset.tool = tool;
         // One plain line per tool (first-visitor review: "Barrier" and the goal tools were jargon, and a goal tap on a
         // goal removed it with no hint).
-        document.getElementById("map_tool_hint").textContent = MapEditor.TOOL_HINTS[tool] || "";
+        document.getElementById("map_tool_hint").textContent = MapEditor.TOOL_HINTS[tool] ||
+            (tool === "seat-start" ? "Tap a square for this seat’s start."
+                : tool === "seat-goals" ? "Tap or drag to add or remove this seat’s goal squares." : "");
         for (const button of this.tools) {
             const selected = button.dataset.tool === tool;
             button.classList.toggle("selected", selected);
@@ -1169,15 +1361,16 @@ class MapEditor {
             };
             const clearBarrier = () => { this.draft.barriers = this.draft.barriers.filter(pos => !atSquare(pos)); };
             const clearGoals = () => {
-                for (const side of ["bottom", "top"]) this.draft.goals[side] = this.draft.goals[side].filter(pos => !atSquare(pos));
+                for (const side of Object.keys(this.draft.goals)) this.draft.goals[side] = this.draft.goals[side].filter(pos => !atSquare(pos));
             };
             if (tool === "bottom" || tool === "top") this.draft[tool] = square;
+            else if (tool === "seat-start") this.draft[FourPlayerGame.sides[this.seatPicker.at]] = square;
             // A square is blocked or a goal, never both: whichever is placed last wins (his ask, 2026-12-07).
             else if (tool === "barriers") {
                 toggle(this.draft.barriers);
                 if (stroke.adding) clearGoals();
-            } else if (tool === "bottom-goals" || tool === "top-goals") {
-                toggle(this.draft.goals[tool === "top-goals" ? "top" : "bottom"]);
+            } else if (tool === "bottom-goals" || tool === "top-goals" || tool === "seat-goals") {
+                toggle(this.draft.goals[tool === "seat-goals" ? FourPlayerGame.sides[this.seatPicker.at] : tool === "top-goals" ? "top" : "bottom"]);
                 if (stroke.adding) clearBarrier();
             } else if (tool === "erase") {
                 clearBarrier();
@@ -1219,7 +1412,20 @@ class MapEditor {
     renderDraft() {
         const {size, width = size, barriers, goals} = this.draft;
         View.buildBoard(this.board, size, width);
-        View.markSquares(this.board, barriers, goals);
+        const four = this.draft.players === 4;
+        this.playerCount.set(Number(four));
+        this.seatPicker.el.hidden = !four;
+        const tools = document.getElementById("map_tools");
+        tools.classList.toggle("four_map_tools", four);
+        if (four) tools.dataset.seat = String(this.seatPicker.at);
+        else delete tools.dataset.seat;
+        for (const button of this.tools) {
+            const tool = button.dataset.tool;
+            button.hidden = /^(bottom|top)/.test(tool) ? four : tool.startsWith("seat-") && !four;
+        }
+        if (this.tools.find(button => button.dataset.tool === this.board.dataset.tool)?.hidden) this.selectTool("fence");
+        View.markSquares(this.board, barriers, four ? {bottom: [], top: []} : goals);
+        View.markFourGoals(this.board, four ? FourPlayerGame.sides.map(side => goals[side]) : [], false, this.view.labs);
         document.getElementById("map_size_read").textContent = width + " \u00d7 " + size;
         for (const [axis, n] of [["width", width], ["height", size]]) {
             const stepper = this.dimensions[axis], [smaller, larger] = stepper.querySelectorAll("button");
@@ -1229,13 +1435,17 @@ class MapEditor {
         }
         for (const el of this.board.querySelectorAll(".map_fence, .pawn")) el.remove();
         for (const [t, r, c] of this.draft.fences) View.addWall(this.board, t, r, c, true);
-        for (const [i, side] of ["bottom", "top"].entries()) {
+        const sides = four ? FourPlayerGame.sides : ["bottom", "top"];
+        for (const [i, side] of sides.entries()) {
             const [r, c] = this.draft[side], pawn = document.createElement("div");
-            pawn.className = "pawn pawn" + i;
+            pawn.className = "pawn pawn" + (four ? [0, 2, 1, 3][i] : i);
             pawn.setAttribute("role", "img");
-            pawn.setAttribute("aria-label", i === 0 ? "White start" : "Black start");
+            pawn.setAttribute("aria-label", View.pawnName(four ? "local-four" : "local-two", i) + " start");
             this.board.rows[r * 2].cells[c * 2].appendChild(pawn);
-            View.renderFenceStepper(this.steppers[side], this.draft.walls[side]);
+        }
+        for (const [side, stepper] of Object.entries(this.steppers)) {
+            stepper.hidden = !sides.includes(side);
+            if (!stepper.hidden) View.renderFenceStepper(stepper, this.draft.walls[side]);
         }
         this.barrierFences.checked = this.draft.barrierFences !== false;
         this.undoButton.disabled = !this.done.length;
@@ -1307,13 +1517,14 @@ class MapEditor {
     renderMenu() {
         const rows = document.getElementById("map_maps_rows");
         rows.replaceChildren();
-        if (!this.saved.length) {
+        if (!this.saved.some(({map}) => this.view.labs || map.players !== 4)) {
             const p = document.createElement("p");
             p.className = "ed_maps_empty";
             p.textContent = "No saved maps yet.";
             rows.appendChild(p);
         }
         for (const item of this.saved) {
+            if (item.map.players === 4 && !this.view.labs) continue;
             const button = document.createElement("button");
             button.type = "button";
             button.className = "ed_maps_row";
@@ -1402,7 +1613,10 @@ class MapEditor {
         if (QMaps.problem(this.draft)) return false;
         const map = this.editedMap();
         const item = this.saved.find(entry => entry.id === this.editing);
-        if (item) item.map = map;
+        if (item) {
+            if (this.view.fourMap === item.map) this.view.fourMap = null;
+            item.map = map;
+        }
         const id = item ? item.id : this.keep(map), kept = this.saved.find(entry => entry.id === id);
         if (this.isPublic) delete kept.private;
         else kept.private = true;
@@ -1418,7 +1632,7 @@ class MapEditor {
             this.listFresh = true;
         } else this.closeList();
         this.editor.close();
-        if (!onPage) this.slider.buttons[MapEditor.MODES.length].focus();
+        if (!onPage) this.slider.buttons[this.isFourSetup() ? MapEditor.MODES.findIndex(m => m.key === this.fourMode) : MapEditor.MODES.length].focus();
         const status = onPage ? this.list.querySelector(".map_status") : document.getElementById("map_import_status");
         status.textContent = "Saved: " + (map.name || "Untitled map");
         clearTimeout(this.importNotice);
@@ -1442,6 +1656,7 @@ class MapEditor {
         try {
             const map = QMaps.fromHash(location.hash);
             if (!map) return;
+            if (map.players === 4 && !this.view.labs) throw new Error("Enable Labs to open this four-player map.");
             // A map from a link is someone else's: it joins My maps as private (v1.0.0 code review, 2026-12-05).
             const known = QMaps.findIdentical(this.saved.map(item => item.map), map) >= 0, id = this.keep(map);
             if (!known) this.saved.find(item => item.id === id).private = true;
@@ -1457,7 +1672,7 @@ class MapEditor {
     }
 
     async share(map, dialog) {
-        const link = location.origin + location.pathname + "#map=" + QMaps.encode(map);
+        const link = location.origin + location.pathname + (map.players === 4 ? "?labs=1" : "") + "#map=" + QMaps.encode(map);
         const status = dialog.querySelector(".map_status");
         status.textContent = "";
         if (navigator.share) {
