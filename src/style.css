@@ -1965,3 +1965,13 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     .app.tactics #tactics_status { margin: 4px 0 6px; }
     .app.tactics #tactics_line { margin-bottom: 6px; }
 }
+/* A short phone: the bot's give-up offer and the line under the result were cut by the tab bar. While the offer shows,
+   the greyed-out Confirm row waits. */
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+    .app:has(#give_up_offer:not([hidden])) .confirm_row:has(#confirm_button:disabled) { display: none; }
+    .result_analyze_hint { display: none; }
+}
+/* 320 px phones, four players: Undo and Abort sat under the tab bar. */
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+    .app.four_players:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) { --board-table-side-length: min(92vw, calc(100svh - 322px)); }
+}
