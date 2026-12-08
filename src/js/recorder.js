@@ -188,7 +188,7 @@ class GameRecorder {
             GameRecorder.setLinked();
             // This device's own public maps come down, or each would be listed twice.
             if (GameRecorder.sharing() && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
-                await fetch(REMOTE_GAMES + "maps?seats=4", {method: "POST",  // seats=4: four-seat ones come down too headers: {"Content-Type": "application/json"},
+                await fetch(REMOTE_GAMES + "maps?seats=4", {method: "POST", headers: {"Content-Type": "application/json"},  // seats=4: four-seat ones too
                     body: JSON.stringify({guest: was, maps: []})}).catch(() => {});
             }
             GameRecorder.mergeRecords(data.games);
