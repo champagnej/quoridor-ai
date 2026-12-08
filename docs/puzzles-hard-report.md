@@ -1,60 +1,45 @@
-# Hard Multi-Move Quoridor Tactics Report
+# Hard puzzles (not loaded by the app)
 
-- **Data file:** `src/data/puzzles-hard.json`
-- **Selected puzzles:** 77 (from 84 verified raw candidates, 77 deduplicated/capped)
-- **Verification method:** Strict uniqueness at every forced solver turn — exact proof (`MapSolution` / `Prover.unique(7)` / exact `raceTable`) where affordable, otherwise strong bounded MCTS (`48,000` root visits at move 0, `32,000` on follow-up turns, `24,000` defender reply with `scoreWeight: 0.2` + Jason's tie-break rules, and `12,000`–`24,000` refutation of top root alternatives + all legal pawn moves + shortest-path/greedy/greedy-block; winning move >= 64%, every alternative <= 45% with >= 28 pt gap).
-- **First-move filter:** 100% reject shortest-path, 1-ply greedy, and greedy "block their shortest path" rules.
+`src/data/puzzles-hard.json` holds 14 multi-move puzzles in the `puzzles-multi.json` format. The app does not load
+the file. A later job decides which of them go where players see them.
 
-## Tier Counts
+## Where they came from
 
-| Tier | Rule | Selected | Available |
-| --- | --- | ---: | ---: |
-| Easy | Novice solves (>= 3/5) | 9 | 9 |
-| Medium | Novice fails, Average solves | 19 | 19 |
-| Hard | Average fails, Expert solves <= 2 s | 45 | 45 |
-| Expert | Expert fails (<= 2/5) or needs > 2 s | 4 | 4 |
+An earlier search saved 77 candidates (commit 4ed56b5). 46 of them were marked proven. `harness/redo-hard.js` took
+only those 46, ran no new search, and brought each one up to the live rules:
 
-## Variety & Quality Breakdown
+- Every asked solver move is the only winning move. `src/js/best-line.js` (an exact solver) checks this, and
+  `src/js/prover.js` proves it again with its depth raised to 41 plies inside the harness only.
+- The replies are the live best defense from `best-line.js`. The losing side holds out longest and never steps away
+  from its goal.
+- Both sides hold at least one fence, and the board plus both hands hold at most 20 fences.
 
-- **9x9 boards:** 33 / 77
-- **3+ forced solver moves:** 72 / 77 (93.5%) — **3–5 moves:** 52, **6+ moves:** 20
-- **Both sides hold 2+ fences:** 13 / 77 (16.9%)
-- **Mixed pawn + fence solutions:** 56 / 77 (72.7%)
-- **Contains a quiet move (non-shortest-path step or non-blocking fence):** 72 / 77
-- **Hard + Expert using 2+ fences or quiet move:** 48 / 49
-- **Sources:** {"solved":44,"corpus":33}
-- **Verification:** {"proven":46,"checked":31}
-- **Weakest solving bot level:** {"Good":35,"Strong":5,"Average":19,"Novice":9,"Expert+":4,"Expert":5}
+## What was cut from the 46
 
-### Forced Solver Moves Histogram
+Per the build run (not rechecked here): 9 mirrors of another candidate, 8 with only one solver move, 6 where one side held no fence, 3 already live, and
+6 near-copies (5 found by the build, plus h646:11 found by the Opus check because it ends like h523:11).
+That leaves 14.
 
-| Forced Moves | Count | Share |
-| --- | ---: | ---: |
-| 2 | 5 | 6.5% |
-| 3 | 15 | 19.5% |
-| 4 | 18 | 23.4% |
-| 5 | 19 | 24.7% |
-| 6 | 9 | 11.7% |
-| 7 | 4 | 5.2% |
-| 8 | 3 | 3.9% |
-| 9 | 2 | 2.6% |
-| 10 | 2 | 2.6% |
+## The 14
 
-### Fences Used in Forced Solution Histogram
+| Board | Count |
+| --- | ---: |
+| 5x5 | 11 |
+| 6x5 | 2 |
+| 5x6 | 1 |
 
-| Fences in Solution | Count | Share |
-| --- | ---: | ---: |
-| 0 | 16 | 20.8% |
-| 1 | 43 | 55.8% |
-| 2 | 16 | 20.8% |
-| 3 | 2 | 2.6% |
+| Idea | Count |
+| --- | ---: |
+| Two-fence trap | 6 |
+| Draw their fence, then yours | 4 |
+| Walk first, wall later | 2 |
+| Set up the jump | 1 |
+| Quiet wall first | 1 |
 
-## Top 5 Highlighted Puzzles
+- Solver moves asked: 3 (7 puzzles), 4 (3), 5 (2), 6 (2).
+- Tiers from the app bots: Expert 1, Hard 10, Medium 2, Easy 1.
+- The defender places a fence during the asked moves in 10 of the 14.
+- In all 14, the defender's fences are what make the first move unique. With the defender's fences taken away,
+  4 to 27 first moves would win instead of one.
 
-| Puzzle ID | Tier | Bot Level | Forced Moves | Start Fences (W,B) | Fences in Sol | Quiet? | Source |
-| --- | --- | --- | ---: | --- | ---: | --- | --- |
-| `solved-5x5f3-h505:4` | Expert | Expert+ | 6 | 2, 2 | 2 | yes | solved |
-| `solved-5x5f3-h2499:7` | Expert | Expert+ | 5 | 2, 2 | 2 | yes | solved |
-| `solved-5x5f3-h2251:4` | Hard | Strong | 6 | 2, 2 | 2 | yes | solved |
-| `corpus-n7-mix64-t900-38:52` | Hard | Good | 8 | 2, 0 | 2 | yes | corpus |
-| `corpus-r8-ww09-35:70` | Hard | Good | 7 | 2, 0 | 2 | yes | corpus |
+`tests/puzzles-hard.test.js` holds all of this to the live rules, so a change to the best-defense rule shows up there.

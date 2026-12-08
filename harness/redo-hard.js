@@ -140,7 +140,8 @@ const REPEATS = [
     "solved-5x5f3-h522:5",   // same solver moves as h198:9, whose defender uses a fence
     "solved-5x5f3-h760:5",   // same solver moves as h198:9
     "solved-5x5f2-h621:4",   // same solver moves as h649:4
-    "solved-5x5f3-h907:8"    // same solver moves as h630:5
+    "solved-5x5f3-h907:8",   // same solver moves as h630:5
+    "solved-5x5f3-h646:11"   // ends like h523:11: same squares, same va3, same tail (Opus check, 12/8)
 ];
 
 function write(input, report) {

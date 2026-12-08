@@ -78,3 +78,18 @@ test("hard puzzles: both sides hold a fence, and no two ask for the same moves, 
         seen.set(key, p.id);
     }
 });
+
+test("hard puzzles: no two end on the same key move from the same squares", () => {
+    const seen = new Map();
+    for (const p of puzzles.map(T.orient)) {
+        const {position: pos} = p, asked = 2 * p.forcedMoves - 1, pawns = [pos.bottom, pos.top];
+        let side = (pos.turn % 2 === 0) === !!pos.humanFirst ? 0 : 1;
+        for (const [step] of p.line.slice(0, asked - 1)) {
+            if (step) pawns[side] = step;
+            side = 1 - side;
+        }
+        const key = JSON.stringify([p.board, pawns, p.line.slice(asked - 1)]);
+        assert.ok(!seen.has(key), `${p.id} ends like ${seen.get(key)}`);
+        seen.set(key, p.id);
+    }
+});
