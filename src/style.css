@@ -1975,3 +1975,10 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) {
     .app.four_players:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) { --board-table-side-length: min(92vw, calc(100svh - 322px)); }
 }
+/* A phone on its side: the Analysis graph and move list had no height left. The players slim down and the panel
+   scrolls as one piece. */
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) and (max-height: 500px) {
+    .app.analyzing:has(#analysis_panel) .player_panel { height: 32px; }
+    .app.analyzing:has(#analysis_panel) #analysis_panel:not([hidden]) { overflow: auto; padding-top: 0; }
+    .app.analyzing:has(#analysis_panel) .an_panes { flex: none; overflow: visible; }
+}
