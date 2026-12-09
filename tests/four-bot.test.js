@@ -164,3 +164,29 @@ test("the leaf value counts unused fences, so a seat that spends one for nothing
     assert.ok(after[2] < before[2], "Black's chance drops with no fences left");
     for (const seat of [0, 1, 3]) assert.ok(after[seat] > before[seat]);
 });
+
+test("team bots keep their fence and step on in two positions where the 1.0.38 bot threw one away", () => {
+    // From harness/four-mistakes.js. With old bots playing on in every seat, the old fence won 0/30 replays
+    // in both positions, and the step won 14/30 and 9/30.
+    const parse = text => {
+        const col = text.charCodeAt(text.length - 2) - 97, row = 9 - Number(text.at(-1));
+        return text.length === 2 ? step(row, col) : text[0] === "h" ? horizontal(row, col) : vertical(row, col);
+    };
+    const positions = [
+        {line: "d1 a6 f9 h5 d2 va5 hd3 h4 hf3 b6 f8 vb6 c2 vg4 hc5 ha7 hh3 hg5 hb3 vd5 va3 vd7 he4 i4 vd9 b5 f7",
+            team: [2, 3], iterations: 512, oldMove: "vf6", newMove: "i5"},
+        {line: "e2 a4 f9 i6 he2 vf6 hd3 ve3 hg2 vd7 vc2 va5 vf8 a5 ve5 ha6",
+            team: [0, 1], iterations: 1300, oldMove: "va9", newMove: "d2"},
+    ];
+    for (const {line, team, iterations, newMove} of positions) {
+        const game = new Game();
+        for (const move of line.split(" ")) {
+            assert.equal(Analysis.notation(parse(move)), move);
+            assert.ok(game.doMove(parse(move)), move);
+        }
+        let seed = 7;
+        const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        const {move} = Bot.search(game, {team, iterations, ms: Infinity, random});
+        assert.equal(Analysis.notation(move), newMove);
+    }
+});

@@ -14,6 +14,12 @@ Before this change, the leaf value ignored fences in hand, so spending a fence c
 
 Screens at 150 ms per move (120–150 games each) picked the half-step value. Against the old bot, half a step won 55/120 free-for-all and 73/120 team games. A full step won 55/120 and 66/120. Eight-ply rule rollouts won 29/120 and 56/120. Against the half-step bot, these were about even or worse: 0.75 steps, a temperature that grows with fences left, 2-ply rule rollouts, and more opponent noise in team play. In the free-for-all SPRT the ELO model is Plackett-Luce, p = s / (s + 3) with s = 10^(elo/400). Unfinished games count as losses, and none happened.
 
+Three clear mistakes by the old bot, found by `harness/four-mistakes.js` at about 1300 searches per move (the old bot's in-app count). Each verdict comes from 30 replays after each move, with the old bot in every seat. In all three, the old bot spends a fence for little gain, while the new bot steps along its route and keeps the fence.
+
+- **Team, Blue (Black + Blue) to move:** `d1 a6 f9 h5 d2 va5 hd3 h4 hf3 b6 f8 vb6 c2 vg4 hc5 ha7 hh3 hg5 hb3 vd5 va3 vd7 he4 i4 vd9 b5 f7`. The old bot plays vf6, and its side won 0/30. The new bot plays i5, and its side won 14/30.
+- **Team, White (White + Green) to move:** `e2 a4 f9 i6 he2 vf6 hd3 ve3 hg2 vd7 vc2 va5 vf8 a5 ve5 ha6`. The old bot plays va9, which won 0/30. The new bot plays d2, which won 9/30.
+- **Free-for-all, White to move:** `f1 a4 f9 h5 f2 b4 f8 g5 ve6 hf5 vg4 hd9 ve8 hg6 vf6 h5`. The old bot plays vg2, which won 2/30. The new bot plays e2, which won 10/30. At 512 searches or fewer, the new bot also plays vg2.
+
 ```sh
 node harness/four-vs.js --mode ffa --ms 950 --seed 610001 --threads 3
 node harness/four-vs.js --mode team --ms 950 --seed 620001 --threads 3
