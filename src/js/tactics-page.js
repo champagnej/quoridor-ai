@@ -228,9 +228,10 @@ class TacticsPage {
         return puzzles;
     }
 
-    // Labs: calculation puzzles first, then middlegame, then the earlier multi-move set.
+    // Labs: calculation puzzles first, then middlegame, then the earlier multi-move set, then the hard set where both
+    // sides hold fences (night-puzzles3, 14 proven).
     async loadLabs() {
-        const sets = await Promise.all(["calc", "middle", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
+        const sets = await Promise.all(["calc", "middle", "multi", "hard"].map(set => this.load(`data/puzzles-${set}.json`)));
         return sets.flat();
     }
 
