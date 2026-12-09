@@ -7,7 +7,8 @@ const Any = require("../src/js/engine-any.js");
 const T = require("../src/js/tactics.js");
 const {BestLine} = require("../src/js/best-line.js");
 const {positionKey, solverKey} = require("../harness/redo-hard.js");
-const puzzles = require("../src/data/puzzles-hard.json");
+// A "labs" line is the fixed winner tie-break's (night-bestline). Without Labs the app keeps the line outside it.
+const puzzles = require("../src/data/puzzles-hard.json").map(p => p.labs ? {...p, ...p.labs} : p);
 const {Game} = require("../harness/map-start.js").loadReferee(path.resolve(__dirname, "../src/js"));
 
 test("hard puzzles: unique winning moves, best-defense replies, a full winning line", () => {

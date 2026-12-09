@@ -231,7 +231,7 @@ class TacticsPage {
     // Labs: calculation puzzles first, then the proven hard set, middlegame, then the earlier multi-move set.
     async loadLabs() {
         const sets = await Promise.all(["calc", "hard", "middle", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
-        return sets.flat();
+        return sets.flat().map(p => p.labs ? {...p, ...p.labs} : p);
     }
 
     // Everyone: the one-move set, the proven hard set, and the multi-move puzzles where both sides hold fences.
