@@ -26,6 +26,15 @@ node harness/four-vs.js --mode team --ms 950 --seed 620001 --threads 3
 node harness/four-mistakes.js --mode team --games 9 --seed 90001 --threads 3
 ```
 
+### Opus check reruns (2026-12-08 to 12-09)
+
+The Opus check reran all three SPRTs at 950 ms on new seeds, using the bot at b6ce33e against the 1.0.38 bot (d45e7cf), with the same elo0 0, elo1 20 and alpha = beta = 0.05.
+
+- **Teams on Standard, rotated over the six seat pairs:** 155/251 wins (61.8%, 95% interval 55.6 to 67.5%). LLR 2.98, so H1 passed. Seed 920001.
+- **Teams on the 2v2 team map (`--map teams`), where teammates share a start side and a goal side:** 168/269 wins (62.5%, 95% interval 56.5 to 68.0%). LLR 3.41, so H1 passed. White + Black won 87/135 and Green + Blue 81/134. Three games hit the 400-ply cap and count as losses. Seeds 930001 (59 games), then 931001 + 1000k in 30-game chunks.
+- **Free-for-all:** 57/120 wins (47.5%, 95% interval 38.8 to 56.4%) against a 25% even-strength rate. LLR 2.96, so H1 passed. Seeds 911001 + 1000k in 30-game chunks.
+- **Move time:** in these games the new bot's longest move was 1646 ms on Standard teams, 1320 ms on the team map and 1291 ms in free-for-all. The 95th percentile was 966 ms, and the old bot's longest move was 2991 ms.
+
 ## Held-out matches (the 1.0.38 bot, before the fence-aware value)
 
 Standard 9×9 board, five fences per seat, seed 49601, and 128 searches per MCTS move for both sides. The team was seated in each of the six possible pairs 67 times. The solo entries rotated 100 games per seat. Intervals are 95% Wilson intervals over games, with a win counted only when the tested side finishes first. There were no draws.
