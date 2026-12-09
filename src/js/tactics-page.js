@@ -228,9 +228,9 @@ class TacticsPage {
         return puzzles;
     }
 
-    // Labs: calculation puzzles first, then the proven hard set, middlegame, then the earlier multi-move set.
+    // Labs: calculation puzzles first, then the two proven hard sets, middlegame, then the earlier multi-move set.
     async loadLabs() {
-        const sets = await Promise.all(["calc", "hard", "middle", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
+        const sets = await Promise.all(["calc", "hard", "small-hard", "middle", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
         return sets.flat().map(p => p.labs ? {...p, ...p.labs} : p);
     }
 

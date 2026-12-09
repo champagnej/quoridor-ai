@@ -1,6 +1,7 @@
 # Hard tactics on small boards (2026-12-08)
 
-39 new puzzles on 5x5 to 7x7 boards are in `src/data/puzzles-small-hard.json`. The app does not load them yet.
+39 new puzzles on 5x5 to 7x7 boards are in `src/data/puzzles-small-hard.json`. Labs Tactics loads them
+(`?labs=1`), next to the 1.0.40 hard set. Labs off does not change.
 
 His ask (2026-12-08): "aim to get a few more tactics of particularly the harder kinds, but it could be anything with
 boards 5x5, 6x6, and 7x7. See how many you can get."
@@ -51,11 +52,12 @@ boards 5x5, 6x6, and 7x7. See how many you can get."
 
 ## The 5 best
 
-These are my picks. Nobody has played them yet.
+These are my picks. The Opus check played the first, second and fourth on a phone view (see below).
 
-1. `small-sp6x6-100210-7-22-21-17-1`, Bait their biggest fence, 6x6, 7 asked moves. You walk up the left edge while
-   their best fence grows to 10 steps. They use it, you turn back, and one fence then costs them 10 steps and you 1.
-2. `small-sp7x7-100215-21-21-37-22-0`, Right fence, too early, 7x7, 3 asked moves. Two steps away from your goal come
+1. `small-sp6x6-100210-7-22-21-17-1`, Bait their biggest fence, 6x6, 7 asked moves. It opens with a fence beside
+   your own road. Then you walk up the left edge while their best fence grows to 10 steps. They use it, you turn
+   back, and one fence then costs them 10 steps and you 1.
+2. `small-sp7x7-100215-21-21-37-22-0`, Right fence, too early, 7x7, 3 asked moves. Two sideways steps come
    first. The fence you want to play at once is move 3, and it loses if you play it at move 1.
 3. `small-sp7x7-100076-17-21-8-27-1`, Step back out of fence reach, 7x7, 5 asked moves. You hold only 1 fence. The
    first move goes away from your goal, and the fence at move 5 adds 8 steps to their road.
@@ -108,16 +110,27 @@ of 2 per idea decides the count, not the supply.
 
 ## Not checked
 
-- Nobody has played them, so fun and difficulty are unchecked.
+- Jason has not played them, so fun and difficulty against his taste are unchecked.
 - Ratings (1500 to 2210) are guesses.
 - Bot grades are 5 seeds per level on this PC. A phone may differ.
 - The idea names are my reading. Three are close to names in `puzzles-hard.json`: "Quiet wall first", "Two-fence
   trap" and "Set up the jump". The limit of 2 per idea counts the new file only.
-- They have not been opened in the app.
 
-## For the release job
+## Opus check (2026-12-09)
 
-- Add `"small-hard"` to the set list in `src/js/tactics-page.js` (`loadLabs`).
-- Add `./data/puzzles-small-hard.json` to `labsScripts` in `src/sw.js`.
+- Re-proved 18 of 39 with the unchanged `src/js/best-line.js`: the 5 best plus 13 picked at random. All 18 pass,
+  so none were cut. Each asked move is the only win, each reply is best-line's own defense, the trap loses to a
+  fence, and the referee accepts the line.
+- In 9 of them, a reply is not the longest loss. That is by design: `best-line.js` `best()` skips backward steps
+  when the defender loses, so the stored reply is the one the app itself would play.
+- `tests/puzzles-small-hard.test.js` covers the rest of the cut list for all 39: both sides hold a fence, no copy of
+  a live puzzle, and no near-copy of a live puzzle or of each other (mirrors and shifts included).
+
+## Wired into Labs (Opus check, 2026-12-08)
+
+- `src/js/tactics-page.js` (`loadLabs`) loads `small-hard` after `hard`.
+- `src/sw.js` lists `./data/puzzles-small-hard.json` in `labsScripts`, so Labs keeps it offline and labs off never
+  fetches it.
+- `tests/first-load.test.js` counts it in the Labs set and checks the first load does not fetch it.
 - `harness/similarity.js` leaves `puzzles-hard.json` out of its live list, although Labs loads it. This set was
   compared with it anyway.

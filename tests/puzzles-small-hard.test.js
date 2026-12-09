@@ -1,5 +1,5 @@
 "use strict";
-// The small-board hard set (5x5 to 7x7). Not loaded by the app yet. These hold it to the Tactics rules.
+// The small-board hard set (5x5 to 7x7), loaded in Labs Tactics. These hold it to the Tactics rules.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../harness/small/common.js");
