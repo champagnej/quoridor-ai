@@ -1,9 +1,19 @@
 "use strict";
 
-// Turn the exact solver's output into the Tactics puzzle format and grade each puzzle with the app's bot levels.
-//   node harness/exact9/build.js out.json candidates.txt results.txt [candidates.txt results.txt ...]
-// Reruns keep the puzzles already in out.json and only grade new ones.
-// Tier: Easy (Novice solves 3 of 5), Medium (Average does), Expert (Expert fails 3 of 5 or takes over 2 s), else Hard.
+// Turn exact-solver finds into the Tactics puzzle format: lines rebuilt with the app's own src/js/best-line.js, the
+// fence trap checked again with it, bot grades and an idea name.
+//   node harness/exact9/build.js out.json candidates.txt results.txt [...]
+// Reruns keep the puzzles already in out.json. IDEAS=ideas.json ({id: [ideaKind, idea]}) sets hand-written names,
+// ONLY=ids.txt builds only those ids, SKIP_GRADE=1 leaves out the bot grades (for a first look), VERIFY=1 also runs
+// verify.js on each puzzle.
+//
+// A move "needs thought" when it is a fence, or a pawn move that does not shorten the solver's road. The asked part
+// ends on the last such move; at least two are required (MIN_THOUGHT raises that).
+//
+// A fence trap (puzzle.trap) is a tempting wrong move that only a defender fence punishes: after it every pawn reply
+// still leaves the solver winning, and the stored fence makes the solver lose. Required when the defender holds one.
+//
+// No `rating` is stored: the app rates every multi-move puzzle the same way (tactics.js puzzleRating).
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -15,6 +25,7 @@ const Classic = require(js("engine.js"));
 const Tactics = require(js("tactics.js"));
 const {Bot} = require(js("bot.js"));
 const {Net} = require(js("neteval.js"));
+const {BestLine} = require(js("best-line.js"));
 const {Game} = require(path.join(root, "harness/map-start.js")).loadReferee(path.join(root, "src/js"));
 globalThis.self = globalThis;
 require(js("net-weights.js"));
@@ -50,6 +61,98 @@ function greedyBlock(state) {
         if (at >= 0 && next[at] > key[at]) { best = state.H0 + id; key = next; }
     }
     return best;
+}
+
+// With three fences in hand best-line.js's own tables take far too long here. This keeps its move choice and line
+// code and only reads the values from verify.js's solver, which is several times faster.
+class FastLine extends BestLine {
+    value(state) {
+        if (state.winner !== -1) return super.value(state);
+        const {val, dist} = require("./verify.js").solve(state);
+        const i = (state.pos[0] * 81 + state.pos[1]) * 2 + state.toMove;
+        return val[i] ? {result: val[i] > 0 ? "win" : "loss", plies: dist[i]} : {result: "draw", plies: null};
+    }
+}
+
+const jumps = (state, move) => move < state.H0 && Math.abs(Math.floor(move / 9) - Math.floor(state.pos[state.toMove] / 9)) +
+    Math.abs(move % 9 - state.pos[state.toMove] % 9) !== 1;
+
+// Replay the position with exact values: one winning move at each asked turn, strongest replies, then the rest.
+function trace(start) {
+    const big = start.wallsLeft[0] + start.wallsLeft[1] > 2;
+    if (big) require("./verify.js").reset();
+    const solver = big ? new FastLine() : new BestLine({keep: 90000});
+    const state = start.clone(), me = state.toMove, you = me ^ 1, line = [], turns = [];
+    if (solver.value(state).result !== "win") return null;
+    while (turns.length < 6 && state.winner === -1) {
+        const list = solver.moveValues(state), wins = list.filter(m => m.result === "win");
+        if (wins.length !== 1) break;
+        const {move, state: next} = wins[0], fence = move >= state.H0;
+        const own = [state.dist(me), next.dist(me)], opp = [state.dist(you), next.dist(you)];
+        turns.push({move, fence, own, opp, thought: fence || own[1] >= own[0],
+            greedy: fence && move === greedyBlock(state.clone()),
+            tempting: list.filter(m => m.move >= state.H0 && m.result !== "win" && m.state.dist(you) > opp[0]).length,
+            wrong: list.length - 1});
+        line.push(move);
+        state.play(move);
+        if (state.winner !== -1) break;
+        const reply = solver.best(state);
+        line.push(reply);
+        state.play(reply);
+    }
+    let asked = turns.length;
+    while (asked && !turns[asked - 1].thought) asked--;
+    if (asked < 2 || asked > 5) return null;
+    const prefix = line.slice(0, 2 * asked - 1), end = start.clone();
+    for (const move of prefix) end.play(move);
+    const full = [...prefix, ...solver.line(end)];
+    const replay = start.clone();
+    // A jump is part of the idea only when it is needed: every winning move at that turn is a jump.
+    let jumpAt = 0;
+    full.forEach((move, ply) => {
+        if (!jumpAt && ply % 2 === 0 && ply / 2 < asked + 2 && jumps(replay, move) &&
+            solver.moveValues(replay).every(m => m.result !== "win" || jumps(replay, m.move))) jumpAt = ply / 2 + 1;
+        replay.play(move);
+    });
+    if (replay.winner !== me) return null;
+    return {line: full, turns: turns.slice(0, asked), jumpAt, solver, plies: solver.value(start).plies};
+}
+
+// Check one fence trap, "kind:turn:wrong:refute" as Solver.cs prints it, and say what makes the wrong move tempting.
+function checkTrap(solver, start, line, text) {
+    const [kind, turn, wrong, refute] = text.split(":").map(Number);
+    const state = start.clone();
+    for (const move of line.slice(0, 2 * turn)) state.play(move);
+    // Solver.cs numbers fences from 81, as the engine does on 9x9.
+    const tried = solver.moveValues(state).find(m => m.move === wrong);
+    if (!tried || tried.result === "win") return null;
+    const replies = solver.moveValues(tried.state);
+    if (replies.some(r => r.move < state.H0 && r.result !== "loss")) return null;
+    if (!replies.some(r => r.move === refute && r.move >= state.H0 && r.result === "win")) return null;
+    return {turn: turn + 1, move: Any.toOriginalMove(wrong, 9, 9), reply: Any.toOriginalMove(refute, 9, 9),
+        kind: kind === 3 ? "right move too soon" : wrong < state.H0 ? "step forward" : kind === 2 ? "biggest block" :
+            "blocking fence"};
+}
+
+// The idea, named only from facts of the line: what the asked moves are and what each does to the two roads.
+function idea(turns, jumpAt) {
+    const shape = turns.map(t => t.fence ? "F" : t.thought ? "S" : "w").join("");
+    const fences = turns.filter(t => t.fence);
+    const added = fences.reduce((sum, t) => sum + t.opp[1] - t.opp[0], 0);
+    if (jumpAt) return ["jump", "Set up a jump over their pawn that you cannot win without"];
+    if (fences.some(t => t.opp[1] === t.opp[0])) {
+        return ["quiet fence", turns[0].fence && turns[0].opp[1] === turns[0].opp[0] ?
+            "Quiet fence first: it costs them nothing yet" : "A later fence that adds nothing to their road yet"];
+    }
+    if (shape[0] === "S") {
+        return ["pawn first", turns[0].own[1] > turns[0].own[0] ? "Step back before you fence" : "Sidestep before you fence"];
+    }
+    if (shape.startsWith("FF")) return ["fences back to back", `Two fences in a row add ${added} to their road`];
+    if (shape.includes("S")) {
+        return ["fence then sidestep", fences.length > 1 ? "Fence, step aside, then fence again" :
+            "Fence, then step aside instead of forward"];
+    }
+    return ["held fence", "Fence, walk on, and keep the second fence for the right moment"];
 }
 
 function grade(puzzle) {
@@ -92,36 +195,70 @@ function grade(puzzle) {
         expertMoveMs: expertMs};
 }
 
-const [out, ...files] = process.argv.slice(2);
-const puzzles = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : [];
-const boardKey = p => JSON.stringify([p.position.fences]);
-const boards = new Set(puzzles.map(boardKey)), dropped = {greedyBlock: 0, sameBoard: 0, overTwenty: 0};
-for (let f = 0; f < files.length; f += 2) {
+// One finished puzzle from a position, or the reason it is not one.
+function make(base, minThought, trapText) {
+    const p = base.position;
+    if (p.fences.length + p.left[0] + p.left[1] > 20) return "more than 20 fences";
+    const found = trace(Any.State.fromOriginal(Tactics.restore(base, Game)));
+    if (!found) return "no single winning move for two turns against the strongest reply";
+    const {line, turns, jumpAt} = found, thought = turns.filter(t => t.thought).length;
+    if (thought < minThought) return `only ${thought} moves need thought`;
+    if (turns[0].greedy) return "starts with the obvious block";
+    const white = base.side === "White", theirs = p.left[white ? 1 : 0];
+    const start = Any.State.fromOriginal(Tactics.restore(base, Game));
+    const trap = theirs && trapText ? checkTrap(found.solver, start, line, trapText) : null;
+    if (theirs && !trap) return "no fence trap";
+    const moves = line.map(code => Any.toOriginalMove(code, 9, 9));
+    const [ideaKind, ideaName] = idea(turns, jumpAt);
+    const puzzle = {id: base.id, board: base.board, source: base.source, side: base.side, move: moves[0], line: moves,
+        forcedMoves: turns.length, thoughtMoves: thought, fencesInSolution: turns.filter(t => t.fence).length,
+        fencesHeld: p.left[white ? 0 : 1], opponentFences: theirs, ...(trap && {trap}), temptingFences: turns[0].tempting,
+        losingMoves: turns[0].wrong, plies: found.plies, winIn: Math.ceil(found.plies / 2), verification: "proven",
+        idea: ideaName, ideaKind, position: p};
+    if (process.env.SKIP_GRADE) return puzzle;
+    return Object.assign(puzzle, grade(puzzle));
+}
+
+if (require.main === module) {
+    const [out, ...files] = process.argv.slice(2);
+    const minThought = +(process.env.MIN_THOUGHT || 2);
+    const puzzles = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : [];
     const read = file => fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
-    const candidates = new Map(read(files[f]).map(line => [line.split(" ")[0], line.split(" ")]));
-    for (const row of read(files[f + 1])) {
-        const [gameId, status, forced, fencesUsed, losing, line, , p0, p1, turn, w0, w1] = row.split(" ");
-        if (status !== "ok") continue;
-        // The solver reports which pawn squares and side it used on the game's board.
-        const c = [...candidates.get(gameId)], side = +turn;
-        [c[1], c[2], c[3], c[4], c[5]] = [p0, p1, turn, w0, w1];
-        const id = `x9-${gameId}-${c[4]}${c[5]}`;
-        const moves = line.split(",").map(code => Any.toOriginalMove(+code, 9, 9));
-        const puzzle = {id, board: {rows: 9, cols: 9, map: null},
-            source: {game: gameId.split(":")[0], ply: +gameId.split(":")[1], kind: "self-play board", pawnsAndFencesSet: true},
-            side: side === 0 ? "White" : "Black", move: moves[0], line: moves, forcedMoves: +forced,
-            fencesInSolution: +fencesUsed, losingMoves: +losing, plies: moves.length, winIn: Math.ceil(moves.length / 2),
-            verification: "proven", position: position(c)};
-        // A real game has 20 fences, on the board and in hand together.
-        if (puzzle.position.fences.length + +w0 + +w1 > 20) { dropped.overTwenty++; continue; }
-        if (boards.has(boardKey(puzzle))) { dropped.sameBoard++; continue; }
-        const state = Any.State.fromOriginal(Tactics.restore(puzzle, Game));
-        if (+line.split(",")[0] === greedyBlock(state)) { dropped.greedyBlock++; continue; }
-        boards.add(boardKey(puzzle));
-        puzzles.push(Object.assign(puzzle, grade(puzzle)));
-        fs.writeFileSync(out, "[\n" + puzzles.map(p => JSON.stringify(p)).join(",\n") + "\n]\n");
+    const only = process.env.ONLY && read(process.env.ONLY);
+    const names = process.env.IDEAS ? JSON.parse(fs.readFileSync(process.env.IDEAS, "utf8")) : {};
+    for (let f = 0; f < files.length; f += 2) {
+        const candidates = new Map(read(files[f]).map(line => [line.split(" ")[0], line.split(" ")]));
+        // One puzzle a board: the solver's best-scored find (the last field of a row).
+        const best = new Map();
+        for (const row of read(files[f + 1])) {
+            const fields = row.split(" "), score = +fields[fields.length - 1];
+            if (fields[1] === "ok" && !(best.get(fields[0])?.score >= score)) best.set(fields[0], {row, score});
+        }
+        for (const {row} of best.values()) {
+            const [gameId, status, , , , , , p0, p1, turn, w0, w1, trapText] = row.split(" ");
+            if (status !== "ok" || w1 === undefined) continue;
+            const c = [...candidates.get(gameId)];
+            [c[1], c[2], c[3], c[4], c[5]] = [p0, p1, turn, w0, w1];
+            const base = {id: `x9-${gameId}-${w0}${w1}`, board: {rows: 9, cols: 9, map: null},
+                source: {game: gameId.split(":")[0], ply: +gameId.split(":")[1], kind: "self-play board", pawnsAndFencesSet: true},
+                side: turn === "0" ? "White" : "Black", position: position(c)};
+            if (only && !only.includes(base.id)) continue;
+            if (puzzles.some(p => p.id === base.id || String(p.position.fences) === String(base.position.fences))) continue;
+            const puzzle = make(base, minThought, trapText);
+            if (typeof puzzle === "string") { console.log(base.id, "dropped:", puzzle); continue; }
+            // VERIFY=1 runs verify.js's proof right away, on the tables already solved for a three-fence puzzle.
+            if (process.env.VERIFY) {
+                const fresh = base.position.left[0] + base.position.left[1] <= 2;
+                const error = require("./verify.js").check(puzzle, fresh);
+                if (error) { console.log(base.id, "failed the proof:", error); continue; }
+                console.log(base.id, "verified");
+            }
+            if (names[puzzle.id]) [puzzle.ideaKind, puzzle.idea] = names[puzzle.id];
+            puzzles.push(puzzle);
+            fs.writeFileSync(out, "[\n" + puzzles.map(p => JSON.stringify(p)).join(",\n") + "\n]\n");
+            console.log(puzzle.id, puzzle.thoughtMoves, puzzle.fencesInSolution, puzzle.ideaKind, puzzle.tier || "");
+        }
     }
 }
-const count = field => puzzles.reduce((all, p) => (all[p[field]] = (all[p[field]] || 0) + 1, all), {});
-console.log(JSON.stringify({puzzles: puzzles.length, tiers: count("tier"), moves: count("forcedMoves"),
-    fences: count("fencesInSolution"), dropped}));
+
+module.exports = {make, idea, trace, checkTrap};

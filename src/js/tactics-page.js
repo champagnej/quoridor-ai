@@ -484,9 +484,13 @@ class TacticsPage {
         const isDaily = this.puzzle === QTactics.dailyPuzzle(this.puzzles);
         const showLine = result === "solved" || result === "revealed";
         const name = move => QAnalysis.notation(move, game.size);
-        // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js).
-        const refuted = result === "wrong" && !ply && this.wrongMove &&
-            puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
+        // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js). A
+        // multi-move puzzle where the defender holds a fence stores the tempting move its fence punishes (trap).
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const trap = puzzle.trap && ply === 2 * (puzzle.trap.turn - 1) && same(puzzle.trap.move, this.wrongMove) &&
+            [puzzle.trap.move, puzzle.trap.reply];
+        const refuted = result === "wrong" && this.wrongMove &&
+            (trap || !ply && puzzle.refutes?.find(([move]) => same(move, this.wrongMove)));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
         // On some maps the goal is a set of squares, not the far row.
         const squares = QTactics.restore(puzzle).pawnOfTurn.goals;
