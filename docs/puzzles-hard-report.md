@@ -1,7 +1,7 @@
-# Hard puzzles (not loaded by the app)
+# Hard puzzles (Labs only)
 
-`src/data/puzzles-hard.json` holds 14 multi-move puzzles in the `puzzles-multi.json` format. The app does not load
-the file. A later job decides which of them go where players see them.
+`src/data/puzzles-hard.json` holds 13 multi-move puzzles in the `puzzles-multi.json` format. Since night-labsall
+(2026-12-08) Labs Tactics loads them next to the multi-move set. Without Labs the app does not load the file.
 
 ## Where they came from
 
@@ -18,28 +18,30 @@ only those 46, ran no new search, and brought each one up to the live rules:
 
 Per the build run (not rechecked here): 9 mirrors of another candidate, 8 with only one solver move, 6 where one side held no fence, 3 already live, and
 6 near-copies (5 found by the build, plus h646:11 found by the Opus check because it ends like h523:11).
-That leaves 14.
+That left 14. night-labsall then dropped h649:4: it asks for the same moves as the 9x9 multi-move puzzle
+x9-n5-g1e-64-t300-23:66-11 (two steps left, one up, then the same fence), and RULES.md counts the same key moves on
+another board as the same puzzle. That leaves 13.
 
-## The 14
+## The 13
 
 | Board | Count |
 | --- | ---: |
-| 5x5 | 11 |
+| 5x5 | 10 |
 | 6x5 | 2 |
 | 5x6 | 1 |
 
 | Idea | Count |
 | --- | ---: |
 | Two-fence trap | 6 |
-| Draw their fence, then yours | 4 |
+| Draw their fence, then yours | 3 |
 | Walk first, wall later | 2 |
 | Set up the jump | 1 |
 | Quiet wall first | 1 |
 
-- Solver moves asked: 3 (7 puzzles), 4 (3), 5 (2), 6 (2).
-- Tiers from the app bots: Expert 1, Hard 10, Medium 2, Easy 1.
-- The defender places a fence during the asked moves in 10 of the 14.
-- In all 14, the defender's fences are what make the first move unique. With the defender's fences taken away,
-  4 to 27 first moves would win instead of one.
+- Solver moves asked: 3 (7 puzzles), 4 (2), 5 (2), 6 (2).
+- Tiers from the app bots: Expert 1, Hard 9, Medium 2, Easy 1.
+- The defender places a fence during the asked moves in 9 of the 13.
+- In all 13, the defender's fences are what make the first move unique. With the defender's fences taken away,
+  4 to 27 first moves would win instead of one (measured by the Opus check on the 14).
 
 `tests/puzzles-hard.test.js` holds all of this to the live rules, so a change to the best-defense rule shows up there.

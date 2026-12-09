@@ -14,8 +14,11 @@ const {BestLine, cost} = require(path.join(dir, "best-line.js"));
 const Tactics = require(path.join(dir, "tactics.js"));
 const {Game} = require("./map-start.js").loadReferee(dir);
 
-// puzzles-middle.json is left out: its lines come from deep search, not from this solver.
-for (const name of ["puzzles.json", "puzzles-multi.json", "puzzles-calc.json"]) {
+// puzzles-middle.json is left out: its lines come from deep search, not from this solver. File names on the command
+// line redo only those (night-labsall: puzzles-multi.json and puzzles-hard.json, since puzzles.json keeps its 1.0.39
+// lines outside Labs).
+const names = process.argv.slice(2);
+for (const name of names.length ? names : ["puzzles.json", "puzzles-multi.json", "puzzles-calc.json"]) {
     const file = path.resolve(__dirname, "../src/data", name);
     let text = fs.readFileSync(file, "utf8"), lines = 0, replies = 0, skipped = 0;
     for (const p of JSON.parse(text)) {
