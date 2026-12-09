@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.43
+
+**Labs: 39 more hard tactics.** With `?labs=1`, Tactics has 39 more proven hard puzzles on 5x5 to 7x7 boards where you and the bot both hold fences. Without Labs, nothing changes.
+
 ## 1.0.42
 
 **Labs: your rating, better winning lines and phone fixes.** With `?labs=1`, games against the bot show your rating next to your name and its change after each game. Of two equally fast wins, the winning line now takes the one that leaves the winner further ahead. Short, narrow and sideways phone screens keep their buttons above the tab bar. More > About lists these under What's new in Labs, each with a link. Without Labs, nothing changes.
