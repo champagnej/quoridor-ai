@@ -247,7 +247,9 @@ class TacticsPage {
         this.linked = null;
         let puzzle = this.puzzles.find(p => p.id === id);
         if (!puzzle) {
-            const other = this.view.labs ? this.loadPublic() : this.loadLabs();
+            // Labs shows the 11 public lines the fixed winner tie-break changed (night-bestline), stored under "labs".
+            const other = this.view.labs ? this.loadPublic().then(set => set.map(p => p.labs ? {...p, ...p.labs} : p))
+                : this.loadLabs();
             puzzle = (await other.catch(() => [])).find(p => p.id === id);
             if (this.opened !== visit) return;
         }
@@ -285,6 +287,7 @@ class TacticsPage {
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("tactics");
         this.panel.hidden = false;
+        const visit = this.opened = {};
         this.line.before(this.confirmRow);
         view.moveHandler = move => this.play(move);
         view.game = null;
@@ -295,7 +298,6 @@ class TacticsPage {
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
         for (const el of [this.rating, this.daily, this.next, this.retry, this.analyze, this.line, this.resultsBar]) el.hidden = true;
-        const visit = this.opened = {};
         try {
             if (!this.puzzles) this.puzzles = view.labs ? await this.loadLabs() : await this.loadPublic();
             if (this.opened !== visit) return;

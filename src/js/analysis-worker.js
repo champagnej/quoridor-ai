@@ -3,6 +3,7 @@
 importScripts("game.js", "maps.js", "tactics.js", "ai.js", "engine.js", "engine-any.js", "waiting.js", "exact.js", "endgame.js", "bot.js", "best-line.js", "neteval.js", "net-weights.js", "analysis.js");
 
 onmessage = function(event) {
+    QAnalysis.setLabs(!!event.data.labs);
     const positions = QAnalysis.replay(event.data);
     // Infinite analysis of the last position only (analysis-board.js startLive); the board ends it with terminate().
     // The lead in moves for one position (analysis-board.js updateLead).

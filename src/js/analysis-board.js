@@ -221,6 +221,7 @@ class AnalysisBoard {
         this.record = record;
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
+        this.reviewSides = null;
         this.deep = [];
         this.chances = [];
         this.marks = [];
@@ -286,7 +287,7 @@ class AnalysisBoard {
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
             };
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves: this.moves, proven: !!this.view.labs});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves: this.moves, proven: !!this.view.labs});
         } catch (e) {
             this.progress.textContent = "Analysis could not start.";
         }
@@ -531,7 +532,7 @@ class AnalysisBoard {
             worker.onerror = e => { e.preventDefault(); if (this.sideWork === worker) this.sideWork = null; };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves: this.pathMoves(node), single: true});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves: this.pathMoves(node), single: true});
         } catch (e) {
             this.sideWork = null;
         }
@@ -576,7 +577,7 @@ class AnalysisBoard {
             };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves, live: true, nodeLimit});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves, live: true, nodeLimit});
         } catch (e) {
             live.done = live.failed = true;
         }
@@ -603,7 +604,7 @@ class AnalysisBoard {
             worker.onerror = e => { e.preventDefault(); if (this.leadWork === work) this.leadWork = null; };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves, lead: true});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves, lead: true});
         } catch (e) {
             this.leadWork = null;
         }
@@ -693,17 +694,25 @@ class AnalysisBoard {
     renderReport() {
         const el = document.getElementById("analysis_report");
         const sides = QAnalysis.report(this.chances, this.moves, this.losses);
+        const review = this.view.ratingCalibration?.review;
+        if (review && !this.reviewSides && this.quick[0] && (this.record.result || this.record.resigned || this.record.botResigned) && !this.record.aborted &&
+            QRatings.standard(this.record) && this.positions[0].board.pawns.length === 2) {
+            const losses = QAnalysis.losses(this.quick, this.moves);
+            this.reviewSides = QAnalysis.report([], this.moves, losses);
+        }
         const part = (by, side) => {
             if (!side.moves) return null;
             const name = this.sideName(by);
             const marks = Object.entries(side.marks).filter(([, n]) => n).map(([mark, n]) => n + mark).join(" ");
             const span = document.createElement("span");
             const missed = this.moves.filter((m, i) => m.by === by && this.misses?.[i]).length;
+            const estimate = this.reviewSides ? QRatings.reviewRating(this.reviewSides[by], review) : null;
             span.textContent = name + " " + Math.round(side.accuracy) + "%" + (marks ? " · " + marks : "") +
-                (missed ? " · " + missed + "\u2691" : "");
+                (missed ? " · " + missed + "\u2691" : "") + (estimate === null ? "" : " · ~" + Math.round(estimate));
             span.title = name + ": accuracy " + Math.round(side.accuracy) + "% over " + side.moves + " moves, " +
                 Math.round(side.lost) + " points of win chance lost in all" + (side.worst ? ", most at move " +
                 side.worst.ply + " (" + Math.round(side.worst.drop) + " points)" : "");
+            if (estimate !== null) span.title += ". Estimated game rating " + Math.round(estimate);
             if (side.worst) {
                 span.classList.add("link");
                 span.onclick = () => this.jump(side.worst.ply);

@@ -355,11 +355,32 @@ input[type="range"]:disabled { opacity: 0.4; cursor: default; }
 .four_players .player_panel { gap: 6px; }
 .player_name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; transition: color 0.2s; }
 .player_panel.active .player_name { color: var(--text); }
+#player_rating, #player_rating_change { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#player_rating_change { margin-inline-start: 8px; }
+/* Keep the player name readable beside the rating, win chance and fences on narrow strips. */
+.player_panel.bottom:has(#player_rating:not([hidden])):has(.win_chance:not(.hidden):not(:empty)) {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto) auto 1fr;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+    height: auto;
+}
+.player_panel.bottom:has(#player_rating:not([hidden])):has(.win_chance:not(.hidden):not(:empty)) .walls_left {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+}
+.player_panel.bottom:has(#player_rating:not([hidden])):has(.win_chance:not(.hidden):not(:empty)) .win_chance {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+}
 /* Your own name opens for editing on a tap. A computer shows a faint underline on hover, and nothing else. */
 .player_panel.bottom .player_name:not(.shared) { cursor: text; }
 .player_panel.bottom .player_name[hidden] { display: none; }
 @media (hover: hover) { .player_panel.bottom .player_name:not(.shared):hover { text-decoration: underline dotted; text-underline-offset: 3px; } }
-.player_name_edit { width: 9em; min-width: 0; padding: 2px 6px; margin: -3px 0; border: 1px solid var(--accent); border-radius: 6px;
+.player_name_edit { width: 9em; max-width: 100%; min-width: 0; padding: 2px 6px; margin: -3px 0; border: 1px solid var(--accent); border-radius: 6px;
     background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 600; }
 .player_panel.active div.pawn.symbol { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The bot's win chance is always shown while playing: it is how he spots a bot that misjudges a position. */
@@ -1293,6 +1314,7 @@ p:has(> #customize_button), p:has(> #customize_button) + p.small { display: none
     .app:has(> #board_table_container.rectangular) { min-height: 100svh; }
     /* The players read as a small scoreboard in the panel. */
     .app:not(.analyzing) .player_panel { height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface); }
+    .app:not(.analyzing) .player_panel.bottom:has(#player_rating:not([hidden])):has(.win_chance:not(.hidden):not(:empty)) { height: auto; min-height: 52px; padding-block: 8px; }
     [data-theme="light"] .app:not(.analyzing) .player_panel { border: 1px solid var(--line); background: none; }
     .app:not(.analyzing) .player_panel.active { box-shadow: inset 3px 0 0 var(--accent); }
     /* Four players: one full-width strip each, like 2 players (a 2x2 grid cut the names to "B..."). */
@@ -1575,7 +1597,9 @@ body.competitive :is(#undo_button, #redo_button) { display: none; }
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }
-.about_page .about_section > h3:first-child { margin-top: 0; }
+.about_page .about_section > h3:first-child, #labs_news > h3 { margin-top: 0; }
+.labs_news { margin: 0; padding-left: 18px; }
+.labs_news li + li { margin-top: 4px; }
 .about_page p { margin: 0 0 10px; }
 .about_tabs { margin-bottom: 16px; }
 .about_section { display: none; }
@@ -1881,4 +1905,118 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     }
     .app.four_seat_list:not(.analyzing) .player_panel { height: 44px; padding-inline: 10px; }
     .app.four_seat_list:not(.analyzing) > #message_box { justify-content: center; height: 28px; }
+}
+
+/* Labs only (night-labsall, 2026-12-08): every rule below applies only with ?labs=1 (html[data-labs="1"], set in
+   View), so the app without Labs looks exactly like 1.0.39. :where() keeps each selector's weight as it was. */
+/* ---------- phone layout fixes (mobile audit, 2026-12-07) ---------- */
+/* Analysis: the column was as wide as the board, so a tall phone's smaller board squeezed the panel and wrapped its
+   lines. The panel keeps the page's width. The board's size is set above (300 px floor on short phones). */
+@media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    :where(html[data-labs="1"]) .app.analyzing:has(#analysis_panel) { grid-template-columns: max(var(--board-width), min(92vw, 480px)); }
+    :where(html[data-labs="1"]) .app.analyzing > #board_table_container { justify-self: center; }
+    :where(html[data-labs="1"]) .analyzing .analysis_header .text_button { margin-top: 0; }
+    :where(html[data-labs="1"]) .analyzing #analysis_lines button { min-height: 30px; }
+}
+/* A short phone: Undo, Redo and Abort sat under the tab bar. */
+@media (max-aspect-ratio: 1/1) and (max-height: 660px) {
+    :where(html[data-labs="1"]) .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) { row-gap: 4px; }
+    :where(html[data-labs="1"]) .confirm_row button.button { height: 44px; }
+    :root:where([data-labs="1"]) { --board-table-side-length: min(92vw, calc(100svh - 296px), 720px); }
+}
+/* A very short phone: the New game and Theme preview shrank to a dot. */
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+    :where(html[data-labs="1"]) .app:not(.analyzing):has(> :is(#new_game_box, #customize_box):not(.hidden)) { --board-table-side-length: 90px; }
+}
+/* Four players: your name was cut to one letter beside the win chance. The fence count takes a second line. */
+@media (max-width: 430px) {
+    :where(html[data-labs="1"]) .app.four_players:not(.analyzing) .player_panel { flex-wrap: wrap; align-content: center; height: 42px; row-gap: 0; padding: 0 8px; line-height: 1.2; }
+}
+/* Four players setup: "Strength" wrapped away from its list. */
+@media (max-width: 399px) {
+    :where(html[data-labs="1"]) #ng_four_bots:not([hidden]) { display: grid; grid-template-columns: auto 1fr; }
+    :where(html[data-labs="1"]) #ng_four_bots select { justify-self: start; }
+    :where(html[data-labs="1"]) #ng_four_bots label[for="ng_four_level"] { margin-left: 0; }
+}
+/* 320 px phones: Play as White and Black, tab names, your name and the give-up line were cut off. */
+@media (max-width: 359px) {
+    :where(html[data-labs="1"]) .side_button { gap: 8px; padding: 0 8px; font-size: 14px; }
+    :where(html[data-labs="1"]) .side_button small { white-space: nowrap; }
+    :where(html[data-labs="1"]) .slide_track button { font-size: 12px; letter-spacing: -0.01em; padding: 0; }
+    :where(html[data-labs="1"]) .app:not(.analyzing) .player_panel { gap: 6px; padding: 0 8px; }
+    :where(html[data-labs="1"]) .app:not(.analyzing) .player_panel .walls_left { gap: 5px; }
+    :where(html[data-labs="1"]) .app:not(.analyzing) .player_panel .player_name:not([hidden]) { min-width: 2.2em; }
+    :where(html[data-labs="1"]) .app.four_players:not(.analyzing) .player_panel { gap: 3px; height: auto; min-height: 42px; padding: 0 3px; }
+    :where(html[data-labs="1"]) .app.four_players .player_panel .win_chance { padding-left: 5px; padding-right: 5px; font-size: 11px; }
+    :where(html[data-labs="1"]) .app.four_players .player_panel .pawn.symbol { flex: none; transform: scale(0.85); margin: 0 -2px; }
+    :where(html[data-labs="1"]) .app:not(.analyzing) .player_panel .win_chance { padding-left: 7px; padding-right: 7px; font-size: 12px; }
+    :where(html[data-labs="1"]) .app:not(.analyzing) .wall_pips { gap: 2px; }
+    :where(html[data-labs="1"]) .app:not(.analyzing) .wall_pips i { width: 3px; }
+    :where(html[data-labs="1"]) .give_up_offer button { padding: 0 8px; font-size: 13px; }
+    :where(html[data-labs="1"]) .give_up_text { font-size: 13px; }
+    :where(html[data-labs="1"]) .map_list_row { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 0; }
+    :where(html[data-labs="1"]) .map_thumb_box { width: 44px; height: 44px; overflow: hidden; }
+    :where(html[data-labs="1"]) .map_thumb_box > * { max-width: 100%; max-height: 100%; }
+    :where(html[data-labs="1"]) .map_list_row .map_list_actions { gap: 0; }
+    :where(html[data-labs="1"]) .map_list_row .map_list_actions button:first-child { padding: 0 10px; }
+    :where(html[data-labs="1"]) .map_list_row .map_list_actions button:not(:first-child) { padding: 0 4px; font-size: 13px; }
+    :where(html[data-labs="1"]) .tactics_actions { gap: 4px; }
+    :where(html[data-labs="1"]) .tactics_actions button { padding-left: 8px; padding-right: 8px; }
+}
+/* Long map names: the saved games list scrolled sideways. The name wraps, so the game code stays readable. */
+:where(html[data-labs="1"]) #saved_games_list { grid-template-columns: minmax(0, 1fr); }
+:where(html[data-labs="1"]) .saved_game_row { grid-template-columns: minmax(0, 1fr) auto; }
+:where(html[data-labs="1"]) #saved_games_list button { min-width: 0; overflow-wrap: anywhere; }
+:where(html[data-labs="1"]) #saved_games_list .game_code { white-space: nowrap; }
+/* The save link button broke the note above it in odd places. */
+:where(html[data-labs="1"]) #save_link_copy { display: block; margin: 0; padding: 8px 8px 8px 0; }
+/* Fingers: taller targets where the layout has the room. */
+@media (pointer: coarse) {
+    :where(html[data-labs="1"]) .ng_num { height: 36px; }
+    :where(html[data-labs="1"]) .ng_howto { margin: -5px 0; padding: 9px 2px; }
+    :where(html[data-labs="1"]) label.setting:not([hidden]) { min-height: 32px; }
+}
+/* The first two games' hint pushed Confirm under the tab bar. While it shows, the greyed-out Confirm row waits; once a
+   fence is waiting, Confirm takes the hint's place. */
+@media (max-aspect-ratio: 1/1) and (max-height: 800px) {
+    :where(html[data-labs="1"]) .first_hint { margin-top: 2px; padding: 0; font-size: 12px; line-height: 1.35; }
+    :where(html[data-labs="1"]) .app:has(#first_hint:not([hidden])) .confirm_row:has(#confirm_button:disabled) { display: none; }
+    :where(html[data-labs="1"]) .app:has(#confirm_button:not(:disabled)) .first_hint { display: none; }
+}
+/* Tactics on a short phone: after the answer, Next puzzle and Analyze sat under the tab bar. The board gives up a few
+   rows of pixels and the text sits a little tighter, so the board stays one size before and after the answer. */
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+    :where(html[data-labs="1"]) .app.tactics:not(.analyzing) { --board-table-side-length: min(92vw, calc(100svh - 356px)); }
+    :where(html[data-labs="1"]) .app.tactics:not(.analyzing) .player_panel { height: 28px; }
+    :where(html[data-labs="1"]) .app.tactics #tactics_status { margin: 4px 0 6px; }
+    :where(html[data-labs="1"]) .app.tactics #tactics_line { margin-bottom: 6px; }
+}
+/* A short phone: the bot's give-up offer and the line under the result were cut by the tab bar. While the offer shows,
+   the greyed-out Confirm row waits. */
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+    :where(html[data-labs="1"]) .app:has(#give_up_offer:not([hidden])) .confirm_row:has(#confirm_button:disabled) { display: none; }
+    :where(html[data-labs="1"]) .result_analyze_hint { display: none; }
+}
+/* 320 px phones, four players: Undo and Abort sat under the tab bar. */
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) {
+    :where(html[data-labs="1"]) .app.four_players:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #about_box):not(.hidden))) { --board-table-side-length: min(92vw, calc(100svh - 322px)); }
+}
+/* A phone on its side: the Analysis graph and move list had no height left. The players slim down and the panel
+   scrolls as one piece. */
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) and (max-height: 500px) {
+    :where(html[data-labs="1"]) .app.analyzing:has(#analysis_panel) .player_panel { height: 32px; }
+    :where(html[data-labs="1"]) .app.analyzing:has(#analysis_panel) #analysis_panel:not([hidden]) { overflow: auto; padding-top: 0; }
+    :where(html[data-labs="1"]) .app.analyzing:has(#analysis_panel) .an_panes { flex: none; overflow: visible; }
+    /* Four players: four full-width strips pushed Undo, Redo and Abort below the screen. The strips slim down. */
+    :where(html[data-labs="1"]) .app.four_players:not(.analyzing) .player_panel { height: 32px; }
+    :where(html[data-labs="1"]) .app.four_players:not(.analyzing) > #message_box { height: 28px; }
+}
+/* 320 px phones: "Move 3 of 22" wrapped to four lines and ran into the text above it. */
+@media (max-width: 359px) {
+    :where(html[data-labs="1"]) #tactics_line { gap: 4px; }
+    :where(html[data-labs="1"]) #tactics_back, :where(html[data-labs="1"]) #tactics_forward { width: 36px; }
+    :where(html[data-labs="1"]) #tactics_vote button { width: 28px; padding: 8px 4px; }
+    :where(html[data-labs="1"]) #tactics_step { font-size: 12px; }
+    :where(html[data-labs="1"]) #tactics_panel .tactics_actions button { padding: 0 7px; font-size: 13px; }
+    :where(html[data-labs="1"]) #tactics_panel .tactics_actions .text_button { min-height: 40px; }
 }

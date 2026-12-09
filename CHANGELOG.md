@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.42
+
+**Labs: your rating, better winning lines and phone fixes.** With `?labs=1`, games against the bot show your rating next to your name and its change after each game. Of two equally fast wins, the winning line now takes the one that leaves the winner further ahead. Short, narrow and sideways phone screens keep their buttons above the tab bar. More > About lists these under What's new in Labs, each with a link. Without Labs, nothing changes.
+
 ## 1.0.41
 
 **23 new tactics for everyone.** Tactics now includes 23 puzzles where you and the bot both hold fences: 12 proven hard ones on small boards and 11 multi-move puzzles on 9x9. They need no Labs. The other multi-move puzzles, where only you hold fences, stay in Labs.

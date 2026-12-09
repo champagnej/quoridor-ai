@@ -1,0 +1,16 @@
+{
+    "levels": {
+        "Novice": "rated:level=2500",
+        "Average": "rated:level=7500",
+        "Good": "rated:level=20000",
+        "Strong": "rated:level=60000",
+        "Expert": "rated:level=expert"
+    },
+    "mysteries": [
+        {"spec": "rated:level=7500,cap=180", "between": ["Novice", "Average"]},
+        {"spec": "rated:level=20000,cap=900", "between": ["Average", "Good"]}
+    ],
+    "fitGames": 48,
+    "runs": 15,
+    "reviewPairsPerMatchup": 12
+}
