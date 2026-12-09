@@ -3,7 +3,7 @@
 // Candidate positions for the exact solver, taken from stored 9x9 games.
 //   node harness/exact9/candidates.js <gamesDir> <solverWalls> <otherWalls> <limit> [fencesOnBoard] > candidates.txt
 // The board and pawns are from the game. Fences in hand are set to the given counts (the exact solver needs few),
-// and only positions where the side to move is behind in a plain race are kept, so walking alone loses.
+// never more than 20 in the whole game, and only positions where the side to move is behind in a plain race are kept, so walking alone loses.
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");

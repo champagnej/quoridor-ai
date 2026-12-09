@@ -42,6 +42,7 @@
             move: turnMove(puzzle.move),
             line: puzzle.line.map(turnMove),
             ...(puzzle.refutes ? {refutes: puzzle.refutes.map(([wrong, reply]) => [turnMove(wrong), turnMove(reply)])} : {}),
+            ...(puzzle.trap ? {trap: {...puzzle.trap, move: turnMove(puzzle.trap.move), reply: turnMove(puzzle.trap.reply)}} : {}),
             position: {
                 ...position,
                 bottom: turnPos(position.top),
