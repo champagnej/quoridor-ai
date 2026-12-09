@@ -119,6 +119,8 @@ class View {
 
         this._game = null;
         this.labs = labsOn();
+        // Labs-only styles (the phone fixes at the end of style.css) key off this attribute.
+        if (this.labs) document.documentElement.dataset.labs = "1";
         this.online = this.labs && typeof OnlineGames !== "undefined" ? new OnlineGames(this) : null;  // friend games (labs)
         this.setupType = "bot";
         this.playerStrips = ["top", "bottom"].map(side => document.querySelector(".player_panel." + side));
