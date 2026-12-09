@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.44
+
+**Stronger four-player bots.** The bots in 4-player games now count their unused fences when judging a position, so they stop throwing a fence away. In 2v2 team games they beat the 1.0.38 bots 62% of the time, and in free-for-all they also beat them. Two-player bots are unchanged.
+
 ## 1.0.43
 
 **Labs: 39 more hard tactics.** With `?labs=1`, Tactics has 39 more proven hard puzzles on 5x5 to 7x7 boards where you and the bot both hold fences. Without Labs, nothing changes.
