@@ -297,10 +297,11 @@ function reviewedLoss(before, after, afterReply, played, reply, searchBest) {
 }
 
 // Reviewing moves runs backward so the searches after the move and reply are ready with the current result.
-function analyze(positions, searches, weights, report, backward = false, moves = null) {
-    if (!positions.length) return;
+// firstPly skips the plies before it, for checks that only need the later positions.
+function analyze(positions, searches, weights, report, backward = false, moves = null, firstPly = 0) {
+    if (firstPly >= positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
-    const order = positions.map((game, ply) => ply);
+    const order = Array.from({length: positions.length - firstPly}, (_, i) => i + firstPly);
     if (backward || moves) order.reverse();
     let after, afterReply;
     // Seed each ply so the quick pass and the headless replay start from the same search, in either order.

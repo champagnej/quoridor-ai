@@ -221,6 +221,7 @@ class AnalysisBoard {
         this.record = record;
         this.canAnalyze = this.positions[0].engineCompatible;
         this.quick = [];
+        this.reviewSides = null;
         this.deep = [];
         this.chances = [];
         this.marks = [];
@@ -693,17 +694,25 @@ class AnalysisBoard {
     renderReport() {
         const el = document.getElementById("analysis_report");
         const sides = QAnalysis.report(this.chances, this.moves, this.losses);
+        const review = this.view.ratingCalibration?.review;
+        if (review && !this.reviewSides && this.quick[0] && (this.record.result || this.record.resigned || this.record.botResigned) && !this.record.aborted &&
+            QRatings.standard(this.record) && this.positions[0].board.pawns.length === 2) {
+            const losses = QAnalysis.losses(this.quick, this.moves);
+            this.reviewSides = QAnalysis.report([], this.moves, losses);
+        }
         const part = (by, side) => {
             if (!side.moves) return null;
             const name = this.sideName(by);
             const marks = Object.entries(side.marks).filter(([, n]) => n).map(([mark, n]) => n + mark).join(" ");
             const span = document.createElement("span");
             const missed = this.moves.filter((m, i) => m.by === by && this.misses?.[i]).length;
+            const estimate = this.reviewSides ? QRatings.reviewRating(this.reviewSides[by], review) : null;
             span.textContent = name + " " + Math.round(side.accuracy) + "%" + (marks ? " · " + marks : "") +
-                (missed ? " · " + missed + "\u2691" : "");
+                (missed ? " · " + missed + "\u2691" : "") + (estimate === null ? "" : " · ~" + Math.round(estimate));
             span.title = name + ": accuracy " + Math.round(side.accuracy) + "% over " + side.moves + " moves, " +
                 Math.round(side.lost) + " points of win chance lost in all" + (side.worst ? ", most at move " +
                 side.worst.ply + " (" + Math.round(side.worst.drop) + " points)" : "");
+            if (estimate !== null) span.title += ". Estimated game rating " + Math.round(estimate);
             if (side.worst) {
                 span.classList.add("link");
                 span.onclick = () => this.jump(side.worst.ply);

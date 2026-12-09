@@ -122,6 +122,103 @@ const STATE = `(() => {
     };
 })()`;
 
+test("Labs shows saved ratings and updates them on a standard game's result", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const server = await serve();
+    let b;
+    try {
+        b = await browser();
+        const base = `http://127.0.0.1:${server.address().port}/`;
+        await b.send("Network.enable");
+        await b.send("Network.setBlockedURLs", {urls: ["*pages.dev*", "*github.io*"]});
+        await b.send("Network.setBypassServiceWorker", {bypass: true});
+        await b.send("Emulation.setDeviceMetricsOverride", {width: 393, height: 700, deviceScaleFactor: 1, mobile: true});
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate("document.getElementById('player_rating').hidden"), true);
+        await b.evaluate(`
+            localStorage.setItem('quoridorShareGames', '0');
+            localStorage.setItem('quoridorName', 'Tester');
+            localStorage.setItem('quoridorGames', JSON.stringify({older: {id: 'older', level: '7500',
+                started: '2026-12-05T00:00:00.000Z', humanFirst: true, result: 'human', moves: []}}));
+        `);
+        await load(b, base + "?labs=1");
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.ratingCalibration"); i++) await sleep(100);
+        const label = "document.getElementById('player_rating')";
+        const delta = "document.getElementById('player_rating_change')";
+        const initial = await b.evaluate(label + ".textContent");
+        assert.match(initial, /^\d+\?$/);
+        assert.ok(parseInt(initial) > 1200, "saved Average win counts");
+        assert.equal(await b.evaluate("document.querySelector('.player_panel.bottom .player_name').textContent"), "Tester");
+        await b.evaluate("controller.view.selectLevel('average_level'); controller.view.startNewGame(true, 7500); controller.resign()");
+        const loss = await b.evaluate(`[${label}.textContent, ${delta}.textContent, ${delta}.hidden]`);
+        assert.ok(parseInt(loss[0]) < parseInt(initial));
+        assert.equal(Number(loss[1]), parseInt(loss[0]) - parseInt(initial));
+        assert.equal(loss[2], false);
+        await b.evaluate("controller.view.startNewGame(true, 7500); controller.abort()");
+        assert.equal(await b.evaluate(label + ".textContent"), loss[0], "aborting leaves the rating alone");
+
+        // Finding 3: on a 393px phone, the bottom strip keeps the player name readable beside rating, win chance, and fences.
+        await b.evaluate(`
+            controller.view.startNewGame(true, 7500);
+            const wc = document.getElementById('win_chance');
+            wc.textContent = '10 moves ahead · 54%';
+            wc.classList.remove('hidden');
+        `);
+        const strip = await b.evaluate(`(() => {
+            const panel = document.querySelector('.player_panel.bottom');
+            const name = panel.querySelector('.player_name');
+            const rating = document.getElementById('player_rating');
+            const win = document.getElementById('win_chance');
+            const mainRow = document.querySelector('.controls .main_row');
+            const rail = document.querySelector('.rail');
+            return {
+                panel: {right: panel.getBoundingClientRect().right, scrollW: panel.scrollWidth, clientW: panel.clientWidth},
+                name: {w: name.getBoundingClientRect().width, scrollW: name.scrollWidth, clientW: name.clientWidth},
+                ratingW: rating.getBoundingClientRect().width,
+                winW: win.getBoundingClientRect().width,
+                mainBottom: mainRow.getBoundingClientRect().bottom,
+                railTop: rail.getBoundingClientRect().top,
+            };
+        })()`);
+        assert.ok(strip.name.w >= 30 && strip.name.clientW >= strip.name.scrollW, "player name stays readable on 393px phone: " + JSON.stringify(strip));
+        assert.ok(strip.ratingW > 0 && strip.winW > 0, "rating and win chance stay visible: " + JSON.stringify(strip));
+        assert.ok(strip.panel.scrollW <= strip.panel.clientW + 1 && strip.panel.right <= 393, "bottom strip fits in viewport: " + JSON.stringify(strip));
+        assert.ok(strip.mainBottom <= strip.railTop + 1, "controls stay above bottom rail: " + JSON.stringify(strip));
+
+        // Finding 2: Tactics hides #player_rating from its very first render until closed.
+        const tacticsHidden = await b.evaluate(`(async () => {
+            const seen = [];
+            const orig = controller.view.renderBoard.bind(controller.view);
+            controller.view.renderBoard = () => {
+                orig();
+                seen.push(document.getElementById('player_rating').hidden);
+            };
+            try {
+                await controller.view.tactics.open();
+                const afterOpen = document.getElementById('player_rating').hidden;
+                controller.view.renderBoard = orig;
+                controller.view.tactics.close();
+                const afterClose = document.getElementById('player_rating').hidden;
+                return {seen, afterOpen, afterClose};
+            } finally {
+                controller.view.renderBoard = orig;
+            }
+        })()`);
+        assert.ok(tacticsHidden.seen.length >= 2 && tacticsHidden.seen.every(Boolean),
+            "player rating stays hidden on every Tactics render including the first: " + JSON.stringify(tacticsHidden));
+        assert.equal(tacticsHidden.afterOpen, true, "player rating hidden while puzzle is shown");
+        assert.equal(tacticsHidden.afterClose, false, "player rating returns after closing Tactics");
+
+        await load(b, base);
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.ratingCalibration"); i++) await sleep(100);
+        assert.equal(await b.evaluate(label + ".textContent"), loss[0], "flag and rated history survive a reload");
+        await load(b, base + "?labs=0");
+        assert.equal(await b.evaluate(label + ".hidden"), true);
+    } finally {
+        if (b) await b.close();
+        await new Promise(resolve => server.close(resolve));
+    }
+});
+
 test("a first visit starts on the classic game, and a returning player keeps their choices", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
     const server = await serve();
     let b;
