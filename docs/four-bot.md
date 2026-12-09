@@ -2,9 +2,25 @@
 
 On the local app, open `/index.html?labs=1` and choose **New game â†’ 4 players**. Pick any two bot seats and choose **Easy** or **Hard** for both. Select **King of the Hill** for a race to the center. Start the game and move the two human pawns when their turns come up. **Bots %** is the estimated chance that either bot finishes first. The first pawn to reach its goal ends the game. Choose **None (4 humans)** for the original local game.
 
-Easy follows the race order, using a quarter step per seat to break ties. It takes a win immediately and can spend a fence to help its partner catch the leading human. Hard searches for about 950 ms per turn in a worker. At both bot seats it selects moves that improve their combined win chance. It models the other seats with the individual rule player and some noise. The leaf evaluation uses a softmax of the four distances to goal. A pawn with neither a legal step nor a legal fence passes automatically.
+Easy follows the race order, using a quarter step per seat to break ties. It takes a win immediately and can spend a fence to help its partner catch the leading human. Hard searches for about 950 ms per turn in a worker. At both bot seats it selects moves that improve their combined win chance. It models the other seats with the individual rule player and some noise. The leaf evaluation uses a softmax of the four distances to goal, where each unused fence counts as half a step. A pawn with neither a legal step nor a legal fence passes automatically.
 
-## Held-out matches
+## Fence-aware leaf value (2026-12-08)
+
+Before this change, the leaf value ignored fences in hand, so spending a fence cost nothing in the search. Now each unused fence takes half a step off a seat's distance before the softmax. On 2026-12-08 Jason found the bots "too easy" in a 2-human, 2-bot game. Both SPRTs below ran on fresh seeds at the app's 950 ms per move, against the 1.0.38 bot (d45e7cf), with elo0 0, elo1 20, and alpha = beta = 0.05.
+
+- **Free-for-all, one new bot against three old ones, seat rotated each game:** 65/150 wins (43.3%, 95% interval 35.7–51.3%) against a 25% even-strength rate. LLR 2.98, so H1 passed. Seed 610001.
+- **Teams, two new bots against two old bots, both sides using the app's team search, rotated over the six seat pairs:** 130/203 wins (64.0%, 95% interval 57.2–70.3%). LLR 2.95, so H1 passed. Seed 620001. The opposite-seat pairs did not gain: White + Black won 15/34 and Green + Blue 16/33. Adjacent pairs won 21–30 of about 34 each.
+- **Move time:** the deadline is the same 950 ms. Measured over these games, the new bot averaged 933–936 ms per move, with a 95th percentile of 954 ms and a maximum of 998 ms. The old bot averaged 942 ms, with a maximum of 1006 ms.
+
+Screens at 150 ms per move (120–150 games each) picked the half-step value. Against the old bot, half a step won 55/120 free-for-all and 73/120 team games. A full step won 55/120 and 66/120. Eight-ply rule rollouts won 29/120 and 56/120. Against the half-step bot, these were about even or worse: 0.75 steps, a temperature that grows with fences left, 2-ply rule rollouts, and more opponent noise in team play. In the free-for-all SPRT the ELO model is Plackett-Luce, p = s / (s + 3) with s = 10^(elo/400). Unfinished games count as losses, and none happened.
+
+```sh
+node harness/four-vs.js --mode ffa --ms 950 --seed 610001 --threads 3
+node harness/four-vs.js --mode team --ms 950 --seed 620001 --threads 3
+node harness/four-mistakes.js --mode team --games 9 --seed 90001 --threads 3
+```
+
+## Held-out matches (the 1.0.38 bot, before the fence-aware value)
 
 Standard 9Ã—9 board, five fences per seat, seed 49601, and 128 searches per MCTS move for both sides. The team was seated in each of the six possible pairs 67 times. The solo entries rotated 100 games per seat. Intervals are 95% Wilson intervals over games, with a win counted only when the tested side finishes first. There were no draws.
 

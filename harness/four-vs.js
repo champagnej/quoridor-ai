@@ -171,7 +171,7 @@ async function main() {
     fs.rmSync(fresh, {force: true});
 }
 
-if (!isMainThread) {
+if (!isMainThread && require.main === module) {
     const {config, offset, threads, baseline, fresh} = workerData;
     const bots = {fresh: require(fresh), old: require(baseline)};
     for (let i = offset; i < config.games; i += threads) parentPort.postMessage(play(i, config, bots));
