@@ -11,7 +11,7 @@ const {FastLine} = require("./fast-line.js");
 function assertProven(p) {
     const code = move => C.Any.fromOriginalMove(move, p.board.rows, p.board.cols);
     const state = C.Any.State.fromOriginal(C.Tactics.restore(p, C.Game));
-    const me = state.toMove, solver = new FastLine();
+    const me = state.toMove, solver = new FastLine({winTie: -1});  // the rule the stored lines were built with (best-line.js default is 1 since 1.0.42)
     assert.equal(p.verification, "proven", p.id);
     assert.deepEqual(solver.value(state), {result: "win", plies: p.plies}, p.id);
     assert.deepEqual(p.line[0], p.move, p.id);
