@@ -287,7 +287,7 @@ class AnalysisBoard {
                 if (worker === this.worker) this.progress.textContent = "Analysis could not finish.";
             };
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves: this.moves, proven: !!this.view.labs});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves: this.moves, proven: !!this.view.labs});
         } catch (e) {
             this.progress.textContent = "Analysis could not start.";
         }
@@ -532,7 +532,7 @@ class AnalysisBoard {
             worker.onerror = e => { e.preventDefault(); if (this.sideWork === worker) this.sideWork = null; };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves: this.pathMoves(node), single: true});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves: this.pathMoves(node), single: true});
         } catch (e) {
             this.sideWork = null;
         }
@@ -577,7 +577,7 @@ class AnalysisBoard {
             };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves, live: true, nodeLimit});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves, live: true, nodeLimit});
         } catch (e) {
             live.done = live.failed = true;
         }
@@ -604,7 +604,7 @@ class AnalysisBoard {
             worker.onerror = e => { e.preventDefault(); if (this.leadWork === work) this.leadWork = null; };
             const record = this.record;
             worker.postMessage({humanFirst: record.humanFirst, fences: record.fences, map: record.map,
-                headStart: record.headStart, puzzle: record.puzzle, moves, lead: true});
+                labs: !!this.view.labs, headStart: record.headStart, puzzle: record.puzzle, moves, lead: true});
         } catch (e) {
             this.leadWork = null;
         }

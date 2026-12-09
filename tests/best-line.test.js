@@ -12,7 +12,8 @@ const QMaps = require("../src/js/maps.js");
 const puzzles = require("../src/data/puzzles.json");
 const {Game} = require("../harness/map-start.js").loadReferee(path.resolve(__dirname, "../src/js"));
 
-const byId = id => puzzles.find(p => p.id === id);
+// Labs: 11 public puzzles keep their 1.0.39 lines and hold the fixed tie-break's lines under "labs" (night-bestline).
+const byId = id => { const p = puzzles.find(p => p.id === id); return p.labs ? {...p, ...p.labs} : p; };
 const stateOf = p => Any.State.fromOriginal(T.restore(p, Game));
 const code = (p, move) => Any.fromOriginalMove(move, p.board.rows, p.board.cols);
 
@@ -48,6 +49,8 @@ test("among equally fast wins the winner takes the best path count", () => {
         assert.deepEqual([m.result, m.plies], ["win", plies]);
     }
     assert.equal(solver.best(state), step);
+    // Without Labs the app keeps the 1.0.39 rule, which took the fence.
+    assert.equal(new BestLine({winTie: -1}).best(state), fence);
 });
 
 // The four whose old line let the defender fold early or the winner dawdle, and a sample across fence counts.
@@ -109,6 +112,29 @@ test("Analysis shows the strongest onward defence in a lost position and plays t
         assert.deepEqual(result.bestMove, result.lines[0].moves[0], id);
         const first = solver.moveValues(state).find(m => m.move === code(p, result.bestMove));
         assert.ok(first.state.dist(state.toMove) <= state.dist(state.toMove), id);
+    }
+});
+
+// Labs only (night-labsall): without Labs the analysis worker keeps the 1.0.39 tie-break, so it still shows the fence.
+test("Analysis takes the fixed winner tie-break only with Labs on", () => {
+    globalThis.self ??= globalThis;
+    require("../src/js/net-weights.js");
+    // Standard 9x9 with 1 fence each, after White's corner fence: two equally fast wins, a step and a fence.
+    const record = {humanFirst: true, fences: {human: 1, bot: 1}, moves: [{move: [null, [1, 0], null]}]};
+    const best = labs => {
+        A.setLabs(labs);
+        let result;
+        A.analyze([A.replay(record, Game)[1]], 200, globalThis.QNetWeights, r => { result = r; });
+        return result.bestMove;
+    };
+    const game = A.replay(record, Game)[1], state = Any.State.fromOriginal(game);
+    const exact = winTie => Any.toOriginalMove(new BestLine({winTie}).best(state), game.size, game.width);
+    try {
+        assert.notDeepEqual(exact(-1), exact(1));
+        assert.deepEqual(best(false), exact(-1));
+        assert.deepEqual(best(true), exact(1));
+    } finally {
+        A.setLabs(true);
     }
 });
 

@@ -241,7 +241,9 @@ class TacticsPage {
         this.linked = null;
         let puzzle = this.puzzles.find(p => p.id === id);
         if (!puzzle) {
-            const other = this.view.labs ? this.load("data/puzzles.json") : this.loadLabs();
+            // Labs shows the 11 public lines the fixed winner tie-break changed (night-bestline), stored under "labs".
+            const other = this.view.labs ? this.load("data/puzzles.json").then(set => set.map(p => p.labs ? {...p, ...p.labs} : p))
+                : this.loadLabs();
             puzzle = (await other.catch(() => [])).find(p => p.id === id);
             if (this.opened !== visit) return;
         }

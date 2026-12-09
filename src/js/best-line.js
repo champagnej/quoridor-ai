@@ -32,10 +32,12 @@ function cost(state) {
 }
 
 class BestLine {
-    // keep: how many solved layers to hold before starting over.
-    constructor({keep = 20000} = {}) {
+    // keep: how many solved layers to hold before starting over. winTie: 1 = among equally fast wins the winner takes
+    // the best path count; -1 = the sign-flipped rule through 1.0.39, which the app keeps without Labs (analysis.js).
+    constructor({keep = 20000, winTie = 1} = {}) {
         this.layers = new Map();
         this.keep = keep;
+        this.winTie = winTie;
     }
 
     // The finished table of state's layer: at (p0 * cells + p1) * 2 + mover, +d = the mover wins in d plies,
@@ -186,7 +188,7 @@ class BestLine {
         const margin = m => m.state.dist(other) - m.state.dist(me);
         const step = m => Number(m.move < state.H0);
         let rank;
-        if (result === "win") rank = m => [margin(m), step(m)];
+        if (result === "win") rank = m => [this.winTie * margin(m), step(m)];
         else rank = m => {
             const wins = m.state.winner === -1 ? this.moveValues(m.state).filter(r => r.result === "win") : [];
             const fastest = wins.filter(r => r.plies === longest - 1).length;

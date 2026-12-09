@@ -110,13 +110,20 @@ function analysisBot(game, searches, weights) {
 // The solved layers are kept, so the later positions of a game cost nothing after an earlier one.
 const EXACT_LINE_COST = 8e6;
 let bestLines = null;
+// Labs (night-bestline): the fixed winner tie-break. The worker turns it off unless the page has Labs on
+// (analysis-worker.js), so Analysis without Labs shows the same lines as 1.0.39.
+let winTie = 1;
+function setLabs(on) {
+    const tie = on ? 1 : -1;
+    if (tie !== winTie) { winTie = tie; bestLines = null; }
+}
 function exactState(game) {
     const Best = node ? require("./best-line.js") : root.QBestLine;
     if (!Best || game.winner !== null || game.board.pawns.length !== 2) return null;
     const Any = node ? require("./engine-any.js") : root.QEngineAny;
     const state = Any.State.fromOriginal(game);
     if (state.winner !== -1 || state.extra[0] || state.extra[1] || Best.cost(state) > EXACT_LINE_COST) return null;
-    bestLines ??= new Best.BestLine({keep: 8000});
+    bestLines ??= new Best.BestLine({keep: 8000, winTie});
     return {state, Any, solver: bestLines};
 }
 
@@ -572,7 +579,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {setLabs, QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);
