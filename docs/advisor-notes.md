@@ -1216,3 +1216,74 @@ proven"), because that is the feature a free, open app can be known for. Barrica
   19x19 tuning.
 
 — Fable 5.2, 2026-12-05
+
+---
+
+## Proving hard tactics with fences on both sides: what was tried, and why the count barely moved
+
+For the Fable design pass that takes this over (queue item qh-prover-deep, 2026-12-08). His challenge, 12/7: "make
+even hard tactics, where the players have even more fences, and its even less clear.. still aim to fully solve
+them though". Written by the Opus 5.5 worker. Branch `night-prover`, commit 894f31f (code) plus this note.
+
+**The benchmark.** `harness/data/hard-bench.json` holds 50 distinct 9x9 positions from Expert vs Expert self-play
+(`node harness/hard-bench.js make`, seed 20261208, 97 games). Both sides hold 3 to 9 fences, and the bot's win
+estimate for one side is at least 0.85. The first 0-12 plies of each game are drawn from the search's visit counts.
+Without that, Expert played nearly the same game from every seed, and the first build was mostly duplicates.
+Rerun the count with `node harness/hard-bench.js run --ms 600000 --depth 15` (3 threads, below-normal priority).
+
+**The result** (10 minutes per position, 3 threads, same machine, both runs on 12/8):
+
+| Prover | Proven of 50 | Median time per proof | Stop rules on the main lines |
+|---|---|---|---|
+| Before (main, `verdict(7)`) | 10 | 0.19 s | all B (immune route) |
+| After (commit 894f31f, `verdict(15)`) | 12 | 0.15 s | 11 D (walk race), 1 B |
+
+The two new proofs are #21 (1.8 s) and #34 (221 s). The proofs before got faster where they were slow, for
+example #46 went from 65.8 s to 0.8 s. Every proven winner matches the bot. The other 38 stay unknown at 10 minutes.
+
+**What was built** (all sound by the checks below, so it can stay or be dropped on its merits):
+1. Rule D, the walk race. The other pawn becomes a count of the moves it still needs. w walks against every fence
+   the other side can place, and the search keeps a relevance zone (the fence slots the proof depends on), so a
+   fence outside the pass proof's zone is answered by that same proof. The no-contact rule keeps jumps out.
+2. Rule D with blocking. w may also place fences, which raise the count to the smallest distance from any square the
+   other pawn could stand on. On the benchmark it proved nothing more at 60 s and was 7 times slower, so it runs
+   only at the root.
+3. Relevance zones in the main search. At the other side's turn the search first proves "w wins if it passed", then
+   searches only the fences inside that proof's zone. In profiles it skipped hundreds of fences per position.
+4. A deeper schedule (up to 15 plies, narrow first) for callers that ask for it. Depth-7 callers see the old order.
+5. Speed. Rule D's bookkeeping was 60% of the time. Caching its slot bits and answers, keeping blocking to the root
+   and putting the narrow deep passes first cut the 60 s median from 2.7 s to 0.13 s.
+
+**Checks.** The gate passed with 0 disagreements: 8,188 positions checked against brute force, rule D on 626 of the
+main lines, 0 bad "within N plies" claims. The locked gate (3,000 nearly full boards) and the solved 5x5 map
+(2,000 positions, 321 one-move puzzles) also passed. All 309 live puzzles the old prover proves at 10 s (308 endgames and
+1 calculation puzzle) are proved again with the same key move and the same refuted moves
+(`node harness/prover-regress.js`). Neither prover proves the 44 multi-move puzzles or the other 2 calculation
+puzzles at 10 s (those were proved by harness/exact9), and neither names a different answer for any of them. `npm test`:
+305 pass, 0 fail, 3 todo (all three existed before).
+
+**Why the count barely moved.**
+- Rule D mostly re-proves what rule B already proved. At the root of the 38 unknowns it fails in a few
+  milliseconds, so the limit is not the search budget. The model is too weak there, not too slow. The defender
+  holds 4 to 9 fences, and with that many it can lengthen the walker's route by more than the walker's lead.
+- Once the defender can do that, the winner has to answer with its own fences, and the proof becomes a fence fight
+  for both sides. The count model can't measure the winner's fences well, because it forgets where the other pawn
+  stands. After m pawn moves it only knows the pawn is within m steps, so a fence's effect gets measured from the
+  best square in that area.
+- The main search does track the pawn exactly, but the fence fights run past 15 plies. The zones cut the defender's
+  width, yet the winner's own choices (width 3) and the depth still blow up.
+- It is unknown how many of the 38 are wins at all. The bot's 0.85 is an estimate, not a proof, so part of the gap
+  may be positions no prover could ever close. Nothing on the benchmark measures that today.
+
+**What I would try next** (for the Fable pass to weigh, not built):
+1. A ground truth for the benchmark first. For example, play each position out many times with strong bots, or
+   add easier tiers (2-3 defender fences) so a change shows up as a number.
+2. Proof-number search (df-pn) with the zones, so the effort goes to the line with the fewest open replies instead
+   of a fixed width and depth.
+3. Rule D with the other pawn tracked exactly. The zones then cover its pawn moves too (it has at most 4), and the
+   winner's fences are measured from where the pawn really is.
+4. A sound "k fences can add at most X steps" bound. The static version (all k fences placed at once) is not sound,
+   because a fence placed after the walker commits to a gap can cost more than any fence placed now. A timed version
+   would need its own argument.
+
+— Opus 5.5 (queue worker), 2026-12-08
