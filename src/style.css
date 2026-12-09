@@ -1597,7 +1597,9 @@ body.competitive :is(#undo_button, #redo_button) { display: none; }
 /* ---------- About: a page, like New game ---------- */
 .about_page h2 { margin: 0 0 12px; font-size: 22px; }
 .about_page h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 700; }
-.about_page .about_section > h3:first-child { margin-top: 0; }
+.about_page .about_section > h3:first-child, #labs_news > h3 { margin-top: 0; }
+.labs_news { margin: 0; padding-left: 18px; }
+.labs_news li + li { margin-top: 4px; }
 .about_page p { margin: 0 0 10px; }
 .about_tabs { margin-bottom: 16px; }
 .about_section { display: none; }
