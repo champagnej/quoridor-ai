@@ -47,15 +47,25 @@ function snapshot(file) {
     return copy;
 }
 
+// A 2v2 team map like Jason's planned 2v2 Challenge (2026-12-08): White + Black start on the bottom row and race to
+// the top row, Green + Blue start on the top row and race to the bottom row. Teammates share a start side and a goal
+// side, and the teams alternate in turn order. With --map teams, only these two real teams are played.
+const teamMap = {name: "Teams 9x9", players: 4, size: 9, width: 9, bottom: [8, 2], top: [8, 6], left: [0, 6], right: [0, 2],
+    goals: {bottom: Array.from({length: 9}, (_, c) => [0, c]), top: Array.from({length: 9}, (_, c) => [0, c]),
+        left: Array.from({length: 9}, (_, c) => [8, c]), right: Array.from({length: 9}, (_, c) => [8, c])},
+    walls: {bottom: 5, left: 5, top: 5, right: 5}};
+
 function mapFor(name) {
     if (!name || name === "standard") return null;
+    if (name === "teams") return teamMap;
     const QMaps = require(path.join(root, "src/js/maps.js"));
     return name === "escape" ? QMaps.fourModeMap("escape", 12, 12, 7) : QMaps.fourModeMap(name, 9, 9, 5);
 }
 
 function play(index, config, bots) {
     const {mode, seed, ms, iterations, maxPlies, openingPlies, weights, map} = config;
-    const fresh = mode === "ffa" ? [index % 4] : pairs[index % pairs.length];
+    const seatPairs = map === "teams" ? [[0, 2], [1, 3]] : pairs;
+    const fresh = mode === "ffa" ? [index % 4] : seatPairs[index % seatPairs.length];
     const old = [0, 1, 2, 3].filter(seat => !fresh.includes(seat));
     const random = seeded((seed + index) >>> 0);
     const game = new Game("local-four", {map: mapFor(map)});
