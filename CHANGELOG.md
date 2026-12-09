@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.40
+
+**Labs: tactics where both sides hold fences.** With `?labs=1`, Tactics has 23 new puzzles in which you and the bot both hold fences: 11 multi-move puzzles, and 12 proven hard ones on small boards. A wrong first move now says which tempting move loses and to what reply. Without Labs, nothing changes.
+
 ## 1.0.39 (2026-12-08 12:38 PM)
 
 **A stronger bot on Escape.** On maps where a few fences can seal off a route, such as Escape and Race to the edge, the bot now races to seal its own route and watches for yours. The standard 9x9 bot is unchanged.
