@@ -234,13 +234,20 @@ class TacticsPage {
         return sets.flat();
     }
 
+    // Everyone: the one-move set, the proven hard set, and the multi-move puzzles where both sides hold fences.
+    // The multi-move puzzles where only the solver holds fences stay in Labs.
+    async loadPublic() {
+        const [basic, hard, multi] = await Promise.all(["puzzles", "puzzles-hard", "puzzles-multi"].map(name => this.load(`data/${name}.json`)));
+        return [...basic, ...hard, ...multi.filter(p => p.position.left.every(n => n >= 1))];
+    }
+
     // A link may name a puzzle from the other set (with or without labs).
     async showLinked(visit) {
         const id = this.linked;
         this.linked = null;
         let puzzle = this.puzzles.find(p => p.id === id);
         if (!puzzle) {
-            const other = this.view.labs ? this.load("data/puzzles.json") : this.loadLabs();
+            const other = this.view.labs ? this.loadPublic() : this.loadLabs();
             puzzle = (await other.catch(() => [])).find(p => p.id === id);
             if (this.opened !== visit) return;
         }
@@ -290,7 +297,7 @@ class TacticsPage {
         for (const el of [this.rating, this.daily, this.next, this.retry, this.analyze, this.line, this.resultsBar]) el.hidden = true;
         const visit = this.opened = {};
         try {
-            if (!this.puzzles) this.puzzles = view.labs ? await this.loadLabs() : await this.load("data/puzzles.json");
+            if (!this.puzzles) this.puzzles = view.labs ? await this.loadLabs() : await this.loadPublic();
             if (this.opened !== visit) return;
             if (this.linked) await this.showLinked(visit);
             else this.resumeSaved();

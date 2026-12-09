@@ -383,6 +383,13 @@ test("the public app caches puzzles on first use and the scoped Labs URL works o
             document.querySelector('[data-go="tactics"]').click()`);
         for (let i = 0; i < 50 && !(await cached()).includes("data/puzzles.json"); i++) await sleep(100);
         assert.ok((await cached()).includes("data/puzzles.json"));
+        // Without Labs: the one-move set, the hard set, and the multi-move puzzles where both sides hold fences.
+        for (let i = 0; i < 50 && !await b.evaluate("!!controller.view.tactics.puzzles"); i++) await sleep(100);
+        const both = require("../src/data/puzzles-multi.json").filter(p => p.position.left.every(n => n >= 1)).length;
+        assert.equal(both, 11);
+        assert.equal(await b.evaluate("controller.view.tactics.puzzles.length"),
+            require("../src/data/puzzles.json").length + require("../src/data/puzzles-hard.json").length + both);
+        assert.equal(await b.evaluate("controller.view.tactics.puzzles.length"), 308 + 23);
 
         await load(b, base + "?labs=1");
         assert.equal(await b.evaluate("!!controller.view.online && typeof QSolveMap !== 'undefined'"), true);
