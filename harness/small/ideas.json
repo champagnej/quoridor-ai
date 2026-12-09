@@ -1,0 +1,22 @@
+{
+  "Backward step for a forced jump": ["small-sp7x7-100179-13-11-24-23-1", "small-sp6x6-100209-10-31-6-20-1"],
+  "Win the jumping duel": ["small-sp7x7-100045-16-21-22-15-0", "small-sp7x7-100164-18-21-16-24-0"],
+  "Step back out of fence reach": ["small-sp7x7-100076-17-21-8-27-1", "small-sp6x6-100022-4-21-28-8-0"],
+  "Retreat, then shut them in": ["small-sp7x7-100111-19-21-24-16-0", "small-sp7x6-100032-12-22-24-14-0"],
+  "Retreat at the last moment": ["small-sp7x7-100180-19-22-23-10-1", "small-sp5x7-100050-4-22-22-18-1"],
+  "Jump to draw their fences": ["small-sp7x5-100153-6-22-23-24-0", "small-sp7x5-100017-5-21-28-27-1"],
+  "Sidestep to bait their fence": ["small-sp7x7-100213-13-21-32-34-1", "small-sp7x6-100202-13-21-30-19-0"],
+  "Waiting sidestep": ["small-sp5x5-100104-4-22-17-7-1", "small-sp6x6-100023-8-21-22-15-1"],
+  "Make them spend all three": ["small-sp6x6-100074-9-32-28-14-1", "small-sp5x7-100067-6-32-16-13-1"],
+  "Bait their biggest fence": ["small-sp6x6-100210-7-22-21-17-1", "small-sp6x7-100014-7-22-35-18-0"],
+  "Shut the door last": ["small-sp6x7-100065-6-21-37-15-1", "small-sp6x6-100092-18-22-35-18-1"],
+  "Armor your road, then walk": ["small-sp7x7-100197-26-22-35-4-1", "small-sp7x7-100009-10-21-35-26-0"],
+  "Armor, then step back": ["small-sp5x6-100097-6-31-15-1-0"],
+  "Quiet fence, spring it later": ["small-sp6x6-100109-6-22-32-3-0", "small-sp5x5-100002-2-32-20-0-1"],
+  "Make their jump useless": ["small-sp6x6-100090-6-32-29-3-0", "small-sp6x6-100004-3-22-20-15-1"],
+  "Fence your own road too": ["small-sp7x6-100134-17-22-39-6-1", "small-sp7x7-100026-18-22-15-23-0"],
+  "Seal first, seal again": ["small-sp6x6-100021-7-21-30-13-0", "small-sp7x6-100168-9-21-39-17-0"],
+  "Right fence, too early": ["small-sp7x7-100215-21-21-37-22-0", "small-sp7x5-100204-3-22-15-14-1"],
+  "Two fences back to back": ["small-sp6x6-100107-4-22-33-15-1", "small-sp5x6-100063-6-32-20-5-1"],
+  "Jump at the right moment": ["small-sp6x7-100133-10-22-23-15-1", "small-sp5x5-100087-5-32-11-12-1"]
+}
