@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.47
+
+**Labs: four-player seats follow the theme.** With `?labs=1`, the four seat colors in 4-player games change with the piece set and background, and stay easy to tell apart in light and dark themes. Without Labs, nothing changes.
+
 ## 1.0.46
 
 **Tactics: no unproven puzzles.** The 2 engine-search middlegame puzzles and 14 fence puzzles the prover could not settle are removed, and a test now rejects any unproven puzzle in a served set. Nothing else changes.
