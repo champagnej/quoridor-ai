@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.46
+
+**Tactics: no unproven puzzles.** The 2 engine-search middlegame puzzles and 14 fence puzzles the prover could not settle are removed, and a test now rejects any unproven puzzle in a served set. Nothing else changes.
+
 ## 1.0.45
 
 **Labs: a cleaner game screen.** With `?labs=1`, each player is one plain row (pawn, name, win %, fences). The win % has its own slot all game, so your name no longer squeezes when it appears. The race lead sits beside "Your turn", and the how-to-move hint goes away after your first move. Without Labs, nothing changes.
