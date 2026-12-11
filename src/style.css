@@ -2027,7 +2027,7 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
 .turn_race:empty { display: none; }
 .turn_race { color: var(--text); }
 :where(html[data-labs="1"]) .app:not(.four_players):not(.analyzing):not(.tactics) .win_chance {
-    display: block; min-width: 4ch; padding: 0; border-radius: 0; background: none; color: var(--text);
+    display: block; width: 4.8ch; overflow: hidden; padding: 0; border-radius: 0; background: none; color: var(--text);
     font-size: 14px; font-weight: 600; text-align: right; flex: none;
 }
 html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel:not([hidden]) {
