@@ -24,7 +24,7 @@ function proveLine(p, ms) {
         const move = code(p.line[ply]);
         if (state.toMove === me && ply < 2 * p.forcedMoves - 1) {
             const proof = new Prover(state, {ms}).unique(7);
-            if (!proof || proof.move !== move) return `ply ${ply}: ${proof ? "a different move is the proven one" : "not proven in time"}`;
+            if (!proof || proof.move !== move) return `ply ${ply}: ${proof ? "a different move is the proven one" : "not proven to be the only win (a second winning move, or past the prover's depth or time)"}`;
         }
         state.play(move);
     }
