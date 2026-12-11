@@ -165,8 +165,10 @@ class Customize {
             colors[name] = css.getPropertyValue("--" + name).trim();
         }
         // Labs: Green and Blue, and their goal tints, are checked as well (his ask, 2026-12-11: four seats consistent in theme).
+        // If this browser can't turn one of them into a plain color, the seats are left out, and the 2-player check stands alone.
         if (labs) {
-            for (const name of ["pawn-green", "pawn-blue", "four-goal-1", "four-goal-3"]) colors[name] = this.hex(appEl, "var(--" + name + ")");
+            const seats = ["pawn-green", "pawn-blue", "four-goal-1", "four-goal-3"].map(name => [name, this.hex(appEl, "var(--" + name + ")")]);
+            if (seats.every(([, v]) => v)) Object.assign(colors, Object.fromEntries(seats));
         }
         if (own) {
             for (const k of keys) {
@@ -177,7 +179,8 @@ class Customize {
         return colors;
     }
 
-    // A CSS color (a color-mix too) as #rrggbb, resolved on the given element.
+    // A CSS color (a color-mix too) as #rrggbb, resolved on the given element, or null when the canvas can't read it
+    // (it would otherwise come back black and cross out every piece set).
     hex(el, value) {
         const swatch = el.ownerDocument.createElement("i");
         swatch.style.cssText = "display:none;background:" + value;
@@ -185,8 +188,9 @@ class Customize {
         const resolved = getComputedStyle(swatch).backgroundColor;
         swatch.remove();
         this.canvas ??= document.createElement("canvas").getContext("2d", {willReadFrequently: true});
-        this.canvas.fillStyle = "#000";
+        this.canvas.fillStyle = "#010203";
         this.canvas.fillStyle = resolved;
+        if (this.canvas.fillStyle === "#010203") return null;
         this.canvas.fillRect(0, 0, 1, 1);
         const [r, g, b] = this.canvas.getImageData(0, 0, 1, 1).data;
         return "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");

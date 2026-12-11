@@ -136,6 +136,25 @@ test("Labs on: the four seats of every piece set differ, and all four are visibl
     }
 });
 
+test("Labs on: a browser whose canvas can't read a mixed color keeps the 2-player check instead of crossing out every set", {skip: !CHROME && "no Chrome", timeout: 60000}, async () => {
+    const page = await openApp({storage: {quoridorLabs: "1"}});
+    try {
+        const r = await page.evaluate(`(() => {
+            const c = controller.view.customize, real = c.canvas;
+            // A canvas that ignores every color it is given, as an older browser might with color-mix.
+            c.canvas = {get fillStyle() { return "#010203"; }, set fillStyle(v) {}, fillRect() {}, getImageData: () => ({data: [0, 0, 0, 255]})};
+            const got = c.hex(document.querySelector(".app"), "var(--four-goal-1)");
+            c.canvas = real;
+            return {got, real: c.hex(document.querySelector(".app"), "var(--four-goal-1)")};
+        })()`);
+        assert.equal(r.got, null, "an unreadable color gives null, not black");
+        assert.match(r.real, /^#[0-9a-f]{6}$/, "Chrome reads the mixed tint");
+        assert.notEqual(r.real, "#000000");
+    } finally {
+        await page.close();
+    }
+});
+
 test("the Labs seat colors sit in one block of style.css, keyed on data-labs", () => {
     const css = fs.readFileSync(path.join(__dirname, "../src/style.css"), "utf8");
     assert.match(css, /:root\[data-labs="1"\][^{]*\{[^}]*--seat-1:/, "seat colors are set only under data-labs");
