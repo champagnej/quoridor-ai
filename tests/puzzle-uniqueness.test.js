@@ -35,7 +35,7 @@ test("exact uniqueness checker accepts a unique 1-winning-move position (race an
     const ref = puzzles.find(p => p.id === "selfplay-9x9-6060:19");
     assert.ok(ref);
     const refGame = Tactics.restore(ref, Game);
-    const refCheck = U.checkUniqueExact(refGame, {proverMs: 4000});
+    const refCheck = U.checkUniqueExact(refGame, {proverMs: 30000});  // a cap, not a speed test: ~7-10 s on this PC (12/11)
     assert.equal(refCheck.decided, true);
     assert.equal(refCheck.unique, true);
     assert.deepEqual(refCheck.move, ref.move);
