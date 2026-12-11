@@ -65,6 +65,8 @@
     --pawn-dark: #241a13;
     --pawn-green: #91ab72;
     --pawn-blue: #527caa;
+    --tint-green: #91ab72;      /* Green's and Blue's goal tints are mixed from these, so a Labs pawn color never moves them */
+    --tint-blue: #527caa;
     --goal-light: #e9cf9f;
     --goal-dark: #b58b5d;
     --wall-gap-ratio: 0.16;
@@ -137,6 +139,8 @@
     --pawn-dark: #1c1b19;
     --pawn-green: #63874c;
     --pawn-blue: #426893;
+    --tint-green: #63874c;
+    --tint-blue: #426893;
     --goal-light: #f8eed3;
     --goal-dark: #e0dbd2;
     --wall-gap-ratio: 0.18;
@@ -439,19 +443,52 @@ td.pawn_move { cursor: pointer; }
 #board_table.flipped { transform: rotate(180deg); }
 .app { --pawn-green: #91ab72; --pawn-blue: #527caa; }
 [data-theme="light"] .app { --pawn-green: #63874c; --pawn-blue: #426893; }
+/* Labs: all four seats follow the theme (his 1.1 checklist, 12/7: "4 players being consistent/configurable in theme";
+   his pick 12/11). Each piece set brings its own Green and Blue next to its White and Black, a deeper pair on the light
+   page. They stay green and blue, since the seats are named that. Without Labs nothing here applies, and the colors
+   above stay as they were. The default look sets no data-pieces, so it takes Ivory (dark) or Ink (light). Customize's
+   readable() checks all four seats for every mix. */
+:root[data-labs="1"], :root[data-labs="1"] .app { --pawn-green: var(--seat-1); --pawn-blue: var(--seat-3); }
+/* Greens are deep and Blues mid, so each stays visible on every board (a pale green sank into the maple and felt squares);
+   Ruby's pair is a deep emerald and a clear blue, Jade's Green is a spring green, since its Black is already a deep green,
+   and Navy's Blue is a sky blue, since its Black is already a deep blue. */
+:root[data-labs="1"]                             { --seat-1: #2f7d3a; --seat-3: #3f7fc4; }
+:root[data-labs="1"][data-theme="light"]         { --seat-1: #2f7d3a; --seat-3: #2f6fbf; }
+:root[data-labs="1"][data-pieces="ivory"]        { --seat-1: #2f7d3a; --seat-3: #3f7fc4; }
+:root[data-labs="1"][data-pieces="ink"]          { --seat-1: #2f7d3a; --seat-3: #3377c9; }
+:root[data-labs="1"][data-pieces="ruby"]         { --seat-1: #1f6a3a; --seat-3: #3b6fc4; }
+:root[data-labs="1"][data-pieces="navy"]         { --seat-1: #2f8a3a; --seat-3: #3fa0e0; }
+:root[data-labs="1"][data-pieces="jade"]         { --seat-1: #a2c53a; --seat-3: #3b78c0; }
+:root[data-labs="1"][data-theme="light"][data-pieces="ivory"] { --seat-1: #2f7d3a; --seat-3: #2f6fbf; }
+:root[data-labs="1"][data-theme="light"][data-pieces="ink"]   { --seat-1: #2f7d3a; --seat-3: #2f6fbf; }
+:root[data-labs="1"][data-theme="light"][data-pieces="ruby"]  { --seat-1: #1f6a3a; --seat-3: #3b6fc4; }
+:root[data-labs="1"][data-theme="light"][data-pieces="navy"]  { --seat-1: #2a8a3a; --seat-3: #2f90d0; }
+:root[data-labs="1"][data-theme="light"][data-pieces="jade"]  { --seat-1: #90b82e; --seat-3: #2f6bb0; }
+/* The goal tints use one pair of bases in both modes, so they read the same on the light page and the dark one (the
+   light page's darker pair sank Ruby's pawn on them). */
+:root[data-labs="1"][data-theme="light"] { --tint-green: #91ab72; --tint-blue: #527caa; }
 /* Four-player goal squares: the 2-player goal tints (his ask, 2026-12-07), White's light and Black's dark, with Green's
    and Blue's mixed from their pawn color into the square color so they sit in the same family on every board.
    A square that is two seats' goal is split corner to corner like a 2-player Center square; the hill is split four ways. */
 :is(.app, #map_editor_board) { --four-goal-0: var(--goal-light); --four-goal-2: var(--goal-dark);
-    --four-goal-1: color-mix(in oklab, var(--pawn-green) 70%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--pawn-blue) 70%, var(--cell)); }
+    --four-goal-1: color-mix(in oklab, var(--tint-green) 70%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--tint-blue) 70%, var(--cell)); }
 /* Each tint stays 40 away from the plain square and from the other, Customize's bar for goal rows (customize.js
    readable). Paper's pale squares need less, and Felt's green squares need a lighter green. */
 :is(:root[data-theme="light"]:not([data-board]), :root[data-board="paper"]) :is(.app, #map_editor_board) {
-    --four-goal-1: color-mix(in oklab, var(--pawn-green) 50%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--pawn-blue) 50%, var(--cell)); }
-:root[data-board="felt"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #f0f7c8); }
+    --four-goal-1: color-mix(in oklab, var(--tint-green) 50%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--tint-blue) 50%, var(--cell)); }
+:root[data-board="felt"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 45%, #f0f7c8); }
 /* Card table's goals are green and Night's are blue, so Green's and Blue's tints move off them (each 40 or more apart). */
-:root[data-board="felt"][data-goals="moss"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--pawn-green) 45%, #e8d040); }
-:root[data-board="slate"][data-goals="sky"] :is(.app, #map_editor_board) { --four-goal-3: color-mix(in oklab, var(--pawn-blue) 50%, #a0f0ff); }
+:root[data-board="felt"][data-goals="moss"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 45%, #e8d040); }
+:root[data-board="slate"][data-goals="sky"] :is(.app, #map_editor_board) { --four-goal-3: color-mix(in oklab, var(--tint-blue) 50%, #a0f0ff); }
+/* Labs: every board and goals pair keeps all four goal tints 40 or more apart (Customize.readable checks it). These are the pairs
+   where the rules above fell short. */
+:root[data-labs="1"][data-board="paper"][data-goals="cream"] :is(.app, #map_editor_board),
+:root[data-labs="1"][data-board="paper"][data-goals="moss"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 70%, var(--cell)); }
+:root[data-labs="1"][data-board="paper"][data-goals="sky"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 55%, var(--cell)); --four-goal-3: color-mix(in oklab, var(--tint-blue) 40%, var(--cell)); }
+:root[data-labs="1"][data-board="stone"][data-goals="sky"] :is(.app, #map_editor_board) { --four-goal-3: color-mix(in oklab, var(--tint-blue) 85%, var(--cell)); }
+:root[data-labs="1"][data-board="stone"][data-goals="mint"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 55%, var(--cell)); }
+:root[data-labs="1"][data-board="slate"][data-goals="mint"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 55%, #e0d070); }
+:root[data-labs="1"][data-board="felt"][data-goals="honey"] :is(.app, #map_editor_board) { --four-goal-1: color-mix(in oklab, var(--tint-green) 45%, #e6f5b8); }
 table.four_goals td[data-four-goals]:not(.barrier) { --g0: var(--four-goal-0); --g1: var(--four-goal-1); --g2: var(--four-goal-2); --g3: var(--four-goal-3); }
 table.four_goals td[data-four-goals="0"]:not(.barrier) { background: var(--g0); }
 table.four_goals td[data-four-goals="1"]:not(.barrier) { background: var(--g1); }
@@ -689,6 +726,8 @@ body.no_move_confirm .confirm_row { display: none; }
 .look_pieces { gap: 0; grid-auto-flow: column; }
 .look_pieces i { width: 16px; height: 16px; border-radius: 50%; }
 .look_pieces i + i { margin-left: -4px; }
+.look_pieces:has(i:nth-child(4)) i { width: 11px; height: 11px; }  /* Labs: all four seats fit the same swatch */
+.look_pieces:has(i:nth-child(4)) i + i { margin-left: -3px; }
 .look_goals { grid-auto-flow: row; gap: 2px; }
 .look_goals i { width: 22px; height: 8px; border-radius: 2px; }
 .look_fences i { width: 22px; height: 5px; border-radius: 1px; }

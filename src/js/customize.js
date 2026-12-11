@@ -154,9 +154,19 @@ class Customize {
             if (state[k] === undefined) delete root.dataset[k];
             else root.dataset[k] = state[k];
         }
-        const css = getComputedStyle(root), colors = {};
+        // The four-seat colors live on the board's own element (.app), so they are read there.
+        const labs = this.root.dataset.labs === "1", appEl = (own ? document : root).querySelector(".app") ?? root;
+        if (!own) {
+            if (labs) root.dataset.labs = "1";
+            else delete root.dataset.labs;
+        }
+        const css = getComputedStyle(appEl), colors = {};
         for (const name of ["bg", "groove", "cell", "goal-light", "goal-dark", "pawn-light", "pawn-dark", "pawn-ring", "wall", "map-wall", "outlined", "accent", "accent-text"]) {
             colors[name] = css.getPropertyValue("--" + name).trim();
+        }
+        // Labs: Green and Blue, and their goal tints, are checked as well (his ask, 2026-12-11: four seats consistent in theme).
+        if (labs) {
+            for (const name of ["pawn-green", "pawn-blue", "four-goal-1", "four-goal-3"]) colors[name] = this.hex(appEl, "var(--" + name + ")");
         }
         if (own) {
             for (const k of keys) {
@@ -165,6 +175,21 @@ class Customize {
             }
         } else this.probed.set(id, colors);
         return colors;
+    }
+
+    // A CSS color (a color-mix too) as #rrggbb, resolved on the given element.
+    hex(el, value) {
+        const swatch = el.ownerDocument.createElement("i");
+        swatch.style.cssText = "display:none;background:" + value;
+        el.appendChild(swatch);
+        const resolved = getComputedStyle(swatch).backgroundColor;
+        swatch.remove();
+        this.canvas ??= document.createElement("canvas").getContext("2d", {willReadFrequently: true});
+        this.canvas.fillStyle = "#000";
+        this.canvas.fillStyle = resolved;
+        this.canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b] = this.canvas.getImageData(0, 0, 1, 1).data;
+        return "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");
     }
 
     probeRoot() {
@@ -177,7 +202,7 @@ class Customize {
             document.body.appendChild(frame);
             const doc = frame.contentDocument;
             doc.open();
-            doc.write('<!doctype html><html><head><link rel="stylesheet"></head><body></body></html>');
+            doc.write('<!doctype html><html><head><link rel="stylesheet"></head><body><div class="app"></div></body></html>');
             doc.close();
             const link = doc.querySelector("link");
             link.onload = () => {
@@ -225,7 +250,28 @@ class Customize {
         const goalsOk = Customize.distance(c["goal-light"], c.cell) >= 40 && Customize.distance(c["goal-dark"], c.cell) >= 40;  // was 15 (12/5)
         const fencesOk = Customize.distance(c.wall, c.groove) >= 60 && Customize.distance(c.wall, c.cell) >= 60
             && Customize.distance(c.wall, c["map-wall"]) >= 60;
-        return lightOk && darkOk && pawnsDiffer && goalsOk && fencesOk;
+        return lightOk && darkOk && pawnsDiffer && goalsOk && fencesOk && Customize.seatsReadable(c);
+    }
+
+    // Labs, four players (his ask, 2026-12-11): Green and Blue get the same care as White and Black. Each stands out from the
+    // squares and from the other seat's goal tint, the four pawns are easy to tell apart, and the four goal tints are
+    // told apart. A seat is seen by its lightness (contrast 1.3) or by a clear change of color (RGB distance 80).
+    // Without the Labs colors (c has no Green) there is nothing more to check, so the 2-player look is judged as before.
+    static seatsReadable(c) {
+        if (!c["pawn-green"]) return true;
+        const seen = (p, q) => Customize.contrast(p, q) >= 1.3 || Customize.distance(p, q) >= 80;
+        const apart = (p, q) => Customize.contrast(p, q) >= 2 || Customize.distance(p, q) >= 120;
+        const green = c["pawn-green"], blue = c["pawn-blue"], tints = [c["goal-light"], c["four-goal-1"], c["goal-dark"], c["four-goal-3"]];
+        const squares = [c.cell, c["goal-light"], c["goal-dark"]];
+        const pawnsOk = [green, blue].every(p => squares.every(q => seen(p, q)))
+            && seen(green, c["four-goal-3"]) && seen(blue, c["four-goal-1"]);
+        const pawnsApart = apart(green, blue) && [green, blue].every(p => apart(p, c["pawn-light"]) && apart(p, c["pawn-dark"]));
+        // White's and Black's pawns also cross Green's and Blue's goal tints.
+        const oldOk = [c["four-goal-1"], c["four-goal-3"]].every(t => (c.outlined === "1" ? Customize.contrast(c["pawn-ring"], t) >= 3
+            : Customize.contrast(c["pawn-light"], t) >= 1.2) && Customize.contrast(c["pawn-dark"], t) >= 2);
+        const tintsOk = [c["four-goal-1"], c["four-goal-3"]].every(t => Customize.distance(t, c.cell) >= 40)
+            && tints.every((a, i) => tints.every((b, j) => j <= i || (i === 0 && j === 2) || Customize.distance(a, b) >= 40));
+        return pawnsOk && pawnsApart && oldOk && tintsOk;
     }
 
     // An accent reads as a button (its text on it) and as a link or ring on the page.
@@ -317,7 +363,10 @@ class Customize {
         if (key === "board") return `<i style="background:${c.cell};box-shadow:0 0 0 3px ${c.groove}"></i>`;
         if (key === "pieces") {
             const ring = c.outlined === "1" ? `;box-shadow:inset 0 0 0 1.5px ${c["pawn-ring"]}` : "";
-            return `<i style="background:${c["pawn-light"]}${ring}"></i><i style="background:${c["pawn-dark"]};box-shadow:0 0 0 1px ${c.cell}"></i>`;
+            // Labs: the set's four seats, in turn order (White, Green, Black, Blue), smaller to fit the same swatch.
+            const seats = c["pawn-green"] ? `<i style="background:${c["pawn-green"]}"></i>` : "";
+            const blue = c["pawn-green"] ? `<i style="background:${c["pawn-blue"]}"></i>` : "";
+            return `<i style="background:${c["pawn-light"]}${ring}"></i>${seats}<i style="background:${c["pawn-dark"]};box-shadow:0 0 0 1px ${c.cell}"></i>${blue}`;
         }
         if (key === "theme") return `<i style="background:${c.bg}"></i>`;
         if (key === "goals") return `<i style="background:${c["goal-light"]}"></i><i style="background:${c["goal-dark"]}"></i>`;
