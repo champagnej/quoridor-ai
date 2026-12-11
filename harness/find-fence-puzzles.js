@@ -37,6 +37,7 @@ Tactics.hasFencesInHand = puzzle => (puzzle?.position?.left?.[0] || 0) + (puzzle
 const QMaps = require(path.join(dir, "maps.js"));
 const {MapSolution} = require(path.join(dir, "solve-map.js"));
 const {Prover, playOut, raceTable, movesToWin} = require(path.join(dir, "prover.js"));
+const {requireProven} = require("./require-proven.js");
 // Also from the branch's old prover.js: among losing replies, the slowest loss, then the longest winner route, then
 // the shortest own route.
 function betterDefense(plies, opDist, myDist, best) {
@@ -1148,6 +1149,7 @@ function curate(workDir, outPath) {
         [selected[i], selected[j]] = [selected[j], selected[i]];
     }
 
+    requireProven(selected, "find-fence-puzzles.js");
     fs.mkdirSync(path.dirname(path.resolve(outPath)), {recursive: true});
     fs.writeFileSync(outPath, "[\n" + selected.map(p => "  " + JSON.stringify(p)).join(",\n") + "\n]\n");
 

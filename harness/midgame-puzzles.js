@@ -30,6 +30,7 @@ const path = require("path");
 const vm = require("vm");
 const {fork, execFile} = require("child_process");
 const {parseArgs} = require("util");
+const {requireProven} = require("./require-proven.js");
 
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "src/js");
@@ -430,6 +431,7 @@ function build() {
         if (p.looksWrong) p.rating += 100;
     }
     puzzles.sort((a, b) => b.looksWrong - a.looksWrong || a.rating - b.rating || b.checks.gap - a.checks.gap);
+    requireProven(puzzles, "midgame-puzzles.js --build");
     fs.writeFileSync(FILE, "[\n" + puzzles.map(p => JSON.stringify(p)).join(",\n") + "\n]\n");
     console.log(`${puzzles.length} puzzles written to ${path.relative(ROOT, FILE)}`);
     for (const p of puzzles) console.log(p.id.slice(-14), p.source.kind, `${p.board.cols}x${p.board.rows}`,

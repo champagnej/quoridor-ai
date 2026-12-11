@@ -53,7 +53,7 @@ const scope = self.registration.scope;
 const shell = new URL('./', scope);
 const assetUrls = paths => new Set(paths.map(path => new URL(path, scope).href));
 const precached = assetUrls(urlsToCache);
-const labsScripts = assetUrls(['./js/online.js', './js/solve-card.js', './js/solve-map.js', './data/puzzles-small-hard.json', './data/puzzles-middle.json', './data/puzzles-calc.json', './js/ratings.js', './data/rating-calibration.json']);
+const labsScripts = assetUrls(['./js/online.js', './js/solve-card.js', './js/solve-map.js', './data/puzzles-small-hard.json', './data/puzzles-calc.json', './js/ratings.js', './data/rating-calibration.json']);
 const lazyAssets = assetUrls(['./js/solve-worker.js', './js/perfect-worker.js', './js/prover.js', './data/puzzles.json', './data/puzzles-hard.json', './data/puzzles-multi.json']);
 for (const url of labsScripts) lazyAssets.add(url);
 

@@ -495,9 +495,9 @@ test("the public app caches puzzles on first use and the scoped Labs URL works o
         assert.equal(await b.evaluate("location.search"), "?labs=1");
         assert.equal(await b.evaluate("controller.view.labs && !!controller.view.online"), true);
         await b.evaluate("controller.view.tactics.open()");
-        // Labs serves the calculation, both hard, middlegame and multi-move sets, kept offline from the first Labs visit.
+        // Labs serves the calculation, both hard and multi-move sets, kept offline from the first Labs visit.
         assert.equal(await b.evaluate("controller.view.tactics.puzzles.length"),
-            ["calc", "hard", "small-hard", "middle", "multi"].reduce((n, set) => n + require(`../src/data/puzzles-${set}.json`).length, 0));
+            ["calc", "hard", "small-hard", "multi"].reduce((n, set) => n + require(`../src/data/puzzles-${set}.json`).length, 0));
         assert.equal(await b.evaluate("window.pageError"), undefined);
     } finally {
         if (b) await b.close();
