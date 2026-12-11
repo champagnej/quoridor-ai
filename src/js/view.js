@@ -1714,12 +1714,15 @@ class View {
     showFirstHint(canFence) {
         this.firstHintCanFence = canFence;
         const hint = document.getElementById("first_hint");
-        const show = !this.seatList && canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
+        // Labs: the hint goes away once you have made a move (Astra UI review, 2026-12-11).
+        const moved = this.labs && (this.controller.gameHistory?.length ?? 1) - 1 >= (this.humanFirst === false ? 2 : 1);
+        const show = !this.seatList && !moved && canFence !== null && (this.gamesStarted ?? 99) <= 2 && this.controller.gameHistory?.length < 20;
         hint.textContent = !show ? "" : (this.pointerType === "touch" || !this.isHoverPossible ? "Tap" : "Click")
             + " your pawn to see where it can go" + (canFence ? ", or the line between two squares to place a fence." : ".")
             + (this.instantMove || !canFence ? "" : " A fence waits for Confirm, or a second tap.")
             // What the bubble by your name means (fresh-visitor test, 2026-12-05: nothing said what the % was).
-            + (this.isLocalGame() ? "" : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
+            + (this.isLocalGame() ? "" : this.labs ? " The % by each name is that player's chance to win, as the bot sees it."
+                : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
         hint.hidden = !show;
     }
 
@@ -1863,6 +1866,7 @@ class View {
         const el = document.getElementById("win_chance");
         const team = this.game.fourBots?.seats;
         if (this.isLocalGame()) {
+            document.getElementById("bot_chance").textContent = document.getElementById("turn_race").textContent = "";
             this.fourOdds.hidden = !this.seatList || !team;
             el.classList.toggle("hidden", !team);
             if (this.speedWorker) this.speedWorker.terminate();
@@ -1898,6 +1902,13 @@ class View {
         const short = lead || (race === null ? "" : QAnalysis.leadWords(race, chance));
         const percent = chance === null ? "…" : Math.round(chance * 100) + "%";
         el.textContent = chance === null ? short : short ? short + " · " + percent : percent + " to win";
+        // Labs: each player is one plain row. The % keeps its own slot beside the name (the bot's row shows the other
+        // side), and the race lead moves up beside "Your turn" (Astra UI review, 2026-12-11).
+        const bot = document.getElementById("bot_chance"), race_el = document.getElementById("turn_race");
+        const rowMode = this.labs && !this.analysis?.positions && !this.tactics?.opened;
+        bot.textContent = rowMode ? (chance === null ? "…" : (100 - Math.round(chance * 100)) + "%") : "";
+        race_el.textContent = rowMode && short && this.game.winner === null ? " · " + short : "";
+        if (rowMode) el.textContent = percent;
         el.title = (lead ? "Lead with fences counted: " + lead : race === null ? ""
             : "Race if both just walk: " + View.raceLabel(this.game).replace("Race: ", "")) +
             (chance === null ? "" : " · the bot's estimate of your chance to win: " + percent);

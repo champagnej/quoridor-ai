@@ -114,6 +114,7 @@
         <div class="player_panel top">
             <div class="pawn pawn1 symbol"></div>
             <span class="player_name">AI</span>
+            <span class="win_chance bot_chance" id="bot_chance"></span>
             <span class="walls_left"><span class="wall_pips"></span><span class="wall_num pawn1">10</span></span>
         </div>
 
@@ -404,6 +405,7 @@
                                 <li>Your rating: <a href="./?labs=1">start a game against the bot</a> and it shows next to your name, with the change after each game.</li>
                                 <li><a href="#puzzle=selfplay-9x9-5964:22">Winning lines</a>: of two equally fast wins, the winner now takes the one that leaves it further ahead (Analysis and 12 Tactics lines).</li>
                                 <li><a href="#g=1NYk7DoJAFACvYqZ-mMeyoHkX0MKCwsoOI0ixwIZfY7y7CYZkipnMhxVLhRnDqSuS1CV6vqvaxlFVHwgB4z0ML4Qe4_LXBuuXEIQWU6FtsHlcamHcxzhtp9s7Ytyq53SYqi6GGqFbMeLJl6mPhS-db112zX0sstLlfH8&amp;ply=8">Phones</a>: short, narrow and sideways screens keep their buttons above the tab bar.</li>
+                                <li><a href="./?labs=1">Game screen</a>: start a game against the bot. Each player is one plain row (pawn, name, win %, fences), the % keeps its place all game, the race lead sits beside "Your turn", and the how-to-move hint goes away after your first move.</li>
                                 <li><a href="#puzzle=small-sp6x6-100022-4-21-28-8-0">Tactics</a>: 39 more proven hard puzzles on 5x5 to 7x7 boards where both sides hold fences.</li>
                             </ul>
                         </div>
@@ -442,7 +444,7 @@
             <div class="four_odds_bar" aria-hidden="true"></div>
         </div>
         <button type="button" class="zen_exit" id="zen_exit" title="Leave Zen (Z or Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>Leave Zen</button>
-        <div id="message_box">Choose a level to start<span class="first_hint" id="first_hint" hidden></span><span id="online_bar" hidden><button type="button" class="text_button" id="online_send">Send link</button></span><div id="progress_bar" style="width:0%;"></div></div>
+        <div id="message_box">Choose a level to start<span class="turn_race" id="turn_race"></span><span class="first_hint" id="first_hint" hidden></span><span id="online_bar" hidden><button type="button" class="text_button" id="online_send">Send link</button></span><div id="progress_bar" style="width:0%;"></div></div>
 
         <div class="controls">
             <!-- The bot offers to give up when it is fully lost (his ask, 2026-12-04). Not a popup: the board stays free. -->

@@ -2020,3 +2020,26 @@ html.zen .app:not(.analyzing):not(:has(> :is(#new_game_box, #customize_box, #abo
     :where(html[data-labs="1"]) #tactics_panel .tactics_actions button { padding: 0 7px; font-size: 13px; }
     :where(html[data-labs="1"]) #tactics_panel .tactics_actions .text_button { min-height: 40px; }
 }
+
+/* Labs game screen (Astra UI review, 2026-12-11): each player is one plain row, pawn, name, win %, fences. The % has its
+   own slot all game, so nothing jumps or squeezes the name when it appears, and the race lead sits beside "Your turn". */
+.bot_chance:empty, .analyzing #bot_chance, .tactics #bot_chance, .four_players #bot_chance { display: none; }
+.turn_race:empty { display: none; }
+.turn_race { color: var(--text); }
+:where(html[data-labs="1"]) .app:not(.four_players):not(.analyzing):not(.tactics) .win_chance {
+    display: block; min-width: 4ch; padding: 0; border-radius: 0; background: none; color: var(--text);
+    font-size: 14px; font-weight: 600; text-align: right; flex: none;
+}
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel:not([hidden]) {
+    display: flex !important; flex-wrap: nowrap; height: 36px !important; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel.bottom:has(#player_rating:not([hidden])):has(.win_chance:not(.hidden):not(:empty)) .walls_left,
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel.bottom:has(#player_rating:not([hidden])):has(.win_chance:not(.hidden):not(:empty)) .win_chance {
+    grid-column: auto; grid-row: auto; justify-self: auto;
+}
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel .player_name { min-width: 2.2em; flex: 0 1 auto; }
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel.bottom #player_rating { flex: none; }
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) .player_panel .walls_left { flex: none; margin-left: auto; }
+/* The turn line reads first: bigger and in the text color. */
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) > #message_box { display: block; height: auto; min-height: 28px; line-height: 28px; color: var(--text); font-weight: 600; font-size: 17px; }
+html[data-labs="1"] .app:not(.four_players):not(.analyzing):not(.tactics) > #message_box .first_hint { font-weight: 400; font-size: 13px; line-height: 1.35; color: var(--muted); }

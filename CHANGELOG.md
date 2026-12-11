@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.45
+
+**Labs: a cleaner game screen.** With `?labs=1`, each player is one plain row (pawn, name, win %, fences). The win % has its own slot all game, so your name no longer squeezes when it appears. The race lead sits beside "Your turn", and the how-to-move hint goes away after your first move. Without Labs, nothing changes.
+
 ## 1.0.44
 
 **Stronger four-player bots.** The bots in 4-player games now count their unused fences when judging a position, so they stop throwing a fence away. In 2v2 team games they beat the 1.0.38 bots 62% of the time, and in free-for-all they also beat them. Two-player bots are unchanged.
