@@ -231,12 +231,14 @@ class TacticsPage {
     // Labs: calculation puzzles first, then the two proven hard sets, then the earlier multi-move set.
     // The middlegame set (puzzles-middle.json) is left out until it holds proven puzzles: its two were engine picks.
     async loadLabs() {
-        // Labs also spaces similar puzzles apart (data/puzzle-spacing.json). Without that file the order is the plain one.
-        const [sets, spacing] = await Promise.all([
-            Promise.all(["calc", "hard", "small-hard", "multi"].map(set => this.load(`data/puzzles-${set}.json`))),
-            this.load("data/puzzle-spacing.json").catch(() => null)]);
-        this.spacing = QTactics.spacingFrom(spacing);
+        const sets = await Promise.all(["calc", "hard", "small-hard", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
         return sets.flat().map(p => p.labs ? {...p, ...p.labs} : p);
+    }
+
+    // Labs also spaces similar puzzles apart. Only open() asks for it, so a Labs link opened without Labs leaves the
+    // order alone. Without the file the order is the plain one.
+    async loadSpacing() {
+        return QTactics.spacingFrom(await this.load("data/puzzle-spacing.json").catch(() => null));
     }
 
     // Everyone: the one-move set, the proven hard set, and the multi-move puzzles where both sides hold fences.
@@ -304,7 +306,8 @@ class TacticsPage {
         this.detail.textContent = "";
         for (const el of [this.rating, this.daily, this.next, this.retry, this.analyze, this.line, this.resultsBar]) el.hidden = true;
         try {
-            if (!this.puzzles) this.puzzles = view.labs ? await this.loadLabs() : await this.loadPublic();
+            if (!this.puzzles && view.labs) [this.puzzles, this.spacing] = await Promise.all([this.loadLabs(), this.loadSpacing()]);
+            else if (!this.puzzles) this.puzzles = await this.loadPublic();
             if (this.opened !== visit) return;
             if (this.linked) await this.showLinked(visit);
             else this.resumeSaved();

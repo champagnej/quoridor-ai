@@ -61,13 +61,13 @@ function run({puzzles, spacing, skill, serves = 200, seed = 1, use = false}) {
     return {served, gaps};
 }
 
-// For each serve, whether one of the `within` serves before it was a different puzzle of the same idea.
-function closeCount(served, within, alike, index) {
+// For each serve, whether one of the `within` serves before it was the same puzzle or another of the same idea.
+function closeCount(served, within, alike, index, from = 0, to = served.length) {
     let count = 0;
-    for (let i = 0; i < served.length; i++) {
+    for (let i = from; i < Math.min(to, served.length); i++) {
         for (let k = Math.max(0, i - within); k < i; k++) {
             const a = index.get(served[i]), b = index.get(served[k]);
-            if (a !== b && alike(a, b)) { count++; break; }
+            if (a === b || alike(a, b)) { count++; break; }
         }
     }
     return count;
@@ -77,8 +77,16 @@ function compareRuns({puzzles, spacing, skill, serves = 200, within = Tactics.SP
     const measure = yardsticks(puzzles, spacing);
     const row = use => {
         const {served, gaps} = run({puzzles, spacing, skill, serves, seed, use});
-        const out = {gap: gaps.reduce((a, b) => a + b, 0) / gaps.length, distinct: new Set(served).size};
-        for (const name of ["listed", "named", "strict"]) out[name] = closeCount(served, within, measure[name], measure.index);
+        // The spacing acts on the first pass, while untried puzzles are left (one serve each). After that, in review,
+        // the plain pick serves misses first among the ten closest. `late` is how many puzzles review goes through.
+        const n = puzzles.length;
+        const out = {gap: gaps.reduce((a, b) => a + b, 0) / gaps.length, distinct: new Set(served).size,
+            late: new Set(served.slice(n)).size, first: {}, review: {}};
+        for (const name of ["listed", "named", "strict"]) {
+            out[name] = closeCount(served, within, measure[name], measure.index);
+            out.first[name] = closeCount(served, within, measure[name], measure.index, 0, n);
+            out.review[name] = closeCount(served, within, measure[name], measure.index, n);
+        }
         return out;
     };
     return {skill, before: row(false), after: row(true)};
@@ -94,7 +102,9 @@ if (require.main === module) {
     console.log(`${puzzles.length} Labs puzzles, ${serves} serves, same idea counted within ${recent} serves`);
     for (const skill of [1200, 1600, 2000]) {
         const {before, after} = compareRuns({puzzles, spacing, skill, serves, within: recent});
-        const f = r => `listed ${r.listed}, named ${r.named}, strict ${r.strict}, avg rating gap ${r.gap.toFixed(0)}, distinct ${r.distinct}`;
+        const f = r => `first pass: listed ${r.first.listed}, named ${r.first.named}, strict ${r.first.strict}; ` +
+            `review: listed ${r.review.listed}, named ${r.review.named}, strict ${r.review.strict}; ` +
+            `avg rating gap ${r.gap.toFixed(0)}, distinct ${r.distinct}, in review ${r.late}`;
         console.log(`rating ${skill}\n  before: ${f(before)}\n  after:  ${f(after)}`);
     }
 }

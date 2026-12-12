@@ -349,14 +349,15 @@
 
     // The next puzzle at the player's level: untried and closest to their rating, at random among near ties. With all
     // tried, it takes the ten closest, misses first, then the longest unseen. `spacing` (Labs only, from spacingFrom)
-    // also skips puzzles like one of the last few served: it looks at every untried puzzle within the band, and
-    // relaxes step by step to the plain pick above when nothing is left.
+    // also skips untried puzzles like one of the last few served: it looks at every untried puzzle within the band, and
+    // relaxes step by step to the plain pick above when nothing is left. Once all are tried it stays out: among only ten
+    // puzzles it served the same few over and over (Neon's review, 2026-12-12), and misses are meant to come back.
     function pickPuzzle(puzzles, progress, current = null, random = Math.random, spacing = null) {
         const ratings = replayRatings(progress.attempts, puzzles);
         const gap = p => Math.abs(ratings.puzzle(p) - ratings.player);
         const others = puzzles.filter(p => p.id !== current);
         const untried = others.filter(p => !isTried(progress, p.id));
-        const recent = spacing?.near.size ? recentServed(progress, current, spacing.recent) : [];
+        const recent = untried.length && spacing?.near.size ? recentServed(progress, current, spacing.recent) : [];
         const around = list => {
             const best = Math.min(...list.map(gap));
             const near = list.filter(p => gap(p) <= best + 25);
@@ -374,10 +375,8 @@
             const missed = !!last && (!last.solved || !!last.wrongMoves?.length || !!last.usedHint || !!last.usedAnalyze);
             return {missed, time: String(last?.time || "")};
         };
-        const oldest = list => list.map(p => ({p, ...seen(p)}))
-            .sort((a, b) => b.missed - a.missed || a.time.localeCompare(b.time))[0]?.p;
-        const ten = others.sort((a, b) => gap(a) - gap(b)).slice(0, 10);
-        return (recent.length ? spaced(ten, recent, spacing, oldest) : oldest(ten)) ?? puzzles[0];
+        return others.sort((a, b) => gap(a) - gap(b)).slice(0, 10).map(p => ({p, ...seen(p)}))
+            .sort((a, b) => b.missed - a.missed || a.time.localeCompare(b.time))[0]?.p ?? puzzles[0];
     }
 
     function exportResults(attempts = [], app = null, now = new Date()) {

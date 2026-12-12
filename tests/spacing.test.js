@@ -6,6 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 const T = require("../src/js/tactics.js");
 const Spacing = require("../harness/build-spacing.js");
 const Sim = require("../harness/spacing-sim.js");
@@ -77,37 +78,34 @@ test("spacing: relaxes one served puzzle at a time, oldest first", () => {
     assert.equal(T.pickPuzzle(both.set, progress, "b", () => 0, both.spacing).id, "u");
 });
 
-test("spacing: with every puzzle tried it still picks a miss among the ten closest, and spaces them", () => {
-    const {set, spacing} = toy(["a", "b", "c"], [[0, 1]]);
-    const missed = (id, time) => ({...tried(id, time), solved: false, firstTry: false});
-    const progress = {results: {a: "seen", b: "seen", c: "solved"}, attempts: [missed("a", 1), missed("b", 2), tried("c", 3)]};
-    // On c: the oldest miss is a, but a is like b, which was served just before c. The other miss, b, is fine.
-    assert.equal(T.pickPuzzle(set, progress, "c", () => 0).id, "a");
-    assert.equal(T.pickPuzzle(set, progress, "c", () => 0, spacing).id, "b");
-    // On b: a is like b and is skipped for c.
-    assert.equal(T.pickPuzzle(set, progress, "b", () => 0).id, "a");
-    assert.equal(T.pickPuzzle(set, progress, "b", () => 0, spacing).id, "c");
+const missed = (id, time) => ({...tried(id, time), solved: false, firstTry: false});
+
+// Neon's review (2026-12-12): spaced among the ten closest, with every puzzle tried, the same few took turns for good.
+// Once all are tried the pick is the plain one: misses first, then the longest unseen.
+test("spacing: with every puzzle tried the pick is exactly the plain one", () => {
+    const {set, spacing} = toy(["a", "b", "c", "d", "e"], [[0, 1], [2, 3]]);
+    const progress = {results: {a: "seen", b: "seen", c: "solved", d: "solved", e: "solved"},
+        attempts: [missed("a", 1), tried("c", 2), tried("d", 3), tried("e", 4), missed("b", 5)]};
+    let current = "b";
+    for (let t = 6; t < 36; t++) {
+        const plain = T.pickPuzzle(set, progress, current, () => 0).id;
+        assert.equal(T.pickPuzzle(set, progress, current, () => 0, spacing).id, plain);
+        current = plain;
+        progress.attempts.push(t % 3 ? tried(current, t) : missed(current, t));
+    }
 });
 
 test("spacing: the side file matches the Labs puzzle files", () => {
     assert.deepEqual(data.ids, puzzles.map(p => p.id), "run: node harness/build-spacing.js");
     assert.equal(data.threshold, Spacing.THRESHOLD);
     assert.ok(data.pairs.length % 2 === 0 && data.pairs.every(n => Number.isInteger(n) && n >= 0 && n < data.ids.length));
-    // The full rebuild takes long once the set is large, so check about a dozen puzzles' pairs against it.
-    const step = Math.max(1, Math.ceil(puzzles.length / 12));
-    const rows = puzzles.map((_, i) => i).filter(i => i % step === 0);
+    // Every pair is rebuilt (under a second for 109 puzzles), so an edit to any puzzle shows.
     const key = (a, b) => `${a},${b}`;
-    const mine = new Set(), file = new Set();
-    const fresh = Spacing.build(puzzles, {rows});
-    for (let i = 0; i < fresh.pairs.length; i += 2) mine.add(key(fresh.pairs[i], fresh.pairs[i + 1]));
-    for (let i = 0; i < data.pairs.length; i += 2) {
-        if (rows.includes(data.pairs[i]) || rows.includes(data.pairs[i + 1])) file.add(key(data.pairs[i], data.pairs[i + 1]));
-    }
-    assert.deepEqual([...file].sort(), [...mine].sort(), "run: node harness/build-spacing.js");
+    const pairs = list => Array.from({length: list.length / 2}, (_, i) => key(list[2 * i], list[2 * i + 1]));
+    assert.deepEqual(pairs(data.pairs).sort(), pairs(Spacing.build(puzzles).pairs).sort(), "run: node harness/build-spacing.js");
     // Pairs with the same named idea are always in.
     const index = new Map(puzzles.map((p, i) => [p.id, i]));
-    const listed = new Set();
-    for (let i = 0; i < data.pairs.length; i += 2) listed.add(key(data.pairs[i], data.pairs[i + 1]));
+    const listed = new Set(pairs(data.pairs));
     for (const a of puzzles) for (const b of puzzles) {
         if (a.idea && a.idea === b.idea && index.get(a.id) < index.get(b.id)) assert.ok(listed.has(key(index.get(a.id), index.get(b.id))), a.id + " " + b.id);
     }
@@ -117,8 +115,12 @@ test("spacing: Labs only, and the page loads and uses it", () => {
     const page = read("js/tactics-page.js");
     const labs = /async loadLabs\(\) \{[\s\S]*?\n    \}/.exec(page)[0];
     const publicSet = /async loadPublic\(\) \{[\s\S]*?\n    \}/.exec(page)[0];
-    assert.ok(labs.includes("puzzle-spacing.json") && labs.includes("this.spacing"));
-    assert.ok(!/spacing/i.test(publicSet), "the public set never loads the spacing");
+    const loader = /async loadSpacing\(\) \{[\s\S]*?\n    \}/.exec(page)[0];
+    assert.ok(loader.includes("puzzle-spacing.json"));
+    // A Labs link opened without Labs loads the Labs puzzles (showLinked), so only open() with Labs on may set it.
+    assert.ok(!/spacing/i.test(labs) && !/spacing/i.test(publicSet), "the puzzle loaders never touch the spacing");
+    assert.ok(page.includes("if (!this.puzzles && view.labs) [this.puzzles, this.spacing] = await Promise.all([this.loadLabs(), this.loadSpacing()]);"));
+    assert.equal(page.match(/this\.spacing\b/g).length, 2, "set once in open(), read once in pickNext()");
     assert.ok(page.includes("pickPuzzle(this.puzzles, this.progress, current, Math.random, this.spacing)"));
     assert.equal((page.match(/pickPuzzle\(/g) || []).length, 1, "one place picks the next puzzle");
     // Offline after one visit, like the other Labs data.
@@ -128,30 +130,70 @@ test("spacing: Labs only, and the page loads and uses it", () => {
     assert.deepEqual(JSON.parse(`[${sets}]`), Spacing.LABS_SETS);
 });
 
+// Neon's review (2026-12-12): with Labs off, a shared Labs link (or a typo) loaded the Labs sets, which set the spacing
+// and changed the public order for the rest of the visit.
+test("spacing: a Labs link opened with Labs off leaves the public order alone", async () => {
+    const sandbox = {QTactics: T, View: {printNote() {}}, navigator: {}, fetch: async url => ({ok: true,
+        json: async () => JSON.parse(read(url))})};
+    vm.createContext(sandbox);
+    vm.runInContext(read("js/tactics-page.js") + "\nthis.TacticsPage = TacticsPage;", sandbox);
+    for (const id of [puzzles[0].id, puzzles.at(-1).id, "not-a-puzzle"]) {
+        const page = Object.create(sandbox.TacticsPage.prototype);
+        Object.assign(page, {view: {labs: false}, progress: T.loadProgress(null), pick() {}, pickFresh() {}, setLink() {},
+            resumeSaved() {}});
+        page.puzzles = await page.loadPublic();
+        page.opened = {};
+        page.linked = id;
+        await page.showLinked(page.opened);
+        assert.equal(page.spacing, undefined, id);
+    }
+});
+
 test("spacing: a data file for the phone stays small", () => {
-    // About 1000 puzzles at a similar density is under 100 KB, which a phone reads and links in a few milliseconds.
-    const perPuzzle = fs.statSync(Spacing.OUT).size / data.ids.length;
-    assert.ok(perPuzzle * 1000 < 150000, `${Math.round(perPuzzle * 1000 / 1000)} KB per 1000 puzzles`);
+    // The ids grow with the puzzle count and the pairs with its square. At today's density, 1000 puzzles would be
+    // about 300 KB, which a phone still reads and links in well under a frame or two. Past that, store idea groups.
+    const ids = JSON.stringify(data.ids).length, rest = fs.statSync(Spacing.OUT).size - ids;
+    const grow = 1000 / data.ids.length;
+    const at1000 = ids * grow + rest * grow * grow;
+    assert.ok(fs.statSync(Spacing.OUT).size < 20000);
+    assert.ok(at1000 < 400000, `${Math.round(at1000 / 1000)} KB at 1000 puzzles`);
 });
 
 // His ask (2026-12-11): not too many similar puzzles at the same time. 200 serves at three ratings, how often two
 // puzzles of the same idea land within the last N. The first number (listed) is the one the rule works on. `named`
 // and `strict` are other readings of "same idea" that the rule does not look at.
+// The rule acts on the first pass, while untried puzzles are left. After that, in review, the plain pick stays: misses
+// come back among the ten closest, so review may not get worse. A repeat of the very same puzzle counts as the same
+// idea (Neon's review, 2026-12-12). Each rating sums four seeded players, so one lucky seed cannot carry it.
 test("spacing: 200 serves at three ratings land far fewer same-idea puzzles close together", () => {
     const spacing = T.spacingFrom(data);
     const lines = [];
+    const seeds = [1, 42, 1337, 99999];
+    const add = (into, from) => {
+        for (const [k, v] of Object.entries(from)) into[k] = typeof v === "object" ? add(into[k] || {}, v) : (into[k] || 0) + v;
+        return into;
+    };
     for (const skill of [1200, 1600, 2000]) {
-        const {before, after} = Sim.compareRuns({puzzles, spacing, skill});
-        lines.push(`rating ${skill}: same-idea within ${T.SPACING.recent} serves: listed ${before.listed} -> ${after.listed}, ` +
-            `named ${before.named} -> ${after.named}, strict ${before.strict} -> ${after.strict}; ` +
-            `avg rating gap ${before.gap.toFixed(0)} -> ${after.gap.toFixed(0)}`);
-        assert.ok(after.listed <= before.listed * 0.5, lines.at(-1));
-        assert.ok(after.strict <= before.strict * 0.6, lines.at(-1));
-        assert.ok(after.named <= before.named, lines.at(-1));
-        // The rating match holds: the average distance from the player's rating does not grow by more than 10.
-        assert.ok(after.gap <= before.gap + 10, lines.at(-1));
-        // Spacing never thins the variety: every puzzle is still served.
-        assert.equal(after.distinct, puzzles.length);
+        const before = {}, after = {};
+        for (const seed of seeds) {
+            const runs = Sim.compareRuns({puzzles, spacing, skill, seed});
+            add(before, runs.before);
+            add(after, runs.after);
+            // Spacing never thins the variety: every puzzle is still served.
+            assert.equal(runs.after.distinct, puzzles.length, `seed ${seed}`);
+        }
+        const show = name => `${before.first[name]} -> ${after.first[name]}`;
+        lines.push(`rating ${skill}, ${seeds.length} players, same idea within ${T.SPACING.recent} serves, first pass: ` +
+            `listed ${show("listed")}, named ${show("named")}, strict ${show("strict")}; review: listed ` +
+            `${before.review.listed} -> ${after.review.listed}; avg rating gap ${(before.gap / seeds.length).toFixed(0)} -> ` +
+            `${(after.gap / seeds.length).toFixed(0)}`);
+        assert.ok(after.first.listed <= before.first.listed * 0.7, lines.at(-1));
+        assert.ok(after.first.strict <= before.first.strict, lines.at(-1));
+        assert.ok(after.first.named <= before.first.named, lines.at(-1));
+        assert.ok(after.review.listed <= before.review.listed * 1.1, lines.at(-1));
+        assert.ok(after.late >= before.late * 0.9, lines.at(-1));
+        // The rating match holds: the average distance from the player's rating grows by at most 10.
+        assert.ok(after.gap / seeds.length <= before.gap / seeds.length + 10, lines.at(-1));
     }
     console.log(lines.join("\n"));
 });

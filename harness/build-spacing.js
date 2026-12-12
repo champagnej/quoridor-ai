@@ -36,13 +36,11 @@ function labsPuzzles() {
     return out;
 }
 
-// `rows` limits the work to those positions in `puzzles` (every pair that has one of them), for the freshness test.
-function build(puzzles, {rows = null, threshold = THRESHOLD} = {}) {
+function build(puzzles, {threshold = THRESHOLD} = {}) {
     const items = puzzles.map(p => Similarity.describe(p));
     const pairs = [];
     for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
-            if (rows && !rows.includes(i) && !rows.includes(j)) continue;
             const sameName = puzzles[i].idea && puzzles[i].idea === puzzles[j].idea;
             if (sameName || Similarity.compare(items[i], items[j]).idea >= threshold) pairs.push(i, j);
         }

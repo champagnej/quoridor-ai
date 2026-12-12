@@ -301,12 +301,14 @@ function unique(item, near, counts, total) {
     return {alone, rarity, uniqueness: WEIGHTS.uniqueness.neighbors * alone + WEIGHTS.uniqueness.rarity * rarity};
 }
 
-// The sets the app loads: the public one and the three Labs ones. puzzles-round1.json is retired.
-const LIVE = ["puzzles.json", "puzzles-multi.json", "puzzles-calc.json", "puzzles-middle.json"];
+// Every set a new puzzle must not copy: the ones the app loads, public and Labs, plus the middlegame set it holds back.
+// puzzles-round1.json is retired. A builder that rewrites one of these passes the others as `files`.
+const LIVE = ["puzzles.json", "puzzles-hard.json", "puzzles-multi.json", "puzzles-calc.json", "puzzles-small-hard.json",
+    "puzzles-middle.json"];
 
-function livePuzzles(data = path.resolve(__dirname, "../src/data")) {
+function livePuzzles(data = path.resolve(__dirname, "../src/data"), files = LIVE) {
     const seen = new Map();
-    for (const file of LIVE) {
+    for (const file of files) {
         for (const p of JSON.parse(fs.readFileSync(path.join(data, file), "utf8"))) if (!seen.has(p.id)) seen.set(p.id, p);
     }
     return [...seen.values()];
@@ -328,7 +330,7 @@ function check(candidates, live = livePuzzles()) {
     });
 }
 
-module.exports = {WEIGHTS, SAME, boardKey, describe, compare, analyse, check, livePuzzles};
+module.exports = {WEIGHTS, SAME, LIVE, boardKey, describe, compare, analyse, check, livePuzzles};
 
 if (require.main === module) {
     try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (error) { /* not allowed here */ }
