@@ -540,31 +540,50 @@ class State {
     // biconnected block: join every goal square to an extra node T, add an edge pawn-T, and count the block holding
     // that edge (Tarjan, iterative). Returns that count, an upper bound on how far p can be forced to walk. O(cells).
     // With `out` (a Uint8Array of cells), also marks the block's squares in it.
+    // Contract all goal squares of pawn p into a single sink T, and link start to T through a dummy node X
+    // (T - X - start). A non-goal square lies on a simple path from start to some goal (without passing through
+    // another goal) iff it lies in the biconnected block containing both (T, X) and (X, start). Contracting goals
+    // prevents multi-goal maps (like Escape or far-row goals) from routing out through a goal square and back into
+    // the board, while remaining identical on single-goal maps. Returns non-goal squares in that block + 1 (for
+    // the goal), or 0 if unreachable. With `out`, marks those non-goal squares and any goal adjacent to them.
     regionSize(p, out = null) {
-        const {cols, cells} = this.shape, open = this.open, start = this.pos[p], wins = this.rules.wins, bit = 1 << p;
+        const {cols, cells, delta} = this.shape, open = this.open, start = this.pos[p], wins = this.rules.wins, bit = 1 << p;
         if (out) out.fill(0);
         if (wins[start] & bit) return 0;
-        const goals = this.rules.goals[p], T = cells, n = cells + 1;
+        const goals = this.rules.goals[p], T = cells, X = cells + 1, n = cells + 2;
         let b = this.regionBufs;
         if (!b || b.n !== n) {
             b = this.regionBufs = {n, disc: new Int32Array(n), low: new Int32Array(n), sNode: new Int32Array(n),
-                sPar: new Int32Array(n), sIt: new Int32Array(n), eu: new Int32Array(4 * n + 8), ev: new Int32Array(4 * n + 8),
-                mark: new Int32Array(n), stamp: 0};
+                sPar: new Int32Array(n), sIt: new Int32Array(n), eu: new Int32Array(4 * n + 16), ev: new Int32Array(4 * n + 16),
+                mark: new Int32Array(n), hasT: new Int32Array(cells), tAdj: new Int32Array(cells), stamp: 0, tStamp: 0};
         }
-        const {disc, low, sNode, sPar, sIt, eu, ev, mark} = b;
+        const {disc, low, sNode, sPar, sIt, eu, ev, mark, hasT, tAdj} = b;
+        const tStamp = ++b.tStamp;
+        let tLen = 0;
+        for (let i = 0; i < goals.length; i++) {
+            const g = goals[i], o = open[g];
+            for (let k = 0; k < 4; k++) {
+                if (!(o & (1 << k))) continue;
+                const v = g + delta[k];
+                if (!(wins[v] & bit) && hasT[v] !== tStamp) { hasT[v] = tStamp; tAdj[tLen++] = v; }
+            }
+        }
+        if (tLen === 0) return 0;
         disc.fill(-1);
         // Neighbor k of v, or -1 when that slot is empty; -2 past the end.
         const nb = (v, k) => {
-            if (v === T) return k < goals.length ? goals[k] : k === goals.length ? start : -2;
+            if (v === X) return k === 0 ? T : k === 1 ? start : -2;
+            if (v === T) return k < tLen ? tAdj[k] : k === tLen ? X : -2;
             if (k < 4) {
                 if (!(open[v] & (1 << k))) return -1;
-                return k === 0 ? v - cols : k === 1 ? v + cols : k === 2 ? v - 1 : v + 1;
+                const w = v + delta[k];
+                return (wins[w] & bit) ? -1 : w;
             }
-            if (k === 4) return wins[v] & bit ? T : -1;
-            if (k === 5) return v === start ? T : -1;
+            if (k === 4) return hasT[v] === tStamp ? T : -1;
+            if (k === 5) return v === start ? X : -1;
             return -2;
         };
-        let time = 0, top = 0, et = 0, answer = 0;
+        let time = 0, top = 0, et = 0;
         disc[T] = low[T] = time++;
         sNode[0] = T; sPar[0] = -1; sIt[0] = 0;
         while (top >= 0) {
@@ -587,20 +606,35 @@ class State {
             if (low[u] < low[w]) low[w] = low[u];
             if (low[u] >= disc[w]) {
                 const stamp = ++b.stamp, top0 = et;
-                let count = 0, extra = false, x, y;
+                let count = 0, hasTX = false, hasXS = false, x, y;
                 do {
                     x = eu[--et]; y = ev[et];
-                    if (mark[x] !== stamp) { mark[x] = stamp; count++; }
-                    if (mark[y] !== stamp) { mark[y] = stamp; count++; }
-                    if ((x === T && y === start) || (y === T && x === start)) extra = true;
+                    if (mark[x] !== stamp) { mark[x] = stamp; if (x < cells) count++; }
+                    if (mark[y] !== stamp) { mark[y] = stamp; if (y < cells) count++; }
+                    if ((x === T && y === X) || (y === T && x === X)) hasTX = true;
+                    else if ((x === X && y === start) || (y === X && x === start)) hasXS = true;
                 } while (!(x === w && y === u));
-                if (extra) {
-                    if (out) for (let i = et; i < top0; i++) { if (eu[i] < cells) out[eu[i]] = 1; if (ev[i] < cells) out[ev[i]] = 1; }
-                    return count - 1;
+                if (hasTX && hasXS) {
+                    if (out) {
+                        for (let i = et; i < top0; i++) {
+                            const a = eu[i], c = ev[i];
+                            if (a < cells) out[a] = 1;
+                            if (c < cells) out[c] = 1;
+                        }
+                        for (let i = 0; i < goals.length; i++) {
+                            const g = goals[i], o = open[g];
+                            for (let k = 0; k < 4; k++) {
+                                if (!(o & (1 << k))) continue;
+                                const nbCell = g + delta[k];
+                                if (!(wins[nbCell] & bit) && out[nbCell]) { out[g] = 1; break; }
+                            }
+                        }
+                    }
+                    return count + 1;
                 }
             }
         }
-        return answer;
+        return 0;
     }
 
     // Seal cost (2026-12-05): regionSize only changes when the LAST piece of a seal lands, so a barrier built in pieces
@@ -655,8 +689,8 @@ class State {
     // Cost = steps + lambda x edges, so with lambda 3 walls count first. Dial's buckets over (square, way in): edge
     // costs are 1, 4, 7 or 10. Returns {fences, steps, edges}, or null when no goal is reachable. With `out`, marks the
     // tube's squares (out[v] = 1).
-    tubeCost(p, lambda = 3, out = null) {
-        const {cols, cells} = this.shape, open = this.open, N = cells * 5;
+    tubeCost(p, lambda = 3, out = null, sideFences = null, pathFences = null) {
+        const {cols, cells, delta, edgeFences} = this.shape, open = this.open, N = cells * 5;
         let L = this.tubeBuf;
         if (!L || L.N !== N) {
             L = this.tubeBuf = {N, cost: new Int32Array(N), edges: new Int16Array(N), steps: new Int16Array(N), from: new Int32Array(N),
@@ -665,7 +699,7 @@ class State {
         const {cost, edges, steps, from, done, buckets, lens} = L, B = buckets.length;
         if (B < 3 * lambda + 2) throw new RangeError("tubeCost: lambda changed");
         cost.fill(0x3fffffff); done.fill(0); lens.fill(0);
-        const delta = [-cols, cols, -1, 1], start = this.pos[p], k0 = start * 5 + 4;
+        const start = this.pos[p], k0 = start * 5 + 4;
         cost[k0] = 0; edges[k0] = 0; steps[k0] = 0; from[k0] = -1;
         buckets[0][lens[0]++] = k0;
         let at = 0, pending = 1, found = -1;
@@ -695,7 +729,33 @@ class State {
             }
         }
         if (found < 0) return null;
-        if (out) for (let k = found; k >= 0; k = from[k]) out[(k / 5) | 0] = 1;
+        if (out || sideFences || pathFences) {
+            let dout = -1;
+            for (let k = found; k >= 0; k = from[k]) {
+                const u = (k / 5) | 0, din = k - u * 5;
+                if (out) out[u] = 1;
+                if (dout >= 0 && (sideFences || pathFences)) {
+                    if (pathFences) {
+                        const v = u + delta[dout], edge = Math.min(u, v) * 4 + (dout & 2);
+                        const f0 = edgeFences[edge], f1 = edgeFences[edge + 1];
+                        if (f0 >= 0) pathFences[f0] = 1;
+                        if (f1 >= 0) pathFences[f1] = 1;
+                    }
+                    if (sideFences) {
+                        const back = din === 4 ? 0 : 1 << (din ^ 1);
+                        const rest = open[u] & ~(1 << dout) & ~back;
+                        for (let d = 0; d < 4; d++) {
+                            if (!(rest & (1 << d))) continue;
+                            const v = u + delta[d], edge = Math.min(u, v) * 4 + (d & 2);
+                            const f0 = edgeFences[edge], f1 = edgeFences[edge + 1];
+                            if (f0 >= 0) sideFences[f0]++;
+                            if (f1 >= 0) sideFences[f1]++;
+                        }
+                    }
+                }
+                dout = din;
+            }
+        }
         return {fences: edges[found] / 2, steps: steps[found], edges: edges[found]};
     }
 

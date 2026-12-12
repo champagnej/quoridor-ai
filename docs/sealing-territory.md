@@ -357,7 +357,51 @@ other side), `tree.js` (visits and prior of one reply inside the bot's tree).
 - The 2-steps-per-turn rate (`sealRaceRate`) is a guess from o6fm (32 steps from 16 fences). Tune it on the matrix.
 - Box edges that no legal fence can close (his one-square door, problem 14) still count as closeable.
 - Then the bigger goal: his test set of maps across 7×7-19×19 (asked him to name 5-8 maps and a pass bar).
+18. **Escape 8×8: the pocket (his g1l0 win by 6, 12/7, bot 1.0.8, record in `results/escape-g1l0.json`).** His ha7 at
+   move 20 left his pawn a 4-step walk out that no fence anywhere could touch, with the bot 5 steps out and to move.
+   That is exact (a small search over every fence and walk). The pocket was one fence (ha7 or ha6) away from move 11,
+   and he waited while fencing the bot's exits. The bot read 55% at move 9, but from there the same bot at 16,000
+   searches won for his side 17 of 17 (9 after vb6, 8 after va6). Move 7 looks like the turn: after hb5 the bot's side
+   won 5 of 24, after vb6 10 of 24, and 256k and 1M searches pick vb6. va7, the one fence at moves 13-19 that denied
+   the pocket, did not save it (0 of 10 at move 13). The move list is complete on 8×8, so no fence was missing. The leaf
+   gives the pocket threat only `sealK` x the fence difference (1-3 steps). Raising `sealK` to 3 or turning
+   `sealRace` on for 64 cells still read about 50% at move 9. Idea, untested: detect "one fence from a route nobody
+   can touch" in the leaf and score the position as runner against fencer.
+19. **The pocket race (Neon's fix on night-pocket, checked 12/8 on night-escapebot).** His fourth blowout, smb3 (Escape
+   8×8, unlimited fences, won by 10 on his PC, 12/7, record in `results/mistakes/smb3.json`), had the same shape:
+   today's bot read 57% at move 9 and 65% at 32,000 searches, and the pocket-race leaf reads 33% there. The fix has
+   three parts. `regionSize` now joins all goal squares into one node, so a sealed pocket no longer "leaks" out through
+   an edge goal and back in. With more than 15 fences in the smaller stock (ramping to full weight at 25), the leaf
+   scores the seal race on each side's tube (`pocketRace`). The move priors favor fences that close one's own tube
+   sides or cut the other's (`pocketPrior`). Results at 16,000 searches against today's bot (fresh seeds, 12/8):
+   Escape 8×8 39/40, Escape 10×10 36/40, Race to the edge 35/40, so 110/120 (95% 85-95%), SPRT LLR 3.50, a pass. A
+   pocket-aware attacker (the new bot at 32,000) beat today's bot 36/36 but the new bot only 18/36, at half the
+   attacker's searches. A scripted pocket plan (`harness/pocket-spar.js`) lost 27/30 to today's bot and 30/30 to the
+   new one. The old mistake labels (`results/bot-mistakes.json`) came from the old score at high search, and the new
+   bot picks other moves there, so that score fell from 0.20 to 0.00 of 4. Treat those labels as unchecked.
+   **Not shippable yet: it is weaker on unlimited-fence maps whose goal is a far row.** Same match, 20 games a map
+   (12/8): Standard 11 with 100 fences 4/20, Standard 7 with 100 fences 8/20, Control the center 9 with 100 fences
+   8/20, Circle with 100 fences 19/20. On 11x11 with 100 fences, turning off one part at a time gave 4/20
+   (`pocketMargin` 0), 8/20 (`pocketRace` 0) and 7/20 (`pocketPrior` 0); all three off gave 12/20. So the pocket
+   parts together cost it there, and the next step is a gate that follows from the position (for example how cheap
+   a sealed route is next to the race), measured on both kinds of map. Standard 11 with its usual 13 fences, where
+   the pocket parts are off, was 8/20, within noise. Speed at equal searches against today's bot (12/8, after the
+   leaf cache): Escape 8x8 and 10x10 no slower, 19x19 +2%, 13x13 -3%, 15x15 seeded-1 (18 fences) -29%.
 
+20. **The fade (Opus check, 12/8, `pocketTubeMax` 7).** All three pocket parts now fade out as the cheaper side's
+   seal (`State.tubeCost` fences) grows from 5 to 7. The seal race models a race a few fences long. Escape 8×8 and
+   10×10 and Race to the edge start at 3.5-4.5, so they keep full weight. 11×11 with 100 fences starts at 7.5, so it
+   keeps the region and seal terms that were tuned there until a seal comes within reach. Results at 16,000 searches
+   against today's bot, fresh seeds (bases 41 and 43, 12/8): Escape 8×8 38/40, Escape 10×10 38/40, Race to the edge
+   37/40, so 113/120 (95% 88-97%), SPRT LLR 3.50, a pass. 11×11 with 100 fences, on the same seeds as the bot
+   without the fade: 23/40 (42-71%) against 13/40 (20-48%) without it. 7×7 with 100 fences 10/20 (8/20 without),
+   Circle with 100 fences 16/20. Control the center 9 has one goal square, so the pocket parts never run there
+   (14/20 on fresh seeds). Speed to Expert's 32,000-search floor on his smb3 positions and the Escape 10×10 start:
+   from 21% faster to 12% slower than today's bot, no trend. The 9×9 standard game uses `engine.js` and its net, so
+   none of this runs there; 48 of 48 test moves matched today's bot.
+   **Against a person:** one game by Opus with the pocket plan (Escape 8×8, unlimited fences, the bot moving first as
+   in smb3) lost by 4 (`results/escape-opus-pocket-1208.json`). The bot left his smb3 line at move 3, sealed its own 5-step corridor along rank 2 by move 6
+   (he3, hc3, ha3), then walled the a-file while Opus walked to it. Bot-vs-bot can't say how Jason does against it.
 
 ## 8. Files
 

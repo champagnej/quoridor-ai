@@ -7,6 +7,42 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.47
+
+**Labs: four-player seats follow the theme.** With `?labs=1`, the four seat colors in 4-player games change with the piece set and background, and stay easy to tell apart in light and dark themes. Without Labs, nothing changes.
+
+## 1.0.46
+
+**Tactics: no unproven puzzles.** The 2 engine-search middlegame puzzles and 14 fence puzzles the prover could not settle are removed, and a test now rejects any unproven puzzle in a served set. Nothing else changes.
+
+## 1.0.45
+
+**Labs: a cleaner game screen.** With `?labs=1`, each player is one plain row (pawn, name, win %, fences). The win % has its own slot all game, so your name no longer squeezes when it appears. The race lead sits beside "Your turn", and the how-to-move hint goes away after your first move. Without Labs, nothing changes.
+
+## 1.0.44
+
+**Stronger four-player bots.** The bots in 4-player games now count their unused fences when judging a position, so they stop throwing a fence away. In 2v2 team games they beat the 1.0.38 bots 62% of the time, and in free-for-all they also beat them. Two-player bots are unchanged.
+
+## 1.0.43
+
+**Labs: 39 more hard tactics.** With `?labs=1`, Tactics has 39 more proven hard puzzles on 5x5 to 7x7 boards where you and the bot both hold fences. Without Labs, nothing changes.
+
+## 1.0.42
+
+**Labs: your rating, better winning lines and phone fixes.** With `?labs=1`, games against the bot show your rating next to your name and its change after each game. Of two equally fast wins, the winning line now takes the one that leaves the winner further ahead. Short, narrow and sideways phone screens keep their buttons above the tab bar. More > About lists these under What's new in Labs, each with a link. Without Labs, nothing changes.
+
+## 1.0.41
+
+**23 new tactics for everyone.** Tactics now includes 23 puzzles where you and the bot both hold fences: 12 proven hard ones on small boards and 11 multi-move puzzles on 9x9. They need no Labs. The other multi-move puzzles, where only you hold fences, stay in Labs.
+
+## 1.0.40
+
+**Labs: tactics where both sides hold fences.** With `?labs=1`, Tactics has 23 new puzzles in which you and the bot both hold fences: 11 multi-move puzzles, and 12 proven hard ones on small boards. A wrong first move now says which tempting move loses and to what reply. Without Labs, nothing changes.
+
+## 1.0.39 (2026-12-08 12:38 PM)
+
+**A stronger bot on Escape.** On maps where a few fences can seal off a route, such as Escape and Race to the edge, the bot now races to seal its own route and watches for yours. The standard 9x9 bot is unchanged.
+
 ## 1.0.38
 
 **Labs: 4 players on every map.** With `?labs=1`, the 4 players tab has the same Map slider as 2 players: Standard, Center, Escape and Custom. Center and Escape work with four pawns, each seat can be a person or a bot, and the map editor can make four-seat maps (pick a seat, then place its start and goal squares). Four-seat maps save, back up and sync like other maps. Older versions of the app never see them, so they can't break there.

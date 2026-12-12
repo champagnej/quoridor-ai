@@ -6,7 +6,7 @@ const FourBot = (() => {
     const pass = [null, null, null];
     const turnOffset = (seat, turn) => (seat - turn + SEATS) % SEATS / SEATS;
     const defaults = {temperature: 2.2, noise: 0.15, exploration: 0.55, fenceValue: 0.5, fenceCost: 0.65,
-        teamDelay: 2};
+        teamDelay: 2, wallValue: 0.5};
     const teamDefaults = {teamDelay: 1, exploration: 0.42, fenceValue: 0.6, fenceCost: 0.85};
     const sameMove = (a, b) => a && b && a.every((point, i) =>
         point === b[i] || (point && b[i] && point[0] === b[i][0] && point[1] === b[i][1]));
@@ -187,9 +187,11 @@ const FourBot = (() => {
     function winChances(routes, settings) {
         if (routes.game.winner) return routes.steps.map((_, seat) => Number(seat === routes.game.winner.index));
         if (routes.game.draw) return routes.steps.map(() => 1 / SEATS);
-        const lead = Math.min(...routes.steps);
-        const weights = routes.steps.map((steps, seat) =>
-            Math.exp(-(steps - lead + turnOffset(seat, routes.turn)) / settings.temperature));
+        const pawns = routes.game.board.pawns;
+        const effective = routes.steps.map((steps, seat) =>
+            steps + turnOffset(seat, routes.turn) - settings.wallValue * pawns[seat].numberOfLeftWalls);
+        const lead = Math.min(...effective);
+        const weights = effective.map(value => Math.exp(-(value - lead) / settings.temperature));
         const sum = weights.reduce((total, weight) => total + weight, 0);
         return weights.map(weight => weight / sum);
     }

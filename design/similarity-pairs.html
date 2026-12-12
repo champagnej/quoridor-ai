@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same idea or different?</title>
+<style>
+:root { --bg: #151617; --surface: #1f2123; --text: #ece6da; --muted: #958e82; --line: #34363a; --accent: #c27a45;
+    --accent-text: #1c1306; --groove: #6e4a2f; --cell: #d7b282; --wall: #e9a23b; --barrier: #3a2718;
+    --light: #f3ebdc; --dark: #241a13; --mark: #1d6fb8; }
+@media (prefers-color-scheme: light) {
+    :root { --bg: #f6f2ea; --surface: #ebe5d9; --text: #231f19; --muted: #6f685c; --line: #d6cec0; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+h1 { font-size: 17px; margin: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+.boards > div { min-width: 0; }
+svg { width: 100%; height: auto; max-height: calc(100vh - 330px); display: block; margin: 0 auto; }
+a { color: var(--accent); }
+.row { display: flex; gap: 8px; margin: 8px 0; align-items: center; justify-content: center; }
+button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 14px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.answers button { flex: 1; }
+input, textarea { font: inherit; width: 100%; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; }
+#dots { display: flex; gap: 3px; flex: 1; justify-content: center; flex-wrap: wrap; }
+#dots button { width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+#dots button.done { background: var(--muted); }
+#dots button.here { outline: 2px solid var(--accent); }
+textarea { height: 140px; font: 12px monospace; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Same idea or different?</h1><span class="muted" id="count"></span></header>
+<div class="muted" id="score"></div>
+<div class="boards">
+    <div><svg id="boardA"></svg><div class="muted" id="infoA"></div></div>
+    <div><svg id="boardB"></svg><div class="muted" id="infoB"></div></div>
+</div>
+<div class="row"><button id="back" aria-label="Previous move">‹</button><span class="muted" id="step"></span><button id="forward" aria-label="Next move">›</button></div>
+<div class="row answers"><button id="same">Same idea</button><button id="different">Different</button></div>
+<input id="note" placeholder="Why? (optional)">
+<div class="row"><button id="previous">Previous</button><span id="dots"></span><button id="next">Next</button></div>
+<div class="row"><button id="export">Copy answers as JSON</button></div>
+<textarea id="json" readonly hidden></textarea>
+<p class="muted">You are the light pawn and move up on both boards. Blue marks the next move. ★ is a favorite of yours.</p>
+</main>
+<script>
+"use strict";
+const DATA = {"pairs":[{"a":"small-5x5-5245:7","b":"calc-small-5x5-5245:7","score":1,"idea":1,"keys":1,"motifs":1,"position":1,"mirrored":false},{"a":"small-5x5-5029:9","b":"small-5x5-5750:9","score":0.9402857142857144,"idea":0.9937142857142859,"keys":0.9885714285714287,"motifs":1,"position":0.78,"mirrored":false},{"a":"x9-n2-eq-0:73-02","b":"x9-c1-strong-16k-4:26-02","score":0.8514077217425432,"idea":0.9146974751439039,"keys":0.8449045002616433,"motifs":1,"position":0.6615384615384615,"mirrored":false},{"a":"selfplay-9x9-20208:27","b":"selfplay-9x9-5327:39","score":0.78,"idea":0.89,"keys":0.7999999999999999,"motifs":1,"position":0.44999999999999996,"mirrored":false},{"a":"x9-r4-rp20-vs-avg-21:32-02","b":"x9-n5-g1d-32-t300-12:41-02","score":0.7134288320851536,"idea":0.8429051094468716,"keys":0.7187806397656616,"motifs":1,"position":0.32499999999999996,"mirrored":false},{"a":"x9-f2-g3a-vs-strong-12:19-02","b":"x9-n4-c32-time-29:44-20","score":0.6647395833333334,"idea":0.7456944444444444,"keys":0.5416666666666666,"motifs":1,"position":0.421875,"mirrored":false},{"a":"x9-n2-c01-9:62-20","b":"x9-n3-b-time-5:38-20","score":0.6041696178715865,"idea":0.6532446756806339,"keys":0.3754008766040851,"motifs":1,"position":0.4569444444444445,"mirrored":true},{"a":"x9-n4-c32-time-11:48-20","b":"x9-c1-nov-300-5:28-20","score":0.5433665121220903,"idea":0.5894886828294537,"keys":0.3985060690943043,"motifs":0.9333333333333333,"position":0.405,"mirrored":false},{"a":"x9-n2-eq-0:74-20","b":"x9-n7-mix64-t900-50:69-02","score":0.5031003443817845,"idea":0.5162027580262875,"keys":0.3000356506238859,"motifs":0.7142857142857143,"position":0.46379310344827585,"mirrored":true},{"a":"x9-r5-c01-12:27-02","b":"x9-n1-g1a64-vs-expert300-40:35-02","score":0.43794882396395773,"idea":0.455437141629363,"keys":0.14442152618623208,"motifs":0.9565217391304348,"position":0.38548387096774195,"mirrored":true},{"a":"x9-r8-ww09-21:64-20","b":"x9-n2-eq-28:59-20","score":0.39586805809280234,"idea":0.4385383631713555,"keys":0.2002673796791444,"motifs":0.8,"position":0.26785714285714285,"mirrored":true},{"a":"x9-r3-ww25-vs-avg-6:24-20","b":"x9-c1-avg-1k-12:23-02","score":0.3320187693851487,"idea":0.36553119868637113,"keys":0.18913419913419913,"motifs":0.3793103448275862,"position":0.25576923076923075,"mirrored":false},{"a":"x9-r3-ww25-vs-avg-6:24-20","b":"x9-n7-mix64-t900-2:52-20","score":0.26246751096418,"idea":0.2632900146189066,"keys":0.10461603613777526,"motifs":0.22580645161290322,"position":0.26,"mirrored":false},{"a":"x9-r3-ww25-vs-avg-6:24-20","b":"calc-var-9-723","score":0.16999528252161078,"idea":0.1711048211399255,"keys":0.0658645276292335,"motifs":0.1935483870967742,"position":0.16666666666666666,"mirrored":false},{"a":"x9-n12-g3a-vs-race-t900-26:65-02","b":"small-5x5-1038:5","score":0.08762500000000001,"idea":0.0835,"keys":0,"motifs":0.041666666666666664,"position":0.1,"mirrored":false}],"puzzles":{"small-5x5-5245:7":{"rows":5,"cols":5,"me":[3,3],"them":[2,2],"walls":[["h",0,3],["h",2,1],["v",1,3]],"barriers":[],"hand":[1,0],"line":[["p",3,2],["p",2,3],["h",2,3],["p",2,2],["p",3,1],["p",2,1],["p",3,0],["p",2,0],["p",1,0],["p",3,0],["p",0,0]],"keys":1,"favorite":false},"calc-small-5x5-5245:7":{"rows":5,"cols":5,"me":[3,3],"them":[2,2],"walls":[["h",0,3],["h",2,1],["v",1,3]],"barriers":[],"hand":[1,0],"line":[["p",3,2],["p",2,3],["h",2,3],["p",2,2],["p",3,1],["p",2,1],["p",3,0],["p",2,0],["p",1,0],["p",3,0],["p",0,0]],"keys":9,"favorite":false},"small-5x5-5029:9":{"rows":5,"cols":5,"me":[1,2],"them":[3,1],"walls":[["h",0,2],["v",3,1]],"barriers":[],"hand":[1,1],"line":[["h",3,0],["p",2,1],["p",1,3],["v",0,3],["p",1,2],["p",2,2],["p",1,1],["p",3,2],["p",0,1]],"keys":1,"favorite":false},"small-5x5-5750:9":{"rows":5,"cols":5,"me":[1,2],"them":[3,1],"walls":[["h",0,1],["v",3,1]],"barriers":[],"hand":[1,1],"line":[["h",3,0],["p",2,1],["p",1,1],["v",1,0],["p",1,2],["p",2,2],["p",1,3],["p",3,2],["p",0,3]],"keys":1,"favorite":false},"x9-n2-eq-0:73-02":{"rows":9,"cols":9,"me":[7,6],"them":[5,6],"walls":[["h",7,3],["h",7,0],["h",6,4],["h",6,1],["h",5,3],["h",5,1],["h",4,3],["h",2,4],["h",2,2],["h",2,0],["h",0,0],["v",6,3],["v",5,5],["v",4,1],["v",3,5],["v",3,2],["v",1,0]],"barriers":[],"hand":[2,0],"line":[["v",6,6],["p",5,7],["p",6,6],["p",6,7],["p",5,6],["p",7,7],["h",7,7],["p",6,7],["p",4,6],["p",5,7],["p",3,6],["p",5,6],["p",2,6],["p",6,6],["p",1,6],["p",7,6],["p",0,6]],"keys":7,"favorite":false},"x9-c1-strong-16k-4:26-02":{"rows":9,"cols":9,"me":[7,6],"them":[5,6],"walls":[["h",7,3],["h",5,4],["h",5,2],["h",4,0],["h",3,3],["h",3,1],["h",2,4],["h",2,2],["h",1,0],["v",6,4],["v",6,1],["v",4,5],["v",4,2],["v",2,5],["v",1,1],["v",0,5]],"barriers":[],"hand":[2,0],"line":[["v",6,6],["p",5,7],["p",6,6],["p",6,7],["p",5,6],["p",7,7],["h",7,7],["p",6,7],["p",4,6],["p",5,7],["p",3,6],["p",5,6],["p",2,6],["p",6,6],["p",1,6],["p",7,6],["p",0,6]],"keys":7,"favorite":false},"selfplay-9x9-20208:27":{"rows":9,"cols":9,"me":[5,1],"them":[4,1],"walls":[["h",4,4],["h",4,2],["h",2,4],["v",5,5],["v",3,4],["v",3,1]],"barriers":[],"hand":[0,0],"line":[["p",3,1],["p",5,1],["p",2,1],["p",6,1],["p",1,1],["p",7,1],["p",0,1]],"keys":1,"favorite":false},"selfplay-9x9-5327:39":{"rows":9,"cols":9,"me":[5,8],"them":[4,8],"walls":[["h",0,0],["h",0,2],["h",0,4],["h",0,6],["h",2,1],["h",3,5],["h",6,1],["h",6,3],["h",6,5],["h",7,0],["h",7,2],["h",7,5],["v",1,3],["v",1,6],["v",1,7],["v",2,2],["v",4,1],["v",4,6],["v",6,2],["v",6,6]],"barriers":[],"hand":[0,0],"line":[["p",3,8],["p",5,8],["p",2,8],["p",6,8],["p",1,8],["p",7,8],["p",0,8]],"keys":1,"favorite":false},"x9-r4-rp20-vs-avg-21:32-02":{"rows":9,"cols":9,"me":[6,1],"them":[3,3],"walls":[["h",7,2],["h",7,0],["h",6,3],["h",6,1],["h",5,4],["h",5,2],["h",4,3],["h",4,1],["h",2,2],["h",2,0],["h",1,3],["v",6,5],["v",5,0],["v",4,4],["v",2,4],["v",0,3]],"barriers":[],"hand":[2,0],"line":[["h",3,2],["p",3,2],["p",6,2],["p",3,1],["h",3,0],["p",3,2],["p",6,3],["p",3,3],["p",6,4],["p",3,4],["p",6,5],["p",4,4],["p",7,5],["p",4,3],["p",8,5],["p",4,2],["p",8,6],["p",4,1],["p",7,6],["p",4,0],["p",6,6],["p",5,0],["p",5,6],["p",6,0],["p",4,6],["p",7,0],["p",3,6],["p",7,1],["p",2,6],["p",7,2],["p",1,6],["p",7,3],["p",0,6]],"keys":5,"favorite":false},"x9-n5-g1d-32-t300-12:41-02":{"rows":9,"cols":9,"me":[7,3],"them":[3,3],"walls":[["h",6,5],["h",6,3],["h",6,1],["h",4,5],["h",4,1],["h",2,4],["h",2,2],["h",2,0],["v",6,2],["v",5,6],["v",5,5],["v",5,3],["v",5,0],["v",3,5]],"barriers":[],"hand":[2,0],"line":[["h",3,2],["p",3,2],["p",7,4],["p",3,1],["h",3,0],["p",3,2],["p",7,5],["p",3,3],["p",7,6],["p",3,4],["p",7,7],["p",4,4],["p",6,7],["p",4,3],["p",5,7],["p",4,2],["p",4,7],["p",4,1],["p",3,7],["p",4,0],["p",2,7],["p",5,0],["p",1,7],["p",6,0],["p",0,7]],"keys":5,"favorite":false},"x9-f2-g3a-vs-strong-12:19-02":{"rows":9,"cols":9,"me":[6,4],"them":[4,1],"walls":[["h",5,3],["h",4,6],["h",4,4],["h",2,6],["h",2,4],["h",1,5],["h",0,6],["v",3,3],["v",2,5],["v",1,7],["v",0,4]],"barriers":[],"hand":[2,0],"line":[["v",4,1],["p",3,1],["p",6,3],["p",3,2],["p",6,2],["p",4,2],["h",4,2],["p",3,2],["p",6,1],["p",3,1],["p",5,1],["p",3,0],["p",4,1],["p",4,0],["p",3,1],["p",5,0],["p",2,1],["p",6,0],["p",1,1],["p",7,0],["p",0,1]],"keys":7,"favorite":false},"x9-n4-c32-time-29:44-20":{"rows":9,"cols":9,"me":[8,3],"them":[3,1],"walls":[["h",0,7],["h",2,4],["h",2,6],["h",3,2],["h",5,1],["h",5,3],["h",5,5],["h",6,3],["h",6,5],["h",6,7],["h",7,2],["h",7,4],["v",1,7],["v",2,3],["v",4,1],["v",4,6],["v",6,1]],"barriers":[],"hand":[2,0],"line":[["v",2,0],["p",2,1],["p",8,2],["p",1,1],["p",8,1],["p",1,0],["h",1,0],["p",1,1],["p",7,1],["p",1,2],["p",6,1],["p",2,2],["p",6,0],["p",3,2],["p",5,0],["p",3,1],["p",4,0],["p",4,1],["p",3,1],["p",5,1],["p",2,1],["p",5,0],["p",2,2],["p",6,0],["p",1,2],["p",7,0],["p",0,2]],"keys":7,"favorite":false},"x9-n2-c01-9:62-20":{"rows":9,"cols":9,"me":[5,7],"them":[3,2],"walls":[["h",2,3],["h",2,5],["h",2,7],["h",4,6],["h",5,1],["h",5,3],["h",5,5],["h",5,7],["h",7,7],["v",1,2],["v",2,0],["v",3,3],["v",3,5],["v",4,0],["v",4,4],["v",6,7]],"barriers":[],"hand":[2,0],"line":[["v",2,1],["p",4,2],["p",5,6],["p",4,1],["h",3,1],["p",4,2],["p",5,5],["p",4,3],["p",4,5],["p",3,3],["p",3,5],["p",3,2],["p",3,4],["p",2,2],["p",4,4],["p",1,2],["p",5,4],["p",1,1],["p",5,3],["p",1,0],["p",4,3],["p",2,0],["p",3,3],["p",3,0],["p",3,2],["p",4,0],["p",2,2],["p",5,0],["p",1,2],["p",6,0],["p",0,2]],"keys":5,"favorite":false},"x9-n3-b-time-5:38-20":{"rows":9,"cols":9,"me":[7,4],"them":[4,8],"walls":[["h",2,3],["h",2,5],["h",2,7],["h",6,3],["h",6,5],["h",7,7],["v",3,2],["v",3,5],["v",5,2],["v",5,5],["v",5,6]],"barriers":[],"hand":[2,0],"line":[["v",4,7],["p",5,8],["p",7,3],["p",6,8],["v",6,7],["p",5,8],["p",7,2],["p",4,8],["p",6,2],["p",3,8],["p",5,2],["p",3,7],["p",4,2],["p",4,7],["p",3,2],["p",5,7],["p",2,2],["p",6,7],["p",1,2],["p",7,7],["p",0,2]],"keys":5,"favorite":false},"x9-n4-c32-time-11:48-20":{"rows":9,"cols":9,"me":[8,3],"them":[3,1],"walls":[["h",0,7],["h",2,4],["h",2,6],["h",3,2],["h",5,1],["h",5,3],["h",7,2],["v",1,7],["v",2,3],["v",4,1],["v",4,2],["v",4,4],["v",4,6],["v",6,1]],"barriers":[],"hand":[2,0],"line":[["v",2,0],["p",2,1],["p",8,2],["p",1,1],["p",8,1],["p",1,0],["h",1,0],["p",1,1],["p",7,1],["p",1,2],["p",6,1],["p",2,2],["p",6,0],["p",3,2],["p",5,0],["p",3,1],["p",4,0],["p",4,1],["p",3,1],["p",5,1],["p",2,1],["p",5,0],["p",2,2],["p",6,0],["p",1,2],["p",7,0],["p",0,2]],"keys":7,"favorite":false},"x9-c1-nov-300-5:28-20":{"rows":9,"cols":9,"me":[7,4],"them":[3,1],"walls":[["h",2,4],["h",3,2],["h",6,1],["h",6,3],["h",6,5],["h",6,7],["v",2,3],["v",3,5],["v",5,3],["v",5,5]],"barriers":[],"hand":[2,0],"line":[["v",3,0],["p",2,1],["p",7,3],["p",2,0],["p",7,2],["p",3,0],["p",7,1],["p",4,0],["h",4,0],["p",3,0],["p",7,0],["p",2,0],["p",6,0],["p",2,1],["p",5,0],["p",3,1],["p",5,1],["p",4,1],["p",5,2],["p",4,2],["p",4,1],["p",5,2],["p",3,1],["p",6,2],["p",2,1],["p",6,1],["p",1,1],["p",6,0],["p",0,1]],"keys":9,"favorite":false},"x9-n2-eq-0:74-20":{"rows":9,"cols":9,"me":[6,4],"them":[4,1],"walls":[["h",0,4],["h",0,7],["h",1,3],["h",1,6],["h",2,4],["h",2,6],["h",3,4],["h",5,3],["h",5,5],["h",5,7],["h",7,7],["v",0,5],["v",1,4],["v",2,2],["v",3,6],["v",4,2],["v",4,5],["v",6,7]],"barriers":[],"hand":[2,0],"line":[["v",4,1],["p",3,1],["p",6,3],["p",3,2],["p",6,2],["p",4,2],["p",6,1],["p",5,2],["h",5,1],["p",4,2],["p",6,0],["p",3,2],["p",5,0],["p",3,1],["p",4,0],["p",4,1],["p",3,0],["p",5,1],["p",2,0],["p",5,0],["p",1,0],["p",6,0],["p",0,0]],"keys":9,"favorite":false},"x9-n7-mix64-t900-50:69-02":{"rows":9,"cols":9,"me":[8,4],"them":[1,7],"walls":[["h",7,6],["h",7,4],["h",7,2],["h",7,0],["h",6,2],["h",4,4],["h",4,1],["h",3,7],["h",3,3],["h",2,4],["h",2,2],["h",2,0],["v",6,7],["v",5,3],["v",5,1],["v",4,6],["v",4,2],["v",3,5]],"barriers":[],"hand":[2,0],"line":[["h",1,6],["p",1,6],["p",8,5],["p",1,5],["p",8,6],["p",2,5],["v",1,5],["p",1,5],["p",8,7],["p",0,5],["p",8,8],["p",0,6],["p",7,8],["p",1,6],["p",6,8],["p",1,7],["p",5,8],["p",1,8],["p",5,7],["p",2,8],["p",6,7],["p",3,8],["p",6,6],["p",3,7],["p",5,6],["p",3,6],["p",4,6],["p",5,6],["p",3,6],["p",6,6],["p",2,6],["p",6,7],["p",2,7],["p",5,7],["p",2,8],["p",5,8],["p",1,8],["p",6,8],["p",0,8]],"keys":7,"favorite":false},"x9-r5-c01-12:27-02":{"rows":9,"cols":9,"me":[3,2],"them":[3,1],"walls":[["h",6,4],["h",6,2],["h",6,0],["h",5,7],["h",5,5],["h",5,3],["h",5,1],["h",2,7],["h",2,5],["h",2,3],["h",2,1],["h",0,6],["h",0,4],["h",0,2],["h",0,0],["v",3,0]],"barriers":[],"hand":[2,0],"line":[["p",3,3],["p",4,1],["h",4,1],["p",4,2],["p",4,3],["p",4,4],["p",5,3],["p",5,4],["v",4,3],["p",4,4],["p",5,2],["p",3,4],["p",5,1],["p",3,3],["p",5,0],["p",4,3],["p",4,0],["p",5,3],["p",3,0],["p",5,2],["p",2,0],["p",5,1],["p",1,0],["p",5,0],["p",1,1],["p",6,0],["p",1,2],["p",6,1],["p",1,3],["p",6,2],["p",1,4],["p",6,3],["p",1,5],["p",6,4],["p",1,6],["p",6,5],["p",1,7],["p",6,6],["p",1,8],["p",7,6],["p",0,8]],"keys":9,"favorite":false},"x9-n1-g1a64-vs-expert300-40:35-02":{"rows":9,"cols":9,"me":[3,0],"them":[3,2],"walls":[["h",5,7],["h",5,5],["h",5,3],["h",5,0],["h",4,1],["h",0,4],["h",0,2],["h",0,0],["v",4,2],["v",3,5],["v",1,5],["v",1,3]],"barriers":[],"hand":[2,0],"line":[["p",2,0],["p",3,1],["p",2,1],["p",4,1],["v",3,0],["p",3,1],["h",2,1],["p",3,2],["p",2,2],["p",3,3],["p",2,3],["p",1,3],["p",3,3],["p",2,3],["p",4,3],["p",2,2],["p",5,3],["p",2,1],["p",5,4],["p",2,0],["p",5,5],["p",3,0],["p",5,6],["p",4,0],["p",4,6],["p",5,0],["p",3,6],["p",5,1],["p",2,6],["p",5,2],["p",1,6],["p",6,2],["p",0,6]],"keys":7,"favorite":false},"x9-r8-ww09-21:64-20":{"rows":9,"cols":9,"me":[7,2],"them":[5,2],"walls":[["h",0,3],["h",0,5],["h",0,7],["h",1,7],["h",2,4],["h",3,6],["h",7,4],["h",7,6],["v",1,3],["v",2,5],["v",4,3],["v",4,6],["v",6,3],["v",6,6]],"barriers":[],"hand":[2,0],"line":[["v",6,1],["p",5,1],["p",6,2],["p",6,1],["p",5,2],["p",7,1],["h",7,0],["p",6,1],["p",4,2],["p",5,1],["p",3,2],["p",5,2],["p",2,2],["p",6,2],["p",1,2],["p",7,2],["p",0,2]],"keys":7,"favorite":false},"x9-n2-eq-28:59-20":{"rows":9,"cols":9,"me":[6,4],"them":[4,1],"walls":[["h",1,3],["h",2,4],["h",2,7],["h",3,4],["h",3,6],["h",5,3],["h",5,5],["h",5,7],["h",7,7],["v",1,4],["v",2,2],["v",3,7],["v",4,2],["v",6,7]],"barriers":[],"hand":[2,0],"line":[["v",4,1],["p",3,1],["p",6,3],["p",3,2],["p",6,2],["p",4,2],["p",6,1],["p",5,2],["h",5,1],["p",4,2],["p",6,0],["p",3,2],["p",5,0],["p",3,1],["p",4,0],["p",4,1],["p",3,0],["p",5,1],["p",2,0],["p",5,0],["p",1,0],["p",6,0],["p",0,0]],"keys":9,"favorite":false},"x9-r3-ww25-vs-avg-6:24-20":{"rows":9,"cols":9,"me":[4,2],"them":[5,2],"walls":[["h",1,0],["h",1,5],["h",1,7],["h",2,1],["h",2,3],["h",2,5],["h",5,1],["h",5,3],["h",5,5],["h",6,7],["v",1,1],["v",1,2],["v",6,6]],"barriers":[],"hand":[2,0],"line":[["p",5,3],["p",5,1],["v",4,0],["p",4,1],["h",3,1],["p",4,2],["p",4,3],["p",4,4],["p",4,5],["p",3,4],["p",3,5],["p",3,3],["p",3,6],["p",3,2],["p",3,7],["p",3,1],["p",2,7],["p",3,0],["p",2,6],["p",4,0],["p",2,5],["p",5,0],["p",2,4],["p",6,0],["p",1,4],["p",7,0],["p",0,4]],"keys":5,"favorite":true},"x9-c1-avg-1k-12:23-02":{"rows":9,"cols":9,"me":[4,8],"them":[5,5],"walls":[["h",7,6],["h",7,4],["h",7,2],["h",5,7],["h",2,7],["h",2,5],["h",2,3],["v",6,6],["v",6,2],["v",3,3]],"barriers":[],"hand":[2,0],"line":[["v",5,4],["p",4,5],["p",4,7],["p",4,4],["h",4,4],["p",4,5],["p",4,6],["p",4,7],["p",5,6],["p",4,6],["p",6,6],["p",5,6],["p",7,6],["p",6,6],["p",7,5],["p",7,6],["p",7,4],["p",7,5],["p",6,4],["p",7,4],["p",5,4],["p",6,4],["p",5,3],["p",5,4],["p",4,3],["p",5,3],["p",3,3],["p",5,2],["p",3,2],["p",6,2],["p",2,2],["p",7,2],["p",1,2],["p",7,1],["p",0,2]],"keys":5,"favorite":false},"x9-n7-mix64-t900-2:52-20":{"rows":9,"cols":9,"me":[7,3],"them":[7,0],"walls":[["h",2,0],["h",2,3],["h",2,5],["h",2,7],["h",4,2],["h",4,4],["h",4,6],["h",5,1],["h",5,3],["h",5,5],["h",5,7],["h",7,0],["h",7,2],["v",3,2],["v",4,0],["v",7,3]],"barriers":[],"hand":[2,0],"line":[["h",6,1],["p",6,0],["p",7,2],["p",6,1],["p",7,1],["p",6,2],["v",5,2],["p",6,1],["p",7,0],["p",6,0],["p",5,0],["p",7,0],["p",4,0],["p",7,1],["p",3,0],["p",7,2],["p",3,1],["p",7,3],["p",3,2],["p",6,3],["p",2,2],["p",6,4],["p",1,2],["p",7,4],["p",0,2]],"keys":7,"favorite":false},"calc-var-9-723":{"rows":9,"cols":9,"me":[1,0],"them":[6,2],"walls":[["h",7,3],["h",5,5],["h",4,6],["h",4,3],["h",4,1],["h",3,5],["h",2,7],["h",2,5],["h",2,3],["h",0,2],["h",0,0],["v",6,4],["v",6,2],["v",5,3],["v",5,0],["v",4,5],["v",3,7],["v",3,3]],"barriers":[],"hand":[2,0],"line":[["v",6,1],["p",7,2],["h",7,1],["p",6,2],["p",1,1],["p",5,2],["p",1,2],["p",5,1],["p",1,3],["p",6,1],["p",1,4],["p",7,1],["p",0,4]],"keys":9,"favorite":false},"x9-n12-g3a-vs-race-t900-26:65-02":{"rows":9,"cols":9,"me":[6,8],"them":[6,7],"walls":[["h",7,4],["h",7,2],["h",7,0],["h",5,3],["h",3,6],["h",3,1],["h",2,4],["h",2,2],["h",2,0],["v",6,5],["v",5,4],["v",4,5],["v",4,2],["v",3,4],["v",2,6],["v",0,6]],"barriers":[],"hand":[2,0],"line":[["v",6,6],["p",7,7],["h",7,7],["p",6,7],["p",5,7],["p",4,7],["p",4,8],["p",5,7],["p",3,8],["p",5,6],["p",2,8],["p",6,6],["p",1,8],["p",7,6],["p",0,8]],"keys":5,"favorite":true},"small-5x5-1038:5":{"rows":5,"cols":5,"me":[3,2],"them":[1,1],"walls":[["v",3,3],["v",1,2]],"barriers":[],"hand":[1,1],"line":[["p",3,1],["h",0,1],["p",3,0],["p",2,1],["h",2,1],["p",2,0],["p",1,0],["p",3,0],["p",0,0]],"keys":1,"favorite":false}},"weights":{"combined":{"idea":0.75,"position":0.25},"idea":{"keys":0.55,"motifs":0.3,"shape":0.1,"margin":0.05},"ply":{"first":2,"solver":1,"reply":0.5},"pawnMove":{"step":0.35,"other":0.25,"progress":0.1,"jump":0.1,"walls":0.2},"fenceMove":{"fromThem":0.35,"fromMe":0.15,"effect":0.15,"walls":0.35},"position":{"pawns":0.3,"walls":0.55,"hand":0.15},"shape":{"forced":0.45,"fences":0.45,"length":0.1},"tags":{"back-step-for-jump":3,"jump-costs-them":2,"back-step":2,"pocket-seal":2,"quiet-fence":2,"defender-fence":1.5,"self-cost-fence":1,"fence-pair":1,"own-jump":1,"key-fence":1,"key-pawn":1,"one-tempo":0.5},"uniqueness":{"neighbors":0.7,"rarity":0.3},"nearest":4,"rareTags":3,"window":4,"reach":3}};
+const KEY = "quoridorSimilarityPairs";
+const $ = id => document.getElementById(id);
+let answers = {};
+try { answers = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (error) { /* start empty */ }
+let at = 0, ply = 0;
+const keyOf = p => p.a + "|" + p.b;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch (error) { /* private window */ } };
+
+// The position after n plies of a puzzle's line.
+function after(puzzle, n) {
+    let me = puzzle.me, them = puzzle.them;
+    const walls = [...puzzle.walls], hand = [...puzzle.hand];
+    for (let i = 0; i < n; i++) {
+        const [type, r, c] = puzzle.line[i];
+        if (type === "p") { if (i % 2) them = [r, c]; else me = [r, c]; }
+        else { walls.push([type, r, c]); hand[i % 2]--; }
+    }
+    return {me, them, walls, hand};
+}
+
+function draw(svg, puzzle, n, mirrored) {
+    const cell = 10, gap = 2.4, size = cell + gap;
+    const width = puzzle.cols * size + gap, height = puzzle.rows * size + gap;
+    const col = c => mirrored ? puzzle.cols - 1 - c : c;
+    const wallCol = c => mirrored ? puzzle.cols - 2 - c : c;
+    const rect = (x, y, w, h, fill, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="${fill}" ${extra}/>`;
+    const pawn = ([r, c], fill, extra = "") =>
+        `<circle cx="${gap + col(c) * size + cell / 2}" cy="${gap + r * size + cell / 2}" r="${cell * 0.36}" fill="${fill}" ${extra}/>`;
+    const fence = ([type, r, c], fill) => type === "h"
+        ? rect(gap + wallCol(c) * size, (r + 1) * size, 2 * cell + gap, gap, fill)
+        : rect((wallCol(c) + 1) * size, gap + r * size, gap, 2 * cell + gap, fill);
+    const now = after(puzzle, n);
+    let out = rect(0, 0, width, height, "var(--groove)");
+    for (let r = 0; r < puzzle.rows; r++) for (let c = 0; c < puzzle.cols; c++) {
+        const blocked = puzzle.barriers.some(([br, bc]) => br === r && bc === c);
+        out += rect(gap + col(c) * size, gap + r * size, cell, cell, blocked ? "var(--barrier)" : "var(--cell)");
+    }
+    for (const wall of now.walls) out += fence(wall, "var(--wall)");
+    out += pawn(now.me, "var(--light)", 'stroke="#1c1b19" stroke-width="0.8"') + pawn(now.them, "var(--dark)");
+    const move = puzzle.line[n];
+    if (move) {
+        out += move[0] === "p" ? pawn([move[1], move[2]], "none", 'stroke="var(--mark)" stroke-width="1.6"')
+            : fence(move, "var(--mark)");
+    }
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.innerHTML = out;
+    return now;
+}
+
+function show() {
+    const pair = DATA.pairs[at], a = DATA.puzzles[pair.a], b = DATA.puzzles[pair.b];
+    const longest = Math.max(a.line.length, b.line.length);
+    ply = Math.max(0, Math.min(longest, ply));
+    $("count").textContent = `Pair ${at + 1} of ${DATA.pairs.length}`;
+    $("score").textContent = `Score ${pair.score.toFixed(2)} (idea ${pair.idea.toFixed(2)}, position ${pair.position.toFixed(2)})` +
+        (pair.mirrored ? " · right board shown mirrored" : "");
+    for (const [side, id, puzzle, flip] of [["A", pair.a, a, false], ["B", pair.b, b, pair.mirrored]]) {
+        const now = draw($("board" + side), puzzle, Math.min(ply, puzzle.line.length), flip);
+        const link = document.createElement("a");
+        link.href = "https://champagnej.github.io/quoridor-ai/#puzzle=" + id;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "play it";
+        $("info" + side).replaceChildren(`${puzzle.favorite ? "★ " : ""}Fences ${now.hand[0]} v ${now.hand[1]} · `, link);
+    }
+    const keys = Math.max(a.keys, b.keys);
+    $("step").textContent = ply === 0 ? "Start" : `Move ${ply} of ${longest}${ply > keys ? " (the race)" : ""}`;
+    const answer = answers[keyOf(pair)] || {};
+    $("same").setAttribute("aria-pressed", answer.answer === "same");
+    $("different").setAttribute("aria-pressed", answer.answer === "different");
+    $("note").value = answer.note || "";
+    $("dots").replaceChildren(...DATA.pairs.map((p, i) => {
+        const dot = document.createElement("button");
+        dot.setAttribute("aria-label", "Pair " + (i + 1));
+        dot.className = (answers[keyOf(p)]?.answer ? "done " : "") + (i === at ? "here" : "");
+        dot.onclick = () => go(i);
+        return dot;
+    }));
+}
+
+function go(i) {
+    at = Math.max(0, Math.min(DATA.pairs.length - 1, i));
+    ply = 0;
+    $("json").hidden = true;
+    show();
+}
+
+function mark(value) {
+    const key = keyOf(DATA.pairs[at]);
+    answers[key] = {...answers[key], answer: value, time: new Date().toISOString()};
+    save();
+    show();
+}
+
+function exported() {
+    return JSON.stringify({made: new Date().toISOString(), weights: DATA.weights,
+        pairs: DATA.pairs.map(p => ({...p, answer: answers[keyOf(p)]?.answer || null, note: answers[keyOf(p)]?.note || ""}))}, null, 1);
+}
+
+$("same").onclick = () => mark("same");
+$("different").onclick = () => mark("different");
+$("note").oninput = () => {
+    const key = keyOf(DATA.pairs[at]);
+    answers[key] = {...answers[key], note: $("note").value};
+    save();
+};
+$("back").onclick = () => { ply--; show(); };
+$("forward").onclick = () => { ply++; show(); };
+$("previous").onclick = () => go(at - 1);
+$("next").onclick = () => go(at + 1);
+$("export").onclick = () => {
+    $("json").value = exported();
+    $("json").hidden = false;
+    $("json").select();
+    navigator.clipboard?.writeText($("json").value).catch(() => {});
+};
+show();
+</script>
+</body>
+</html>

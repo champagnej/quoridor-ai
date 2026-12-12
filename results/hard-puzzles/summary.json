@@ -1,0 +1,65 @@
+{
+  "totalRaw": 84,
+  "totalUnique": 77,
+  "totalEligible": 77,
+  "availableByTier": {
+    "Easy": 9,
+    "Medium": 19,
+    "Hard": 45,
+    "Expert": 4
+  },
+  "selected": 77,
+  "byTier": {
+    "Hard": 45,
+    "Medium": 19,
+    "Easy": 9,
+    "Expert": 4
+  },
+  "byBotLevel": {
+    "Good": 35,
+    "Strong": 5,
+    "Average": 19,
+    "Novice": 9,
+    "Expert+": 4,
+    "Expert": 5
+  },
+  "byBoard": {
+    "5x5": 35,
+    "9x9": 33,
+    "5x6": 6,
+    "6x5": 3
+  },
+  "bySource": {
+    "solved": 44,
+    "corpus": 33
+  },
+  "byVerification": {
+    "proven": 46,
+    "checked": 31
+  },
+  "byForcedMoves": {
+    "2": 5,
+    "3": 15,
+    "4": 18,
+    "5": 19,
+    "6": 9,
+    "7": 4,
+    "8": 3,
+    "9": 2,
+    "10": 2
+  },
+  "forced3Plus": 72,
+  "forced3to5": 52,
+  "forced6Plus": 20,
+  "byFencesInSolution": {
+    "0": 16,
+    "1": 43,
+    "2": 16,
+    "3": 2
+  },
+  "bothHold2Plus": 13,
+  "mixedSolution": 56,
+  "hasQuietMove": 72,
+  "hardWithVariety": 48,
+  "hardTotal": 49
+}

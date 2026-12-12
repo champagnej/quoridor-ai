@@ -1,0 +1,15 @@
+{
+  "realDone": 0,
+  "corpusDone": 0,
+  "exact9Done": 68,
+  "spDone": 0,
+  "found": 1,
+  "byTier": {
+    "Easy": 0,
+    "Medium": 0,
+    "Hard": 1,
+    "Expert": 0
+  },
+  "positionsScanned": 1222,
+  "fastPassed": 32
+}

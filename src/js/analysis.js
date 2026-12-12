@@ -110,13 +110,20 @@ function analysisBot(game, searches, weights) {
 // The solved layers are kept, so the later positions of a game cost nothing after an earlier one.
 const EXACT_LINE_COST = 8e6;
 let bestLines = null;
+// Labs (night-bestline): the fixed winner tie-break. The worker turns it off unless the page has Labs on
+// (analysis-worker.js), so Analysis without Labs shows the same lines as 1.0.39.
+let winTie = 1;
+function setLabs(on) {
+    const tie = on ? 1 : -1;
+    if (tie !== winTie) { winTie = tie; bestLines = null; }
+}
 function exactState(game) {
     const Best = node ? require("./best-line.js") : root.QBestLine;
     if (!Best || game.winner !== null || game.board.pawns.length !== 2) return null;
     const Any = node ? require("./engine-any.js") : root.QEngineAny;
     const state = Any.State.fromOriginal(game);
     if (state.winner !== -1 || state.extra[0] || state.extra[1] || Best.cost(state) > EXACT_LINE_COST) return null;
-    bestLines ??= new Best.BestLine({keep: 8000});
+    bestLines ??= new Best.BestLine({keep: 8000, winTie});
     return {state, Any, solver: bestLines};
 }
 
@@ -297,10 +304,11 @@ function reviewedLoss(before, after, afterReply, played, reply, searchBest) {
 }
 
 // Reviewing moves runs backward so the searches after the move and reply are ready with the current result.
-function analyze(positions, searches, weights, report, backward = false, moves = null) {
-    if (!positions.length) return;
+// firstPly skips the plies before it, for checks that only need the later positions.
+function analyze(positions, searches, weights, report, backward = false, moves = null, firstPly = 0) {
+    if (firstPly >= positions.length) return;
     const bot = analysisBot(positions[0], searches, weights);
-    const order = positions.map((game, ply) => ply);
+    const order = Array.from({length: positions.length - firstPly}, (_, i) => i + firstPly);
     if (backward || moves) order.reverse();
     let after, afterReply;
     // Seed each ply so the quick pass and the headless replay start from the same search, in either order.
@@ -571,7 +579,7 @@ function boardLabel(record) {
     return {board: name + " " + width + "×" + size, fences};
 }
 
-const api = {QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
+const api = {setLabs, QUICK_SEARCHES, DEEP_SEARCHES, LIVE_SEARCHES, notation, replay, sideMoves, mistakeMark, losses, lossMark, settle, misses, report, turningPoints, proveLate, leadSide, leadWords, analyze, deepen, sureMove, lead, parseLink, linkCode, findGame, boardLabel, packGame, unpackGame};
 if (node) module.exports = api;
 else root.QAnalysis = api;
 })(typeof self !== "undefined" ? self : globalThis);

@@ -228,10 +228,18 @@ class TacticsPage {
         return puzzles;
     }
 
-    // Labs: calculation puzzles first, then middlegame, then the earlier multi-move set.
+    // Labs: calculation puzzles first, then the two proven hard sets, then the earlier multi-move set.
+    // The middlegame set (puzzles-middle.json) is left out until it holds proven puzzles: its two were engine picks.
     async loadLabs() {
-        const sets = await Promise.all(["calc", "middle", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
-        return sets.flat();
+        const sets = await Promise.all(["calc", "hard", "small-hard", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
+        return sets.flat().map(p => p.labs ? {...p, ...p.labs} : p);
+    }
+
+    // Everyone: the one-move set, the proven hard set, and the multi-move puzzles where both sides hold fences.
+    // The multi-move puzzles where only the solver holds fences stay in Labs.
+    async loadPublic() {
+        const [basic, hard, multi] = await Promise.all(["puzzles", "puzzles-hard", "puzzles-multi"].map(name => this.load(`data/${name}.json`)));
+        return [...basic, ...hard, ...multi.filter(p => p.position.left.every(n => n >= 1))];
     }
 
     // A link may name a puzzle from the other set (with or without labs).
@@ -240,7 +248,9 @@ class TacticsPage {
         this.linked = null;
         let puzzle = this.puzzles.find(p => p.id === id);
         if (!puzzle) {
-            const other = this.view.labs ? this.load("data/puzzles.json") : this.loadLabs();
+            // Labs shows the 11 public lines the fixed winner tie-break changed (night-bestline), stored under "labs".
+            const other = this.view.labs ? this.loadPublic().then(set => set.map(p => p.labs ? {...p, ...p.labs} : p))
+                : this.loadLabs();
             puzzle = (await other.catch(() => [])).find(p => p.id === id);
             if (this.opened !== visit) return;
         }
@@ -278,6 +288,7 @@ class TacticsPage {
         for (const box of [view.htmlAboutBox, view.htmlNewGameBox, view.htmlResultBox]) box.classList.add("hidden");
         this.app.classList.add("tactics");
         this.panel.hidden = false;
+        const visit = this.opened = {};
         this.line.before(this.confirmRow);
         view.moveHandler = move => this.play(move);
         view.game = null;
@@ -288,9 +299,8 @@ class TacticsPage {
         this.status.textContent = "Loading puzzles…";
         this.detail.textContent = "";
         for (const el of [this.rating, this.daily, this.next, this.retry, this.analyze, this.line, this.resultsBar]) el.hidden = true;
-        const visit = this.opened = {};
         try {
-            if (!this.puzzles) this.puzzles = view.labs ? await this.loadLabs() : await this.load("data/puzzles.json");
+            if (!this.puzzles) this.puzzles = view.labs ? await this.loadLabs() : await this.loadPublic();
             if (this.opened !== visit) return;
             if (this.linked) await this.showLinked(visit);
             else this.resumeSaved();
@@ -484,9 +494,13 @@ class TacticsPage {
         const isDaily = this.puzzle === QTactics.dailyPuzzle(this.puzzles);
         const showLine = result === "solved" || result === "revealed";
         const name = move => QAnalysis.notation(move, game.size);
-        // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js).
-        const refuted = result === "wrong" && !ply && this.wrongMove &&
-            puzzle.refutes?.find(([move]) => JSON.stringify(move) === JSON.stringify(this.wrongMove));
+        // Round 2 puzzles store the refutation of the moves a quick look likes (harness/prove-puzzles.js). A
+        // multi-move puzzle where the defender holds a fence stores the tempting move its fence punishes (trap).
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const trap = puzzle.trap && ply === 2 * (puzzle.trap.turn - 1) && same(puzzle.trap.move, this.wrongMove) &&
+            [puzzle.trap.move, puzzle.trap.reply];
+        const refuted = result === "wrong" && this.wrongMove &&
+            (trap || !ply && puzzle.refutes?.find(([move]) => same(move, this.wrongMove)));
         this.title.textContent = isDaily ? "Daily puzzle" : "Tactics";
         // On some maps the goal is a set of squares, not the far row.
         const squares = QTactics.restore(puzzle).pawnOfTurn.goals;

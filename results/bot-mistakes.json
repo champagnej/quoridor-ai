@@ -1,0 +1,131 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "id": "g1l0-m7",
+   "game": "results/mistakes/g1l0.json",
+   "ply": 6,
+   "moveNo": 7,
+   "played": "hb5",
+   "good": [
+    "vb6"
+   ],
+   "confidence": "likely",
+   "cost": "Escape 8x8, the turning point",
+   "evidence": "256k and 1M searches pick vb6; self-play bot side won 14 of 32 after vb6, 7 of 32 after hb5; the learn pipeline found it too",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "g1l0-m29",
+   "game": "results/mistakes/g1l0.json",
+   "ply": 28,
+   "moveNo": 29,
+   "played": "b3",
+   "good": [
+    "c4"
+   ],
+   "confidence": "likely",
+   "cost": "Escape 8x8, margin: his hb3 then added 5 steps",
+   "evidence": "4-move lookahead: worst route 5 after c4, 7 after b3",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "kti6-m5",
+   "game": "results/mistakes/kti6.json",
+   "ply": 4,
+   "moveNo": 5,
+   "played": "he8",
+   "good": [
+    "ve6"
+   ],
+   "confidence": "likely",
+   "cost": "Escape 10x10, early",
+   "evidence": "two 150k searches pick ve6 (34% vs 20%); self-play average loss 3.3 vs 6.0 steps (8 games each)",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "kti6-m15",
+   "game": "results/mistakes/kti6.json",
+   "ply": 14,
+   "moveNo": 15,
+   "played": "hf10",
+   "good": [
+    "f7"
+   ],
+   "confidence": "likely",
+   "cost": "Escape 10x10, margin",
+   "evidence": "4-move lookahead: worst route 4 after f7, 6 after hf10",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "kti6-m3",
+   "game": "results/mistakes/kti6.json",
+   "ply": 2,
+   "moveNo": 3,
+   "played": "vc6",
+   "good": [
+    "vc7"
+   ],
+   "confidence": "unsure",
+   "cost": "Escape 10x10",
+   "evidence": "150k reads 39% vs 28%, self-play shows no difference",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "kti6-m7",
+   "game": "results/mistakes/kti6.json",
+   "ply": 6,
+   "moveNo": 7,
+   "played": "vd8",
+   "good": [
+    "vf9"
+   ],
+   "confidence": "unsure",
+   "cost": "Escape 10x10",
+   "evidence": "searches prefer vf9 (22% vs 15%), self-play shows no difference",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "kti6-m13",
+   "game": "results/mistakes/kti6.json",
+   "ply": 12,
+   "moveNo": 13,
+   "played": "vg9",
+   "good": [
+    "hg9"
+   ],
+   "confidence": "unsure",
+   "cost": "Escape 10x10",
+   "evidence": "150k reads 18% vs 7%, self-play shows no difference, 32k always picks vg9",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "kti6-m21",
+   "game": "results/mistakes/kti6.json",
+   "ply": 20,
+   "moveNo": 21,
+   "played": "hi5",
+   "good": [
+    "g6"
+   ],
+   "confidence": "unsure",
+   "cost": "Escape 10x10",
+   "evidence": "searches prefer g6, self-play slightly prefers hi5",
+   "botVersion": "1.0.8"
+  },
+  {
+   "id": "s75t-m3",
+   "game": "results/mistakes/s75t.json",
+   "ply": 2,
+   "moveNo": 3,
+   "played": "ve5",
+   "good": [
+    "vg6"
+   ],
+   "confidence": "unsure",
+   "cost": "Race to the edge 9x9, blocked squares",
+   "evidence": "one of two 150k searches (49% vs 32%), self-play average loss 2.8 vs 3.6",
+   "botVersion": "1.0.8"
+  }
+ ]
+}
