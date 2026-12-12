@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.48
+
+**Labs: the analysis proves more endgames.** With `?labs=1`, game analysis says "Proven" on late positions with few fences left. The prover behind that line is now faster and settles more of them. Without Labs, nothing changes.
+
 ## 1.0.47
 
 **Labs: four-player seats follow the theme.** With `?labs=1`, the four seat colors in 4-player games change with the piece set and background, and stay easy to tell apart in light and dark themes. Without Labs, nothing changes.
