@@ -3,7 +3,7 @@
 // Every live proven puzzle, proved again: a prover change must never change an answer.
 //   node harness/prover-regress.js [--ms 3000] [--threads 3] [--js src/js] [--out results/regress.json]
 //   node harness/prover-regress.js --compare old.json new.json
-// For each puzzle in src/data/puzzles.json, puzzles-multi.json and puzzles-calc.json: Prover.unique(7) on the puzzle
+// For each puzzle in every served set (FILES below): Prover.unique(7) on the puzzle
 // position. A run fails when the prover proves a key move other than the stored answer. --compare fails when a puzzle
 // the old run proved is not proved the same way (same key move, same refuted moves) by the new run.
 const fs = require("node:fs");
@@ -16,7 +16,9 @@ const dir = path.join(root, "src/js");
 const Any = require(path.join(dir, "engine-any.js"));
 const Tactics = require(path.join(dir, "tactics.js"));
 const {Game} = require("./map-start.js").loadReferee(dir);
-const FILES = ["puzzles.json", "puzzles-multi.json", "puzzles-calc.json"];
+// Every served puzzle set (puzzles-middle.json is empty and puzzles-round1.json is not served).
+const FILES = ["puzzles.json", "puzzles-multi.json", "puzzles-calc.json", "puzzles-fences.json", "puzzles-hard.json",
+    "puzzles-small-hard.json"];
 
 function check(puzzle, ms, js) {
     const {Prover} = require(path.join(path.resolve(js), "prover.js"));

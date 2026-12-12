@@ -1,0 +1,14 @@
+2: winner 1, playOut ok, level 1 93 (93 proven again), level 2 36 (36 proven again), contradictions 0
+4: winner 1, playOut ok, level 1 88 (88 proven again), level 2 36 (36 proven again), contradictions 0
+7: winner 0, playOut ok, level 1 89 (89 proven again), level 2 36 (36 proven again), contradictions 0
+8: winner 0, playOut ok, level 1 86 (86 proven again), level 2 36 (36 proven again), contradictions 0
+10: winner 1, playOut ok, level 1 93 (93 proven again), level 2 36 (36 proven again), contradictions 0
+14: winner 0, playOut ok, level 1 93 (93 proven again), level 2 36 (36 proven again), contradictions 0
+21: winner 0, playOut ok, level 1 80 (80 proven again), level 2 36 (36 proven again), contradictions 0
+28: winner 1, playOut ok, level 1 88 (88 proven again), level 2 36 (36 proven again), contradictions 0
+34: winner 0, playOut ok, level 1 93 (93 proven again), level 2 36 (36 proven again), contradictions 0
+35: winner 0, playOut ok, level 1 85 (85 proven again), level 2 36 (36 proven again), contradictions 0
+36: winner 0, playOut ok, level 1 93 (93 proven again), level 2 36 (36 proven again), contradictions 0
+37: winner 0, playOut ok, level 1 91 (91 proven again), level 2 36 (36 proven again), contradictions 0
+46: winner 0, playOut ok, level 1 83 (83 proven again), level 2 36 (36 proven again), contradictions 0
+{"roots":13,"playOutOk":13,"playOutFail":0,"level1":1155,"level2":468,"contradictions":0,"provenAgain":1623}

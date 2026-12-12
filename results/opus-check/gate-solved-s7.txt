@@ -1,0 +1,1 @@
+{"positions":2000,"proven":1692,"agree":1692,"disagree":0,"longer":47,"shorter":0,"unique":324,"uniqueOk":324,"uniqueBad":0}

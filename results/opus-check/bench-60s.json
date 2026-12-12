@@ -1,0 +1,889 @@
+{
+ "summary": {
+  "positions": 50,
+  "proven": 13,
+  "medianMs": 68,
+  "capMs": 60000,
+  "depth": 15,
+  "againstBot": 0,
+  "seconds": 749
+ },
+ "results": [
+  {
+   "id": "hard-20261208:23",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 59998,
+   "nodes": 1970496,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 1976
+   },
+   "botWinner": 1,
+   "index": 0
+  },
+  {
+   "id": "hard-20261209:23",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 2365888,
+   "used": {
+    "A": 0,
+    "B": 46,
+    "C": 0,
+    "D": 1076
+   },
+   "botWinner": 1,
+   "index": 1
+  },
+  {
+   "id": "hard-20261209:29",
+   "proven": true,
+   "winner": 1,
+   "plies": 27,
+   "rules": [
+    "D"
+   ],
+   "ms": 529,
+   "nodes": 1575,
+   "used": {
+    "A": 0,
+    "B": 3,
+    "C": 0,
+    "D": 86
+   },
+   "botWinner": 1,
+   "index": 2
+  },
+  {
+   "id": "hard-20261210:30",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60005,
+   "nodes": 367552,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 7
+   },
+   "botWinner": 0,
+   "index": 3
+  },
+  {
+   "id": "hard-20261212:29",
+   "proven": true,
+   "winner": 1,
+   "plies": 27,
+   "rules": [
+    "D"
+   ],
+   "ms": 16,
+   "nodes": 63,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 1
+   },
+   "botWinner": 1,
+   "index": 4
+  },
+  {
+   "id": "hard-20261217:19",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60003,
+   "nodes": 2162880,
+   "used": {
+    "A": 0,
+    "B": 40,
+    "C": 0,
+    "D": 5193
+   },
+   "botWinner": 1,
+   "index": 5
+  },
+  {
+   "id": "hard-20261217:25",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 4365376,
+   "used": {
+    "A": 0,
+    "B": 35,
+    "C": 0,
+    "D": 212
+   },
+   "botWinner": 1,
+   "index": 6
+  },
+  {
+   "id": "hard-20261218:24",
+   "proven": true,
+   "winner": 0,
+   "plies": 21,
+   "rules": [
+    "B"
+   ],
+   "ms": 3434,
+   "nodes": 63666,
+   "used": {
+    "A": 0,
+    "B": 1634,
+    "C": 0,
+    "D": 1755
+   },
+   "botWinner": 0,
+   "index": 7
+  },
+  {
+   "id": "hard-20261218:30",
+   "proven": true,
+   "winner": 0,
+   "plies": 11,
+   "rules": [
+    "D"
+   ],
+   "ms": 0,
+   "nodes": 1,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 1
+   },
+   "botWinner": 0,
+   "index": 8
+  },
+  {
+   "id": "hard-20261219:23",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60002,
+   "nodes": 2135744,
+   "used": {
+    "A": 0,
+    "B": 31,
+    "C": 0,
+    "D": 609
+   },
+   "botWinner": 1,
+   "index": 9
+  },
+  {
+   "id": "hard-20261219:29",
+   "proven": true,
+   "winner": 1,
+   "plies": 27,
+   "rules": [
+    "D"
+   ],
+   "ms": 345,
+   "nodes": 1828,
+   "used": {
+    "A": 0,
+    "B": 5,
+    "C": 0,
+    "D": 125
+   },
+   "botWinner": 1,
+   "index": 10
+  },
+  {
+   "id": "hard-20261221:25",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60002,
+   "nodes": 2097024,
+   "used": {
+    "A": 0,
+    "B": 798,
+    "C": 0,
+    "D": 996
+   },
+   "botWinner": 1,
+   "index": 11
+  },
+  {
+   "id": "hard-20261221:31",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 3192128,
+   "used": {
+    "A": 0,
+    "B": 41,
+    "C": 0,
+    "D": 1187
+   },
+   "botWinner": 1,
+   "index": 12
+  },
+  {
+   "id": "hard-20261228:35",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 1873216,
+   "used": {
+    "A": 0,
+    "B": 15,
+    "C": 0,
+    "D": 200
+   },
+   "botWinner": 1,
+   "index": 13
+  },
+  {
+   "id": "hard-20261233:38",
+   "proven": true,
+   "winner": 0,
+   "plies": 21,
+   "rules": [
+    "D"
+   ],
+   "ms": 10,
+   "nodes": 48,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 1
+   },
+   "botWinner": 0,
+   "index": 14
+  },
+  {
+   "id": "hard-20261235:25",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 2819712,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 1,
+   "index": 15
+  },
+  {
+   "id": "hard-20261235:31",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 2491008,
+   "used": {
+    "A": 0,
+    "B": 13,
+    "C": 0,
+    "D": 1030
+   },
+   "botWinner": 1,
+   "index": 16
+  },
+  {
+   "id": "hard-20261236:18",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 3910528,
+   "used": {
+    "A": 0,
+    "B": 9,
+    "C": 0,
+    "D": 32
+   },
+   "botWinner": 0,
+   "index": 17
+  },
+  {
+   "id": "hard-20261236:24",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60003,
+   "nodes": 2613440,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 0,
+   "index": 18
+  },
+  {
+   "id": "hard-20261241:26",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 2781312,
+   "used": {
+    "A": 0,
+    "B": 1386,
+    "C": 0,
+    "D": 11154
+   },
+   "botWinner": 0,
+   "index": 19
+  },
+  {
+   "id": "hard-20261244:16",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 4918720,
+   "used": {
+    "A": 0,
+    "B": 1,
+    "C": 0,
+    "D": 13
+   },
+   "botWinner": 0,
+   "index": 20
+  },
+  {
+   "id": "hard-20261244:22",
+   "proven": true,
+   "winner": 0,
+   "plies": 31,
+   "rules": [
+    "D"
+   ],
+   "ms": 722,
+   "nodes": 3759,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 27
+   },
+   "botWinner": 0,
+   "index": 21
+  },
+  {
+   "id": "hard-20261245:14",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 3755584,
+   "used": {
+    "A": 0,
+    "B": 8,
+    "C": 0,
+    "D": 153
+   },
+   "botWinner": 0,
+   "index": 22
+  },
+  {
+   "id": "hard-20261245:20",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 3042368,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 22
+   },
+   "botWinner": 0,
+   "index": 23
+  },
+  {
+   "id": "hard-20261246:18",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60011,
+   "nodes": 2559488,
+   "used": {
+    "A": 0,
+    "B": 12,
+    "C": 0,
+    "D": 161
+   },
+   "botWinner": 0,
+   "index": 24
+  },
+  {
+   "id": "hard-20261246:24",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 3451712,
+   "used": {
+    "A": 0,
+    "B": 75,
+    "C": 0,
+    "D": 1429
+   },
+   "botWinner": 0,
+   "index": 25
+  },
+  {
+   "id": "hard-20261247:21",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 26892,
+   "nodes": 4039810,
+   "used": {
+    "A": 0,
+    "B": 13,
+    "C": 0,
+    "D": 507
+   },
+   "botWinner": 1,
+   "index": 26
+  },
+  {
+   "id": "hard-20261251:24",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 2906624,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 0,
+   "index": 27
+  },
+  {
+   "id": "hard-20261258:29",
+   "proven": true,
+   "winner": 1,
+   "plies": 27,
+   "rules": [
+    "D"
+   ],
+   "ms": 13,
+   "nodes": 63,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 1
+   },
+   "botWinner": 1,
+   "index": 28
+  },
+  {
+   "id": "hard-20261259:11",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 6407296,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 2
+   },
+   "botWinner": 0,
+   "index": 29
+  },
+  {
+   "id": "hard-20261259:17",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 4374656,
+   "used": {
+    "A": 0,
+    "B": 33,
+    "C": 0,
+    "D": 407
+   },
+   "botWinner": 0,
+   "index": 30
+  },
+  {
+   "id": "hard-20261260:31",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60000,
+   "nodes": 5171840,
+   "used": {
+    "A": 0,
+    "B": 6,
+    "C": 0,
+    "D": 15
+   },
+   "botWinner": 0,
+   "index": 31
+  },
+  {
+   "id": "hard-20261261:33",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 2001280,
+   "used": {
+    "A": 0,
+    "B": 117,
+    "C": 0,
+    "D": 1198
+   },
+   "botWinner": 1,
+   "index": 32
+  },
+  {
+   "id": "hard-20261262:28",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60002,
+   "nodes": 3068544,
+   "used": {
+    "A": 0,
+    "B": 9,
+    "C": 0,
+    "D": 17
+   },
+   "botWinner": 0,
+   "index": 33
+  },
+  {
+   "id": "hard-20261262:34",
+   "proven": true,
+   "winner": 0,
+   "plies": 21,
+   "rules": [
+    "D"
+   ],
+   "ms": 7453,
+   "nodes": 257311,
+   "used": {
+    "A": 0,
+    "B": 713,
+    "C": 0,
+    "D": 1595
+   },
+   "botWinner": 0,
+   "index": 34
+  },
+  {
+   "id": "hard-20261265:34",
+   "proven": true,
+   "winner": 0,
+   "plies": 13,
+   "rules": [
+    "B"
+   ],
+   "ms": 68,
+   "nodes": 1045,
+   "used": {
+    "A": 0,
+    "B": 7,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 0,
+   "index": 35
+  },
+  {
+   "id": "hard-20261266:39",
+   "proven": true,
+   "winner": 0,
+   "plies": 26,
+   "rules": [
+    "D"
+   ],
+   "ms": 9,
+   "nodes": 88,
+   "used": {
+    "A": 0,
+    "B": 1,
+    "C": 0,
+    "D": 18
+   },
+   "botWinner": 0,
+   "index": 36
+  },
+  {
+   "id": "hard-20261266:45",
+   "proven": true,
+   "winner": 0,
+   "plies": 12,
+   "rules": [
+    "D"
+   ],
+   "ms": 0,
+   "nodes": 2,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 1
+   },
+   "botWinner": 0,
+   "index": 37
+  },
+  {
+   "id": "hard-20261269:22",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60002,
+   "nodes": 2219520,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 2
+   },
+   "botWinner": 0,
+   "index": 38
+  },
+  {
+   "id": "hard-20261274:22",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60003,
+   "nodes": 3121664,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 0,
+   "index": 39
+  },
+  {
+   "id": "hard-20261275:16",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 2665024,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 8
+   },
+   "botWinner": 0,
+   "index": 40
+  },
+  {
+   "id": "hard-20261275:22",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60017,
+   "nodes": 2313024,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 27
+   },
+   "botWinner": 0,
+   "index": 41
+  },
+  {
+   "id": "hard-20261278:19",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60322,
+   "nodes": 1759424,
+   "used": {
+    "A": 0,
+    "B": 91,
+    "C": 0,
+    "D": 897
+   },
+   "botWinner": 1,
+   "index": 42
+  },
+  {
+   "id": "hard-20261279:18",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60037,
+   "nodes": 2082048,
+   "used": {
+    "A": 0,
+    "B": 13,
+    "C": 0,
+    "D": 458
+   },
+   "botWinner": 0,
+   "index": 43
+  },
+  {
+   "id": "hard-20261279:24",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60002,
+   "nodes": 2962112,
+   "used": {
+    "A": 0,
+    "B": 210,
+    "C": 0,
+    "D": 4581
+   },
+   "botWinner": 0,
+   "index": 44
+  },
+  {
+   "id": "hard-20261282:24",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 2814272,
+   "used": {
+    "A": 0,
+    "B": 128,
+    "C": 0,
+    "D": 4519
+   },
+   "botWinner": 0,
+   "index": 45
+  },
+  {
+   "id": "hard-20261289:32",
+   "proven": true,
+   "winner": 0,
+   "plies": 23,
+   "rules": [
+    "D"
+   ],
+   "ms": 169,
+   "nodes": 3486,
+   "used": {
+    "A": 0,
+    "B": 1,
+    "C": 0,
+    "D": 202
+   },
+   "botWinner": 0,
+   "index": 46
+  },
+  {
+   "id": "hard-20261299:13",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 3121920,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 1,
+   "index": 47
+  },
+  {
+   "id": "hard-20261299:19",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 1112640,
+   "used": {
+    "A": 0,
+    "B": 86,
+    "C": 0,
+    "D": 4886
+   },
+   "botWinner": 1,
+   "index": 48
+  },
+  {
+   "id": "hard-20261302:22",
+   "proven": false,
+   "winner": -1,
+   "plies": null,
+   "rules": [],
+   "ms": 60001,
+   "nodes": 4287616,
+   "used": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0
+   },
+   "botWinner": 0,
+   "index": 49
+  }
+ ]
+}

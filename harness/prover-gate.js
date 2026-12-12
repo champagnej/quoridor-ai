@@ -1,7 +1,7 @@
 "use strict";
 
 // The prover's soundness gate (advisor notes, "Proving puzzles past the endgame", main risk).
-//   node harness/prover-gate.js [--count 10000] [--threads 3] [--seed 1] [--ms 3000] [--locked]
+//   node harness/prover-gate.js [--count 10000] [--threads 3] [--seed 1] [--ms 3000] [--locked] [--depth 7]
 //   node harness/prover-gate.js --solved 2000      (one thread: against src/js/solve-map.js on 5x5, 2 fences each)
 // Random small positions (5x5 to 7x7, 0-3 fences left each, from an empty board to a nearly full one) are solved by
 // plain brute force (harness/advisor/exact.js: every move for both sides, no stop rules) and by src/js/prover.js.
@@ -69,7 +69,7 @@ function position(rand, i, locked = false) {
     }
 }
 
-function check(from, to, seed, ms, locked, report) {
+function check(from, to, seed, ms, locked, report, depth = 7) {
     for (let i = from; i < to; i++) {
         const rand = random(Math.imul(seed, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b));
         const {state, kind} = position(rand, i, locked);
@@ -86,7 +86,7 @@ function check(from, to, seed, ms, locked, report) {
         }
         const prover = new Prover(state, {ms});
         const t0 = performance.now();
-        const verdict = prover.verdict(7);
+        const verdict = prover.verdict(depth);
         const proverMs = performance.now() - t0;
         const out = {i, kind, rows: state.shape.rows, cols: state.shape.cols, exact, winner: verdict ? verdict.winner : -1,
             plies: verdict ? verdict.plies : null, rules: verdict ? verdict.rules : [], used: prover.used, proverMs, depth: null};
@@ -160,7 +160,7 @@ async function main() {
     const {values: args} = parseArgs({options: {
         count: {type: "string", default: "10000"}, threads: {type: "string", default: "3"},
         seed: {type: "string", default: "1"}, ms: {type: "string", default: "3000"}, locked: {type: "boolean", default: false},
-        solved: {type: "string"}
+        solved: {type: "string"}, depth: {type: "string", default: "7"}
     }});
     if (args.solved) {
         os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);
@@ -202,7 +202,7 @@ async function main() {
     };
     const per = Math.ceil(count / threads);
     await Promise.all(Array.from({length: threads}, (_, t) => new Promise((resolve, reject) => {
-        const worker = new Worker(__filename, {workerData: {from: t * per, to: Math.min(count, (t + 1) * per), seed, ms, locked: args.locked}});
+        const worker = new Worker(__filename, {workerData: {from: t * per, to: Math.min(count, (t + 1) * per), seed, ms, locked: args.locked, depth: Number(args.depth)}});
         worker.on("message", report);
         worker.on("error", reject);
         worker.on("exit", code => code ? reject(new Error("worker exit " + code)) : resolve());
@@ -216,6 +216,6 @@ async function main() {
 }
 
 if (isMainThread && require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
-else if (!isMainThread) check(workerData.from, workerData.to, workerData.seed, workerData.ms, workerData.locked, r => parentPort.postMessage(r));
+else if (!isMainThread) check(workerData.from, workerData.to, workerData.seed, workerData.ms, workerData.locked, r => parentPort.postMessage(r), workerData.depth);
 
 module.exports = {position, random};
