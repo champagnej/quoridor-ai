@@ -58,11 +58,19 @@ function editDistance(a, b) {
 
 const layoutKey = view => `${view.size}:${[...view.fences].sort().join("")}`;
 
+// Two asked lines that share 4 or more moves and differ at most in the shorter one's last move (Opus check, 12/12).
+function sameButLast(a, b) {
+    let same = 0;
+    while (same < a.length && a[same] === b[same]) same++;
+    return same >= 4 && same >= Math.min(a.length, b.length) - 1;
+}
+
 // What a new puzzle must not repeat.
 class Seen {
     constructor(servedSet, kept) {
         this.positions = new Set();
         this.keys = new Set();
+        this.lines = [];           // asked moves, to catch a line that differs only in its last move
         this.items = [];
         this.views = [];
         this.layouts = new Set();      // of the new set only: one puzzle per fence layout
@@ -73,6 +81,7 @@ class Seen {
     add(p, mine) {
         this.positions.add(positionKey(p));
         if (p.forcedMoves > 1) this.keys.add(solverKey(p));
+        if (p.forcedMoves > 1) this.lines.push(solverKey(p).split(" "));
         this.items.push(Similarity.describe(p));
         const [view, mirrored] = views(p);
         this.views.push(view);
@@ -83,6 +92,8 @@ class Seen {
     copy(p) {
         if (this.positions.has(positionKey(p))) return "same position (or its mirror)";
         if (p.forcedMoves > 1 && this.keys.has(solverKey(p))) return "same asked moves, shifted or mirrored";
+        if (p.forcedMoves > 1 && this.lines.some(other => sameButLast(solverKey(p).split(" "), other)))
+            return "same asked moves but the last";
         const both = views(p);
         if (this.layouts.has(layoutKey(both[0]))) return "same fence layout as a new puzzle";
         const edited = this.views.some(other => other.size === both[0].size &&

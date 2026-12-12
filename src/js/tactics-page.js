@@ -228,10 +228,10 @@ class TacticsPage {
         return puzzles;
     }
 
-    // Labs: calculation puzzles first, then the two proven hard sets, then the earlier multi-move set.
+    // Labs: calculation puzzles first, then the two proven hard sets, the earlier multi-move set, then the small-board search.
     // The middlegame set (puzzles-middle.json) is left out until it holds proven puzzles: its two were engine picks.
     async loadLabs() {
-        const sets = await Promise.all(["calc", "hard", "small-hard", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
+        const sets = await Promise.all(["calc", "hard", "small-hard", "multi", "small-search"].map(set => this.load(`data/puzzles-${set}.json`)));
         return sets.flat().map(p => p.labs ? {...p, ...p.labs} : p);
     }
 

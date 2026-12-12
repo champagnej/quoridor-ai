@@ -1,19 +1,47 @@
 # Small-board puzzle search (2026-12-12)
 
+## Opus check (2026-12-12)
+
+- Re-proved 67 puzzles, 67 pass and 0 fail, with plain `src/js/best-line.js`, not the builder's faster table builder:
+  a seeded random third (seed 1212) plus the 5 best. Script: `harness/small/reprove-plain.js`, log: `results/small-search/opus-reprove.log`.
+- Cut 6 near-copies. Each shares 4 or more asked moves with another puzzle and differs only in its last one:
+  - `small-sp6x5-200267-0-21-23-19-0` and `small-sp5x6-200556-5-43-27-11-0` share 6 of 7 moves. Both also share 5 of 6
+    with `small-rn5x5-200669-0-43-23-3-0`, which stays as the hardest of the three (Expert).
+  - `small-sp6x5-201371-4-44-19-14-0` shares 5 of 6 with `small-rn5x5-200630-0-44-24-2-0`, which stays (10 asked).
+  - `small-rn6x5-200775-0-32-29-2-0` shares 4 of 5 with `small-sp5x5-200625-5-44-24-8-0`, which stays.
+  - `small-rn6x5-200031-0-21-27-10-1` shares 4 of 5 with the served 7x7 `small-sp7x7-100076-17-21-8-27-1`.
+  - `small-sp5x5-200098-2-44-24-3-0` shares 4 of 5 with the served 5x5 `solved-5x5f3-h2251:4`.
+
+  The rule is now in the test and in `harness/small/tiny.js`, so the 6x6 and 7x7 item can't add such a copy.
+- A cross-board check found no other copy. It cropped each 6x5 and 5x6 board to 5x5, shifted by a column and
+  mirrored. No pair came within 3 changes of fences and pawns.
+- Played 3 at 393x700 in Labs on localhost: `small-rn6x5-200047-0-21-16-13-0` (best #1),
+  `small-rn5x5-200454-0-43-18-12-1` (Good) and `small-sp6x5-201555-1-21-10-6-1` (Easy). In each, the tempting move
+  gets the "looks right, but it loses to ..." message, and the answer runs to "Correct". In #1, White walks sideways,
+  away from its goal, so Black's one fence has nothing to hit. Then White walls Black off from the bottom twice. #2
+  opens with a fence that slows nobody yet and pays off 3 moves later. #3 is a plain pocket and walk-around, fine as
+  an easier puzzle. All three feel close to the 1.0.40 sets. That is Opus's judgment, not his.
+- Wired into Labs Tactics only: `loadLabs`, the Labs list in `sw.js` and the first-load test. Without Labs, Tactics
+  loads the same sets as before.
+- `npm test` on a busy PC: 384 tests, 372 pass, 9 fail, 3 todo. Six `first-load` fails were "Chrome did not respond"
+  timeouts. Run alone, that file passed 16 of 17, including the Labs offline test this check edited. The one left, a
+  four-seat worker test, then failed once and passed once. `four-theme` passed 6 of 6 alone. `waiting.test.js` fails 2
+  even alone on a quiet PC, and fails the same 2 on a clean copy of live 1.0.47 (62a932c), so this branch didn't
+  cause it.
+
 ## Library total
 
 | | Puzzles | Distinct at 0.95 | Distinct at 0.65 |
 |---|---|---|---|
-| Served today (2026-12-12, this branch's `tactics-page.js`) | 417 | 354 | 139 |
-| This search so far, not wired into the app | 195 | 195 | 195 |
-| **Running total toward ~1000** | **612** | **549** | **334** |
+| Served in live 1.0.47 (2026-12-12) | 417 | 354 | 139 |
+| This search so far, in Labs after the Opus check | 189 | 189 | 189 |
+| **Running total toward ~1000** | **606** | **543** | **328** |
 
 "Distinct" counts a puzzle only if it scores under the line against every puzzle counted before it, by
 `harness/similarity.js`. 0.95 is that file's "one puzzle" line. 0.65 is the stricter near-copy line used here.
-Later items: rerun `node harness/small/census.js src/data/puzzles-small-search.json` and update this table.
-Once the new file is in `loadLabs`, run it without the argument.
+Later items: rerun `node harness/small/census.js` (the new file is in `loadLabs` now) and update this table.
 
-Served today, by set and board (rows x columns):
+Served in live 1.0.47, by set and board (rows x columns):
 
 | Set | Count | Boards |
 |---|---|---|
@@ -24,17 +52,19 @@ Served today, by set and board (rows x columns):
 | puzzles-calc | 3 | 9x9 2, 5x5 1 |
 | **All** | **417** | 9x9 259, 5x5 119, 7x7 11, 6x6 11, 7x6 4, 5x6 3, 6x7 3, 7x5 3, 6x5 2, 5x7 2 |
 
-With the new set, the library has 9x9 259, 5x5 197, 6x5 69, 5x6 53, and 34 on the other six sizes.
+With the new set, the library has 9x9 259, 5x5 196, 6x5 65, 5x6 52, and 34 on the other six sizes.
 
-## The new set: 195 puzzles on 5x5, 6x5 and 5x6
+## The new set: 189 puzzles on 5x5, 6x5 and 5x6
 
-In `src/data/puzzles-small-search.json`, in the same format as `puzzles-small-hard.json`. The app does not load it yet.
+In `src/data/puzzles-small-search.json`, in the same format as `puzzles-small-hard.json`. Labs Tactics loads it after the
+Opus check (see below). Without Labs nothing changes. The builder kept 195, and the Opus check cut 6 near-copies.
 
 Every puzzle:
 - Each asked move is the only winning move, by exact solve. Replies are `src/js/best-line.js`'s own.
 - Both sides hold at least one fence, and one tempting first move loses only to a fence (stored as `trap`).
 - At least 2 asked moves. The median is 5 and the longest is 12.
-- Is no copy of a served puzzle or of another new one. The closest pair scores 0.64.
+- Is no copy of a served puzzle or of another new one. The closest pair scores 0.64. No two share all their asked
+  moves but the last (4 or more in common), on any board.
 - Has a named idea, with at most 2 per idea.
 
 The pawn squares and fence counts are set by the solver, not reached in a game. The fence layouts come from bot
@@ -42,17 +72,17 @@ self-play (118) or are random legal ones (77).
 
 | Board | Puzzles |
 |---|---|
-| 5x5 | 78 |
-| 6x5 (6 rows) | 67 |
-| 5x6 (6 columns) | 50 |
+| 5x5 | 77 |
+| 6x5 (6 rows) | 63 |
+| 5x6 (6 columns) | 49 |
 
 | Weakest bot level that plays the whole line | Puzzles |
 |---|---|
 | Expert+ (none does) | 34 |
 | Expert | 18 |
 | Strong | 44 |
-| Good | 80 |
-| Average or Novice | 19 |
+| Good | 75 |
+| Average or Novice | 18 |
 
 For scale, the 23 puzzles of 1.0.40 (hard, plus multi where both sides hold fences) have 5 at Expert or above,
 4 Strong, 11 Good and 3 below. `puzzles-small-hard` is harder than both: 38 of 39 are Strong or above.
@@ -66,6 +96,18 @@ shortest road gets shorter, stays or gets longer, so a sideways-looking step can
 takes 2 or more steps off the worst wall they could still play against you.
 
 | First move \ then | their jump goes nowhere | jump them | step back | pocket them | a wall you pay for | shield your road | two more walls | a big wall | a small wall | a quiet wall | sidestep | Total |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Step forward | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Sidestep | - | 2 | 2 | 1 | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 18 |
+| Step back | - | 1 | 2 | 2 | - | 1 | - | 1 | 2 | 2 | 2 | 13 |
+| Jump | - | 2 | - | 2 | - | 2 | 2 | 2 | 2 | 1 | 1 | 14 |
+| Pocket them | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 1 | 2 | 2 | 20 |
+| Big wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Wall you pay for | - | 1 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | - | 16 |
+| Shield wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 21 |
+| Small wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Quiet wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 21 |
+| Total | 12 | 18 | 18 | 19 | 15 | 18 | 18 | 18 | 17 | 19 | 17 | 189 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Step forward | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
 | Sidestep | - | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 19 |
@@ -120,15 +162,17 @@ position counts as a copy".
 
 | Limit per idea | Puzzles | Added |
 |---|---|---|
-| 2 (the file) | 195 | |
-| 3 | 280 | +85 |
-| 5 | 425 | +230 |
+| 2 (the file) | 189 | |
+| 3 | 272 | +83 |
+| 5 | 409 | +220 |
 
-The 230 extra ones are proven and saved in `results/small-search/cap-extras.jsonl`. They have no rating or
-uniqueness score yet.
+The builder counted 280 and 425 against its 195. The Opus check took out its 6 cuts and then ran the extras through
+the "same asked moves but the last" rule, which drops 10 of the 230. The extra ones are proven by the builder (not
+re-proven by the Opus check) and saved in `results/small-search/cap-extras.jsonl`. They have no rating or uniqueness
+score yet.
 
-**For the 6x6 and 7x7 item:** at a limit of 2 across the whole file, this vocabulary leaves it little room. 94 of the
-101 ideas are full. The names allow 110 ideas, so at most 7 + 2 x 9 = 25 more puzzles fit. The limit and the naming
+**For the 6x6 and 7x7 item:** at a limit of 2 across the whole file, this vocabulary leaves it little room. 88 of the
+101 ideas are full. The names allow 110 ideas, so at most 13 + 2 x 9 = 31 more puzzles fit. The limit and the naming
 decide the count, not the supply.
 
 ## When mining stopped
@@ -152,10 +196,10 @@ New puzzles within the same ideas did not become rare (see the limits above).
 
 ## Tests
 
-- All 195 are proven by `tests/slow/puzzles-small-search.test.js`: 195 pass, 0 fail (2026-12-12, run in 3 parts,
-  about 12 minutes). `npm test` proves the 25 cheapest, in about half a minute.
+- All 195 the builder kept were proven by `tests/slow/puzzles-small-search.test.js`: 195 pass, 0 fail (2026-12-12,
+  run in 3 parts, about 12 minutes). `npm test` proves the 25 cheapest, in about half a minute.
 - `tests/puzzles-small-search.test.js` also checks both sides hold a fence, the idea names, at most 2 per idea, and
-  no copies of served puzzles or of each other.
+  no copies of served puzzles or of each other, including no two lines that differ only in the last asked move.
 - Second opinion from the newer prover (`night-prover`, b9ec0db, `harness/small/crosscheck-tiny.js`, 2 s per turn):
   734 asked turns confirmed, 240 unsettled within the limit, 0 disagreements. 45 of the 195 are confirmed on every
   asked turn. The exact solve above is the proof for all of them.

@@ -55,9 +55,18 @@ test("small search puzzles: no copy of a served puzzle or of each other", () => 
     const items = live.map(Similarity.describe);
     const boards = live.map(p => views(p)[0]);
     const layouts = new Set();
+    // Opus check (12/12): the same asked moves but the last, on any board, is an edited copy too.
+    const lines = live.filter(p => p.forcedMoves > 1).map(p => ({id: p.id, moves: solverKey(p).split(" ")}));
     for (const p of puzzles) {
         assert.ok(!positions.has(positionKey(p)), `${p.id}: position`);
         assert.ok(!keys.has(solverKey(p)), `${p.id}: asked moves`);
+        const moves = solverKey(p).split(" ");
+        for (const other of lines) {
+            let same = 0;
+            while (same < moves.length && moves[same] === other.moves[same]) same++;
+            assert.ok(same < 4 || same < Math.min(moves.length, other.moves.length) - 1, `${p.id}: ${other.id}'s asked moves but the last`);
+        }
+        lines.push({id: p.id, moves});
         positions.add(positionKey(p));
         keys.add(solverKey(p));
 
