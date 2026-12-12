@@ -223,7 +223,7 @@ class TacticsPage {
         if (!response.ok) throw new Error("Puzzle data unavailable");
         const copy = firstLoad ? response.clone() : null;
         const puzzles = await response.json();
-        if (!puzzles.length) throw new Error("Puzzle set is empty");
+        if (Array.isArray(puzzles) && !puzzles.length) throw new Error("Puzzle set is empty");
         if (copy) caches.open("quoridor-ai-cache-v" + APP_VERSION).then(cache => cache.put(url, copy)).catch(() => {});
         return puzzles;
     }
@@ -231,7 +231,11 @@ class TacticsPage {
     // Labs: calculation puzzles first, then the two proven hard sets, then the earlier multi-move set.
     // The middlegame set (puzzles-middle.json) is left out until it holds proven puzzles: its two were engine picks.
     async loadLabs() {
-        const sets = await Promise.all(["calc", "hard", "small-hard", "multi"].map(set => this.load(`data/puzzles-${set}.json`)));
+        // Labs also spaces similar puzzles apart (data/puzzle-spacing.json). Without that file the order is the plain one.
+        const [sets, spacing] = await Promise.all([
+            Promise.all(["calc", "hard", "small-hard", "multi"].map(set => this.load(`data/puzzles-${set}.json`))),
+            this.load("data/puzzle-spacing.json").catch(() => null)]);
+        this.spacing = QTactics.spacingFrom(spacing);
         return sets.flat().map(p => p.labs ? {...p, ...p.labs} : p);
     }
 
@@ -423,7 +427,7 @@ class TacticsPage {
         const current = this.puzzle?.id ?? this.progress.current;
         const owed = this.puzzles.find(p => p.id === this.progress.owed && p.id !== current &&
             !QTactics.isDone(this.progress, p.id));
-        const next = owed ?? QTactics.pickPuzzle(this.puzzles, this.progress, current);
+        const next = owed ?? QTactics.pickPuzzle(this.puzzles, this.progress, current, Math.random, this.spacing);
         this.pickFresh(next);
     }
 

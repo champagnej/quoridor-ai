@@ -308,17 +308,64 @@
         return progress.results[id] === "solved" || progress.results[id] === "seen";
     }
 
+    // Labs spacing (data/puzzle-spacing.json, built by harness/build-spacing.js): keep similar puzzles apart.
+    // `recent` is how many of the latest served puzzles a new pick must not resemble. `band` is how much further from
+    // the player's rating than the closest untried puzzle a pick may stray to make room for that.
+    const SPACING = {recent: 8, band: 100};
+
+    // The side file lists each similar pair once, as two positions in `ids`. Returns id -> ids of the puzzles like it.
+    function spacingFrom(data, recent = SPACING.recent) {
+        if (!data || !Array.isArray(data.ids) || !Array.isArray(data.pairs)) return null;
+        const near = new Map();
+        const link = (a, b) => near.has(a) ? near.get(a).add(b) : near.set(a, new Set([b]));
+        for (let i = 0; i + 1 < data.pairs.length; i += 2) {
+            const a = data.ids[data.pairs[i]], b = data.ids[data.pairs[i + 1]];
+            if (a !== undefined && b !== undefined) { link(a, b); link(b, a); }
+        }
+        return {near, recent};
+    }
+
+    // The puzzles the player saw last, newest first: the one on screen, then the logged tries.
+    function recentServed(progress, current, count) {
+        const out = current ? [current] : [];
+        const newest = [...progress.attempts].filter(Boolean).sort((a, b) => String(b.time).localeCompare(String(a.time)));
+        for (const a of newest) {
+            if (out.length >= count) break;
+            if (!out.includes(a.puzzle)) out.push(a.puzzle);
+        }
+        return out.slice(0, count);
+    }
+
+    // Tries the full spacing first, then forgets the oldest served puzzle one at a time. With none left to forget
+    // every candidate stays, so a pick is never refused. `choose` gets the candidates that passed.
+    function spaced(candidates, recent, spacing, choose) {
+        for (let n = Math.min(spacing.recent, recent.length); n > 0; n--) {
+            const last = recent.slice(0, n);
+            const fine = candidates.filter(p => !last.some(id => spacing.near.get(p.id)?.has(id)));
+            if (fine.length) return choose(fine);
+        }
+        return choose(candidates);
+    }
+
     // The next puzzle at the player's level: untried and closest to their rating, at random among near ties. With all
-    // tried, it takes the ten closest, misses first, then the longest unseen.
-    function pickPuzzle(puzzles, progress, current = null, random = Math.random) {
+    // tried, it takes the ten closest, misses first, then the longest unseen. `spacing` (Labs only, from spacingFrom)
+    // also skips puzzles like one of the last few served: it looks at every untried puzzle within the band, and
+    // relaxes step by step to the plain pick above when nothing is left.
+    function pickPuzzle(puzzles, progress, current = null, random = Math.random, spacing = null) {
         const ratings = replayRatings(progress.attempts, puzzles);
         const gap = p => Math.abs(ratings.puzzle(p) - ratings.player);
         const others = puzzles.filter(p => p.id !== current);
         const untried = others.filter(p => !isTried(progress, p.id));
-        if (untried.length) {
-            const best = Math.min(...untried.map(gap));
-            const near = untried.filter(p => gap(p) <= best + 25);
+        const recent = spacing?.near.size ? recentServed(progress, current, spacing.recent) : [];
+        const around = list => {
+            const best = Math.min(...list.map(gap));
+            const near = list.filter(p => gap(p) <= best + 25);
             return near[Math.floor(random() * near.length)];
+        };
+        if (untried.length) {
+            if (!recent.length) return around(untried);
+            const reach = Math.min(...untried.map(gap)) + (spacing.band ?? SPACING.band);
+            return spaced(untried.filter(p => gap(p) <= reach), recent, spacing, around);
         }
         const seen = p => {
             const last = progress.attempts.filter(a => a.puzzle === p.id)
@@ -327,8 +374,10 @@
             const missed = !!last && (!last.solved || !!last.wrongMoves?.length || !!last.usedHint || !!last.usedAnalyze);
             return {missed, time: String(last?.time || "")};
         };
-        return others.sort((a, b) => gap(a) - gap(b)).slice(0, 10).map(p => ({p, ...seen(p)}))
-            .sort((a, b) => b.missed - a.missed || a.time.localeCompare(b.time))[0]?.p ?? puzzles[0];
+        const oldest = list => list.map(p => ({p, ...seen(p)}))
+            .sort((a, b) => b.missed - a.missed || a.time.localeCompare(b.time))[0]?.p;
+        const ten = others.sort((a, b) => gap(a) - gap(b)).slice(0, 10);
+        return (recent.length ? spaced(ten, recent, spacing, oldest) : oldest(ten)) ?? puzzles[0];
     }
 
     function exportResults(attempts = [], app = null, now = new Date()) {
@@ -390,6 +439,7 @@
         needsFlip,
         orient,
         pickPuzzle,
+        spacingFrom, recentServed, SPACING,
         puzzleRating,
         recordAttempt, puzzleVote, markAsked, setVote,
         replayRatings,
