@@ -326,4 +326,4 @@ if (require.main === module) {
     } else console.log("usage: build.js screen|show|write ...");
 }
 
-module.exports = {NEAR, prove, findTrap, notation, livePuzzles};
+module.exports = {NEAR, prove, findTrap, notation, livePuzzles, botSolves, firstMoveMiss, describe};

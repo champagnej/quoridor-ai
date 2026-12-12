@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Asserts one puzzle of puzzles-small-hard.json is proven, with the app's best-line.js (through fast-line.js, which
+ * Asserts one puzzle of puzzles-small-hard.json or puzzles-small-search.json is proven, with the app's best-line.js (through fast-line.js, which
  * swaps only the table builder): one winning move at each asked turn, the app's best defense everywhere else, the
  * fence trap, and a line the app's referee accepts.
  */
@@ -8,10 +8,10 @@ const assert = require("node:assert/strict");
 const C = require("./common.js");
 const {FastLine} = require("./fast-line.js");
 
-function assertProven(p) {
+function assertProven(p, {winTie = -1} = {}) {
     const code = move => C.Any.fromOriginalMove(move, p.board.rows, p.board.cols);
     const state = C.Any.State.fromOriginal(C.Tactics.restore(p, C.Game));
-    const me = state.toMove, solver = new FastLine({winTie: -1});  // the rule the stored lines were built with (best-line.js default is 1 since 1.0.42)
+    const me = state.toMove, solver = new FastLine({winTie});  // -1: the rule the small-hard lines were built with; 1: best-line.js since 1.0.42
     assert.equal(p.verification, "proven", p.id);
     assert.deepEqual(solver.value(state), {result: "win", plies: p.plies}, p.id);
     assert.deepEqual(p.line[0], p.move, p.id);

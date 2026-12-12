@@ -328,7 +328,7 @@ function check(candidates, live = livePuzzles()) {
     });
 }
 
-module.exports = {WEIGHTS, SAME, boardKey, describe, compare, analyse, check, livePuzzles};
+module.exports = {WEIGHTS, SAME, boardKey, describe, compare, analyse, check, livePuzzles, sealsPocket};
 
 if (require.main === module) {
     try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (error) { /* not allowed here */ }
