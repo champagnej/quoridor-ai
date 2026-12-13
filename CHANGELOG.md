@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.51
+
+**Labs: 214 new small-board puzzles.** With `?labs=1`, Tactics adds 214 proven puzzles on 5x5, 6x5, 5x6, 6x6 and 7x7 boards where both sides hold fences. Without Labs, nothing changes.
+
 ## 1.0.50
 
 **Labs: Analysis finds the same turning points on any device.** With `?labs=1`, the exact search for turning points counts positions instead of seconds, so a slow or busy device no longer misses a winning move. On slow devices the first graph point can take longer. Without Labs, nothing changes.
