@@ -205,20 +205,25 @@ function locked(game, deep = true, limits = EXACT_LIMITS) {
 }
 
 // Exact verdicts for a whole game, from the end back (the late positions are the quick ones). The exact search stops
-// after EXACT_MISSES positions in a row it couldn't finish, or at EXACT_TOTAL_MS: earlier positions are bigger still.
-const EXACT_MISSES = 1, EXACT_TOTAL_MS = 3500;
+// after EXACT_MISSES positions in a row it couldn't finish, or once EXACT_TOTAL_NODES are spent: earlier positions are
+// bigger still. The budget counts positions searched, not seconds, so a phone, a fast PC and a busy one all find the
+// same turning points (12/12: a 3.5 s clock dropped vc3 from move 39 of his 11x5 game when other work shared the CPU).
+// 250,000 positions is about what 3.5 s searched on a quiet PC; the search runs in the analysis worker. The count is
+// the main search's: the re-searches exact.js runs to list every winning move stay inside each position's own cap.
+const EXACT_MISSES = 1, EXACT_TOTAL_NODES = 250000;
 function lockedAll(positions) {
     const W = node ? require("./waiting.js") : root.QWaiting, Any = node ? require("./engine-any.js") : root.QEngineAny;
     if (!W) return;
-    const t0 = Date.now();
-    let misses = 0;
+    let misses = 0, left = EXACT_TOTAL_NODES;
     for (let i = positions.length - 1; i >= 0; i--) {
         const game = positions[i];
         if (game.winner || lockedCache.has(game)) continue;
-        const left = EXACT_TOTAL_MS - (Date.now() - t0);
-        const deep = misses < EXACT_MISSES && left > 0 && W.isLocked(Any.State.fromOriginal(game));
-        if (!locked(game, deep, {...EXACT_LIMITS, timeMs: Math.min(EXACT_LIMITS.timeMs, left)}) && deep) misses++;
-        else if (deep) misses = 0;
+        const deep = misses < EXACT_MISSES && left > 1000 && W.isLocked(Any.State.fromOriginal(game));
+        const maxNodes = Math.min(EXACT_LIMITS.maxNodes, left);
+        const verdict = locked(game, deep, {maxNodes, timeMs: Infinity});
+        if (!deep) continue;
+        if (verdict) { misses = 0; left -= verdict.searched || 0; }
+        else { misses++; left -= maxNodes; }
     }
 }
 
