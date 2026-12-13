@@ -113,7 +113,10 @@ let bestLines = null;
 // Labs (night-bestline): the fixed winner tie-break. The worker turns it off unless the page has Labs on
 // (analysis-worker.js), so Analysis without Labs shows the same lines as 1.0.39.
 let winTie = 1;
+// Labs (q-waiting-tests): turning points count positions, not seconds. Without Labs, the 3.5 s clock of 1.0.49 stays.
+let countedTurns = true;
 function setLabs(on) {
+    countedTurns = !!on;
     const tie = on ? 1 : -1;
     if (tie !== winTie) { winTie = tie; bestLines = null; }
 }
@@ -205,22 +208,25 @@ function locked(game, deep = true, limits = EXACT_LIMITS) {
 }
 
 // Exact verdicts for a whole game, from the end back (the late positions are the quick ones). The exact search stops
-// after EXACT_MISSES positions in a row it couldn't finish, or once EXACT_TOTAL_NODES are spent: earlier positions are
-// bigger still. The budget counts positions searched, not seconds, so a phone, a fast PC and a busy one all find the
+// after EXACT_MISSES positions in a row it couldn't finish, or once its budget is spent: earlier positions are bigger
+// still. Without Labs the budget is EXACT_TOTAL_MS. With Labs it counts positions searched, not seconds, so a phone, a fast PC and a busy one all find the
 // same turning points (12/12: a 3.5 s clock dropped vc3 from move 39 of his 11x5 game when other work shared the CPU).
 // 250,000 positions is about what 3.5 s searched on a quiet PC; the search runs in the analysis worker. The count is
 // the main search's: the re-searches exact.js runs to list every winning move stay inside each position's own cap.
-const EXACT_MISSES = 1, EXACT_TOTAL_NODES = 250000;
+const EXACT_MISSES = 1, EXACT_TOTAL_NODES = 250000, EXACT_TOTAL_MS = 3500;
 function lockedAll(positions) {
     const W = node ? require("./waiting.js") : root.QWaiting, Any = node ? require("./engine-any.js") : root.QEngineAny;
     if (!W) return;
+    const counted = countedTurns, t0 = Date.now();
     let misses = 0, left = EXACT_TOTAL_NODES;
     for (let i = positions.length - 1; i >= 0; i--) {
         const game = positions[i];
         if (game.winner || lockedCache.has(game)) continue;
-        const deep = misses < EXACT_MISSES && left > 1000 && W.isLocked(Any.State.fromOriginal(game));
-        const maxNodes = Math.min(EXACT_LIMITS.maxNodes, left);
-        const verdict = locked(game, deep, {maxNodes, timeMs: Infinity});
+        const ms = counted ? Infinity : EXACT_TOTAL_MS - (Date.now() - t0);
+        const budget = counted ? left > 1000 : ms > 0;
+        const deep = misses < EXACT_MISSES && budget && W.isLocked(Any.State.fromOriginal(game));
+        const maxNodes = counted ? Math.min(EXACT_LIMITS.maxNodes, left) : EXACT_LIMITS.maxNodes;
+        const verdict = locked(game, deep, {maxNodes, timeMs: counted ? Infinity : Math.min(EXACT_LIMITS.timeMs, ms)});
         if (!deep) continue;
         if (verdict) { misses = 0; left -= verdict.searched || 0; }
         else { misses++; left -= maxNodes; }

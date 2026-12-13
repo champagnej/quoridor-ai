@@ -45,6 +45,17 @@ test("the 11x5 zugzwang game: a slow or busy PC finds the same turning point", (
     assert.deepStrictEqual(last.wins.map(m => A.notation(m, size)).sort(), ["hc2", "vc3"]);
 });
 
+test("the 11x5 zugzwang game: without Labs the clock budget still applies", () => {
+    const positions = A.replay(record, Game);
+    const realNow = Date.now;
+    let calls = 0;
+    Date.now = () => realNow() + 10000 * calls++;   // the 3.5 s are gone at the first look
+    let swings;
+    A.setLabs(false);
+    try { ({swings} = A.turningPoints(positions, record.moves)); } finally { Date.now = realNow; A.setLabs(true); }
+    assert.ok(!swings.some(s => s.ply === 39), "the clock was not consulted");
+});
+
 test("the 11x5 zugzwang game: every change of lead, 31 to 39", {todo: EARLY_TODO}, () => {
     const {swings} = A.turningPoints(game(), record.moves);
     assert.deepStrictEqual(swings.map(s => s.ply), TRUE_SWINGS);
