@@ -28,7 +28,8 @@ onmessage = function(event) {
         close();
         return;
     }
-    // Exact turning points of locked waiting games come first: they take well under a second.
+    // Exact turning points of locked waiting games come first, so the quick pass reuses their verdicts. They are capped
+    // in positions searched (analysis.js lockedAll): his 11x5 game took 5 s in Chrome, and 50 s with the JIT off (12/12).
     postMessage({turns: true, ...QAnalysis.turningPoints(positions, event.data.moves)});
     for (const searches of [QAnalysis.QUICK_SEARCHES, QAnalysis.DEEP_SEARCHES]) {
         QAnalysis.analyze(positions, searches, self.QNetWeights, result => {
