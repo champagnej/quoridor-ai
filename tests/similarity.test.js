@@ -151,3 +151,19 @@ test("check() flags a candidate that copies a live puzzle, and a copy among the 
     const [first, second] = check([puzzle, mirrored(puzzle)], live.filter(p => p.id !== puzzle.id));
     assert.ok(!first.copy && second.copy);
 });
+
+// Every set the Tactics page serves, public or Labs, is in the live set, so a newly mined puzzle is checked against
+// all of them (the 12/12 check found puzzles-hard.json and puzzles-small-hard.json left out).
+test("the live set holds every puzzle file the Tactics page serves", () => {
+    const page = require("node:fs").readFileSync(path.join(__dirname, "../src/js/tactics-page.js"), "utf8");
+    const labs = /async loadLabs\(\) \{[\s\S]*?\n    \}/.exec(page)[0];
+    const publicSet = /async loadPublic\(\) \{[\s\S]*?\n    \}/.exec(page)[0];
+    const served = [...JSON.parse(`[${/\[((?:"[\w-]+",?\s*)+)\]\.map/.exec(labs)[1]}]`).map(set => `puzzles-${set}.json`),
+        ...JSON.parse(`[${/\[((?:"[\w-]+",?\s*)+)\]\.map/.exec(publicSet)[1]}]`).map(name => `${name}.json`)];
+    assert.ok(served.includes("puzzles-hard.json") && served.includes("puzzles-small-hard.json"));
+    for (const file of served) assert.ok(Similarity.LIVE.includes(file), file);
+    const ids = new Set(live.map(p => p.id));
+    for (const file of served) {
+        for (const p of require(path.join(__dirname, "../src/data", file))) assert.ok(ids.has(p.id), `${file}: ${p.id}`);
+    }
+});

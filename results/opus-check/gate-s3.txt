@@ -1,0 +1,35 @@
+{
+ "positions": 5000,
+ "exactSolved": 4799,
+ "exactLimit": 200,
+ "exactCycle": 1,
+ "proven": 4167,
+ "checked": 4136,
+ "agree": 4136,
+ "disagree": 0,
+ "unverifiable": 31,
+ "depthOk": 3541,
+ "depthBad": 0,
+ "depthTimeout": 26,
+ "byRule": {
+  "A": 2235,
+  "B": 424,
+  "C": 0,
+  "D": 350
+ },
+ "provenByKind": [
+  1002,
+  968,
+  983,
+  1214
+ ],
+ "byKind": [
+  1250,
+  1250,
+  1250,
+  1250
+ ],
+ "provenMs": 0,
+ "seconds": 1464
+}
+Gate passed: zero disagreements.

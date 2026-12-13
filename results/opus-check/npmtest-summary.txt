@@ -1,0 +1,9 @@
+✖ a waiting release installs into its own cache while the existing page still runs (15291.3573ms)
+✖ failing tests:
+✖ Tactics puzzle links open unsolved, log nothing, keep Labs off, and never strand the player (25481.1503ms)
+✖ the 11x5 zugzwang game: lost at move 39, hc2 or vc3 kept it, in a few seconds (7760.4036ms)
+✖ the public app caches puzzles on first use and the scoped Labs URL works offline (13343.0154ms)
+ℹ fail 4
+ℹ pass 377
+ℹ tests 384
+ℹ todo 3

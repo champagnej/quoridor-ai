@@ -1,0 +1,51 @@
+2 hard-20261209:29: proven, winner 1 (bot 1), 27 plies, rules D, 0.5 s, 1575 nodes
+0 hard-20261208:23: unknown, 60.0 s, 1970496 nodes
+1 hard-20261209:23: unknown, 60.0 s, 2365888 nodes
+4 hard-20261212:29: proven, winner 1 (bot 1), 27 plies, rules D, 0.0 s, 63 nodes
+3 hard-20261210:30: unknown, 60.0 s, 367552 nodes
+7 hard-20261218:24: proven, winner 0 (bot 0), 21 plies, rules B, 3.4 s, 63666 nodes
+8 hard-20261218:30: proven, winner 0 (bot 0), 11 plies, rules D, 0.0 s, 1 nodes
+5 hard-20261217:19: unknown, 60.0 s, 2162880 nodes
+6 hard-20261217:25: unknown, 60.0 s, 4365376 nodes
+10 hard-20261219:29: proven, winner 1 (bot 1), 27 plies, rules D, 0.3 s, 1828 nodes
+9 hard-20261219:23: unknown, 60.0 s, 2135744 nodes
+11 hard-20261221:25: unknown, 60.0 s, 2097024 nodes
+14 hard-20261233:38: proven, winner 0 (bot 0), 21 plies, rules D, 0.0 s, 48 nodes
+12 hard-20261221:31: unknown, 60.0 s, 3192128 nodes
+13 hard-20261228:35: unknown, 60.0 s, 1873216 nodes
+15 hard-20261235:25: unknown, 60.0 s, 2819712 nodes
+16 hard-20261235:31: unknown, 60.0 s, 2491008 nodes
+17 hard-20261236:18: unknown, 60.0 s, 3910528 nodes
+18 hard-20261236:24: unknown, 60.0 s, 2613440 nodes
+19 hard-20261241:26: unknown, 60.0 s, 2781312 nodes
+21 hard-20261244:22: proven, winner 0 (bot 0), 31 plies, rules D, 0.7 s, 3759 nodes
+20 hard-20261244:16: unknown, 60.0 s, 4918720 nodes
+22 hard-20261245:14: unknown, 60.0 s, 3755584 nodes
+23 hard-20261245:20: unknown, 60.0 s, 3042368 nodes
+24 hard-20261246:18: unknown, 60.0 s, 2559488 nodes
+26 hard-20261247:21: unknown, 26.9 s, 4039810 nodes
+28 hard-20261258:29: proven, winner 1 (bot 1), 27 plies, rules D, 0.0 s, 63 nodes
+25 hard-20261246:24: unknown, 60.0 s, 3451712 nodes
+27 hard-20261251:24: unknown, 60.0 s, 2906624 nodes
+29 hard-20261259:11: unknown, 60.0 s, 6407296 nodes
+30 hard-20261259:17: unknown, 60.0 s, 4374656 nodes
+31 hard-20261260:31: unknown, 60.0 s, 5171840 nodes
+34 hard-20261262:34: proven, winner 0 (bot 0), 21 plies, rules D, 7.5 s, 257311 nodes
+35 hard-20261265:34: proven, winner 0 (bot 0), 13 plies, rules B, 0.1 s, 1045 nodes
+36 hard-20261266:39: proven, winner 0 (bot 0), 26 plies, rules D, 0.0 s, 88 nodes
+37 hard-20261266:45: proven, winner 0 (bot 0), 12 plies, rules D, 0.0 s, 2 nodes
+32 hard-20261261:33: unknown, 60.0 s, 2001280 nodes
+33 hard-20261262:28: unknown, 60.0 s, 3068544 nodes
+38 hard-20261269:22: unknown, 60.0 s, 2219520 nodes
+39 hard-20261274:22: unknown, 60.0 s, 3121664 nodes
+40 hard-20261275:16: unknown, 60.0 s, 2665024 nodes
+41 hard-20261275:22: unknown, 60.0 s, 2313024 nodes
+42 hard-20261278:19: unknown, 60.3 s, 1759424 nodes
+43 hard-20261279:18: unknown, 60.0 s, 2082048 nodes
+46 hard-20261289:32: proven, winner 0 (bot 0), 23 plies, rules D, 0.2 s, 3486 nodes
+44 hard-20261279:24: unknown, 60.0 s, 2962112 nodes
+45 hard-20261282:24: unknown, 60.0 s, 2814272 nodes
+47 hard-20261299:13: unknown, 60.0 s, 3121920 nodes
+48 hard-20261299:19: unknown, 60.0 s, 1112640 nodes
+49 hard-20261302:22: unknown, 60.0 s, 4287616 nodes
+{"positions":50,"proven":13,"medianMs":68,"capMs":60000,"depth":15,"againstBot":0,"seconds":749}

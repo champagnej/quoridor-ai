@@ -9,7 +9,7 @@
 * https://developers.google.com/web/fundamentals/primers/service-workers/
 */
 
-const CACHE_NAME = 'quoridor-ai-cache-v1.0.47';
+const CACHE_NAME = 'quoridor-ai-cache-v1.0.50';
 const urlsToCache = [
     './',
     './style.css',
@@ -53,7 +53,7 @@ const scope = self.registration.scope;
 const shell = new URL('./', scope);
 const assetUrls = paths => new Set(paths.map(path => new URL(path, scope).href));
 const precached = assetUrls(urlsToCache);
-const labsScripts = assetUrls(['./js/online.js', './js/solve-card.js', './js/solve-map.js', './data/puzzles-small-hard.json', './data/puzzles-small-search.json', './data/puzzles-calc.json', './js/ratings.js', './data/rating-calibration.json']);
+const labsScripts = assetUrls(['./js/online.js', './js/solve-card.js', './js/solve-map.js', './data/puzzles-small-hard.json', './data/puzzles-small-search.json', './data/puzzles-calc.json', './data/puzzle-spacing.json', './js/ratings.js', './data/rating-calibration.json']);
 const lazyAssets = assetUrls(['./js/solve-worker.js', './js/perfect-worker.js', './js/prover.js', './data/puzzles.json', './data/puzzles-hard.json', './data/puzzles-multi.json']);
 for (const url of labsScripts) lazyAssets.add(url);
 

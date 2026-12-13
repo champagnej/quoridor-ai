@@ -31,6 +31,31 @@ test("the 11x5 zugzwang game: lost at move 39, hc2 or vc3 kept it, in a few seco
     assert.ok(seconds < 30, "took " + seconds + " s");
 });
 
+// 12/12: the exact search had a 3.5 s clock for the whole game, so on a busy PC it ran out before listing vc3 at move
+// 39. It now has a budget in positions searched, so a slow clock must give the same answer.
+test("the 11x5 zugzwang game: a slow or busy PC finds the same turning point", () => {
+    const positions = A.replay(record, Game), size = positions[0].size;   // a fresh replay: nothing cached
+    const realNow = Date.now;
+    let calls = 0;
+    Date.now = () => realNow() + 1000 * calls++;   // every look at the clock costs a second
+    let swings;
+    try { ({swings} = A.turningPoints(positions, record.moves)); } finally { Date.now = realNow; }
+    const last = swings.at(-1);
+    assert.strictEqual(last.ply, 39);
+    assert.deepStrictEqual(last.wins.map(m => A.notation(m, size)).sort(), ["hc2", "vc3"]);
+});
+
+test("the 11x5 zugzwang game: without Labs the clock budget still applies", () => {
+    const positions = A.replay(record, Game);
+    const realNow = Date.now;
+    let calls = 0;
+    Date.now = () => realNow() + 10000 * calls++;   // the 3.5 s are gone at the first look
+    let swings;
+    A.setLabs(false);
+    try { ({swings} = A.turningPoints(positions, record.moves)); } finally { Date.now = realNow; A.setLabs(true); }
+    assert.ok(!swings.some(s => s.ply === 39), "the clock was not consulted");
+});
+
 test("the 11x5 zugzwang game: every change of lead, 31 to 39", {todo: EARLY_TODO}, () => {
     const {swings} = A.turningPoints(game(), record.moves);
     assert.deepStrictEqual(swings.map(s => s.ply), TRUE_SWINGS);

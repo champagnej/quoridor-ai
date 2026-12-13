@@ -32,8 +32,9 @@ const BOTS = {Novice: 2500, Average: 7500, Good: 20000, Strong: 60000, Expert: "
 const jsonl = file => fs.existsSync(file)
     ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
 
+// Everything live but this builder's own output file, which it rewrites.
 function livePuzzles() {
-    return [...Similarity.livePuzzles(), ...require("../../src/data/puzzles-hard.json")];
+    return Similarity.livePuzzles(undefined, Similarity.LIVE.filter(file => file !== "puzzles-small-hard.json"));
 }
 
 function seeded(seed) {
