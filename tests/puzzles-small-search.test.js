@@ -1,5 +1,5 @@
 "use strict";
-// The mined small-board set (not served yet). These hold every puzzle in it to the Tactics rules in RULES.md.
+// The mined small-board set, served in Labs Tactics only. These hold every puzzle in it to the Tactics rules in RULES.md.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../harness/small/common.js");

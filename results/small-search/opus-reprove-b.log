@@ -1,0 +1,16 @@
+PASS small-rn7x7-900256-0-21-30-29-1 26.8s
+PASS small-sp7x7-901862-6-21-31-24-1 45.2s
+PASS small-sp7x7-900938-6-21-25-18-1 52.6s
+PASS small-rn6x6-903227-0-44-32-17-0 27.4s
+PASS small-sp6x6-901517-1-21-33-11-1 7.4s
+DONE part 1/3: 5/5 pass
+PASS small-rn7x7-900352-0-21-31-24-0 8.9s
+PASS small-rn6x6-901015-0-22-25-8-0 8.3s
+PASS small-sp6x6-903285-4-21-29-11-0 7.5s
+PASS small-sp6x6-100106-18-32-28-7-1 112.2s
+DONE part 2/3: 4/4 pass
+PASS small-sp7x7-902426-7-21-34-16-1 41.4s
+PASS small-sp7x7-901550-6-21-24-9-0 42.9s
+PASS small-rn7x7-902828-0-21-22-18-1 27.9s
+PASS small-sp7x7-901150-6-21-37-38-0 39.6s
+DONE part 3/3: 4/4 pass

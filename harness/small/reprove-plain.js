@@ -17,8 +17,11 @@ function seeded(seed) {
     return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
 }
 
+// ONLY=id,id,... samples from those puzzles alone (the 6x6/7x7 check samples the 25 new ones).
+const only = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+
 function sample(seed, extra) {
-    const rand = seeded(seed), ids = puzzles.map(p => p.id);
+    const rand = seeded(seed), ids = puzzles.map(p => p.id).filter(id => !only || only.has(id));
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
     const pick = new Set(ids.slice(0, Math.ceil(ids.length / 3)));
     extra.forEach(id => pick.add(id));

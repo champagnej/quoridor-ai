@@ -2,11 +2,32 @@
 
 ## 6x6 and 7x7, the second size group (2026-12-13)
 
-25 new proven puzzles, 14 on 7x7 and 11 on 6x6. The file now holds 214. **Opus has not checked these 25 yet.**
+25 new proven puzzles, 14 on 7x7 and 11 on 6x6. The file now holds 214. Opus checked them on 2026-12-13 and kept all 25 (below).
 
 The limit of 2 per idea decided the count again. The names make 110 ideas and 88 were full, so at most 31 puzzles
 could fit. 25 were found. 6 places are left, in "Sidestep, then a wall you pay for" (1), "Jump, then a wall you pay
 for" (1), "Sidestep, then their jump goes nowhere" (2) and "Step back, then their jump goes nowhere" (2).
+
+### Opus check (2026-12-13)
+
+- Re-proved 13 of the 25 with plain `src/js/best-line.js`: a seeded random third (seed 1213) plus the 5 best. All 13
+  pass. Command: `ONLY=<the 25 ids> node harness/small/reprove-plain.js 1213 k/3 <5 best ids>`, log:
+  `results/small-search/opus-reprove-b.log`.
+- Cut 0. The file test already rejects same positions, same asked moves (shifted or mirrored), same moves but the last,
+  a reused fence layout, edited or embedded positions and similarity 0.65 or more. On top of that I checked whether a
+  new puzzle's asked moves sit inside, or form the tail or all-but-first of, any served or small-search puzzle's asked
+  moves. None do. The few that share 3 or 4 opening moves with another share plain walking (sidestep, then steps
+  forward) on a different fence layout, which is not the same idea. Every side holds a fence, and no idea has more
+  than 2.
+- The cap counts check out from the extras files: a limit of 3 adds 100 (file 314), and 5 adds 284 (file 498).
+- Played 3 in Labs Tactics at 393x700 on localhost. `small-sp7x7-901150-6-21-37-38-0` is the standout: you jump into
+  the only hole in their goal line, so their jump over you lands on a fenced square, then you seal the hole and race.
+  I found its first two moves by thinking, not from the answer. `small-sp6x6-901517-1-21-33-11-1` opens with a
+  sidestep, since walking straight loses to a wall, and its last fence pockets them. `small-rn7x7-902828-0-21-22-18-1`
+  opens by walking to a square with a longer road. A wrong first try shows "looks right, but it loses to", and each
+  line ends on "Correct". They feel close to the 1.0.40 sets, but that is my judgment, not his.
+- `npm test` on this commit's code: 402 tests, 399 pass, 0 fail, 3 todo.
+- Ratings stay the builder's guesses.
 
 ### Running total
 
@@ -105,8 +126,8 @@ candidates, plus 181 from the saved pool. New finds had become rare:
 - `npm test`: 402 tests, 398 pass, 1 fail, 3 todo. The failure was the spacing test, which served 200 puzzles and
   required every one to appear, impossible with 323 Labs puzzles. It now serves a full pass plus 91 reviews, and
   `tests/spacing.test.js` passes 12 of 12. The rest of the suite was not run again after that test-only edit.
-- Not done: nobody played them, and plain `src/js/best-line.js` was not run on the new ones (the proofs use
-  `fast-line.js`, which swaps only the table builder).
+- At the time, nobody had played them and plain `src/js/best-line.js` had not been run on them. The Opus check above
+  did both.
 
 ### What else changed
 
