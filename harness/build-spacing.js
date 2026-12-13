@@ -22,7 +22,7 @@ const OUT = path.join(DATA, "puzzle-spacing.json");
 const THRESHOLD = 0.5;
 
 // The sets the Labs page serves (loadLabs in src/js/tactics-page.js; a test holds the two lists equal).
-const LABS_SETS = ["calc", "hard", "small-hard", "multi"];
+const LABS_SETS = ["calc", "hard", "small-hard", "multi", "small-search"];
 
 // What the Labs page serves, in the order it loads them (a labs override replaces the fields it names).
 function labsPuzzles() {

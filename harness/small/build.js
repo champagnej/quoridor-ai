@@ -34,7 +34,8 @@ const jsonl = file => fs.existsSync(file)
 
 // Everything live but this builder's own output file, which it rewrites.
 function livePuzzles() {
-    return Similarity.livePuzzles(undefined, Similarity.LIVE.filter(file => file !== "puzzles-small-hard.json"));
+    return Similarity.livePuzzles(undefined,
+        Similarity.LIVE.filter(file => file !== "puzzles-small-hard.json" && file !== "puzzles-small-search.json"));
 }
 
 function seeded(seed) {

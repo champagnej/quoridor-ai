@@ -4,6 +4,7 @@
  *
  *   node harness/small/tiny.js select work-dir candidates.jsonl [...]
  *   node harness/small/tiny.js write work-dir
+ *   EXTRAS=old-cap-extras.jsonl ... select     also fills limits 3 and 5 with an earlier run's extras first
  *
  * A puzzle is kept when it is proven (build.js prove: one winning move at each asked turn, best-line.js replies, a
  * tempting move only a fence punishes), is no copy of a served puzzle or of a kept one, and its idea (ideas-tiny.js)
@@ -39,6 +40,8 @@ function views(puzzle) {
     const {board, position} = C.Tactics.orient(puzzle), me = position.turn % 2;
     return [false, true].map(mirror => ({
         size: `${board.rows}x${board.cols}`,
+        rows: board.rows,
+        cols: board.cols,
         mine: [position.bottom[0], mirror ? board.cols - 1 - position.bottom[1] : position.bottom[1]],
         theirs: [position.top[0], mirror ? board.cols - 1 - position.top[1] : position.top[1]],
         hand: [position.left[me], position.left[1 - me]],
@@ -54,6 +57,30 @@ function editDistance(a, b) {
     for (const f of a.fences) if (!b.fences.has(f)) diff++;
     for (const f of b.fences) if (!a.fences.has(f)) diff++;
     return diff + far(a.mine, b.mine) + far(a.theirs, b.theirs) + far(a.hand, b.hand);
+}
+
+// A position set into a bigger board (shifted, and mirrored by the caller): changes inside that window.
+function embedDistance(small, big) {
+    if (small.size === big.size || small.rows > big.rows || small.cols > big.cols) return Infinity;
+    const fences = [...small.fences].map(f => [f[0], ...f.slice(1).split(",").map(Number)]);
+    let best = Infinity;
+    for (let dr = 0; dr <= big.rows - small.rows; dr++) {
+        for (let dc = 0; dc <= big.cols - small.cols; dc++) {
+            const moved = new Set(fences.map(([t, r, c]) => `${t}${r + dr},${c + dc}`));
+            let diff = 0, inside = 0;
+            for (const f of big.fences) {
+                const [r, c] = f.slice(1).split(",").map(Number);
+                if (r < dr || r > dr + small.rows - 2 || c < dc || c > dc + small.cols - 2) continue;
+                inside++;
+                if (!moved.has(f)) diff++;
+            }
+            diff += moved.size - (inside - diff);
+            const at = ([r, c]) => [r + dr, c + dc];
+            diff += far(at(small.mine), big.mine) + far(at(small.theirs), big.theirs) + far(small.hand, big.hand);
+            best = Math.min(best, diff);
+        }
+    }
+    return best;
 }
 
 const layoutKey = view => `${view.size}:${[...view.fences].sort().join("")}`;
@@ -99,6 +126,9 @@ class Seen {
         const edited = this.views.some(other => other.size === both[0].size &&
             both.some(view => editDistance(view, other) <= EDIT));
         if (edited) return "an edited position";
+        const embedded = this.views.some(other => both.some(view =>
+            Math.min(embedDistance(view, other), embedDistance(other, view)) <= EDIT));
+        if (embedded) return "a position from another board size, shifted or edited";
         const item = Similarity.describe(p);
         return this.items.some(other => Similarity.compare(item, other).score >= NEAR)
             ? "near-copy by similarity (0.65 or more)" : null;
@@ -180,7 +210,20 @@ async function select(work, files) {
         });
     };
 
+    // An earlier run's extras hold their places under limits 3 and 5 (never in the file), so the counts add up.
+    const extras = process.env.EXTRAS ? jsonl(process.env.EXTRAS) : [];
+    const earlier = {};
     for (const cap of CAPS) {
+        earlier[cap] = 0;
+        for (const x of extras) {
+            if (cap === CAPS[0] || x.cap > cap || (counts.get(x.idea) || 0) >= cap || seen.copy(x.puzzle)) continue;
+            if (taken.has("held " + x.puzzle.id)) continue;
+            taken.add("held " + x.puzzle.id);
+            seen.add(x.puzzle, true);
+            counts.set(x.idea, (counts.get(x.idea) || 0) + 1);
+            earlier[cap]++;
+        }
+        if (cap !== CAPS[0]) earlier[cap] += earlier[CAPS[CAPS.indexOf(cap) - 1]] || 0;
         for (const gated of [true, false]) {
             const at = new Map([...buckets.keys()].map(idea => [idea, 0]));
             for (let round = 0; ; round++) {
@@ -222,7 +265,8 @@ async function select(work, files) {
             console.log(`cap ${cap} ${gated ? "bot-missed" : "all"} pass done: ${chosen.length} chosen`);
         }
         byCap[cap] = chosen.length;
-        fs.writeFileSync(path.join(work, "selection.json"), JSON.stringify({before: before.length, total, byCap, chosen,
+        console.log("cap", cap, "earlier extras held", earlier[cap]);
+        fs.writeFileSync(path.join(work, "selection.json"), JSON.stringify({before: before.length, total, byCap, earlier, chosen,
             cuts: Object.fromEntries(cuts), candidateIdeas: buckets.size}, null, 1));
         console.log("cap", cap, "adds", chosen.length, "to", before.length, "kept before");
     }
@@ -286,4 +330,4 @@ if (!isMainThread) {
     else console.log("usage: tiny.js select|write ...");
 }
 
-module.exports = {Seen, views, editDistance, grade, ratingGuess};
+module.exports = {Seen, views, editDistance, embedDistance, grade, ratingGuess};

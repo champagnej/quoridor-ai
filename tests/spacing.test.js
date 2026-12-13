@@ -159,14 +159,16 @@ test("spacing: a data file for the phone stays small", () => {
     assert.ok(at1000 < 400000, `${Math.round(at1000 / 1000)} KB at 1000 puzzles`);
 });
 
-// His ask (2026-12-11): not too many similar puzzles at the same time. 200 serves at three ratings, how often two
-// puzzles of the same idea land within the last N. The first number (listed) is the one the rule works on. `named`
+// His ask (2026-12-11): not too many similar puzzles at the same time. A full pass and 91 reviews at three ratings,
+// how often two puzzles of the same idea land within the last N. The first number (listed) is the one the rule works on. `named`
 // and `strict` are other readings of "same idea" that the rule does not look at.
 // The rule acts on the first pass, while untried puzzles are left. After that, in review, the plain pick stays: misses
 // come back among the ten closest, so review may not get worse. A repeat of the very same puzzle counts as the same
 // idea (Neon's review, 2026-12-12). Each rating sums four seeded players, so one lucky seed cannot carry it.
-test("spacing: 200 serves at three ratings land far fewer same-idea puzzles close together", () => {
+test("spacing: a full pass and its reviews at three ratings land far fewer same-idea puzzles close together", () => {
     const spacing = T.spacingFrom(data);
+    // Every puzzle once, then 91 reviews (the 200 serves this had at 109 puzzles), however big the set grows.
+    const serves = puzzles.length + 91;
     const lines = [];
     const seeds = [1, 42, 1337, 99999];
     const add = (into, from) => {
@@ -176,7 +178,7 @@ test("spacing: 200 serves at three ratings land far fewer same-idea puzzles clos
     for (const skill of [1200, 1600, 2000]) {
         const before = {}, after = {};
         for (const seed of seeds) {
-            const runs = Sim.compareRuns({puzzles, spacing, skill, seed});
+            const runs = Sim.compareRuns({puzzles, spacing, skill, serves, seed});
             add(before, runs.before);
             add(after, runs.after);
             // Spacing never thins the variety: every puzzle is still served.

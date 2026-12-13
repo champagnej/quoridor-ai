@@ -6,7 +6,7 @@ const C = require("../harness/small/common.js");
 const {assertProven, assertPlayable} = require("../harness/small/assert-proven.js");
 const {NEAR} = require("../harness/small/build.js");
 const {ideaOf} = require("../harness/small/ideas-tiny.js");
-const {views, editDistance} = require("../harness/small/tiny.js");
+const {views, editDistance, embedDistance} = require("../harness/small/tiny.js");
 const {served} = require("../harness/small/census.js");
 const {unprovenReason} = require("../harness/require-proven.js");
 const {positionKey, solverKey} = require("../harness/redo-hard.js");
@@ -74,6 +74,8 @@ test("small search puzzles: no copy of a served puzzle or of each other", () => 
         assert.ok(!layouts.has(layout(both[0])), `${p.id}: fence layout used twice`);
         layouts.add(layout(both[0])).add(layout(both[1]));
         for (const other of boards) {
+            assert.ok(both.every(view => embedDistance(view, other) > 2 && embedDistance(other, view) > 2),
+                `${p.id}: a position from another board size`);
             if (other.size !== both[0].size) continue;
             assert.ok(both.every(view => editDistance(view, other) > 2), `${p.id}: an edited position`);
         }

@@ -1,4 +1,141 @@
-# Small-board puzzle search (2026-12-12)
+# Small-board puzzle search (2026-12-12 and 12-13)
+
+## 6x6 and 7x7, the second size group (2026-12-13)
+
+25 new proven puzzles, 14 on 7x7 and 11 on 6x6. The file now holds 214. **Opus has not checked these 25 yet.**
+
+The limit of 2 per idea decided the count again. The names make 110 ideas and 88 were full, so at most 31 puzzles
+could fit. 25 were found. 6 places are left, in "Sidestep, then a wall you pay for" (1), "Jump, then a wall you pay
+for" (1), "Sidestep, then their jump goes nowhere" (2) and "Step back, then their jump goes nowhere" (2).
+
+### Running total
+
+| | Puzzles | Distinct at 0.95 | Distinct at 0.65 |
+|---|---|---|---|
+| Served in live 1.0.50 | 417 | 354 | 139 |
+| First group, 5x5, 6x5 and 5x6 (this branch) | 189 | 189 | 189 |
+| This group, 6x6 and 7x7 (this branch) | 25 | 25 | 25 |
+| **Running total toward ~1000** | **631** | **568** | **353** |
+
+By board (rows x columns): 9x9 259, 5x5 196, 6x5 65, 5x6 52, 7x7 25, 6x6 22, 7x6 4, 6x7 3, 7x5 3, 5x7 2.
+"Distinct" counts a puzzle only if it scores under the line against every puzzle counted before it, by
+`harness/similarity.js` (`node harness/small/census.js`, run 2026-12-13). 0.95 is that file's "one puzzle" line.
+
+### The new 25
+
+| Board | Puzzles |
+|---|---|
+| 7x7 | 14 |
+| 6x6 | 11 |
+
+| Weakest bot level that plays the whole line | Puzzles |
+|---|---|
+| Expert+ (none does) | 7 |
+| Expert | 1 |
+| Strong | 2 |
+| Good | 12 |
+| Average or Novice | 3 |
+
+That is 10 of 25 at Strong or above. The 23 puzzles of 1.0.40, the difficulty target, have 9 of 23.
+
+Asked moves run from 2 to 8. Ratings run from 970 to 2170 and are guesses. 19 of the 25 are played with 2 fences
+against 1. Big boards with few fences down can only be solved exactly with small hands. 23 come from tonight's
+mining and 2 from the proven pool that the 12/8 hard set saved (`results/small-hard/proven-pool.jsonl`).
+
+### The 5 best new ones
+
+Picked from the numbers and the lines. Nobody has played them yet.
+
+1. `small-sp6x6-901517-1-21-33-11-1` (6x6, Sidestep, then pocket them, 7 asked, rating 2170). No bot level plays
+   it. You hold 1 fence against 2. You keep finding the one move while they spend both, and your one fence comes last.
+2. `small-sp7x7-901150-6-21-37-38-0` (7x7, Jump, then their jump goes nowhere, 6 asked, rating 2090). His useless
+   jump idea on the big board. It opens with a jump, and their jumps gain nothing. No bot level plays it.
+3. `small-rn6x6-903227-0-44-32-17-0` (6x6, Wall you pay for, then their jump goes nowhere, 7 asked). Both sides
+   hold 4 fences. The first fence costs your own road. Strong is the weakest bot level that plays the line.
+4. `small-rn7x7-902828-0-21-22-18-1` (7x7, Step back, then a big wall, 4 asked, rating 1950). The first move walks
+   away from your goal, which looks wrong. No bot level plays it.
+5. `small-sp6x6-100106-18-32-28-7-1` (6x6, Wall you pay for, then shield your road, 5 asked, rating 2020). Both of
+   your fences are asked moves. No bot level plays it.
+
+### Cuts by reason
+
+From the last selection run, counted over the limit-2, 3 and 5 passes.
+
+| Reason | Count |
+|---|---|
+| Same fence layout as a kept new puzzle | 24 |
+| Same asked moves, shifted or mirrored | 13 |
+| Same asked moves but the last | 10 |
+| Near-copy by similarity (0.65 or more) | 1 |
+| A position from another board size, shifted or edited | 1 |
+| Failed the second proof | 0 |
+
+The solver had already dropped every position without a single winning first move, two asked moves and a fence trap.
+Candidates for a full idea were never checked.
+
+The last row but one is a new rule in `harness/small/tiny.js` and the test. A smaller-board position set anywhere
+inside a bigger board, mirrored or not, within 2 changes, now counts as a copy. The earlier 189 pass it.
+
+### What a higher limit would add
+
+| Limit per idea | File size | Added to today's 214 | of those, 6x6 and 7x7 |
+|---|---|---|---|
+| 2 (the file) | 214 | | |
+| 3 | 314 | +100 | 17 |
+| 5 | 498 | +284 | 64 |
+
+The extras are proven by the builder only, with no rating or uniqueness score. They are in
+`results/small-search/cap-extras.jsonl` (first group) and `cap-extras-b.jsonl` (6x6 and 7x7).
+
+### When mining stopped
+
+At 1:22 AM on 2026-12-13, after two runs of 32 and 24 minutes. They solved 3,753 layouts and gave 16,892
+candidates, plus 181 from the saved pool. New finds had become rare:
+
+- Idea names among the mined candidates reached 100 at 10,000 candidates, and the next 6,892 added none.
+- Going from 8,290 candidates to 16,892 added only 5 puzzles at limit 2 (20 to 25).
+
+2,247 layout lines were left unsolved. More of them would mostly add puzzles for a higher limit.
+
+### Checks
+
+- All 214 pass `tests/slow/puzzles-small-search.test.js` (72 + 71 + 71, 0 fail).
+- Second opinion from `src/js/prover.js` on the 25 new ones, 2 s per turn: 92 asked turns confirmed, 34 not settled in
+  time, 0 disagreements.
+- `npm test`: 402 tests, 398 pass, 1 fail, 3 todo. The failure was the spacing test, which served 200 puzzles and
+  required every one to appear, impossible with 323 Labs puzzles. It now serves a full pass plus 91 reviews, and
+  `tests/spacing.test.js` passes 12 of 12. The rest of the suite was not run again after that test-only edit.
+- Not done: nobody played them, and plain `src/js/best-line.js` was not run on the new ones (the proofs use
+  `fast-line.js`, which swaps only the table builder).
+
+### What else changed
+
+- Live main (1.0.50) is merged in.
+- `harness/build-spacing.js` and `harness/similarity.js` now include this file, because Labs loads it.
+  `src/data/puzzle-spacing.json` is rebuilt, so the new puzzles are spaced like the rest.
+- This file was already wired into Labs Tactics, so on this branch the 25 show there too.
+
+To run it again: `SIZES=6x6,7x7 node harness/small/layouts-tiny.js ...`, then `mine.js`, then
+`node harness/small/pool-cands.js pool.jsonl`, then `EXTRAS=results/small-search/cap-extras.jsonl node
+harness/small/tiny.js select ...` and `write`.
+
+### All 214 by idea
+
+| First move \ then | their jump goes nowhere | jump them | step back | pocket them | a wall you pay for | shield your road | two more walls | a big wall | a small wall | a quiet wall | sidestep | Total |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Step forward | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Sidestep | - | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 19 |
+| Step back | - | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 20 |
+| Jump | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 21 |
+| Pocket them | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Big wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Wall you pay for | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Shield wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Small wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Quiet wall | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 22 |
+| Total | 16 | 20 | 20 | 20 | 18 | 20 | 20 | 20 | 20 | 20 | 20 | 214 |
+
+The sections below are about the first group (5x5, 6x5 and 5x6) as it stood on 2026-12-12.
 
 ## Opus check (2026-12-12)
 
@@ -28,31 +165,6 @@
   four-seat worker test, then failed once and passed once. `four-theme` passed 6 of 6 alone. `waiting.test.js` fails 2
   even alone on a quiet PC, and fails the same 2 on a clean copy of live 1.0.47 (62a932c), so this branch didn't
   cause it.
-
-## Library total
-
-| | Puzzles | Distinct at 0.95 | Distinct at 0.65 |
-|---|---|---|---|
-| Served in live 1.0.47 (2026-12-12) | 417 | 354 | 139 |
-| This search so far, in Labs after the Opus check | 189 | 189 | 189 |
-| **Running total toward ~1000** | **606** | **543** | **328** |
-
-"Distinct" counts a puzzle only if it scores under the line against every puzzle counted before it, by
-`harness/similarity.js`. 0.95 is that file's "one puzzle" line. 0.65 is the stricter near-copy line used here.
-Later items: rerun `node harness/small/census.js` (the new file is in `loadLabs` now) and update this table.
-
-Served in live 1.0.47, by set and board (rows x columns):
-
-| Set | Count | Boards |
-|---|---|---|
-| puzzles (one move) | 308 | 9x9 202, 5x5 106 |
-| puzzles-multi | 55 | 9x9 55 |
-| puzzles-small-hard | 39 | 7x7 11, 6x6 11, 7x6 4, 5x5 3, 6x7 3, 7x5 3, 5x6 2, 5x7 2 |
-| puzzles-hard | 12 | 5x5 9, 6x5 2, 5x6 1 |
-| puzzles-calc | 3 | 9x9 2, 5x5 1 |
-| **All** | **417** | 9x9 259, 5x5 119, 7x7 11, 6x6 11, 7x6 4, 5x6 3, 6x7 3, 7x5 3, 6x5 2, 5x7 2 |
-
-With the new set, the library has 9x9 259, 5x5 196, 6x5 65, 5x6 52, and 34 on the other six sizes.
 
 ## The new set: 189 puzzles on 5x5, 6x5 and 5x6
 

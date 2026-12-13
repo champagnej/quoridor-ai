@@ -5,6 +5,7 @@
  * self-play layouts (layouts.js's way) and half are random legal ones, and the hands go up to 4 where that is cheap.
  *
  *   node harness/small/layouts-tiny.js out.txt [lines] [seed] [skip.done ...]
+ *   SIZES=6x6,7x7 node harness/small/layouts-tiny.js ...     other boards, in equal shares
  *
  * "id rows cols whiteFences blackFences f,f,f". Mirrored and turned-round layouts count as one. The Solver scans
  * every pawn placement and both sides to move, so the pawns are not part of a line. A skip file is a mine.js .done
@@ -16,10 +17,12 @@ const C = require("./common.js");
 const {canonical, freeSlots} = require("./layouts.js");
 const {Bot} = require(path.resolve(__dirname, "../../src/js/bot.js"));
 
-const SIZES = [[5, 5], [6, 5], [5, 6]];
-const SHARE = [2, 1, 1];
+const SIZES = process.env.SIZES ? process.env.SIZES.split(",").map(s => s.split("x").map(Number))
+    : [[5, 5], [6, 5], [5, 6]];
+const SHARE = process.env.SIZES ? SIZES.map(() => 1) : [2, 1, 1];
 // Solve time grows with the number of layouts under the root, about 1 ms each on this PC. Lines above this are skipped.
-const CAP = 12000;
+// Bigger boards cost more per layout, so they stop sooner and more frames get tried.
+const CAP = Number(process.env.CAP || (process.env.SIZES ? 6000 : 12000));
 
 function seeded(seed) {
     let x = (seed >>> 0) || 1;
@@ -51,7 +54,9 @@ function handsFor(free, rand) {
 
 function randomLayout(rows, cols, rand) {
     const slots = (rows - 1) * (cols - 1), taken = new Set(), used = new Set(), fences = [];
-    const want = 3 + Math.floor(rand() * 9);
+    // A 5x5 takes 3 to 11 fences. A 6x6 or 7x7 has far more slots, and needs more down before its solve is cheap.
+    const want = Math.max(rows, cols) <= 5 || !process.env.SIZES ? 3 + Math.floor(rand() * 9)
+        : (rows * cols >= 49 ? 8 : 5) + Math.floor(rand() * 9);
     for (let tries = 0; tries < 200 && fences.length < want; tries++) {
         const id = Math.floor(rand() * 2 * slots), v = id >= slots, s = id % slots;
         const r = Math.floor(s / (cols - 1)), c = s % (cols - 1);
@@ -139,14 +144,15 @@ if (require.main === module) {
         if (Math.floor(g / turns.length) % 2) {
             add(`rn${rows}x${cols}-${number}-0`, rows, cols, randomLayout(rows, cols, rand));
         } else {
-            const found = selfPlay(rows, cols, 3 + Math.floor(rand() * 4), number);
+            const big = process.env.SIZES ? (rows * cols >= 49 ? 2 : 1) : 0;
+            const found = selfPlay(rows, cols, 3 + big + Math.floor(rand() * 4), number);
             for (let i = 0; i < 2 && found.length; i++) {
                 const at = Math.floor(rand() * found.length);
                 add(`sp${rows}x${cols}-${number}-${at}`, rows, cols, found.splice(at, 1)[0]);
             }
         }
         misses = written === before ? misses + 1 : 0;
-        if (batch.length >= 500) flush();
+        if (batch.length >= (process.env.SIZES ? 60 : 500)) flush();
     }
     flush();
     console.log("lines", written);

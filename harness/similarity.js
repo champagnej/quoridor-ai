@@ -304,7 +304,7 @@ function unique(item, near, counts, total) {
 // Every set a new puzzle must not copy: the ones the app loads, public and Labs, plus the middlegame set it holds back.
 // puzzles-round1.json is retired. A builder that rewrites one of these passes the others as `files`.
 const LIVE = ["puzzles.json", "puzzles-hard.json", "puzzles-multi.json", "puzzles-calc.json", "puzzles-small-hard.json",
-    "puzzles-middle.json"];
+    "puzzles-middle.json", "puzzles-small-search.json"];
 
 function livePuzzles(data = path.resolve(__dirname, "../src/data"), files = LIVE) {
     const seen = new Map();
