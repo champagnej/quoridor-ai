@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.53
+
+**Change levels or switch sides mid-game, for everyone.** During a two-player game against the bot, tap Bot to change its level or take over its pawn. The board and move history stay intact. Lose after switching and the result says how many times you switched. It leaves Labs on Jason's yes (2026-12-15, recorded in night-briefs/asks.md): asked whether to ship it to everyone without Labs, he said "yes", because his players test on the normal app.
+
 ## 1.0.52
 
 **Labs: change levels or switch sides mid-game.** With `?labs=1`, during a two-player game against the bot, tap Bot to change its level or take over its pawn. The board and move history stay intact. Lose after switching and the result says how many times you switched. Without Labs, nothing changes.

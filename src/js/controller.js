@@ -155,7 +155,7 @@ class Controller {
     }
 
     canChangeBot() {
-        return this.view.labs && !this.aiDevelopMode && !this.online && this.game?.type === "bot" &&
+        return !this.aiDevelopMode && !this.online && this.game?.type === "bot" &&
             !this.game.winner && !this.game.draw && !this.view.analysis?.positions && !this.view.tactics?.opened;
     }
 

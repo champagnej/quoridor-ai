@@ -45,7 +45,7 @@ test("level changes replace a pending search, ignore its reply and disqualify th
     assert.equal(r.rating, null);
     assert.equal(r.level, "2500");
     assert.deepEqual(r.switches, [{ply: 1, level: "expert", levelName: "Expert", side: 1}]);
-    assert.equal(GameRecorder.canOpen(r, false), false);
+    assert.equal(GameRecorder.canOpen(r, false), true);  // out of Labs since 2026-12-15
 });
 
 test("switching keeps the board and fences, reverses estimates and survives resume, undo and redo", () => {
@@ -104,14 +104,11 @@ test("old games resume unchanged and the picker is restricted to bot games", () 
     c.doMove([[7, 4], null, null]);
     reply(c.worker, 1);
     const r = saved(c);
-    c.view.labs = false;
     c.resumeGame(r);
-    c.changeBot("expert", true);
     assert.equal(c.numOfMCTSSimulations, 2500);
     assert.equal(c.chances[2], 0.25);
     assert.ok(c.game.pawn0.isHumanPlayer);
     assert.equal(saved(c).switches, undefined);
-    c.view.labs = true;
     c.online = {};
     assert.equal(c.canChangeBot(), false);
     c.online = null;
