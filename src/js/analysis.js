@@ -45,7 +45,7 @@ function replay(record, Referee) {
 
 // Scores use the bottom side's perspective, independent of who controls either pawn.
 function sideMoves(record, positions) {
-    if (record.type !== "local-two" && record.type !== "tactics") return record.moves;
+    if (record.type !== "local-two" && record.type !== "tactics" && !record.switches?.length) return record.moves;
     return record.moves.map((move, ply) => ({...move, by: positions[ply].pawnOfTurn.isHumanSide ? "human" : "bot"}));
 }
 

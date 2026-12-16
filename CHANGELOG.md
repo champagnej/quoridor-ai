@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.52
+
+**Labs: change levels or switch sides mid-game.** With `?labs=1`, during a two-player game against the bot, tap Bot to change its level or take over its pawn. The board and move history stay intact. Lose after switching and the result says how many times you switched. Without Labs, nothing changes.
+
 ## 1.0.51
 
 **Labs: 214 new small-board puzzles.** With `?labs=1`, Tactics adds 214 proven puzzles on 5x5, 6x5, 5x6, 6x6 and 7x7 boards where both sides hold fences. Without Labs, nothing changes.

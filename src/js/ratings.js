@@ -59,7 +59,7 @@
     function ratedGame(record, calibration) {
         if (!standard(record) || record.aborted || record.shared || record.online ||
             (record.type != null && record.type !== "bot") || record.undos || record.redos ||
-            record.branches?.length || record.trash?.length) return null;
+            record.branches?.length || record.trash?.length || record.switches?.length) return null;  // a game with a mid-game level or side switch is not one level (2026-12-15)
         const result = record.resigned ? "bot" : record.botResigned ? "human" : record.result;
         if (result !== "bot" && result !== "human") return null;
         const level = botLevel(record), rating = calibration.levels?.[level];

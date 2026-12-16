@@ -236,6 +236,7 @@ class View {
         this.levelIds = Object.keys(this.levelOptions);
         this.levelTrack = new SlideTrack(document.getElementById("level_track"), this.levelIds.map(id => this.levelOptions[id][0]),
             i => this.selectLevel(this.levelIds[i]));
+        this.wireBotPicker();
         // A first visit starts on Novice (his call, 2026-12-05: "novice for new players"); a saved level still wins.
         this.selectLevel(this.levelOptions[savedLevel] ? savedLevel : "novice_level");
         // Starting fences and head start belong to a color, White or Black, like a map's (his ask, 2026-12-05: "can you
@@ -589,6 +590,7 @@ class View {
     }
 
     set game(game) {
+        if (this.botPicker) this.botPicker.hidden = true;
         this._game = game;
         const size = game?.size ?? 9, width = game?.width ?? size;
         View.buildBoard(this.htmlBoardTable, size, width);
@@ -666,7 +668,8 @@ class View {
         const online = this.controller.online?.s ? this.controller.online : null;
         // Black online sees the board turned around, so your pawn is at the bottom.
         const flipped = (!!game?.flipEachTurn && !this.analysis?.positions && !(game.winner ?? game.pawnOfTurn).isHumanSide)
-            || (!!online && online.s.seat === 1 && !this.analysis?.positions);
+            || (!!online && online.s.seat === 1 && !this.analysis?.positions)
+            || View.switchedSides(game);
         table.classList.toggle("flipped", flipped);
         table.closest(".app").classList.toggle("four_players", four);
         const strips = [...this.playerStrips, document.getElementById("player_green"), document.getElementById("player_blue")];
@@ -1107,6 +1110,20 @@ class View {
         return Number.isInteger(n) && n >= 0 && (n <= View.MAX_TYPED_FENCES || n === View.UNLIMITED_FENCES);
     }
 
+    // How many times a game's record switched which pawn the player runs (level-only changes don't count).
+    static sideFlips(rec) {
+        let side = rec?.humanFirst === false ? 2 : 1, n = 0;  // pawn 0 starts as yours when you move first
+        for (const s of rec?.switches ?? []) {
+            if (s.side !== side) n++;
+            side = s.side;
+        }
+        return n;
+    }
+
+    static switchedSides(game) {
+        return game?.type === "bot" && game.pawn0.isHumanSide !== game.pawn0.isHumanPlayer;
+    }
+
     // Your lead in moves if both pawns just walk their shortest paths from here: the steps the loser still needs when
     // the winner arrives (his ask, 2026-12-04: "4 moves behind kinda tells me more"). Fences are left out, so it is
     // exact once they can't change anything; the win chance next to it is the bot's guess that counts them.
@@ -1125,7 +1142,7 @@ class View {
         }
         if (g.winner === null) return null;
         const loser = g.board.pawns.find(p => p !== g.winner), left = g.distancesToGoal(loser)[loser.position.row][loser.position.col];
-        return g.winner.isHumanSide ? left : -left;
+        return g.winner.isHumanSide !== View.switchedSides(game) ? left : -left;
     }
 
     static raceLabel(game) {
@@ -1457,6 +1474,44 @@ class View {
         box.querySelector(".wall_pips").innerHTML = unlimited || left > 20 ? "" : "<i></i>".repeat(left);
     }
 
+    // Reuse the New game track without changing the player's next-game preference.
+    wireBotPicker() {
+        const button = this.button.bot = document.getElementById("bot_button");
+        const picker = this.botPicker = document.getElementById("bot_picker");
+        const levels = Object.values(this.levelOptions), c = this.controller;
+        const track = new SlideTrack(document.getElementById("bot_track"), levels.map(([name]) => name),
+            i => c.changeBot(levels[i][1]));
+        const close = () => {
+            picker.hidden = true;
+            button.focus({preventScroll: true});
+        };
+        document.getElementById("bot_done").onclick = close;
+        document.getElementById("switch_sides").onclick = () => {
+            close();
+            c.changeBot(c.numOfMCTSSimulations, true);
+        };
+        picker.onkeydown = e => { if (e.key === "Escape") close(); };
+        this.htmlBoardTable.addEventListener("pointerdown", () => { picker.hidden = true; });
+        button.onclick = async () => {
+            if (!c.canChangeBot()) return;
+            this.disarmResign();
+            picker.hidden = false;
+            const at = levels.findIndex(([, value]) => value === c.numOfMCTSSimulations);
+            const checkPerfect = this.levelOptions.perfect_level && c.numOfMCTSSimulations !== "perfect";
+            track.setCount(checkPerfect ? levels.length - 1 : levels.length);
+            track.set(Math.max(0, at));
+            track.buttons[track.at].focus({preventScroll: true});
+            // New game's preview can be a different map. Check this game's actual start.
+            const start = c.gameHistory[0];
+            if (checkPerfect && c.map && start.size * start.width - start.barriers.length <= 32) {
+                try {
+                    const solved = await QSolveMap.solvedInfo(QEngineAny.State.fromOriginal(start));
+                    if (solved && c.gameHistory?.[0] === start) track.setCount(levels.length);
+                } catch (e) { /* No local table available. */ }
+            }
+        };
+    }
+
     selectLevel(id) {
         if (id === "perfect_level" && !this.solveCard?.solved) id = "expert_level";
         this.levelId = id;
@@ -1601,7 +1656,7 @@ class View {
     showAbout() {
         this.htmlAboutBox.scrollTop = 0;
         // Challenge the bot games he won are bug reports (his rule, 2026-12-04), so their count is shown up front.
-        const beat = Object.values(GameRecorder.savedGames()).filter(r => r.botPick && r.result);
+        const beat = Object.values(GameRecorder.savedGames()).filter(r => r.botPick && r.result && !r.switches?.length);
         const won = beat.filter(r => r.result === "human" && !r.resigned).length;
         document.getElementById("saved_games_count").textContent = GameRecorder.describeSaved()
             + (beat.length ? " Challenge the bot: you won " + won + " of " + beat.length + "." : "");
@@ -1658,6 +1713,10 @@ class View {
             : humanWon ? "You win" + by + "!" : level + " AI wins" + by;
         document.getElementById("rate_level").textContent = level;
         const local = this.isLocalGame(), four = this.game.board.pawns.length === 4;
+        // His ask (2026-12-15): "make it show how many times you flip sides and still lose".
+        const flips = View.sideFlips(rec), flipLine = document.getElementById("result_flips");
+        flipLine.hidden = !flips || humanWon || local || !!this.controller.online?.s;
+        flipLine.textContent = "You switched sides " + flips + (flips === 1 ? " time" : " times") + " and still lost.";
         if (local) message = four ? View.localResult(this.game)
             : View.pawnName(this.game.type, this.game.winner.index) + " wins" + by + "!";
         if (this.controller.online?.s) message = this.controller.online.resultMessage();
@@ -1666,7 +1725,7 @@ class View {
         review.hidden = !rec;
         review.textContent = four ? "Review game" : "Analyze game";
         this.htmlResultBox.querySelector(".result_analyze_hint").hidden = four;
-        this.htmlResultBox.classList.toggle("unrated", local || !!rec && GameRecorder.isOdds(rec));
+        this.htmlResultBox.classList.toggle("unrated", local || !!rec && !GameRecorder.canRate(rec));
         this.showRating(rec && rec.rating ? rec.rating.value : null);
         this.htmlResultBox.classList.remove("hidden");
     }
@@ -1723,6 +1782,10 @@ class View {
             // What the bubble by your name means (fresh-visitor test, 2026-12-05: nothing said what the % was).
             + (this.isLocalGame() ? "" : this.labs ? " The % by each name is that player's chance to win, as the bot sees it."
                 : " The bubble by your name is your chance to win, as the bot sees it, and your lead in the race.");
+        if (show && this.controller.canChangeBot() && window.innerHeight <= 760 && window.innerWidth < 600) {
+            hint.textContent = "Tap your pawn to move" + (canFence ? " or a gap to place a fence" : "") +
+                ". The bubble shows your lead and win chance.";
+        }
         hint.hidden = !show;
     }
 
@@ -1823,6 +1886,10 @@ class View {
 
         // A resigned game is over for good: no undo, redo or second resign.
         const resigned = this.gameClosed();
+        if (this.button.bot) {
+            this.button.bot.hidden = !this.controller.canChangeBot();
+            if (this.button.bot.hidden) this.botPicker.hidden = true;
+        }
         this.button.resign.disabled = resigned || this.game.winner !== null || this.game.draw || this.aiDevelopMode;
         const label = this.controller.canAbort() ? "Abort" : "Resign";
         if (this.button.resign.dataset.label !== label) {
@@ -1923,7 +1990,7 @@ class View {
         const key = moves.length + ":" + JSON.stringify(moves.at(-1)?.move ?? null);
         const done = this.leadCache?.key === key ? this.leadCache.result : null;
         if (done) {
-            return QAnalysis.leadWords(done.lead, chance);
+            return QAnalysis.leadWords(View.switchedSides(this.game) ? -done.lead : done.lead, chance);
         }
         if (this.game.pawnOfTurn.isHumanPlayer && this.leadWork?.key !== key) {
             if (this.leadWork) this.leadWork.worker.terminate();

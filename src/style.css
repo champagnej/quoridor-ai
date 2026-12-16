@@ -546,6 +546,15 @@ div.pawn.symbol.pawn1 { box-shadow: var(--symbol-dark-shadow); }
 .confirm_row, .main_row { display: grid; gap: 8px; }
 .confirm_row { grid-template-columns: 1fr 2fr; }
 .main_row { grid-template-columns: repeat(3, 1fr); }
+.main_row:has(#bot_button:not([hidden])) { grid-template-columns: repeat(4, 1fr); }
+body.competitive .main_row:has(#bot_button:not([hidden])) { grid-template-columns: 1fr 1fr; }
+.controls:has(#bot_picker:not([hidden])) > :is(.main_row, .confirm_row) { display: none; }
+#bot_picker:not([hidden]) { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+#bot_track { grid-column: 1 / -1; }
+.app:has(#bot_picker:not([hidden])) .first_hint { display: none; }
+@media (max-height: 760px) and (max-width: 599px) {
+    .controls:has(#bot_button:not([hidden])) .confirm_row:has(#confirm_button:disabled) { display: none; }
+}
 button.button, .primary_button, .secondary_button {
     height: 44px;
     padding: 0 12px;

@@ -85,7 +85,9 @@ class Controller {
     resumeGame(record) {
         this.online?.detach();
         const positions = QAnalysis.replay(record);
-        this.numOfMCTSSimulations = record.level === "expert" || record.level === "perfect" ? record.level : Number(record.level);
+        const current = record.switches?.at(-1);
+        const level = current?.level ?? record.level;
+        this.numOfMCTSSimulations = level === "expert" || level === "perfect" ? level : Number(level);
         this.resigned = false;
         this.botResigned = false;
         this.giveUp = record.giveUp?.answer === "declined" ? "declined" : null;
@@ -93,9 +95,17 @@ class Controller {
         this.map = m ? (m.side === 2 ? QMaps.rotate(m.map) : QMaps.clean(m.map)) : null;
         this.gameHistory = positions;
         this.gameHistoryTrashCan = [];
-        this.chances = [undefined, ...record.moves.map(m => Controller.winChance(m.stats))];
         const last = positions.at(-1);
         this.game = last.constructor.clone(last);
+        if (current) {
+            this.view.gameLevel = current.levelName;
+            this.setPlayerSide(current.side);
+        }
+        this.chances = [undefined, ...record.moves.map((m, i) => {
+            const chance = Controller.winChance(m.stats);
+            // The bot that supplied this estimate may now be the player's pawn.
+            return current && chance !== undefined && positions[i].pawnOfTurn.isHumanPlayer ? 1 - chance : chance;
+        })];
         this.prepareWorker();
         if (this.recorder) this.recorder.resume(record);
         this.view.game = this.game;
@@ -142,6 +152,40 @@ class Controller {
 
     isLocalGame() {
         return !!this.game && this.game.type?.startsWith("local-");
+    }
+
+    canChangeBot() {
+        return this.view.labs && !this.aiDevelopMode && !this.online && this.game?.type === "bot" &&
+            !this.game.winner && !this.game.draw && !this.view.analysis?.positions && !this.view.tactics?.opened;
+    }
+
+    // Side 1 is White. Keep the original map orientation (isHumanSide) and move ownership
+    // for replay, but take the current choice of pawn through undo and redo.
+    setPlayerSide(side) {
+        for (const game of [this.game, ...this.gameHistory, ...this.gameHistoryTrashCan]) {
+            for (const pawn of game.board.pawns) pawn.isHumanPlayer = pawn.index === side - 1;
+        }
+    }
+
+    changeBot(level, switchSides = false) {
+        if (!this.canChangeBot() || !switchSides && level === this.numOfMCTSSimulations) return;
+        const option = Object.values(this.view.levelOptions).find(([, value]) => value === level);
+        if (!option) return;
+        this.numOfMCTSSimulations = level;
+        this.view.gameLevel = option[0];
+        this.view.botPickNote = null;
+        if (switchSides) {
+            this.setPlayerSide(this.game.pawn0.isHumanPlayer ? 2 : 1);
+            this.chances = this.chances.map(p => p === undefined ? p : 1 - p);
+        }
+        this.recorder?.recordSwitch(level, option[0], this.game.pawn0.isHumanPlayer ? 1 : 2);
+        if (this.giveUp === "offered") this.giveUp = null;
+        // Discard any search or delayed reply from the previous level or side.
+        this.prepareWorker();
+        this.view.adjustProgressBar(0);
+        this.view.render();
+        this.continueTurn();
+        this.ponder();
     }
 
     prepareWorker() {
@@ -300,7 +344,8 @@ class Controller {
         if (this.aiDevelopMode || this.numOfMCTSSimulations !== "expert" || !this.recorder?.rec) return false;
         const searched = m => m.stats && (m.stats.iters > 0 || m.stats.solved) && typeof m.stats.winRate === "number";
         const lost = m => searched(m) && m.stats.winRate < Controller.GIVE_UP_CHANCE;
-        const bot = this.recorder.rec.moves.filter(m => m.by === "bot");
+        const rec = this.recorder.rec;
+        const bot = rec.moves.slice(rec.switches?.at(-1)?.ply ?? 0).filter(m => m.by === "bot");
         const last = bot.at(-1);
         if (last && last.stats?.solved && lost(last)) return true;
         return bot.length >= Controller.GIVE_UP_MOVES && bot.slice(-Controller.GIVE_UP_MOVES).every(lost);

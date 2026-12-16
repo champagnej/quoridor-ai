@@ -12,7 +12,7 @@
 *     the player turned "Send my games" off in About. Each browser gets a random guest id, so one player's games
 *     stay together. harness/pull-games.js brings those games down to games/remote/.
 */
-const APP_VERSION = "1.0.51";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
+const APP_VERSION = "1.0.52";  // keep in step with CACHE_NAME in sw.js; level caps can change between versions
 // The app version where the bot code last changed, saved with each game so tuning knows which games a bot played
 // (his ask, 2026-12-04). tests/bot-version.test.js fails when the bot files change and this does not.
 const BOT_VERSION = "1.0.44";
@@ -241,6 +241,10 @@ class GameRecorder {
         return !!(record.fences || record.map || record.headStart);
     }
 
+    static canRate(record) {
+        return !GameRecorder.isLocal(record) && !GameRecorder.isOdds(record) && !record.switches?.length;
+    }
+
     start(level, humanFirst, levelName, fences, map = null, side = 1, headStart = 0, options = {}) {
         const now = new Date();
         const type = options.type ?? "bot", local = type !== "bot";
@@ -278,6 +282,15 @@ class GameRecorder {
         this.save();
     }
 
+    // Chronological snapshots, even when undo takes us back to an earlier ply.
+    // Keep the original level, humanFirst and map.side intact for older readers.
+    recordSwitch(level, levelName, side) {
+        if (!this.rec) return;
+        (this.rec.switches ??= []).push({ply: this.rec.moves.length, level: String(level), levelName, side});
+        this.rec.rating = null;
+        this.save();
+    }
+
     move(by, move, stats, winnerIndex, humanIndex, margin, draw = false) {
         if (!this.rec) return;
         const m = {by, move};
@@ -297,7 +310,7 @@ class GameRecorder {
 
     static requiresLabs(record) {
         const seats = record.fourBots?.seats;
-        return !!record.online || record.level === "perfect" || record.type === "local-two" || record.map?.map?.players === 4
+        return !!record.online || !!record.switches?.length || record.level === "perfect" || record.type === "local-two" || record.map?.map?.players === 4
             || Array.isArray(seats) && seats.length !== 2;
     }
 
@@ -316,7 +329,7 @@ class GameRecorder {
             let n = 0;
             for (const r of eligible) {
                 if (r.result || r.resigned || r.aborted || r.online) continue;  // an online game goes on until the server ends it
-                if ((r === newestPublic || r === newestLabs) && r.moves?.length) continue;
+                if ((r === newestPublic || r === newestLabs) && (r.moves?.length || r.switches?.length)) continue;
                 Object.assign(r, {aborted: true, autoClosed: true, sent: false, updated: new Date().toISOString(), seq: (r.seq || 0) + 1});
                 n++;
             }
@@ -368,7 +381,7 @@ class GameRecorder {
 
     // His answer to "how did this level feel for its level?" (1 too easy, 3 right, 5 too hard).
     rate(value) {
-        if (!this.rec || GameRecorder.isLocal(this.rec) || GameRecorder.isOdds(this.rec)) return;
+        if (!this.rec || !GameRecorder.canRate(this.rec)) return;
         this.rec.rating = {value, at: new Date().toISOString(), plies: this.rec.moves.length, result: this.rec.result};
         this.save();
     }
@@ -502,7 +515,7 @@ class GameRecorder {
 
     static describeSaved() {
         const games = Object.values(GameRecorder.savedGames());
-        const rated = games.filter(g => g.rating && !GameRecorder.isOdds(g)).length;
+        const rated = games.filter(g => g.rating && GameRecorder.canRate(g)).length;
         if (!games.length) return "No games saved yet.";
         return games.length + (games.length === 1 ? " game" : " games") + " saved, " + rated + " rated." +
             GameRecorder.describeMargins(games);
@@ -513,7 +526,7 @@ class GameRecorder {
     static describeMargins(games) {
         const byLevel = {};
         for (const g of games) {
-            if (g.result !== "bot" || g.resigned || GameRecorder.isOdds(g) || typeof g.margin !== "number") continue;
+            if (g.result !== "bot" || g.resigned || !GameRecorder.canRate(g) || typeof g.margin !== "number") continue;
             const k = g.levelName || g.level;
             (byLevel[k] = byLevel[k] || []).push(g.margin);
         }

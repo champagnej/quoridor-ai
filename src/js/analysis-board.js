@@ -165,7 +165,7 @@ class AnalysisBoard {
             const result = localWinner ? View.pawnName(record.type, Number(record.result.slice(-1)) - 1) + " wins"
                 : record.aborted ? "Aborted" : record.resigned ? "Resigned" : record.botResigned ? "Win, bot resigned" : record.result === "human" ? "Win"
                 : record.result === "bot" ? "Loss" : record.result === "draw" ? "Draw" : "Unfinished";
-            const first = [when, this.levelName(record), result];
+            const first = [when, record.switches?.length ? "Mixed" : this.levelName(record), result];
             if (record.headStart) first.push(GameRecorder.isLocal(record)
                 ? View.colorHeadStartLabel(record.humanFirst ? record.headStart : -record.headStart)
                 : View.headStartLabel(record.headStart));
@@ -188,7 +188,7 @@ class AnalysisBoard {
             button.append(line("game_title", first.join(" · ")), details);
             button.setAttribute("aria-label", first.join(", ") + (second ? ", " + second.replaceAll(" · ", ", ") : "") + (code ? ", game " + code : ""));
             button.onclick = () => this.open(record, this.aboutButton);
-            if (result !== "Unfinished" || !record.moves.length) { list.appendChild(button); continue; }
+            if (result !== "Unfinished" || !record.moves.length && !record.switches?.length) { list.appendChild(button); continue; }
             const resume = document.createElement("button");
             resume.type = "button";
             resume.className = "continue";
