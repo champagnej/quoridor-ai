@@ -8,7 +8,7 @@ const { currentCaps, summarize, advise } = require("../harness/tune-levels.js");
 
 test("caps are read from worker.js", () => {
     const caps = currentCaps(fs.readFileSync(path.join(__dirname, "..", "src", "js", "worker.js"), "utf8"));
-    assert.deepStrictEqual(Object.keys(caps).sort(), ["20000", "2500", "60000", "7500", "expert"]);
+    assert.deepStrictEqual(Object.keys(caps).sort(), ["10000", "12000", "15000", "20000", "2500", "60000", "7500", "expert"]);
     assert.strictEqual(caps.expert, null);
     assert.ok(caps["2500"] > 0 && caps["2500"] < caps["7500"]);
 });

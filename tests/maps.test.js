@@ -430,7 +430,7 @@ test("analysis scores a 9x9 map with a barrier jump onto a custom goal", () => {
     worker.self = worker;
     worker.importScripts = file => vm.runInContext(fs.readFileSync(path.join(src, file), "utf8"), worker);
     worker.importScripts("worker.js");
-    for (const simulations of [2500, 7500, 20000, 60000, "expert"]) {
+    for (const simulations of [2500, 7500, 10000, 12000, 15000, 20000, 60000, "expert"]) {
         worker.onmessage({data: {game: structuredClone(positions[0]), numOfMCTSSimulations: simulations}});
         const reply = structuredClone(replies.at(-1));
         assert.deepEqual(reply.move, move);
@@ -464,7 +464,7 @@ test("every worker level reports a win chance on every generic board size", () =
         const map = M.clean({size, bottom: [last - 1, last], top: [0, 2],
             goals: {bottom: [[last, last]], top: [[last, 2]]}});
         const game = new Game(true, false, null, map);
-        for (const simulations of [2500, 7500, 20000, 60000, "expert"]) {
+        for (const simulations of [2500, 7500, 10000, 12000, 15000, 20000, 60000, "expert"]) {
             worker.onmessage({data: {game: structuredClone(game), numOfMCTSSimulations: simulations}});
             const reply = structuredClone(replies.at(-1));
             assert.deepEqual(reply.move, [[last, last], null, null]);

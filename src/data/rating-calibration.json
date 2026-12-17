@@ -2,6 +2,9 @@
     "levels": {
         "Novice": 1577.1,
         "Average": 1704.0,
+        "Steady": 1780.0,
+        "Solid": 1864.0,
+        "Sharp": 1900.0,
         "Good": 1931.9,
         "Strong": 1960.1,
         "Expert": 2100.0

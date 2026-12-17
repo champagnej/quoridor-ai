@@ -41,9 +41,9 @@ test("rated games include resignations and old numeric level IDs", () => {
     assert.equal(ratedGame({...record, humanFirst: undefined}, calibration).rating, 1200);
 });
 
-test("saved games at all five live levels use the measured baseline and first-move term", () => {
-    const legacyIds = ["2500", "7500", "20000", "60000", "expert"];
-    const baseline = [1577.1, 1704.0, 1931.9, 1960.1, 2100.0];
+test("saved games at all eight live levels use the measured baseline and first-move term", () => {
+    const legacyIds = ["2500", "7500", "10000", "12000", "15000", "20000", "60000", "expert"];
+    const baseline = [1577.1, 1704.0, 1780.0, 1864.0, 1900.0, 1931.9, 1960.1, 2100.0];
     const history = {};
     for (const [i, levelName] of LEVELS.entries()) {
         const white = {...record, id: `white-${i}`, levelName};
@@ -53,7 +53,7 @@ test("saved games at all five live levels use the measured baseline and first-mo
         history[white.id] = white;
         history[black.id] = black;
     }
-    assert.equal(playerRating(history, measured).games, 10);
+    assert.equal(playerRating(history, measured).games, 16);
 });
 
 test("unfinished, aborted, undone, nonstandard, imported, online and unknown-level games are excluded", () => {

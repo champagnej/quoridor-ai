@@ -7,6 +7,10 @@ with no tag keeps the date only.
 Give each full update (`1.x.0`) about 20 summary bullets under a `### What …` heading.
 The published changelog folds the patches leading to that release under its summary.
 
+## 1.0.54
+
+**Three new bot levels between Average and Good.** Steady, Solid and Sharp fill the big gap between Average and Good. On the level slider they are the three small steps between the two, and the one you pick is named under the slider. Each is about an even step stronger than the last, checked in bot-vs-bot games at laptop speed with both 10 fences and unlimited fences. They count toward your rating like the other levels.
+
 ## 1.0.53
 
 **Change levels or switch sides mid-game, for everyone.** During a two-player game against the bot, tap Bot to change its level or take over its pawn. The board and move history stay intact. Lose after switching and the result says how many times you switched. It leaves Labs on Jason's yes (2026-12-15, recorded in night-briefs/asks.md): asked whether to ship it to everyone without Labs, he said "yes", because his players test on the normal app.

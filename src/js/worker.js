@@ -56,9 +56,21 @@ importScripts('net-weights.js');
 // 114/200 against plain Expert at the same think time. In those games its losses were shorter than plain Expert's
 // (5.6 vs 7.2 steps), and it placed fewer walls that did nothing (264 vs 332). Weight 0.1 won 227/399. The lower
 // levels keep plain win chances so their calibration holds.
+// Steady, Solid and Sharp (10000, 12000, 15000; 2026-12-16) fill the gap between Average and Good, his ask: "there is
+// a big skill gap between average and good... average is easy for most players, and good is a bit too good", tuned at
+// laptop speed ("also focus on laptop strength here"). Their search caps (570, 1040, 2000) and time caps (119, 142,
+// 172 ms) were placed from a first round of matches at 690, 1500 and 3240: strength rises fast above Average's 320
+// searches and flattens toward Good's 7000, so even steps sit closer to Average. At laptop speed the caps in
+// searches decide, so each step is about the same strength gap. They are checked with unlimited fences as well as
+// the standard 10, because that is how a typical player plays (his words, 2026-12-16, about a laptop player who fenced
+// almost every turn and beat Average, which placed 0 to 3 fences): "that is how a typical player would play".
+// Match results: docs/between-levels.md.
 const LEVELS = {
     2500: {maxIters: 120, timeMs: 100, openingMoves: 3, variety: 1},
     7500: {maxIters: 320, timeMs: 100, openingMoves: 3, variety: 1},
+    10000: {maxIters: 570, timeMs: 119, openingMoves: 3, variety: 1},
+    12000: {maxIters: 1040, timeMs: 142, openingMoves: 3, variety: 1},
+    15000: {maxIters: 2000, timeMs: 172, openingMoves: 3, variety: 1},
     20000: {maxIters: 7000, timeMs: 250, openingMoves: 3, variety: 1},
     60000: {maxIters: 16000, timeMs: 500, minVisits: 16000, maxTimeMs: 1200, earlyStop: 1, ponderMs: 2000, ponderMaxIters: 16000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, variety: 1},
     expert: {timeMs: 900, coldTimeMs: 1500, ponderMs: 10000, ponderMaxIters: 100000, earlyStop: 1, minVisits: 32000, maxTimeMs: 5000, bigMaxTimeMs: 10000, marginPlay: 1, waitingPlay: 1, openingMoves: 3, scoreWeight: 0.2, scoreScale: 4, variety: 1},

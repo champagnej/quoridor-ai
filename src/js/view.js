@@ -223,6 +223,12 @@ class View {
         this.levelOptions = {
             novice_level: ["Novice", 2500],
             average_level: ["Average", 7500],
+            // Three steps between Average and Good, evenly spaced at laptop speed (his ask, 2026-12-16: "there is a big
+            // skill gap between average and good... the fix isn't to change these bot difficulties, but to add more in
+            // between"). The third entry marks a step: an unnamed stop on the slider, named under it.
+            steady_level: ["Steady", 10000, true],
+            solid_level: ["Solid", 12000, true],
+            sharp_level: ["Sharp", 15000, true],
             good_level: ["Good", 20000],
             strong_level: ["Strong", 60000],
             // The new bot (bot.js) at full strength: searches for a fixed time instead of a rollout count.
@@ -234,7 +240,7 @@ class View {
         try { savedLevel = localStorage.getItem("quoridorLevel"); } catch (e) { /* storage blocked */ }
         // One slider from Novice to Expert (his ask, 2026-12-05: "can bot level be a clean looking slider?").
         this.levelIds = Object.keys(this.levelOptions);
-        this.levelTrack = new SlideTrack(document.getElementById("level_track"), this.levelIds.map(id => this.levelOptions[id][0]),
+        this.levelTrack = new SlideTrack(document.getElementById("level_track"), this.levelIds.map(id => View.levelLabel(this.levelOptions[id])),
             i => this.selectLevel(this.levelIds[i]));
         this.wireBotPicker();
         // A first visit starts on Novice (his call, 2026-12-05: "novice for new players"); a saved level still wins.
@@ -601,6 +607,11 @@ class View {
 
     isLocalGame(game = this.game) {
         return !!game?.type?.startsWith("local-");
+    }
+
+    // A level option [name, id, step] as a slider label: a step is an unnamed stop between two named levels.
+    static levelLabel([name, , step]) {
+        return step ? {text: name, step: true} : name;
     }
 
     static pawnColor(game, index) {
@@ -1479,7 +1490,7 @@ class View {
         const button = this.button.bot = document.getElementById("bot_button");
         const picker = this.botPicker = document.getElementById("bot_picker");
         const levels = Object.values(this.levelOptions), c = this.controller;
-        const track = new SlideTrack(document.getElementById("bot_track"), levels.map(([name]) => name),
+        const track = new SlideTrack(document.getElementById("bot_track"), levels.map(View.levelLabel),
             i => c.changeBot(levels[i][1]));
         const close = () => {
             picker.hidden = true;

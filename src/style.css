@@ -1588,6 +1588,11 @@ html, button { touch-action: manipulation; }
 /* Bot level and Map: every choice in one row, with a highlight that slides to the picked one (his ask, 2026-12-05). */
 .slide_track { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--surface-2); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .slide_track[hidden] { display: none; }
+.slide_track.stepped button { font-size: 12px; }
+.slide_track.stepped .slide_pill { left: calc(3px + var(--pill-left, 0) * (100% - 6px)); width: calc(var(--pill-width, 0) * (100% - 6px)); }
+.slide_track button.slide_step { padding: 0; }
+.slide_track button.slide_step::before { content: ""; display: block; width: 5px; height: 5px; margin: auto; border-radius: 50%; background: currentColor; }
+.slide_track + .slide_caption { grid-column: 1 / -1; min-height: 1.3em; margin: 4px 0 0; padding-left: clamp(0px, calc(var(--middle, 0.5) * 100% - 3em), calc(100% - 6em)); width: max-content; min-width: 6em; box-sizing: content-box; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; }
 .slide_pill { position: absolute; top: 3px; bottom: 3px; left: calc(3px + var(--at, 0) * (100% - 6px) / var(--n)); width: calc((100% - 6px) / var(--n)); border-radius: 9px; background: var(--accent); box-shadow: var(--selected-shadow); pointer-events: none; }
 .slide_track button { position: relative; min-width: 0; height: 36px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .slide_track button[hidden] { display: none; }
@@ -1595,7 +1600,7 @@ html, button { touch-action: manipulation; }
 .slide_track button:disabled { opacity: 0.35; cursor: not-allowed; }
 .slide_track button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 9px; }
 @media (prefers-reduced-motion: no-preference) {
-    .slide_pill { transition: left .28s cubic-bezier(.3, .7, .3, 1); }
+    .slide_pill { transition: left .28s cubic-bezier(.3, .7, .3, 1), width .28s cubic-bezier(.3, .7, .3, 1); }
     .slide_track button { transition: color .2s, opacity .3s; }
 }
 .ng_lock { font-weight: 400; }

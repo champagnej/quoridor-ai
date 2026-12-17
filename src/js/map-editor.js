@@ -3,7 +3,11 @@
 // A row of choices with a highlight that slides between them: Bot level and Map on New game (his ask, 2026-12-05: "the
 // bot slider should show all the levels, and you slide to highlight one of them"). Tap a label or drag along the row;
 // it snaps to the nearest one. Arrow keys move it too. Blocked choices are greyed and skipped.
+// A label {text, step: true} is a narrow unnamed step between two named choices (his pick, 2026-12-16: three levels
+// between Average and Good as steps, with the picked one's name shown under the row).
 class SlideTrack {
+    static STEP_WIDTH = 0.32;  // a step's width, where a named choice is 1
+
     constructor(el, labels, onPick, onShow = null) {
         this.el = el;
         this.onPick = onPick;
@@ -18,11 +22,25 @@ class SlideTrack {
         this.pill.className = "slide_pill";
         this.pill.setAttribute("aria-hidden", "true");
         el.replaceChildren(this.pill);
-        this.buttons = labels.map((text, i) => {
+        this.names = labels.map(label => label.text ?? label);
+        this.widths = labels.map(label => label.step ? SlideTrack.STEP_WIDTH : 1);
+        if (labels.some(label => label.step)) {
+            el.classList.add("stepped");
+            this.caption = document.createElement("p");
+            this.caption.className = "slide_caption";
+            this.caption.setAttribute("aria-hidden", "true");
+            el.after(this.caption);
+            this.columns();
+        }
+        this.buttons = labels.map((label, i) => {
             const b = document.createElement("button");
             b.type = "button";
             b.setAttribute("role", "radio");
-            b.textContent = text;
+            if (label.step) {
+                b.className = "slide_step";
+                b.setAttribute("aria-label", label.text);
+                b.title = label.text;
+            } else b.textContent = this.names[i];
             // Pointer taps go through the drag below; this is Enter or Space.
             b.onclick = e => { if (e.detail === 0) this.pick(i); };
             b.onkeydown = e => {
@@ -69,13 +87,28 @@ class SlideTrack {
         this.count = count;
         this.el.style.setProperty("--n", count);
         this.buttons.forEach((b, j) => { b.hidden = j >= count; });
+        if (this.caption) {
+            this.columns();
+            this.show(Math.min(this.shown ?? this.at, count - 1));
+        }
+    }
+
+    // A track with steps sizes its columns by weight: named choices 1, steps STEP_WIDTH.
+    columns() {
+        this.el.style.gridTemplateColumns = this.widths.slice(0, this.count).map(w => `minmax(0, ${w}fr)`).join(" ");
     }
 
     // The nearest choice under the pointer that isn't blocked. While dragging, the choice held now keeps a little past
     // its own edges, so a pointer resting on the line between two does not flip back and forth.
     indexAt(e, dragging = false) {
         const box = this.el.getBoundingClientRect(), n = this.count;
-        const x = (e.clientX - box.left) / box.width * n;
+        // x in choices: 2.5 is the middle of the third choice, however wide each one is.
+        const widths = this.widths.slice(0, n), total = widths.reduce((s, w) => s + w, 0);
+        let left = (e.clientX - box.left) / box.width * total, x = n - 0.001;
+        for (let i = 0; i < n; i++) {
+            if (left < widths[i]) { x = i + Math.max(0, left) / widths[i]; break; }
+            left -= widths[i];
+        }
         if (dragging && Math.abs(x - this.shown - 0.5) < 0.7) return this.shown;
         const want = Math.max(0, Math.min(n - 1, Math.floor(x)));
         let best = this.shown ?? this.at;
@@ -87,6 +120,16 @@ class SlideTrack {
         if (this.drag && i !== this.shown) this.onShow?.(i);
         this.shown = i;
         this.el.style.setProperty("--at", i);
+        if (this.caption) {
+            const widths = this.widths.slice(0, this.count), total = widths.reduce((s, w) => s + w, 0);
+            this.el.style.setProperty("--pill-left", widths.slice(0, i).reduce((s, w) => s + w, 0) / total);
+            this.el.style.setProperty("--pill-width", widths[i] / total);
+            // Only a step needs its name spelled out; the line keeps its height so nothing below jumps.
+            // Under the step itself, kept inside the row's edges.
+            const middle = (widths.slice(0, i).reduce((s, w) => s + w, 0) + widths[i] / 2) / total;
+            this.caption.style.setProperty("--middle", middle);
+            this.caption.textContent = this.widths[i] < 1 ? this.names[i] : "";
+        }
         this.buttons.forEach((b, j) => {
             b.classList.toggle("selected", j === i);
             b.setAttribute("aria-checked", j === i);

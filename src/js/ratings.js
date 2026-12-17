@@ -4,8 +4,8 @@
     // Glickman, Example of the Glicko-2 system, https://www.glicko.net/glicko/glicko2.pdf
     const SCALE = 173.7178;
     const INITIAL = Object.freeze({rating: 1200, rd: 350, volatility: 0.06});
-    const LEVELS = Object.freeze(["Novice", "Average", "Good", "Strong", "Expert"]);
-    const LEVEL_IDS = ["2500", "7500", "20000", "60000", "expert"];
+    const LEVELS = Object.freeze(["Novice", "Average", "Steady", "Solid", "Sharp", "Good", "Strong", "Expert"]);
+    const LEVEL_IDS = ["2500", "7500", "10000", "12000", "15000", "20000", "60000", "expert"];
     const MIN_REVIEW_MOVES = 8;
 
     function volatility(phi, sigma, variance, delta, tau) {

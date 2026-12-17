@@ -19,7 +19,7 @@ const path = require("path");
 
 const MIN_RATINGS = 3;   // fewer than this and one bad game decides
 const STEP = 1.5;        // cap change per suggestion; Average 250 -> 400 moved bot-vs-bot from 5/23 to 16/23
-const NAMES = {2500: "Novice", 7500: "Average", 20000: "Good", 60000: "Strong", expert: "Expert"};
+const NAMES = {2500: "Novice", 7500: "Average", 10000: "Steady", 12000: "Solid", 15000: "Sharp", 20000: "Good", 60000: "Strong", expert: "Expert"};
 
 // Current caps, read from worker.js so this never drifts from the real ones.
 function currentCaps(workerSource) {
